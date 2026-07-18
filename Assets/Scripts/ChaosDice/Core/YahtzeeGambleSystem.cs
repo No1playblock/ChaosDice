@@ -1,0 +1,569 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ChaosDice
+{
+    public sealed class YahtzeeGambleSystem : MonoBehaviour
+    {
+        private const int DiceCount = 5;
+        private const int MinFace = 1;
+        private const int MaxFace = 6;
+        private const int PrepFreeRerolls = 2;
+        private const float BetSizePassiveCoeff = 0.0005f;
+        private const float BetSizePassiveCap = 0.5f;
+        private const float LuckyPassiveBonus = 0.3f;
+        private const float NojangPassiveRefundRate = 0.2f;
+
+        private static readonly float[] Multipliers =
+        {
+            0f,
+            0.1f,
+            0.2f,
+            0.4f,
+            1.1f,
+            1.5f,
+            2.2f,
+            4f
+        };
+
+        private readonly int[] dice = new int[DiceCount];
+        private readonly bool[] holdMask = new bool[DiceCount];
+        private System.Random deterministicRandom;
+
+        public static event Action<YahtzeeRank, int, int, bool> OnGambleResolved;
+
+        public static event Action<GambleResult> GambleResolved;
+
+        public GambleState State { get; private set; } = GambleState.Idle;
+        public IReadOnlyList<int> Dice => dice;
+
+        public void BeginManualRoll()
+        {
+            BeginRoll();
+            RollUnheld();
+            State = GambleState.Holding;
+        }
+
+        public void RerollManual(IReadOnlyList<bool> heldDice)
+        {
+            State = GambleState.Rolling;
+            for (var i = 0; i < DiceCount; i++)
+            {
+                holdMask[i] = heldDice != null && i < heldDice.Count && heldDice[i];
+            }
+
+            RollUnheld();
+            for (var i = 0; i < DiceCount; i++)
+            {
+                holdMask[i] = false;
+            }
+
+            State = GambleState.Holding;
+        }
+
+        public GambleResult ResolveManual(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null)
+        {
+            if (State == GambleState.Rolling || State == GambleState.Resolving)
+            {
+                return null;
+            }
+
+            var result = ResolveCurrent(Mathf.Max(1, stake), commander, abilities, rules);
+            ResetSessionFlags();
+            return result;
+        }
+
+        public GambleResult Resolve(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null)
+        {
+            if (State == GambleState.Rolling || State == GambleState.Resolving)
+            {
+                return null;
+            }
+
+            stake = Mathf.Max(1, stake);
+            BeginRoll();
+            RollUnheld();
+            State = GambleState.Holding;
+
+            var rerolls = PrepFreeRerolls
+                + (abilities != null ? abilities.ConsumeFreeRerollsForGamble() : 0)
+                + (rules != null ? rules.PrepRerollBonus : 0);
+
+            for (var i = 0; i < rerolls; i++)
+            {
+                RerollTowardMostCommonFace();
+            }
+
+            var diceCraftBudget = abilities != null ? abilities.ConsumeDiceCraftBudgetForGamble() : GetPassiveDiceCraftBudget(commander);
+            ApplyBestDiceCraft(diceCraftBudget);
+
+            var result = ResolveCurrent(stake, commander, abilities, rules);
+            ResetSessionFlags();
+            return result;
+        }
+
+        public void SetSeed(int seed)
+        {
+            deterministicRandom = new System.Random(seed);
+        }
+
+        public void ClearSeed()
+        {
+            deterministicRandom = null;
+        }
+
+        public bool SetDie(int index, int face)
+        {
+            if (index < 0 || index >= DiceCount || face < MinFace || face > MaxFace)
+            {
+                return false;
+            }
+
+            dice[index] = face;
+            return true;
+        }
+
+        public static YahtzeeRank EvaluateRank(IReadOnlyList<int> diceValues)
+        {
+            if (diceValues == null || diceValues.Count != DiceCount)
+            {
+                return YahtzeeRank.None;
+            }
+
+            var counts = new int[MaxFace + 1];
+            var uniqueValues = 0;
+            var minValue = MaxFace;
+            var maxValue = MinFace;
+            var bestGroup = 0;
+            for (var i = 0; i < diceValues.Count; i++)
+            {
+                var value = diceValues[i];
+                if (value < MinFace || value > MaxFace)
+                {
+                    return YahtzeeRank.None;
+                }
+
+                if (counts[value] == 0)
+                {
+                    uniqueValues++;
+                    minValue = Mathf.Min(minValue, value);
+                    maxValue = Mathf.Max(maxValue, value);
+                }
+
+                counts[value]++;
+                bestGroup = Mathf.Max(bestGroup, counts[value]);
+            }
+
+            if (bestGroup == 5)
+            {
+                return YahtzeeRank.Yahtzee;
+            }
+
+            if (bestGroup == 4)
+            {
+                return YahtzeeRank.FourOfAKind;
+            }
+
+            if (uniqueValues == 5 && maxValue - minValue == 4)
+            {
+                return YahtzeeRank.Straight;
+            }
+
+            var pairCount = 0;
+            var hasTriple = false;
+            for (var face = MinFace; face <= MaxFace; face++)
+            {
+                if (counts[face] == 3)
+                {
+                    hasTriple = true;
+                }
+                else if (counts[face] == 2)
+                {
+                    pairCount++;
+                }
+            }
+
+            if (hasTriple && uniqueValues == 2)
+            {
+                return YahtzeeRank.FullHouse;
+            }
+
+            if (hasTriple)
+            {
+                return YahtzeeRank.Triple;
+            }
+
+            if (pairCount == 2)
+            {
+                return YahtzeeRank.TwoPair;
+            }
+
+            if (pairCount == 1)
+            {
+                return YahtzeeRank.OnePair;
+            }
+
+            return YahtzeeRank.None;
+        }
+
+        public static float GetMultiplier(YahtzeeRank rank)
+        {
+            var index = Mathf.Clamp((int)rank, 0, Multipliers.Length - 1);
+            return Multipliers[index];
+        }
+
+        public static int CalculatePayout(int stake, YahtzeeRank rank)
+        {
+            return Mathf.RoundToInt(Mathf.Max(0, stake) * Mathf.Max(0f, GetMultiplier(rank)));
+        }
+
+        public static float CalculateMultiplier(int stake, YahtzeeRank rank, CommanderProfile commander)
+        {
+            var multiplier = GetMultiplier(rank);
+            if (commander == null)
+            {
+                return Mathf.Max(0f, multiplier);
+            }
+
+            switch (commander.Archetype)
+            {
+                case CommanderArchetype.BetSize:
+                    if (multiplier > 0f)
+                    {
+                        multiplier += Mathf.Min(BetSizePassiveCap, BetSizePassiveCoeff * Mathf.Max(0, stake));
+                    }
+                    break;
+                case CommanderArchetype.Jackpot:
+                    if (rank == YahtzeeRank.Yahtzee || rank == YahtzeeRank.FourOfAKind)
+                    {
+                        multiplier += LuckyPassiveBonus;
+                    }
+                    break;
+            }
+
+            return Mathf.Max(0f, multiplier);
+        }
+
+        public static float CalculateMultiplier(int stake, YahtzeeRank rank, CommanderProfile commander, RuleDraftSystem rules)
+        {
+            var multiplier = CalculateMultiplier(stake, rank, commander);
+            if (rules == null)
+            {
+                return multiplier;
+            }
+
+            var rankIndex = Mathf.Clamp((int)rank, 0, rules.PayoutMultiplierByRank.Length - 1);
+            multiplier *= rules.PayoutMultiplier * rules.PayoutMultiplierByRank[rankIndex];
+            multiplier += rules.PayoutBonusFlat + rules.PayoutBonusByRank[rankIndex];
+            return Mathf.Max(0f, multiplier);
+        }
+
+        public static int CalculatePayout(int stake, YahtzeeRank rank, CommanderProfile commander)
+        {
+            return Mathf.RoundToInt(Mathf.Max(0, stake) * CalculateMultiplier(stake, rank, commander));
+        }
+
+        public static int CalculatePayout(int stake, YahtzeeRank rank, CommanderProfile commander, RuleDraftSystem rules)
+        {
+            return Mathf.RoundToInt(Mathf.Max(0, stake) * CalculateMultiplier(stake, rank, commander, rules));
+        }
+
+        public static int CalculateReturn(int stake, YahtzeeRank rank, CommanderProfile commander)
+        {
+            var payout = CalculatePayout(stake, rank, commander);
+            if (commander != null && commander.Archetype == CommanderArchetype.Downside && payout < stake)
+            {
+                payout += Mathf.RoundToInt((stake - payout) * NojangPassiveRefundRate);
+            }
+
+            return Mathf.Max(0, payout);
+        }
+
+        public static int CalculateReturn(int stake, YahtzeeRank rank, CommanderProfile commander, RuleDraftSystem rules)
+        {
+            var payout = CalculatePayout(stake, rank, commander, rules);
+            if (commander != null && commander.Archetype == CommanderArchetype.Downside && payout < stake)
+            {
+                payout += Mathf.RoundToInt((stake - payout) * NojangPassiveRefundRate);
+            }
+
+            if (rules != null && rules.BetRefundOnLoss > 0f && payout < stake)
+            {
+                payout += Mathf.RoundToInt((stake - payout) * rules.BetRefundOnLoss);
+            }
+
+            return Mathf.Max(0, payout);
+        }
+
+        private void BeginRoll()
+        {
+            State = GambleState.Rolling;
+            for (var i = 0; i < DiceCount; i++)
+            {
+                holdMask[i] = false;
+            }
+        }
+
+        private void RollUnheld()
+        {
+            for (var i = 0; i < DiceCount; i++)
+            {
+                if (!holdMask[i])
+                {
+                    dice[i] = RollDie();
+                }
+            }
+        }
+
+        private int RollDie()
+        {
+            return deterministicRandom != null ? deterministicRandom.Next(MinFace, MaxFace + 1) : UnityEngine.Random.Range(MinFace, MaxFace + 1);
+        }
+
+        private void RerollTowardMostCommonFace()
+        {
+            var bestFace = MinFace;
+            var bestCount = -1;
+            for (var face = MinFace; face <= MaxFace; face++)
+            {
+                var count = CountFace(face);
+                if (count > bestCount)
+                {
+                    bestCount = count;
+                    bestFace = face;
+                }
+            }
+
+            for (var i = 0; i < DiceCount; i++)
+            {
+                holdMask[i] = dice[i] == bestFace;
+            }
+
+            RollUnheld();
+            for (var i = 0; i < DiceCount; i++)
+            {
+                holdMask[i] = false;
+            }
+        }
+
+        private int CountBestGroup()
+        {
+            var best = 0;
+            for (var face = MinFace; face <= MaxFace; face++)
+            {
+                best = Mathf.Max(best, CountFace(face));
+            }
+
+            return best;
+        }
+
+        private int CountFace(int face)
+        {
+            var count = 0;
+            for (var i = 0; i < DiceCount; i++)
+            {
+                if (dice[i] == face)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private GambleResult ResolveCurrent(int stake, CommanderProfile commander, CommanderAbilitySystem abilities, RuleDraftSystem rules)
+        {
+            State = GambleState.Resolving;
+            var result = EvaluateWithCommanderRecovery(stake, commander, abilities);
+            abilities?.ApplyPreSettlementModifiers(result);
+            rules?.ApplyGambleSettlement(result);
+            if (abilities != null)
+            {
+                abilities.ApplySettlementModifiers(result);
+            }
+            else if (commander != null)
+            {
+                ApplyCommanderPassive(result, commander);
+            }
+
+            State = GambleState.Payout;
+            GambleResolved?.Invoke(result);
+            OnGambleResolved?.Invoke(result.Rank, result.Stake, result.ReturnAmount, false);
+            State = GambleState.Idle;
+            return result;
+        }
+
+        private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile commander, CommanderAbilitySystem abilities)
+        {
+            var result = Evaluate(stake);
+            if (commander == null || commander.Archetype != CommanderArchetype.ExtraRoll)
+            {
+                return result;
+            }
+
+            var attempts = abilities != null ? abilities.GetRecoveryAttemptCount() : 1;
+            var triggerRank = abilities != null ? abilities.GetRecoveryTriggerRank() : YahtzeeRank.None;
+            var lowFaceThreshold = abilities != null ? abilities.GetRecoveryLowFaceThreshold() : 0;
+            for (var attempt = 0; attempt < attempts && result.Rank <= triggerRank; attempt++)
+            {
+                RollAll();
+                if (lowFaceThreshold > 0)
+                {
+                    RerollFacesAtOrBelow(lowFaceThreshold);
+                }
+
+                result = Evaluate(stake);
+            }
+
+            return result;
+        }
+
+        private void RerollFacesAtOrBelow(int threshold)
+        {
+            threshold = Mathf.Clamp(threshold, MinFace, MaxFace);
+            for (var i = 0; i < DiceCount; i++)
+            {
+                if (dice[i] <= threshold)
+                {
+                    dice[i] = RollDie();
+                }
+            }
+        }
+
+        private GambleResult Evaluate(int stake)
+        {
+            var sorted = CopySortedDice();
+            var rank = EvaluateRank(sorted);
+            var multiplier = GetMultiplier(rank);
+            return new GambleResult
+            {
+                Rank = rank,
+                Stake = stake,
+                Dice = sorted,
+                Pattern = GetPatternName(rank),
+                Multiplier = multiplier,
+                Payout = Mathf.RoundToInt(stake * multiplier)
+            };
+        }
+
+        private int[] CopySortedDice()
+        {
+            var sorted = new int[DiceCount];
+            Array.Copy(dice, sorted, DiceCount);
+            Array.Sort(sorted);
+            return sorted;
+        }
+
+        public static string GetPatternName(YahtzeeRank rank)
+        {
+            switch (rank)
+            {
+                case YahtzeeRank.OnePair:
+                    return "One Pair";
+                case YahtzeeRank.TwoPair:
+                    return "Two Pair";
+                case YahtzeeRank.Triple:
+                    return "Triple";
+                case YahtzeeRank.FullHouse:
+                    return "Full House";
+                case YahtzeeRank.Straight:
+                    return "Straight";
+                case YahtzeeRank.FourOfAKind:
+                    return "Four Kind";
+                case YahtzeeRank.Yahtzee:
+                    return "Yahtzee";
+                default:
+                    return "None";
+            }
+        }
+
+        private static void ApplyCommanderPassive(GambleResult result, CommanderProfile commander)
+        {
+            result.Multiplier = CalculateMultiplier(result.Stake, result.Rank, commander);
+            result.Payout = Mathf.RoundToInt(result.Stake * result.Multiplier);
+            if (commander.Archetype == CommanderArchetype.Downside)
+            {
+                ApplyRefund(result, NojangPassiveRefundRate);
+            }
+        }
+
+        private void ApplyBestDiceCraft(int budget)
+        {
+            budget = Mathf.Clamp(budget, 0, 4);
+            for (var i = 0; i < budget; i++)
+            {
+                var targetFace = FindMostCommonFace();
+                var index = FindFirstDifferentDie(targetFace);
+                if (index < 0)
+                {
+                    return;
+                }
+
+                SetDie(index, targetFace);
+            }
+        }
+
+        private int FindMostCommonFace()
+        {
+            var bestFace = MinFace;
+            var bestCount = -1;
+            for (var face = MinFace; face <= MaxFace; face++)
+            {
+                var count = CountFace(face);
+                if (count > bestCount)
+                {
+                    bestCount = count;
+                    bestFace = face;
+                }
+            }
+
+            return bestFace;
+        }
+
+        private int FindFirstDifferentDie(int face)
+        {
+            for (var i = 0; i < DiceCount; i++)
+            {
+                if (dice[i] != face)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private void RollAll()
+        {
+            for (var i = 0; i < DiceCount; i++)
+            {
+                dice[i] = RollDie();
+            }
+        }
+
+        private void ResetSessionFlags()
+        {
+            for (var i = 0; i < DiceCount; i++)
+            {
+                holdMask[i] = false;
+            }
+        }
+
+        private static int GetPassiveDiceCraftBudget(CommanderProfile commander)
+        {
+            return commander != null && commander.Archetype == CommanderArchetype.DiceCraft ? 1 : 0;
+        }
+
+        private static void ApplyRefund(GambleResult result, float refundRate)
+        {
+            var loss = result.Stake - result.Payout;
+            if (loss <= 0)
+            {
+                return;
+            }
+
+            result.Refund = Mathf.Max(result.Refund, Mathf.RoundToInt(loss * Mathf.Clamp01(refundRate)));
+        }
+    }
+}

@@ -1,0 +1,787 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ChaosDice
+{
+    [Flags]
+    public enum GameSnapshotChange
+    {
+        None = 0,
+        State = 1 << 0,
+        Economy = 1 << 1,
+        BaseHp = 1 << 2,
+        Score = 1 << 3,
+        Board = 1 << 4,
+        Wave = 1 << 5,
+        Gamble = 1 << 6,
+        CommanderAbility = 1 << 7,
+        Rules = 1 << 8,
+        Meta = 1 << 9,
+        PlayRecord = 1 << 10,
+        Pause = 1 << 11,
+        GameSpeed = 1 << 12,
+        All = State | Economy | BaseHp | Score | Board | Wave | Gamble |
+              CommanderAbility | Rules | Meta | PlayRecord | Pause | GameSpeed
+    }
+
+    public sealed class CommanderBranchUpgradeRequest
+    {
+        public CommanderBranchUpgradeRequest(int commanderIndex, string branchId, int silverBellCost, int maxRank)
+        {
+            CommanderIndex = commanderIndex;
+            BranchId = branchId;
+            SilverBellCost = silverBellCost;
+            MaxRank = maxRank;
+        }
+
+        public int CommanderIndex { get; }
+        public string BranchId { get; }
+        public int SilverBellCost { get; }
+        public int MaxRank { get; }
+        public bool Succeeded { get; internal set; }
+    }
+
+    public sealed class GambleStakeRequest
+    {
+        public GambleStakeRequest(int stake) => Stake = stake;
+        public int Stake { get; }
+        public bool Succeeded { get; internal set; }
+    }
+
+    public sealed class GambleResolutionRequest
+    {
+        public GambleResolutionRequest(int stake) => Stake = stake;
+        public int Stake { get; }
+        public GambleResult Result { get; internal set; }
+    }
+
+    public sealed class RuleRefreshRequest
+    {
+        public RuleRefreshRequest(int index) => Index = index;
+        public int Index { get; }
+        public bool Succeeded { get; internal set; }
+    }
+
+    public sealed class ManualGambleStartRequest
+    {
+        public int FreeRerolls { get; internal set; }
+        public int DiceCraftBudget { get; internal set; }
+    }
+
+    public sealed class ManualDieSetRequest
+    {
+        public ManualDieSetRequest(int index, int face)
+        {
+            Index = index;
+            Face = face;
+        }
+
+        public int Index { get; }
+        public int Face { get; }
+        public bool Succeeded { get; internal set; }
+    }
+
+    public static class GameLoopRequestBus
+    {
+        public static event Action EnterCommanderSelectRequested;
+        public static event Action<int> StartRunRequested;
+        public static event Action RestartRunRequested;
+        public static event Action PauseRequested;
+        public static event Action ResumeRequested;
+        public static event Action<int> GameSpeedRequested;
+        public static event Action<CommanderBranchUpgradeRequest> CommanderBranchUpgradeRequested;
+        public static event Action RollTowerRequested;
+        public static event Action<int> RollTowerAtLevelRequested;
+        public static event Action MergeTowerPairRequested;
+        public static event Action StartWaveRequested;
+        public static event Action<GambleResolutionRequest> GambleRequested;
+        public static event Action<GambleStakeRequest> GambleStakeSpendRequested;
+        public static event Action<GambleResolutionRequest> OpenGambleResolveRequested;
+        public static event Action<ManualGambleStartRequest> ManualGambleStartRequested;
+        public static event Action<bool[]> ManualGambleRerollRequested;
+        public static event Action<ManualDieSetRequest> ManualDieSetRequested;
+        public static event Action UltimateRequested;
+        public static event Action<int> RuleChoiceRequested;
+        public static event Action<RuleRefreshRequest> RuleRefreshRequested;
+
+        public static void RequestEnterCommanderSelect() => EnterCommanderSelectRequested?.Invoke();
+        public static void RequestStartRun(int commanderIndex) => StartRunRequested?.Invoke(commanderIndex);
+        public static void RequestRestartRun() => RestartRunRequested?.Invoke();
+        public static void RequestPause() => PauseRequested?.Invoke();
+        public static void RequestResume() => ResumeRequested?.Invoke();
+        public static void RequestGameSpeed(int value) => GameSpeedRequested?.Invoke(value);
+        public static void RequestRollTower() => RollTowerRequested?.Invoke();
+        public static void RequestRollTowerAtLevel(int level) => RollTowerAtLevelRequested?.Invoke(level);
+        public static void RequestMergeTowerPair() => MergeTowerPairRequested?.Invoke();
+        public static void RequestStartWave() => StartWaveRequested?.Invoke();
+        public static void RequestUltimate() => UltimateRequested?.Invoke();
+        public static void RequestRuleChoice(int index) => RuleChoiceRequested?.Invoke(index);
+
+        public static bool RequestCommanderBranchUpgrade(int commanderIndex, string branchId, int silverBellCost, int maxRank = 6)
+        {
+            var request = new CommanderBranchUpgradeRequest(commanderIndex, branchId, silverBellCost, maxRank);
+            CommanderBranchUpgradeRequested?.Invoke(request);
+            return request.Succeeded;
+        }
+
+        public static GambleResult RequestGamble(int stake)
+        {
+            var request = new GambleResolutionRequest(stake);
+            GambleRequested?.Invoke(request);
+            return request.Result;
+        }
+
+        public static bool RequestGambleStakeSpend(int stake)
+        {
+            var request = new GambleStakeRequest(stake);
+            GambleStakeSpendRequested?.Invoke(request);
+            return request.Succeeded;
+        }
+
+        public static GambleResult RequestOpenGambleResolve(int stake)
+        {
+            var request = new GambleResolutionRequest(stake);
+            OpenGambleResolveRequested?.Invoke(request);
+            return request.Result;
+        }
+
+        public static ManualGambleStartRequest RequestManualGambleStart()
+        {
+            var request = new ManualGambleStartRequest();
+            ManualGambleStartRequested?.Invoke(request);
+            return request;
+        }
+
+        public static void RequestManualGambleReroll(bool[] heldDice) => ManualGambleRerollRequested?.Invoke(heldDice);
+
+        public static bool RequestManualDieSet(int index, int face)
+        {
+            var request = new ManualDieSetRequest(index, face);
+            ManualDieSetRequested?.Invoke(request);
+            return request.Succeeded;
+        }
+
+        public static bool RequestRuleRefresh(int index)
+        {
+            var request = new RuleRefreshRequest(index);
+            RuleRefreshRequested?.Invoke(request);
+            return request.Succeeded;
+        }
+    }
+
+    public sealed class GameLoopManager : MonoBehaviour
+    {
+        [SerializeField] private EconomySystem economy;
+        [SerializeField] private BaseHPSystem baseHp;
+        [SerializeField] private ScoreSystem score;
+        [SerializeField] private MergeBoard board;
+        [SerializeField] private WaveSystem wave;
+        [SerializeField] private TowerCombat combat;
+        [SerializeField] private YahtzeeGambleSystem gamble;
+        [SerializeField] private CommanderAbilitySystem commanderAbility;
+        [SerializeField] private RuleDraftSystem rules;
+        [SerializeField] private MetaProgressionManager meta;
+        [SerializeField] private ObjectPoolManager objectPool;
+        [SerializeField] private PlayRecordSystem playRecord;
+
+        private TowerDefinition[] towers;
+        private CommanderProfile[] commanders;
+        private int currentWave = 1;
+        private bool paused;
+        private int gameSpeed = 1;
+
+        public static event Action<GameState> OnStateChanged;
+        public static event Action<GameSnapshotChange> OnSnapshotChanged;
+
+        public GameState State { get; private set; } = GameState.CommanderSelect;
+        public int CurrentWave => currentWave;
+        public IReadOnlyList<TowerDefinition> TowerDefinitions
+        {
+            get
+            {
+                EnsureConfigured();
+                return towers;
+            }
+        }
+
+        public CommanderProfile[] Commanders
+        {
+            get
+            {
+                EnsureConfigured();
+                return commanders;
+            }
+        }
+        public CommanderProfile SelectedCommander { get; private set; }
+        public EconomySystem Economy => economy;
+        public BaseHPSystem BaseHp => baseHp;
+        public ScoreSystem Score => score;
+        public MergeBoard Board => board;
+        public WaveSystem Wave => wave;
+        public YahtzeeGambleSystem Gamble => gamble;
+        public CommanderAbilitySystem CommanderAbility => commanderAbility;
+        public RuleDraftSystem Rules => rules;
+        public ObjectPoolManager ObjectPool => objectPool;
+        public PlayRecordSystem PlayRecord => playRecord;
+        public bool IsPaused => paused;
+        public int GameSpeed => gameSpeed;
+
+        private void Awake()
+        {
+            SaveManager.EnsureInitialized();
+            gameSpeed = SaveManager.LoadGameSpeed();
+            EnsureConfigured();
+        }
+
+        private void OnEnable()
+        {
+            EnsureConfigured();
+            BaseHPSystem.Destroyed += HandleBaseDestroyed;
+            WaveSystem.EnemyKilled += HandleEnemyKilled;
+            WaveSystem.EnemyLeaked += HandleEnemyLeaked;
+            WaveSystem.WaveCleared += HandleWaveCleared;
+            EconomySystem.Changed += NotifyEconomyChanged;
+            BaseHPSystem.Changed += NotifyBaseHpChanged;
+            ScoreSystem.Changed += NotifyScoreChanged;
+            MergeBoard.Changed += NotifyBoardChanged;
+            WaveSystem.Changed += NotifyWaveChanged;
+            CommanderAbilitySystem.Changed += NotifyCommanderAbilityChanged;
+            RuleDraftSystem.Changed += NotifyRulesChanged;
+            MetaProgressionManager.Changed += NotifyMetaChanged;
+            PlayRecordSystem.Changed += NotifyPlayRecordChanged;
+            GameLoopRequestBus.EnterCommanderSelectRequested += EnterCommanderSelect;
+            GameLoopRequestBus.StartRunRequested += StartRun;
+            GameLoopRequestBus.RestartRunRequested += RestartRun;
+            GameLoopRequestBus.PauseRequested += PauseGame;
+            GameLoopRequestBus.ResumeRequested += ResumeGame;
+            GameLoopRequestBus.GameSpeedRequested += SetGameSpeed;
+            GameLoopRequestBus.CommanderBranchUpgradeRequested += HandleCommanderBranchUpgradeRequested;
+            GameLoopRequestBus.RollTowerRequested += HandleRollTowerRequested;
+            GameLoopRequestBus.RollTowerAtLevelRequested += HandleRollTowerAtLevelRequested;
+            GameLoopRequestBus.MergeTowerPairRequested += HandleMergeTowerPairRequested;
+            GameLoopRequestBus.StartWaveRequested += StartWave;
+            GameLoopRequestBus.GambleRequested += HandleGambleRequested;
+            GameLoopRequestBus.GambleStakeSpendRequested += HandleGambleStakeSpendRequested;
+            GameLoopRequestBus.OpenGambleResolveRequested += HandleOpenGambleResolveRequested;
+            GameLoopRequestBus.ManualGambleStartRequested += HandleManualGambleStartRequested;
+            GameLoopRequestBus.ManualGambleRerollRequested += HandleManualGambleRerollRequested;
+            GameLoopRequestBus.ManualDieSetRequested += HandleManualDieSetRequested;
+            GameLoopRequestBus.UltimateRequested += ActivateUltimate;
+            GameLoopRequestBus.RuleChoiceRequested += ApplyRuleChoice;
+            GameLoopRequestBus.RuleRefreshRequested += HandleRuleRefreshRequested;
+        }
+
+        private void OnDisable()
+        {
+            BaseHPSystem.Destroyed -= HandleBaseDestroyed;
+            WaveSystem.EnemyKilled -= HandleEnemyKilled;
+            WaveSystem.EnemyLeaked -= HandleEnemyLeaked;
+            WaveSystem.WaveCleared -= HandleWaveCleared;
+            EconomySystem.Changed -= NotifyEconomyChanged;
+            BaseHPSystem.Changed -= NotifyBaseHpChanged;
+            ScoreSystem.Changed -= NotifyScoreChanged;
+            MergeBoard.Changed -= NotifyBoardChanged;
+            WaveSystem.Changed -= NotifyWaveChanged;
+            CommanderAbilitySystem.Changed -= NotifyCommanderAbilityChanged;
+            RuleDraftSystem.Changed -= NotifyRulesChanged;
+            MetaProgressionManager.Changed -= NotifyMetaChanged;
+            PlayRecordSystem.Changed -= NotifyPlayRecordChanged;
+            GameLoopRequestBus.EnterCommanderSelectRequested -= EnterCommanderSelect;
+            GameLoopRequestBus.StartRunRequested -= StartRun;
+            GameLoopRequestBus.RestartRunRequested -= RestartRun;
+            GameLoopRequestBus.PauseRequested -= PauseGame;
+            GameLoopRequestBus.ResumeRequested -= ResumeGame;
+            GameLoopRequestBus.GameSpeedRequested -= SetGameSpeed;
+            GameLoopRequestBus.CommanderBranchUpgradeRequested -= HandleCommanderBranchUpgradeRequested;
+            GameLoopRequestBus.RollTowerRequested -= HandleRollTowerRequested;
+            GameLoopRequestBus.RollTowerAtLevelRequested -= HandleRollTowerAtLevelRequested;
+            GameLoopRequestBus.MergeTowerPairRequested -= HandleMergeTowerPairRequested;
+            GameLoopRequestBus.StartWaveRequested -= StartWave;
+            GameLoopRequestBus.GambleRequested -= HandleGambleRequested;
+            GameLoopRequestBus.GambleStakeSpendRequested -= HandleGambleStakeSpendRequested;
+            GameLoopRequestBus.OpenGambleResolveRequested -= HandleOpenGambleResolveRequested;
+            GameLoopRequestBus.ManualGambleStartRequested -= HandleManualGambleStartRequested;
+            GameLoopRequestBus.ManualGambleRerollRequested -= HandleManualGambleRerollRequested;
+            GameLoopRequestBus.ManualDieSetRequested -= HandleManualDieSetRequested;
+            GameLoopRequestBus.UltimateRequested -= ActivateUltimate;
+            GameLoopRequestBus.RuleChoiceRequested -= ApplyRuleChoice;
+            GameLoopRequestBus.RuleRefreshRequested -= HandleRuleRefreshRequested;
+        }
+
+        private void HandleCommanderBranchUpgradeRequested(CommanderBranchUpgradeRequest request)
+        {
+            request.Succeeded = TryUpgradeCommanderBranch(request.CommanderIndex, request.BranchId, request.SilverBellCost, request.MaxRank);
+        }
+
+        private void HandleRollTowerRequested() => RollTower();
+        private void HandleRollTowerAtLevelRequested(int level) => RollTowerAtLevel(level);
+        private void HandleMergeTowerPairRequested() => MergeTowerPair();
+        private void HandleGambleRequested(GambleResolutionRequest request) => request.Result = GambleGold(request.Stake);
+        private void HandleGambleStakeSpendRequested(GambleStakeRequest request) => request.Succeeded = TrySpendGambleStake(request.Stake);
+        private void HandleOpenGambleResolveRequested(GambleResolutionRequest request) => request.Result = ResolveOpenGamble(request.Stake);
+        private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
+        {
+            request.FreeRerolls = 2
+                                  + (commanderAbility != null ? commanderAbility.ConsumeFreeRerollsForGamble() : 0)
+                                  + (rules != null ? rules.PrepRerollBonus : 0);
+            request.DiceCraftBudget = commanderAbility != null ? commanderAbility.ConsumeDiceCraftBudgetForGamble() : 0;
+            gamble?.BeginManualRoll();
+        }
+
+        private void HandleManualGambleRerollRequested(bool[] heldDice) => gamble?.RerollManual(heldDice);
+        private void HandleManualDieSetRequested(ManualDieSetRequest request)
+        {
+            request.Succeeded = gamble != null && gamble.SetDie(request.Index, request.Face);
+        }
+
+        private void HandleRuleRefreshRequested(RuleRefreshRequest request) => request.Succeeded = RefreshRuleChoice(request.Index);
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus && playRecord != null)
+            {
+                playRecord.Flush();
+            }
+        }
+
+        private void Start()
+        {
+            if (State == GameState.CommanderSelect && SelectedCommander == null)
+            {
+                EnterCommanderSelect();
+            }
+        }
+
+        public void EnterCommanderSelect()
+        {
+            EnsureConfigured();
+            ResumeGame();
+            if (State != GameState.CommanderSelect && playRecord != null)
+            {
+                playRecord.Flush();
+                playRecord.EndRun();
+            }
+
+            SelectedCommander = null;
+            SetState(GameState.CommanderSelect);
+        }
+
+        public void StartRun(int commanderIndex)
+        {
+            EnsureConfigured();
+            ResumeGame();
+            commanderIndex = Mathf.Clamp(commanderIndex, 0, commanders.Length - 1);
+            meta.SelectCommander(commanderIndex);
+            SelectedCommander = commanders[commanderIndex];
+            currentWave = 1;
+
+            economy.ResetRun();
+            baseHp.ResetRun();
+            score.ResetRun();
+            board.ResetRun();
+            wave.ResetRun();
+            rules.ResetRun();
+            playRecord.BeginRun();
+            ApplyRuleStateModifiers();
+            commanderAbility.Configure(SelectedCommander, meta);
+
+            EnterPrepPhaseOrRuleDraft();
+        }
+
+        public void RestartRun()
+        {
+            var index = meta != null ? meta.SelectedCommanderIndex : 0;
+            StartRun(index);
+        }
+
+        public void PauseGame()
+        {
+            if (State != GameState.PrepPhase && State != GameState.WaveCombat)
+            {
+                return;
+            }
+
+            paused = true;
+            Time.timeScale = 0f;
+            NotifySnapshot(GameSnapshotChange.Pause);
+        }
+
+        public void ResumeGame()
+        {
+            var targetTimeScale = UsesBattleSpeed(State) ? gameSpeed : 1f;
+            if (!paused && Mathf.Approximately(Time.timeScale, targetTimeScale))
+            {
+                return;
+            }
+
+            paused = false;
+            Time.timeScale = targetTimeScale;
+            NotifySnapshot(GameSnapshotChange.Pause);
+        }
+
+        public void SetGameSpeed(int value)
+        {
+            gameSpeed = value >= 2 ? 2 : 1;
+            SaveManager.SaveGameSpeed(gameSpeed);
+            if (!paused && UsesBattleSpeed(State))
+            {
+                Time.timeScale = gameSpeed;
+            }
+
+            NotifySnapshot(GameSnapshotChange.GameSpeed);
+        }
+
+        public bool TryUpgradeCommanderBranch(int commanderIndex, string branchId, int silverBellCost, int maxRank = 6)
+        {
+            if (commanders == null || commanders.Length == 0 || meta == null)
+            {
+                return false;
+            }
+
+            commanderIndex = Mathf.Clamp(commanderIndex, 0, commanders.Length - 1);
+            var commander = commanders[commanderIndex];
+            var rank = meta.GetCommanderBranchRank(commander.Id, branchId);
+            if (rank >= maxRank || !meta.TrySpendSilverBell(silverBellCost))
+            {
+                return false;
+            }
+
+            meta.SetCommanderBranchRank(commander.Id, branchId, rank + 1);
+            NotifySnapshot(GameSnapshotChange.Meta);
+            return true;
+        }
+
+        public bool RollTower()
+        {
+            return RollTowerAtLevel(1);
+        }
+
+        public bool RollTowerAtLevel(int targetLevel)
+        {
+            if (State != GameState.PrepPhase && State != GameState.WaveCombat)
+            {
+                return false;
+            }
+
+            targetLevel = Mathf.Clamp(targetLevel, 1, 6);
+            var cost = GetTowerRollCostForLevel(targetLevel);
+            if (!economy.TrySpendGold(cost))
+            {
+                return false;
+            }
+
+            if (!board.RollRandomTowerAtLevel(targetLevel))
+            {
+                economy.AddGold(cost);
+                return false;
+            }
+
+            NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Board);
+            return true;
+        }
+
+        public bool MergeTowerPair()
+        {
+            var merged = board.MergeFirstAvailable();
+            if (merged)
+            {
+                NotifySnapshot(GameSnapshotChange.Board);
+            }
+
+            return merged;
+        }
+
+        public void StartWave()
+        {
+            if (State != GameState.PrepPhase)
+            {
+                return;
+            }
+
+            SetState(GameState.WaveCombat);
+            wave.BeginWave(currentWave);
+        }
+
+        public GambleResult GambleGold(int stake)
+        {
+            if (State != GameState.PrepPhase)
+            {
+                return null;
+            }
+
+            if (!economy.TrySpendGold(stake))
+            {
+                return null;
+            }
+
+            var result = gamble.Resolve(stake, SelectedCommander, commanderAbility, rules);
+            if (result == null)
+            {
+                economy.AddGold(stake);
+                NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
+                return null;
+            }
+
+            economy.AddGold(result.ReturnAmount);
+            NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
+            return result;
+        }
+
+        public bool TrySpendGambleStake(int stake)
+        {
+            if (State != GameState.PrepPhase)
+            {
+                return false;
+            }
+
+            return economy.TrySpendGold(stake);
+        }
+
+        public int GetTowerRollCost()
+        {
+            if (economy == null)
+            {
+                return 0;
+            }
+
+            var baseCost = economy.GetTowerRollCost(currentWave);
+            return rules != null ? rules.GetTowerRollCost(baseCost) : baseCost;
+        }
+
+        public int GetTowerRollCostForLevel(int targetLevel)
+        {
+            targetLevel = Mathf.Clamp(targetLevel, 1, 6);
+            return GetTowerRollCost() * (1 << (targetLevel - 1));
+        }
+
+        public int GetMaxAffordableTowerRollLevel(int maxLevel = 6)
+        {
+            maxLevel = Mathf.Clamp(maxLevel, 1, 6);
+            var singleRollCost = GetTowerRollCost();
+            if (economy == null || singleRollCost <= 0)
+            {
+                return 1;
+            }
+
+            var affordableRolls = Mathf.Max(0, economy.Gold / singleRollCost);
+            var level = 1;
+            while (level < maxLevel && (1 << level) <= affordableRolls)
+            {
+                level++;
+            }
+
+            return level;
+        }
+
+        public GambleResult ResolveOpenGamble(int stake)
+        {
+            if (State != GameState.PrepPhase)
+            {
+                return null;
+            }
+
+            var result = gamble.ResolveManual(stake, SelectedCommander, commanderAbility, rules);
+            if (result == null)
+            {
+                economy.AddGold(stake);
+                NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
+                return null;
+            }
+
+            economy.AddGold(result.ReturnAmount);
+            NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
+            return result;
+        }
+
+        public void ActivateUltimate()
+        {
+            if (commanderAbility.ActivateUltimate(economy, gamble))
+            {
+                NotifySnapshot(GameSnapshotChange.CommanderAbility | GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
+            }
+        }
+
+        public void ApplyRuleChoice(int index)
+        {
+            if (State != GameState.RuleDraft)
+            {
+                return;
+            }
+
+            if (rules.ApplyChoice(index))
+            {
+                ApplyRuleStateModifiers();
+                RefreshRuleActivationFeedback(true);
+                SetState(GameState.PrepPhase);
+            }
+        }
+
+        public bool RefreshRuleChoice(int index)
+        {
+            if (State != GameState.RuleDraft)
+            {
+                return false;
+            }
+
+            var refreshed = rules.RefreshChoice(index);
+            if (refreshed)
+            {
+                NotifySnapshot(GameSnapshotChange.Rules);
+            }
+
+            return refreshed;
+        }
+
+        private void HandleEnemyKilled(EnemyRuntime enemy)
+        {
+            var reward = rules != null ? rules.GetKillReward(enemy.Definition.GoldReward, economy.Gold) : enemy.Definition.GoldReward;
+            economy.AddGold(reward);
+            score.RegisterKill();
+        }
+
+        private void HandleEnemyLeaked(EnemyRuntime enemy)
+        {
+            baseHp.Damage(rules != null ? rules.GetLeakDamage(1) : 1);
+        }
+
+        private void HandleWaveCleared(WaveDefinition waveDefinition)
+        {
+            economy.AddGold(rules != null ? rules.GetClearReward(waveDefinition.ClearReward) : waveDefinition.ClearReward);
+            if (rules != null)
+            {
+                var interest = rules.GetWaveClearInterest(economy.Gold);
+                if (interest > 0)
+                {
+                    economy.AddGold(interest);
+                }
+            }
+
+            score.RegisterWaveClear(waveDefinition.WaveNumber);
+            if (rules != null && rules.BaseRepairPercentOnWaveClear > 0f)
+            {
+                baseHp.Repair(Mathf.RoundToInt(baseHp.MaxHp * rules.BaseRepairPercentOnWaveClear));
+            }
+
+            currentWave++;
+            EnterPrepPhaseOrRuleDraft();
+        }
+
+        private void EnterPrepPhaseOrRuleDraft()
+        {
+            if (rules != null && WaveSystem.IsRuleDraftWave(currentWave))
+            {
+                rules.OpenDraft(currentWave);
+                SetState(GameState.RuleDraft);
+                return;
+            }
+
+            SetState(GameState.PrepPhase);
+        }
+
+        private void HandleBaseDestroyed()
+        {
+            SaveManager.TrySaveHighScore(score != null ? score.WavesSurvived : 0);
+            if (playRecord != null)
+            {
+                playRecord.Flush();
+                playRecord.EndRun();
+            }
+
+            SetState(GameState.GameOver);
+        }
+
+        private void SetState(GameState next)
+        {
+            State = next;
+            if (!paused)
+            {
+                Time.timeScale = UsesBattleSpeed(State) ? gameSpeed : 1f;
+            }
+            OnStateChanged?.Invoke(State);
+            NotifySnapshot(GameSnapshotChange.State);
+        }
+
+        private static bool UsesBattleSpeed(GameState state)
+        {
+            return state == GameState.PrepPhase || state == GameState.WaveCombat;
+        }
+
+        private static void NotifyEconomyChanged() => NotifySnapshot(GameSnapshotChange.Economy);
+        private static void NotifyBaseHpChanged() => NotifySnapshot(GameSnapshotChange.BaseHp);
+        private static void NotifyScoreChanged() => NotifySnapshot(GameSnapshotChange.Score);
+        private static void NotifyBoardChanged() => NotifySnapshot(GameSnapshotChange.Board);
+        private static void NotifyWaveChanged() => NotifySnapshot(GameSnapshotChange.Wave);
+        private static void NotifyCommanderAbilityChanged() => NotifySnapshot(GameSnapshotChange.CommanderAbility);
+        private static void NotifyRulesChanged() => NotifySnapshot(GameSnapshotChange.Rules);
+        private static void NotifyMetaChanged() => NotifySnapshot(GameSnapshotChange.Meta);
+        private static void NotifyPlayRecordChanged() => NotifySnapshot(GameSnapshotChange.PlayRecord);
+
+        private static void NotifySnapshot(GameSnapshotChange changes)
+        {
+            if (changes != GameSnapshotChange.None)
+            {
+                OnSnapshotChanged?.Invoke(changes);
+            }
+        }
+
+        private void ApplyRuleStateModifiers()
+        {
+            if (baseHp != null && rules != null)
+            {
+                baseHp.ApplyMaxHpMultiplier(rules.BaseMaxHpMultiplier);
+            }
+        }
+
+        private void RefreshRuleActivationFeedback(bool announceInitial)
+        {
+            if (rules == null || economy == null || baseHp == null)
+            {
+                return;
+            }
+
+            rules.RefreshActivationFeedback(economy.Gold, baseHp.Hp, baseHp.MaxHp, announceInitial);
+        }
+
+        private void EnsureReferences()
+        {
+            economy = economy != null ? economy : GetOrAdd<EconomySystem>();
+            baseHp = baseHp != null ? baseHp : GetOrAdd<BaseHPSystem>();
+            score = score != null ? score : GetOrAdd<ScoreSystem>();
+            board = board != null ? board : GetOrAdd<MergeBoard>();
+            wave = wave != null ? wave : GetOrAdd<WaveSystem>();
+            combat = combat != null ? combat : GetOrAdd<TowerCombat>();
+            gamble = gamble != null ? gamble : GetOrAdd<YahtzeeGambleSystem>();
+            commanderAbility = commanderAbility != null ? commanderAbility : GetOrAdd<CommanderAbilitySystem>();
+            rules = rules != null ? rules : GetOrAdd<RuleDraftSystem>();
+            meta = meta != null ? meta : GetOrAdd<MetaProgressionManager>();
+            objectPool = objectPool != null ? objectPool : GetOrAdd<ObjectPoolManager>();
+            playRecord = playRecord != null ? playRecord : GetOrAdd<PlayRecordSystem>();
+        }
+
+        private void EnsureConfigured()
+        {
+            EnsureReferences();
+
+            if (towers == null || towers.Length == 0)
+            {
+                towers = TowerDatabaseCsv.LoadRequired();
+            }
+
+            if (commanders == null || commanders.Length == 0)
+            {
+                commanders = CommanderDatabaseCsv.LoadOrDefault(ChaosDiceDefaults.CreateCommanders());
+            }
+
+            board.Configure(towers, objectPool);
+            wave.Configure(objectPool, board);
+            combat.Configure(board, wave, score, rules, objectPool);
+        }
+
+        private T GetOrAdd<T>() where T : Component
+        {
+            var component = GetComponent<T>();
+            return component != null ? component : gameObject.AddComponent<T>();
+        }
+    }
+}

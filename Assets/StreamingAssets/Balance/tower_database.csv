@@ -1,0 +1,4 @@
+Faction,DisplayName,ColorHex,BaseDamage,AttackInterval,TowerRange,AttackType,SplashRadius,MergeGrowth,BasePierceCount,PierceCountPerLevel,PierceFalloff
+Alley,Alley Striker,FFC72E,4,0.35,26,Single,0,2.4,1,0,1
+Sniper,Rooftop Sniper,409EFF,7,1.6,26,PierceLine,0,2.4,2,1,0.70
+Witch,Night Witch,FF3D57,12,0.8,26,AreaDoT,0.95,2.4,1,0,1

@@ -1,0 +1,563 @@
+﻿using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ChaosDice
+{
+    public enum GameState
+    {
+        CommanderSelect,
+        PrepPhase,
+        WaveCombat,
+        RuleDraft,
+        GameOver
+    }
+
+    public enum TowerFaction
+    {
+        Alley,
+        Sniper,
+        Witch
+    }
+
+    public enum TowerAttackType
+    {
+        Single,
+        PierceLine,
+        AreaDoT
+    }
+
+    public enum EnemyArchetype
+    {
+        Grunt,
+        Runner,
+        Brute,
+        Boss
+    }
+
+    public enum CommanderArchetype
+    {
+        BetSize,
+        ExtraRoll,
+        Jackpot,
+        Downside,
+        DiceCraft,
+        Combo
+    }
+
+    public enum GambleState
+    {
+        Idle,
+        Rolling,
+        Holding,
+        Resolving,
+        Payout
+    }
+
+    public enum YahtzeeRank
+    {
+        None = 0,
+        OnePair = 1,
+        TwoPair = 2,
+        Triple = 3,
+        FullHouse = 4,
+        FourOfAKind = 5,
+        Straight = 6,
+        Yahtzee = 7
+    }
+
+    public enum HandRank
+    {
+        None = 0,
+        OnePair = 1,
+        TwoPair = 2,
+        Triple = 3,
+        FullHouse = 4,
+        FourKind = 5,
+        Straight = 6,
+        Yacht = 7
+    }
+
+    [Serializable]
+    public struct BoardPosition : IEquatable<BoardPosition>
+    {
+        public int X;
+        public int Depth;
+
+        public BoardPosition(int x, int depth)
+        {
+            X = x;
+            Depth = depth;
+        }
+
+        public bool Equals(BoardPosition other)
+        {
+            return X == other.X && Depth == other.Depth;
+        }
+    }
+
+    [Serializable]
+    public sealed class TowerDefinition
+    {
+        public TowerFaction Faction;
+        public string DisplayName;
+        public Color Color;
+        public float Damage;
+        public float Range;
+        public float FireInterval;
+        public float SplashRadius;
+        public TowerAttackType AttackType;
+        public float MergeGrowth;
+        public int BasePierceCount;
+        public int PierceCountPerLevel;
+        public float PierceFalloff;
+    }
+
+    [Serializable]
+    public sealed class TowerInstance
+    {
+        public int Id;
+        public TowerFaction Faction;
+        public int Level;
+        public BoardPosition Position;
+        public Vector2 WorldPosition;
+        public float Cooldown;
+        public GameObject View;
+    }
+
+    [Serializable]
+    public sealed class EnemyDefinition
+    {
+        public EnemyArchetype Archetype;
+        public string DisplayName;
+        public Color Color;
+        public float MaxHp;
+        public float MoveSpeed;
+        public int GoldReward;
+    }
+
+    public sealed class EnemyRuntime
+    {
+        public int Id;
+        public EnemyDefinition Definition;
+        public float Hp;
+        public Vector2 Position;
+        public GameObject View;
+    }
+
+    [Serializable]
+    public sealed class WaveDefinition
+    {
+        public int WaveNumber;
+        public int EnemyCount;
+        public float SpawnInterval;
+        public EnemyDefinition Enemy;
+        public int ClearReward;
+    }
+
+    [Serializable]
+    public sealed class CommanderBranchDisplay
+    {
+        public string Name;
+        public string Description;
+        public string Icon;
+        public string[] Values;
+
+        public CommanderBranchDisplay()
+        {
+        }
+
+        public CommanderBranchDisplay(string name, string description, string icon, string[] values)
+        {
+            Name = name;
+            Description = description;
+            Icon = icon;
+            Values = values;
+        }
+    }
+
+    [Serializable]
+    public sealed class CommanderProfile
+    {
+        public int CommanderId;
+        public string Id;
+        public string DisplayName;
+        public CommanderArchetype Archetype;
+        public string GamblingStyleLabel;
+        public string PassiveSummary;
+        public string UltimateSummary;
+        public string PassiveAbilityId;
+        public string UltimateAbilityId;
+        public string PassiveName;
+        public string PassiveDescription;
+        public string UltimateName;
+        public string UltimateDescription;
+        public string UltimateChargeDescription;
+        public CommanderBranchDisplay[] PassiveBranches;
+        public CommanderBranchDisplay[] UltimateBranches;
+        public string FullBodySpritePath;
+        public string PortraitSpritePath;
+    }
+
+    public sealed class GambleResult
+    {
+        public YahtzeeRank Rank;
+        public int Stake;
+        public int Payout;
+        public int Refund;
+        public int[] Dice;
+        public string Pattern;
+        public float Multiplier;
+
+        public int ReturnAmount => Payout + Refund;
+        public int Profit => ReturnAmount - Stake;
+    }
+
+    [Serializable]
+    public sealed class RunHandLog
+    {
+        public const int RankCount = 8;
+        public int[] Counts = new int[RankCount];
+        public int TotalGambles;
+        public int RunBestPayout;
+        public HandRank RunBestHand;
+
+        public void Reset()
+        {
+            EnsureCounts();
+            for (var i = 0; i < Counts.Length; i++)
+            {
+                Counts[i] = 0;
+            }
+
+            TotalGambles = 0;
+            RunBestPayout = 0;
+            RunBestHand = HandRank.None;
+        }
+
+        public RunHandLog Clone()
+        {
+            EnsureCounts();
+            return new RunHandLog
+            {
+                Counts = CopyCounts(Counts),
+                TotalGambles = TotalGambles,
+                RunBestPayout = RunBestPayout,
+                RunBestHand = RunBestHand
+            };
+        }
+
+        public void EnsureCounts()
+        {
+            if (Counts == null || Counts.Length != RankCount)
+            {
+                var source = Counts;
+                Counts = new int[RankCount];
+                if (source != null)
+                {
+                    Array.Copy(source, Counts, Mathf.Min(source.Length, Counts.Length));
+                }
+            }
+        }
+
+        internal static int[] CopyCounts(int[] source)
+        {
+            var copy = new int[RankCount];
+            if (source != null)
+            {
+                Array.Copy(source, copy, Mathf.Min(source.Length, copy.Length));
+            }
+
+            return copy;
+        }
+    }
+
+    [Serializable]
+    public sealed class PlayRecord
+    {
+        public int[] CumulativeHandCounts = new int[RunHandLog.RankCount];
+        public int TotalGambles;
+        public int HighestPayout;
+        public HandRank HighestPayoutHand;
+        public int YachtCount;
+        public int HighTierCount;
+
+        public void EnsureCounts()
+        {
+            if (CumulativeHandCounts == null || CumulativeHandCounts.Length != RunHandLog.RankCount)
+            {
+                CumulativeHandCounts = RunHandLog.CopyCounts(CumulativeHandCounts);
+            }
+
+            TotalGambles = Mathf.Max(0, TotalGambles);
+            HighestPayout = Mathf.Max(0, HighestPayout);
+            YachtCount = Mathf.Max(0, YachtCount);
+            HighTierCount = Mathf.Max(0, HighTierCount);
+            HighestPayoutHand = ClampHandRank(HighestPayoutHand);
+        }
+
+        public PlayRecord Clone()
+        {
+            EnsureCounts();
+            return new PlayRecord
+            {
+                CumulativeHandCounts = RunHandLog.CopyCounts(CumulativeHandCounts),
+                TotalGambles = TotalGambles,
+                HighestPayout = HighestPayout,
+                HighestPayoutHand = HighestPayoutHand,
+                YachtCount = YachtCount,
+                HighTierCount = HighTierCount
+            };
+        }
+
+        public static HandRank ClampHandRank(HandRank rank)
+        {
+            return (int)rank >= 0 && (int)rank < RunHandLog.RankCount ? rank : HandRank.None;
+        }
+    }
+
+    public static class ChaosDiceDefaults
+    {
+        public static CommanderProfile[] CreateCommanders()
+        {
+            return new[]
+            {
+                CreateCommander(0, "bet_size", "\uB300\uBC15", CommanderArchetype.BetSize, "\uD55C\uBC29 \uBCA0\uD305", "\uBCA0\uD305\uC561\uC774 \uD074\uC218\uB85D \uC2B9\uB9AC \uC871\uBCF4 \uBC30\uC728\uC774 \uC99D\uAC00\uD569\uB2C8\uB2E4.", "\uB2E4\uC74C \uBCA0\uD305 \uBC30\uB2F9\uC744 \uD06C\uAC8C \uD0A4\uC6C1\uB2C8\uB2E4.", "daebak_passive_bet_size", "daebak_ultimate_all_in_jackpot", "commander-daebak-kakao-doodle.png", "commander_portrait_daebak_circle_alpha-soft.png"),
+                CreateCommander(1, "extra_roll", "\uC624\uB69D\uC774", CommanderArchetype.ExtraRoll, "\uCD94\uAC00 \uAD74\uB9BC", "\uAF5D \uC871\uBCF4\uB97C \uD55C \uBC88 \uB354 \uBCF5\uAD6C\uD560 \uAE30\uD68C\uB97C \uC90D\uB2C8\uB2E4.", "\uC774\uBC88 \uB3C4\uBC15\uC5D0 \uBB34\uB8CC \uB9AC\uB864\uC744 \uB300\uB7C9\uC73C\uB85C \uC90D\uB2C8\uB2E4.", "ottugi_passive_extra_roll", "ottugi_ultimate_free_rerolls", "commander-ottugi-kakao-doodle.png", "commander_portrait_ottugi_circle_alpha-soft.png"),
+                CreateCommander(2, "jackpot", "\uB7ED\uD0A4", CommanderArchetype.Jackpot, "\uC7AD\uD31F", "\uC57C\uCD94\uC640 \uD3EC\uCE74\uC778\uB4DC \uBC30\uC728\uC774 \uC99D\uAC00\uD569\uB2C8\uB2E4.", "\uB2E4\uC74C \uC815\uC0B0\uC758 \uC871\uBCF4\uB97C \uD55C \uB2E8\uACC4 \uC62C\uB9BD\uB2C8\uB2E4.", "lucky_passive_jackpot_multiplier", "lucky_ultimate_rank_ladder", "commander-lucky-kakao-doodle.png", "commander_portrait_lucky_circle_facefix_alpha-soft.png"),
+                CreateCommander(3, "downside", "\uB178\uC7A5", CommanderArchetype.Downside, "\uD558\uBC29 \uBCF4\uD638", "\uC190\uC2E4 \uC815\uC0B0 \uC2DC \uC190\uC2E4\uBD84\uC758 \uC77C\uBD80\uB97C \uD658\uAE09\uD569\uB2C8\uB2E4.", "\uC774\uBC88 \uBCA0\uD305\uC758 \uC190\uC2E4\uC744 \uD06C\uAC8C \uBCF4\uD638\uD569\uB2C8\uB2E4.", "nojang_passive_loss_refund", "nojang_ultimate_loss_guard", "commander-nojang-kakao-doodle.png", "commander_portrait_nojang_circle_alpha-soft.png"),
+                CreateCommander(4, "dice_craft", "\uC7A5\uACE0", CommanderArchetype.DiceCraft, "\uC8FC\uC0AC\uC704 \uAC1C\uC870", "\uAD74\uB9BC \uD6C4 \uC8FC\uC0AC\uC704 1\uAC1C\uC758 \uB208\uC744 \uC9C0\uC815\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.", "\uC774\uBC88 \uB3C4\uBC15\uC5D0\uC11C \uC8FC\uC0AC\uC704 3\uAC1C\uC758 \uB208\uC744 \uC9C0\uC815\uD569\uB2C8\uB2E4.", "jango_passive_set_die", "jango_ultimate_set_three_dice", "commander-jango-kakao-doodle-handfix-clothesfix.png", "commander_portrait_jango_circle_alpha-soft.png"),
+                CreateCommander(5, "combo", "\uBC88\uAC1C", CommanderArchetype.Combo, "\uC5F0\uC1C4 \uCF64\uBCF4", "\uC900\uBE44 \uB2E8\uACC4\uC5D0\uC11C \uB3C4\uBC15\uC744 \uC5F0\uB2EC\uC544 \uD560\uC218\uB85D \uC774\uAE34 \uBC30\uB2F9\uC774 \uCEE4\uC9D1\uB2C8\uB2E4.", "\uC774\uBC88 \uC900\uBE44 \uB2E8\uACC4 \uB05D\uAE4C\uC9C0 \uCF64\uBCF4\uB97C \uCD5C\uB300\uB85C \uD3ED\uC8FC\uC2DC\uD0B5\uB2C8\uB2E4.", "beongae_passive_combo", "beongae_ultimate_overdrive", "commander-beongae-kakao-doodle.png", "commander_portrait_beongae_circle_alpha-soft.png")
+            };
+        }
+
+        private static CommanderProfile CreateCommander(int commanderId, string id, string displayName, CommanderArchetype archetype, string styleLabel, string passiveSummary, string ultimateSummary, string passiveAbilityId, string ultimateAbilityId, string fullBodyFileName, string portraitFileName)
+        {
+            return new CommanderProfile
+            {
+                CommanderId = commanderId,
+                Id = id,
+                DisplayName = displayName,
+                Archetype = archetype,
+                GamblingStyleLabel = styleLabel,
+                PassiveSummary = passiveSummary,
+                UltimateSummary = ultimateSummary,
+                PassiveAbilityId = passiveAbilityId,
+                UltimateAbilityId = ultimateAbilityId,
+                FullBodySpritePath = "Assets/Art/Commanders/FullBody/" + fullBodyFileName,
+                PortraitSpritePath = "Assets/Art/Commanders/Portrait/" + portraitFileName
+            };
+        }
+
+        public static WaveDefinition CreateWave(int waveNumber)
+        {
+            var tier = Mathf.Max(0, waveNumber - 1);
+            var archetype = SelectEnemyArchetype(waveNumber);
+            return new WaveDefinition
+            {
+                WaveNumber = waveNumber,
+                EnemyCount = 8 + tier * 2,
+                SpawnInterval = Mathf.Max(0.28f, 0.78f - tier * 0.025f),
+                Enemy = new EnemyDefinition
+                {
+                    Archetype = archetype,
+                    DisplayName = GetEnemyDisplayName(archetype),
+                    Color = Color.Lerp(new Color(0.7f, 0.9f, 0.8f), new Color(0.95f, 0.45f, 0.55f), Mathf.Clamp01(tier / 12f)),
+                    MaxHp = 24f + tier * 7f,
+                    MoveSpeed = 0.92f + tier * 0.035f,
+                    GoldReward = 4 + tier / 2
+                },
+                ClearReward = 26 + tier * 4
+            };
+        }
+
+        private static EnemyArchetype SelectEnemyArchetype(int waveNumber)
+        {
+            if (waveNumber <= 10)
+            {
+                switch (waveNumber)
+                {
+                    case 3:
+                    case 5:
+                    case 8:
+                        return EnemyArchetype.Runner;
+                    case 7:
+                    case 9:
+                        return EnemyArchetype.Brute;
+                    case 10:
+                        return EnemyArchetype.Boss;
+                    default:
+                        return EnemyArchetype.Grunt;
+                }
+            }
+
+            if (waveNumber % 10 == 0)
+            {
+                return EnemyArchetype.Boss;
+            }
+
+            if (waveNumber % 5 == 0)
+            {
+                return (waveNumber / 5) % 4 == 1
+                    ? EnemyArchetype.Runner
+                    : EnemyArchetype.Brute;
+            }
+
+            switch (waveNumber % 4)
+            {
+                case 0:
+                    return EnemyArchetype.Brute;
+                case 2:
+                    return EnemyArchetype.Runner;
+                default:
+                    return EnemyArchetype.Grunt;
+            }
+        }
+
+        private static string GetEnemyDisplayName(EnemyArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case EnemyArchetype.Runner:
+                    return "Chaos Squirrel";
+                case EnemyArchetype.Brute:
+                    return "Chaos Raccoon";
+                case EnemyArchetype.Boss:
+                    return "Chaos Fox Boss";
+                default:
+                    return "Chaos Pigeon";
+            }
+        }
+
+        public static TowerDefinition FindTower(TowerDefinition[] towers, TowerFaction faction)
+        {
+            for (var i = 0; i < towers.Length; i++)
+            {
+                if (towers[i].Faction == faction)
+                {
+                    return towers[i];
+                }
+            }
+
+            return towers[0];
+        }
+    }
+
+    public static class ChaosVisuals
+    {
+        private static Sprite squareSprite;
+        private static Sprite enemySprite;
+        private static Sprite circleSprite;
+
+        public static Sprite SquareSprite
+        {
+            get
+            {
+                if (squareSprite != null)
+                {
+                    return squareSprite;
+                }
+
+                var texture = new Texture2D(16, 16, TextureFormat.RGBA32, false);
+                var pixels = new Color[16 * 16];
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    pixels[i] = Color.white;
+                }
+
+                texture.SetPixels(pixels);
+                texture.Apply();
+                texture.hideFlags = HideFlags.HideAndDontSave;
+                squareSprite = Sprite.Create(texture, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 16f);
+                squareSprite.hideFlags = HideFlags.HideAndDontSave;
+                return squareSprite;
+            }
+        }
+
+        public static Sprite EnemySprite
+        {
+            get
+            {
+                if (enemySprite != null)
+                {
+                    return enemySprite;
+                }
+
+                var size = 64;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                var pixels = new Color[size * size];
+                var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+                var fill = Color.white;
+                var transparent = new Color(1f, 1f, 1f, 0f);
+                for (var y = 0; y < size; y++)
+                {
+                    for (var x = 0; x < size; x++)
+                    {
+                        var offset = new Vector2(x, y) - center;
+                        var distance = offset.magnitude;
+                        var edge = Mathf.Abs(offset.x) + Mathf.Abs(offset.y) * 0.78f;
+                        pixels[y * size + x] = distance < 22f || edge < 25f ? fill : transparent;
+                    }
+                }
+
+                texture.SetPixels(pixels);
+                texture.Apply();
+                texture.hideFlags = HideFlags.HideAndDontSave;
+                enemySprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 64f);
+                enemySprite.hideFlags = HideFlags.HideAndDontSave;
+                return enemySprite;
+            }
+        }
+
+        public static Sprite CircleSprite
+        {
+            get
+            {
+                if (circleSprite != null)
+                {
+                    return circleSprite;
+                }
+
+                var size = 128;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                var pixels = new Color[size * size];
+                var center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+                var fill = Color.white;
+                var transparent = new Color(1f, 1f, 1f, 0f);
+                var radius = size * 0.5f - 1f;
+                for (var y = 0; y < size; y++)
+                {
+                    for (var x = 0; x < size; x++)
+                    {
+                        var distance = (new Vector2(x, y) - center).magnitude;
+                        pixels[y * size + x] = distance <= radius ? fill : transparent;
+                    }
+                }
+
+                texture.SetPixels(pixels);
+                texture.Apply();
+                texture.hideFlags = HideFlags.HideAndDontSave;
+                circleSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 128f);
+                circleSprite.hideFlags = HideFlags.HideAndDontSave;
+                return circleSprite;
+            }
+        }
+
+        public static void DestroyView(GameObject view)
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(view);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(view);
+            }
+        }
+    }
+}

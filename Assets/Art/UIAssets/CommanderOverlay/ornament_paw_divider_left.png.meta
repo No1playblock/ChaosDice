@@ -1,0 +1,780 @@
+fileFormatVersion: 2
+guid: 88afccaa3c2ae6c43af4025e70f0f9d9
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 1259206396066997965
+    second: ornament_paw_divider_left_0
+  - first:
+      213: 6865657542365112458
+    second: ornament_paw_divider_left_1
+  - first:
+      213: 6070655992318376662
+    second: ornament_paw_divider_left_2
+  - first:
+      213: -7214728818086795192
+    second: ornament_paw_divider_left_3
+  - first:
+      213: -8399425918332585205
+    second: ornament_paw_divider_left_4
+  - first:
+      213: -124663906318235694
+    second: ornament_paw_divider_left_5
+  - first:
+      213: -2249978290532817769
+    second: ornament_paw_divider_left_6
+  - first:
+      213: 1120775529523274525
+    second: ornament_paw_divider_left_7
+  - first:
+      213: 624298588647832395
+    second: ornament_paw_divider_left_8
+  - first:
+      213: -6056184480943252760
+    second: ornament_paw_divider_left_9
+  - first:
+      213: 6786208214767378140
+    second: ornament_paw_divider_left_10
+  - first:
+      213: -4255796733517707561
+    second: ornament_paw_divider_left_11
+  - first:
+      213: 7787669038991619434
+    second: ornament_paw_divider_left_12
+  - first:
+      213: -260738186769443877
+    second: ornament_paw_divider_left_13
+  - first:
+      213: -8953246668287985832
+    second: ornament_paw_divider_left_14
+  - first:
+      213: -900063857090008005
+    second: ornament_paw_divider_left_15
+  - first:
+      213: 2435580270929396105
+    second: ornament_paw_divider_left_16
+  - first:
+      213: 126055380917898397
+    second: ornament_paw_divider_left_17
+  - first:
+      213: 3927490818342867789
+    second: ornament_paw_divider_left_18
+  - first:
+      213: 629296192015252133
+    second: ornament_paw_divider_left_19
+  - first:
+      213: 9027289464583006960
+    second: ornament_paw_divider_left_20
+  - first:
+      213: -8844995782827070633
+    second: ornament_paw_divider_left_21
+  - first:
+      213: -2607263934286374071
+    second: ornament_paw_divider_left_22
+  - first:
+      213: 2519541728006199063
+    second: ornament_paw_divider_left_23
+  - first:
+      213: -2875351267803503489
+    second: ornament_paw_divider_left_24
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 39
+        width: 41
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dc62970bb89997110800000000000000
+      internalID: 1259206396066997965
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_1
+      rect:
+        serializedVersion: 2
+        x: 71
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a886722b827b74f50800000000000000
+      internalID: 6865657542365112458
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_2
+      rect:
+        serializedVersion: 2
+        x: 143
+        y: 39
+        width: 42
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6dabbb7167d4f3450800000000000000
+      internalID: 6070655992318376662
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_3
+      rect:
+        serializedVersion: 2
+        x: 213
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 848a92f7d5220eb90800000000000000
+      internalID: -7214728818086795192
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_4
+      rect:
+        serializedVersion: 2
+        x: 285
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b0bb39c11ae3f6b80800000000000000
+      internalID: -8399425918332585205
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_5
+      rect:
+        serializedVersion: 2
+        x: 359
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2d7c69376da154ef0800000000000000
+      internalID: -124663906318235694
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_6
+      rect:
+        serializedVersion: 2
+        x: 435
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 79463786aa876c0e0800000000000000
+      internalID: -2249978290532817769
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_7
+      rect:
+        serializedVersion: 2
+        x: 509
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d136f2ee76bcd8f00800000000000000
+      internalID: 1120775529523274525
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_8
+      rect:
+        serializedVersion: 2
+        x: 582
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b4bb12a3244f9a800800000000000000
+      internalID: 624298588647832395
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_9
+      rect:
+        serializedVersion: 2
+        x: 653
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8ead4273d4c14fba0800000000000000
+      internalID: -6056184480943252760
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_10
+      rect:
+        serializedVersion: 2
+        x: 724
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cde1c0d9a647d2e50800000000000000
+      internalID: 6786208214767378140
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_11
+      rect:
+        serializedVersion: 2
+        x: 795
+        y: 39
+        width: 42
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7d6c8664b6f50f4c0800000000000000
+      internalID: -4255796733517707561
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_12
+      rect:
+        serializedVersion: 2
+        x: 865
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a653769eabb531c60800000000000000
+      internalID: 7787669038991619434
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_13
+      rect:
+        serializedVersion: 2
+        x: 935
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bd35a36200ca16cf0800000000000000
+      internalID: -260738186769443877
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_14
+      rect:
+        serializedVersion: 2
+        x: 1007
+        y: 39
+        width: 42
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 857be3e679dafb380800000000000000
+      internalID: -8953246668287985832
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_15
+      rect:
+        serializedVersion: 2
+        x: 1074
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b3c6bf2d0b45283f0800000000000000
+      internalID: -900063857090008005
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_16
+      rect:
+        serializedVersion: 2
+        x: 1141
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 98142b62a5becc120800000000000000
+      internalID: 2435580270929396105
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_17
+      rect:
+        serializedVersion: 2
+        x: 1208
+        y: 39
+        width: 42
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d9c43a973b6dfb100800000000000000
+      internalID: 126055380917898397
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_18
+      rect:
+        serializedVersion: 2
+        x: 1274
+        y: 39
+        width: 43
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d435fed2710418630800000000000000
+      internalID: 3927490818342867789
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_19
+      rect:
+        serializedVersion: 2
+        x: 1342
+        y: 39
+        width: 42
+        height: 39
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5aa339f6d85bbb800800000000000000
+      internalID: 629296192015252133
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_20
+      rect:
+        serializedVersion: 2
+        x: 1411
+        y: 51
+        width: 40
+        height: 44
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0faa81d70ff574d70800000000000000
+      internalID: 9027289464583006960
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_21
+      rect:
+        serializedVersion: 2
+        x: 1448
+        y: 77
+        width: 41
+        height: 47
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 75ba3c4c233404580800000000000000
+      internalID: -8844995782827070633
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_22
+      rect:
+        serializedVersion: 2
+        x: 1499
+        y: 77
+        width: 41
+        height: 47
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 94b5c21044321dbd0800000000000000
+      internalID: -2607263934286374071
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_23
+      rect:
+        serializedVersion: 2
+        x: 1535
+        y: 51
+        width: 40
+        height: 44
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 717559e3ad537f220800000000000000
+      internalID: 2519541728006199063
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ornament_paw_divider_left_24
+      rect:
+        serializedVersion: 2
+        x: 1440
+        y: 0
+        width: 105
+        height: 71
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f746a169143b818d0800000000000000
+      internalID: -2875351267803503489
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      ornament_paw_divider_left_0: 1259206396066997965
+      ornament_paw_divider_left_1: 6865657542365112458
+      ornament_paw_divider_left_10: 6786208214767378140
+      ornament_paw_divider_left_11: -4255796733517707561
+      ornament_paw_divider_left_12: 7787669038991619434
+      ornament_paw_divider_left_13: -260738186769443877
+      ornament_paw_divider_left_14: -8953246668287985832
+      ornament_paw_divider_left_15: -900063857090008005
+      ornament_paw_divider_left_16: 2435580270929396105
+      ornament_paw_divider_left_17: 126055380917898397
+      ornament_paw_divider_left_18: 3927490818342867789
+      ornament_paw_divider_left_19: 629296192015252133
+      ornament_paw_divider_left_2: 6070655992318376662
+      ornament_paw_divider_left_20: 9027289464583006960
+      ornament_paw_divider_left_21: -8844995782827070633
+      ornament_paw_divider_left_22: -2607263934286374071
+      ornament_paw_divider_left_23: 2519541728006199063
+      ornament_paw_divider_left_24: -2875351267803503489
+      ornament_paw_divider_left_3: -7214728818086795192
+      ornament_paw_divider_left_4: -8399425918332585205
+      ornament_paw_divider_left_5: -124663906318235694
+      ornament_paw_divider_left_6: -2249978290532817769
+      ornament_paw_divider_left_7: 1120775529523274525
+      ornament_paw_divider_left_8: 624298588647832395
+      ornament_paw_divider_left_9: -6056184480943252760
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

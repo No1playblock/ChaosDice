@@ -1,0 +1,494 @@
+fileFormatVersion: 2
+guid: 646f9a88da56185439dc5cfe740522aa
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 2417021497140172752
+    second: divider_dashed_line_to_dice_512x72_0
+  - first:
+      213: 390851498558742157
+    second: divider_dashed_line_to_dice_512x72_1
+  - first:
+      213: 1262506956848699594
+    second: divider_dashed_line_to_dice_512x72_2
+  - first:
+      213: 1411717940699286015
+    second: divider_dashed_line_to_dice_512x72_3
+  - first:
+      213: 1878868985334339118
+    second: divider_dashed_line_to_dice_512x72_4
+  - first:
+      213: -1650142807183282640
+    second: divider_dashed_line_to_dice_512x72_5
+  - first:
+      213: 6008991150282170042
+    second: divider_dashed_line_to_dice_512x72_6
+  - first:
+      213: 1437123800663636731
+    second: divider_dashed_line_to_dice_512x72_7
+  - first:
+      213: -1718501459911548416
+    second: divider_dashed_line_to_dice_512x72_8
+  - first:
+      213: -5302501258271982055
+    second: divider_dashed_line_to_dice_512x72_9
+  - first:
+      213: -8443236866433001784
+    second: divider_dashed_line_to_dice_512x72_10
+  - first:
+      213: 1192901483732140745
+    second: divider_dashed_line_to_dice_512x72_11
+  - first:
+      213: -2210113458182038100
+    second: divider_dashed_line_to_dice_512x72_12
+  - first:
+      213: 2673477396693173219
+    second: divider_dashed_line_to_dice_512x72_13
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 30
+        width: 18
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0d7d587ee3cfa8120800000000000000
+      internalID: 2417021497140172752
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_1
+      rect:
+        serializedVersion: 2
+        x: 33
+        y: 30
+        width: 18
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d8ed58bfd559c6500800000000000000
+      internalID: 390851498558742157
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_2
+      rect:
+        serializedVersion: 2
+        x: 67
+        y: 30
+        width: 18
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ac81d616363558110800000000000000
+      internalID: 1262506956848699594
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_3
+      rect:
+        serializedVersion: 2
+        x: 100
+        y: 30
+        width: 19
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ff94d6accfd679310800000000000000
+      internalID: 1411717940699286015
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_4
+      rect:
+        serializedVersion: 2
+        x: 134
+        y: 30
+        width: 18
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e261a523365131a10800000000000000
+      internalID: 1878868985334339118
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_5
+      rect:
+        serializedVersion: 2
+        x: 167
+        y: 30
+        width: 19
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 03eac251cd38919e0800000000000000
+      internalID: -1650142807183282640
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_6
+      rect:
+        serializedVersion: 2
+        x: 201
+        y: 30
+        width: 18
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: abed80b3d99346350800000000000000
+      internalID: 6008991150282170042
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_7
+      rect:
+        serializedVersion: 2
+        x: 234
+        y: 30
+        width: 19
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bfab0d48b70b1f310800000000000000
+      internalID: 1437123800663636731
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_8
+      rect:
+        serializedVersion: 2
+        x: 268
+        y: 30
+        width: 18
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0026bf7f608a628e0800000000000000
+      internalID: -1718501459911548416
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_9
+      rect:
+        serializedVersion: 2
+        x: 301
+        y: 30
+        width: 19
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 91ef2af033bb966b0800000000000000
+      internalID: -5302501258271982055
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_10
+      rect:
+        serializedVersion: 2
+        x: 335
+        y: 30
+        width: 19
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8c657cdddc893da80800000000000000
+      internalID: -8443236866433001784
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_11
+      rect:
+        serializedVersion: 2
+        x: 369
+        y: 30
+        width: 18
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9c204e544990e8010800000000000000
+      internalID: 1192901483732140745
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_12
+      rect:
+        serializedVersion: 2
+        x: 402
+        y: 30
+        width: 18
+        height: 9
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: caddfbbf4891451e0800000000000000
+      internalID: -2210113458182038100
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: divider_dashed_line_to_dice_512x72_13
+      rect:
+        serializedVersion: 2
+        x: 448
+        y: 0
+        width: 64
+        height: 72
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3e3cee017891a1520800000000000000
+      internalID: 2673477396693173219
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      divider_dashed_line_to_dice_512x72_0: 2417021497140172752
+      divider_dashed_line_to_dice_512x72_1: 390851498558742157
+      divider_dashed_line_to_dice_512x72_10: -8443236866433001784
+      divider_dashed_line_to_dice_512x72_11: 1192901483732140745
+      divider_dashed_line_to_dice_512x72_12: -2210113458182038100
+      divider_dashed_line_to_dice_512x72_13: 2673477396693173219
+      divider_dashed_line_to_dice_512x72_2: 1262506956848699594
+      divider_dashed_line_to_dice_512x72_3: 1411717940699286015
+      divider_dashed_line_to_dice_512x72_4: 1878868985334339118
+      divider_dashed_line_to_dice_512x72_5: -1650142807183282640
+      divider_dashed_line_to_dice_512x72_6: 6008991150282170042
+      divider_dashed_line_to_dice_512x72_7: 1437123800663636731
+      divider_dashed_line_to_dice_512x72_8: -1718501459911548416
+      divider_dashed_line_to_dice_512x72_9: -5302501258271982055
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
