@@ -33,6 +33,10 @@ ExportedObj/
 *.opendb
 *.VC.db
 
+# === Agent / tooling local state (do not commit) ===
+.claude/
+.codex/
+
 # === OS / editor junk ===
 .DS_Store
 Thumbs.db
