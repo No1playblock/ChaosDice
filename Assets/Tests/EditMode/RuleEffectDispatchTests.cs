@@ -515,7 +515,7 @@ namespace ChaosDice.Tests
             dispatcher.Reindex(new[]
             {
                 Rule(26, RuleTrigger.OnTowerRoll, "MassProduce", 0.03f),
-                Rule(55, RuleTrigger.Passive, "FireSale", 0.40f)
+                Rule(55, RuleTrigger.Passive, "FireSale", 0.40f, 0.20f)
             });
             dispatcher.RuntimeState.EndWave();
             var frame = new RuleTowerRollFrame();
@@ -524,7 +524,7 @@ namespace ChaosDice.Tests
 
             var mods = RuleMods.Identity();
             dispatcher.ContributeMods(ref mods);
-            Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(0.97f * 0.60f).Within(0.0001f));
+            Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(0.97f * 0.80f).Within(0.0001f));
 
             dispatcher.RuntimeState.NotifyTowerRolled();
             mods = RuleMods.Identity();
@@ -532,6 +532,36 @@ namespace ChaosDice.Tests
             Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(0.97f).Within(0.0001f));
 
             dispatcher.RuntimeState.EndWave();
+            mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(1f).Within(0.0001f));
+        }
+
+        [Test]
+        public void FireSaleChargesOverTwoWavesCapsAndResetsOnTowerRoll()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(55, RuleTrigger.Passive, "FireSale", 0.40f, 0.20f)
+            });
+
+            dispatcher.RuntimeState.EndWave();
+            var mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(0.80f).Within(0.0001f));
+
+            dispatcher.RuntimeState.EndWave();
+            mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(0.60f).Within(0.0001f));
+
+            dispatcher.RuntimeState.EndWave();
+            mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(0.60f).Within(0.0001f));
+
+            dispatcher.RuntimeState.NotifyTowerRolled();
             mods = RuleMods.Identity();
             dispatcher.ContributeMods(ref mods);
             Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(1f).Within(0.0001f));
@@ -612,14 +642,14 @@ namespace ChaosDice.Tests
             var maxStacksIndex = table.HeaderIndex("MaxStacks");
             Assert.That(Cell(table.RowById(56), valueIndex), Is.EqualTo("0.05"));
             Assert.That(Cell(table.RowById(54), paramIndex), Is.EqualTo("2.0"));
-            Assert.That(Cell(table.RowById(54), maxStacksIndex), Is.EqualTo("0"));
+            Assert.That(Cell(table.RowById(54), maxStacksIndex), Is.EqualTo("5"));
             Assert.That(Cell(table.RowById(56), paramIndex), Is.EqualTo("5"));
             Assert.That(Cell(table.RowById(61), valueIndex), Is.EqualTo("0.01"));
             Assert.That(Cell(table.RowById(61), paramIndex), Is.EqualTo("100"));
 
             var fallback = RuleDraftSystem.CreateDefaultRules();
             Assert.That(FindRule(fallback, 54).EffectParam, Is.EqualTo(2f));
-            Assert.That(FindRule(fallback, 54).MaxStacks, Is.Zero);
+            Assert.That(FindRule(fallback, 54).MaxStacks, Is.EqualTo(5));
             Assert.That(FindRule(fallback, 56).EffectValue, Is.EqualTo(0.05f));
             Assert.That(FindRule(fallback, 56).EffectParam, Is.EqualTo(5f));
             Assert.That(FindRule(fallback, 61).EffectValue, Is.EqualTo(0.01f));

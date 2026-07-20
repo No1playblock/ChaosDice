@@ -1282,7 +1282,7 @@ namespace ChaosDice
                 return;
             }
 
-            var discount = Mathf.Min(rule.EffectValue, rule.EffectValue * context.RuntimeState.WavesWithoutTowerRoll);
+            var discount = Mathf.Min(rule.EffectValue, rule.EffectParam * context.RuntimeState.WavesWithoutTowerRoll);
             mods.TowerRollCostMultiplier *= 1f - discount;
         }
     }
