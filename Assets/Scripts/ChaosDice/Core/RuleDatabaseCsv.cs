@@ -1,7 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text;
 using UnityEngine;
 
@@ -11,6 +11,7 @@ namespace ChaosDice
     {
         public int RuleId;
         public string RuleName;
+        public string IconId;
         public RuleTier Tier;
         public RuleDomain Domain;
         public SynergyTag SynergyTag;
@@ -33,6 +34,7 @@ namespace ChaosDice
             {
                 RuleId = RuleId,
                 RuleName = RuleName,
+                IconId = IconId,
                 Tier = Tier,
                 Domain = Domain,
                 SynergyTag = SynergyTag,
@@ -55,24 +57,89 @@ namespace ChaosDice
     internal static class RuleDatabaseCsv
     {
         private const string RelativePath = "Balance/rule_database.csv";
+        private static StreamingAssetLoadState loadState;
+        private static RuleDefinition[] loadedRules;
+        private static string loadFailure;
 
         public static string ProjectPath => "Assets/StreamingAssets/" + RelativePath;
+        public static bool IsLoaded => loadState == StreamingAssetLoadState.Loaded;
+        public static string LoadFailure => loadFailure;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetLoadState()
+        {
+            loadState = StreamingAssetLoadState.NotStarted;
+            loadedRules = null;
+            loadFailure = null;
+        }
+
+#if UNITY_EDITOR
+        internal static void ResetForTests()
+        {
+            ResetLoadState();
+        }
+#endif
+
+        public static IEnumerator PreloadAsync(RuleDefinition[] defaultRules)
+        {
+            if (loadState == StreamingAssetLoadState.Loading)
+            {
+                while (loadState == StreamingAssetLoadState.Loading)
+                {
+                    yield return null;
+                }
+
+                yield break;
+            }
+
+            if (loadState == StreamingAssetLoadState.Loaded || loadState == StreamingAssetLoadState.Failed)
+            {
+                yield break;
+            }
+
+            loadState = StreamingAssetLoadState.Loading;
+            var readResult = default(StreamingAssetsTextResult);
+            yield return StreamingAssetsTextLoader.LoadText(RelativePath, result => readResult = result);
+            if (!readResult.Succeeded)
+            {
+                FailLoad("read failed at " + readResult.Uri + " (" + readResult.Error + ")");
+                yield break;
+            }
+
+            var parsed = ParseOrDefault(readResult.Text, defaultRules);
+            if (parsed == null || parsed.Length == 0 || ReferenceEquals(parsed, defaultRules))
+            {
+                FailLoad("parsing failed; no valid CSV rule database was produced");
+                yield break;
+            }
+
+            loadedRules = parsed;
+            loadState = StreamingAssetLoadState.Loaded;
+        }
 
         public static RuleDefinition[] LoadOrDefault(RuleDefinition[] defaultRules)
         {
-            var path = Path.Combine(Application.streamingAssetsPath, RelativePath);
-            if (!File.Exists(path))
+            if (loadState != StreamingAssetLoadState.Loaded || loadedRules == null)
             {
-                return defaultRules;
+                var reason = loadState == StreamingAssetLoadState.Failed
+                    ? loadFailure
+                    : "database queried before asynchronous preload completed (state=" + loadState + ")";
+                var message = "[RuleDatabaseCsv] Cannot query '" + RelativePath + "': " + reason;
+                Debug.LogError(message);
+                throw new InvalidOperationException(message);
             }
 
+            return loadedRules;
+        }
+
+        private static RuleDefinition[] ParseOrDefault(string text, RuleDefinition[] defaultRules)
+        {
             try
             {
-                var text = File.ReadAllText(path, Encoding.UTF8);
                 var rows = ParseCsv(text);
                 if (rows.Count <= 1)
                 {
-                    Debug.LogWarning("[RuleDatabaseCsv] CSV has no rule rows. Using built-in default rules.");
+                    Debug.LogError("[RuleDatabaseCsv] '" + RelativePath + "' has no rule rows.");
                     return defaultRules;
                 }
 
@@ -99,7 +166,7 @@ namespace ChaosDice
 
                 if (loaded.Count == 0)
                 {
-                    Debug.LogWarning("[RuleDatabaseCsv] No valid CSV rules were loaded. Using built-in default rules.");
+                    Debug.LogError("[RuleDatabaseCsv] '" + RelativePath + "' produced no valid rule rows.");
                     return defaultRules;
                 }
 
@@ -107,9 +174,17 @@ namespace ChaosDice
             }
             catch (Exception exception)
             {
-                Debug.LogWarning("[RuleDatabaseCsv] Failed to load rule CSV. Using built-in default rules.\n" + exception.Message);
+                Debug.LogError("[RuleDatabaseCsv] Failed to parse '" + RelativePath + "': " + exception.Message);
                 return defaultRules;
             }
+        }
+
+        private static void FailLoad(string reason)
+        {
+            loadFailure = reason;
+            loadState = StreamingAssetLoadState.Failed;
+            loadedRules = null;
+            Debug.LogError("[RuleDatabaseCsv] Failed to load '" + RelativePath + "': " + reason);
         }
 
         private static Dictionary<int, RuleDefinition> BuildDefaultsById(RuleDefinition[] defaultRules)
@@ -155,7 +230,7 @@ namespace ChaosDice
             int ruleId;
             if (!int.TryParse(ruleIdText, NumberStyles.Integer, CultureInfo.InvariantCulture, out ruleId))
             {
-                Debug.LogWarning("[RuleDatabaseCsv] Line " + line + " has invalid RuleId. Skipped.");
+                Debug.LogError("[RuleDatabaseCsv] '" + RelativePath + "' line " + line + " has invalid RuleId. Skipped.");
                 return false;
             }
 
@@ -164,9 +239,10 @@ namespace ChaosDice
 
             row.RuleId = ruleId;
             row.RuleName = TextValue(cells, header, "RuleName", fallback != null ? fallback.RuleName : "Rule " + ruleId);
+            row.IconId = TextValue(cells, header, "IconId", fallback != null ? fallback.IconId : string.Empty);
             row.Tier = EnumValue(cells, header, "Tier", fallback != null ? fallback.Tier : RuleTier.Silver, line);
             row.Domain = EnumValue(cells, header, "Domain", fallback != null ? fallback.Domain : RuleDomain.Tower, line);
-            row.SynergyTag = EnumValue(cells, header, "SynergyTag", fallback != null ? fallback.SynergyTag : SynergyTag.Alley, line);
+            row.SynergyTag = EnumValue(cells, header, "SynergyTag", fallback != null ? fallback.SynergyTag : SynergyTag.None, line);
             row.Trigger = EnumValue(cells, header, "Trigger", fallback != null ? fallback.Trigger : RuleTrigger.Always, line);
             row.Condition = EnumValue(cells, header, "Condition", fallback != null ? fallback.Condition : RuleCondition.None, line);
             row.ConditionParam = FloatValue(cells, header, "ConditionParam", fallback != null ? fallback.ConditionParam : 0f, line);
@@ -213,7 +289,7 @@ namespace ChaosDice
                 return value;
             }
 
-            Debug.LogWarning("[RuleDatabaseCsv] Line " + line + " has invalid " + column + ". Using default value.");
+            Debug.LogError("[RuleDatabaseCsv] '" + RelativePath + "' line " + line + " has invalid " + column + ". Using default value.");
             return fallback;
         }
 
@@ -236,7 +312,7 @@ namespace ChaosDice
                 return value;
             }
 
-            Debug.LogWarning("[RuleDatabaseCsv] Line " + line + " has invalid " + column + ". Using default value.");
+            Debug.LogError("[RuleDatabaseCsv] '" + RelativePath + "' line " + line + " has invalid " + column + ". Using default value.");
             return fallback;
         }
 
@@ -259,7 +335,7 @@ namespace ChaosDice
                 return value;
             }
 
-            Debug.LogWarning("[RuleDatabaseCsv] Line " + line + " has invalid " + column + ". Using default value.");
+            Debug.LogError("[RuleDatabaseCsv] '" + RelativePath + "' line " + line + " has invalid " + column + ". Using default value.");
             return fallback;
         }
 
@@ -288,7 +364,7 @@ namespace ChaosDice
                 return numeric != 0;
             }
 
-            Debug.LogWarning("[RuleDatabaseCsv] Line " + line + " has invalid " + column + ". Using default value.");
+            Debug.LogError("[RuleDatabaseCsv] '" + RelativePath + "' line " + line + " has invalid " + column + ". Using default value.");
             return fallback;
         }
 

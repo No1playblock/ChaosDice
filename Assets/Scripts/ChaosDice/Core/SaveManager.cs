@@ -5,7 +5,7 @@ namespace ChaosDice
 {
     public static class SaveManager
     {
-        private const int CurrentSchemaVersion = 6;
+        private const int CurrentSchemaVersion = 7;
         private const int CommanderCount = 6;
         private const int TrackCount = 2;
         private const int BranchCount = 3;
@@ -22,6 +22,7 @@ namespace ChaosDice
         private const string KeySchemaVersion = "ChaosDice.Save.SchemaVersion";
         private const string KeyPlayerId = "ChaosDice.Save.PlayerId";
         private const string KeyHighScore = "ChaosDice.Save.HighScore";
+        private const string KeyCommanderHighScorePrefix = "ChaosDice.Save.CommanderHighScore";
         private const string KeyBgmVolume = "ChaosDice.Save.BgmVolume";
         private const string KeySfxVolume = "ChaosDice.Save.SfxVolume";
         private const string KeyGameSpeed = "ChaosDice.Save.GameSpeed";
@@ -71,6 +72,11 @@ namespace ChaosDice
                 MigrateComboCommanderId();
             }
 
+            if (storedVersion < 7)
+            {
+                MigrateCommanderHighScore();
+            }
+
             if (storedVersion < CurrentSchemaVersion)
             {
                 PlayerPrefs.SetInt(KeySchemaVersion, CurrentSchemaVersion);
@@ -107,6 +113,27 @@ namespace ChaosDice
         {
             EnsureInitialized();
             return Mathf.Max(0, PlayerPrefs.GetInt(KeyHighScore, 0));
+        }
+
+        public static bool TrySaveCommanderHighScore(int commanderIndex, int newScore)
+        {
+            EnsureInitialized();
+            commanderIndex = NormalizeCommanderIndex(commanderIndex);
+            newScore = Mathf.Max(0, newScore);
+            if (newScore <= LoadCommanderHighScore(commanderIndex))
+            {
+                return false;
+            }
+
+            PlayerPrefs.SetInt(CommanderHighScoreKey(commanderIndex), newScore);
+            PlayerPrefs.Save();
+            return true;
+        }
+
+        public static int LoadCommanderHighScore(int commanderIndex)
+        {
+            EnsureInitialized();
+            return Mathf.Max(0, PlayerPrefs.GetInt(CommanderHighScoreKey(commanderIndex), 0));
         }
 
         public static void SaveBgmVolume(float value)
@@ -432,6 +459,19 @@ namespace ChaosDice
             PlayerPrefs.Save();
         }
 
+        private static void MigrateCommanderHighScore()
+        {
+            var highScore = Mathf.Max(0, PlayerPrefs.GetInt(KeyHighScore, 0));
+            var lastCommander = NormalizeCommanderIndex(PlayerPrefs.GetInt(KeyLastCommander, DefaultCommanderIndex));
+            var commanderKey = CommanderHighScoreKey(lastCommander);
+            if (highScore > 0 && !PlayerPrefs.HasKey(commanderKey))
+            {
+                PlayerPrefs.SetInt(commanderKey, highScore);
+            }
+
+            PlayerPrefs.Save();
+        }
+
         private static void CopyIntIfMissing(string sourceKey, string destinationKey)
         {
             if (PlayerPrefs.HasKey(sourceKey) && !PlayerPrefs.HasKey(destinationKey))
@@ -484,6 +524,11 @@ namespace ChaosDice
         private static string CommanderBranchKey(string commanderId, int trackIndex)
         {
             return $"ChaosDice.Save.CmdBranchId.{NormalizeCommanderId(commanderId)}.{NormalizeTrackIndex(trackIndex)}";
+        }
+
+        private static string CommanderHighScoreKey(int commanderIndex)
+        {
+            return $"{KeyCommanderHighScorePrefix}.{NormalizeCommanderIndex(commanderIndex)}";
         }
 
         private static string PlayRecordKey(string suffix)

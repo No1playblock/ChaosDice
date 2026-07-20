@@ -236,6 +236,7 @@ namespace ChaosDice
         public Sprite InGameProfileUltimateProgressEmpty;
         public Sprite InGameProfileUltimateProgressFull;
         public Sprite InGameProfileHandRecordBarFill;
+        public Material InGameProfileFontMaterial;
         public Sprite FriendAddBasePanel;
         public Sprite FriendAddCloseButton;
         public Sprite FriendAddCopyButton;
@@ -358,7 +359,7 @@ namespace ChaosDice
             MainLobbyV4LeaderboardIcon = Load("Assets/Art/UIAssets/Main/new/icon_leaderboard.png", MainLobbyV4LeaderboardIcon);
             MainLobbyV4PortraitBorder = Load("Assets/Art/UIAssets/Main/new/portrait_border.png", MainLobbyV4PortraitBorder);
             IconPermanentBell = Load("Assets/Art/UIAssets/Main/Final/SilverBell.png", IconPermanentBell);
-            var commanders = CommanderDatabaseCsv.LoadOrDefault(ChaosDiceDefaults.CreateCommanders());
+            var commanders = ChaosDiceDefaults.CreateCommanders();
             EnsureSpriteArray(ref CommanderFullBodies, commanders.Length);
             EnsureSpriteArray(ref CommanderPortraits, commanders.Length);
             for (var i = 0; i < commanders.Length; i++)
@@ -576,13 +577,16 @@ namespace ChaosDice
             InGameProfileReadyButton = Load("Assets/Art/UIAssets/InGameProfileOverlay/ready_button_blank.png", InGameProfileReadyButton);
             InGameProfileReadyInactiveButton = Load("Assets/Art/UIAssets/InGameProfileOverlay/ready_inactive_button_blank.png", InGameProfileReadyInactiveButton);
             InGameProfileRunPanel = Load("Assets/Art/UIAssets/InGameProfileOverlay/run_panel_blank.png", InGameProfileRunPanel);
-            InGameProfileSelectedTabCheck = Load("Assets/Art/UIAssets/InGameProfileOverlay/selected_tab_check_border.png", InGameProfileSelectedTabCheck);
+            InGameProfileSelectedTabCheck = LoadCommanderSprite("Assets/Art/UIAssets/InGameProfileOverlay/selected_tab_bottom_border_check_v2_1091x148.png");
             InGameProfileTabInactive = Load("Assets/Art/UIAssets/InGameProfileOverlay/tab_augment_blank.png", InGameProfileTabInactive);
-            InGameProfileTabSelected = Load("Assets/Art/UIAssets/InGameProfileOverlay/tab_commander_selected_blank.png", InGameProfileTabSelected);
+            InGameProfileTabSelected = LoadCommanderSprite("Assets/Art/UIAssets/InGameProfileOverlay/tab_augment_selected_body_v2_1091x375.png");
             InGameProfileUltimateIconBorder = Load("Assets/Art/UIAssets/InGameProfileOverlay/ultimate_icon_border.png", InGameProfileUltimateIconBorder);
             InGameProfileUltimateProgressEmpty = Load("Assets/Art/UIAssets/InGameProfileOverlay/ultimate_progress_empty.png", InGameProfileUltimateProgressEmpty);
             InGameProfileUltimateProgressFull = Load("Assets/Art/UIAssets/InGameProfileOverlay/ultimate_progress_full.png", InGameProfileUltimateProgressFull);
             InGameProfileHandRecordBarFill = Load("Assets/Art/UIAssets/InGameProfileOverlay/rounded_bar_9slice_white_96x32.png", InGameProfileHandRecordBarFill);
+            InGameProfileFontMaterial = InGameProfileFontMaterial != null
+                ? InGameProfileFontMaterial
+                : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/ONE Mobile Title Atlas Material_UIOutline.mat");
             FriendAddBasePanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_friend_add_base.png", FriendAddBasePanel);
             FriendAddCloseButton = Load("Assets/Art/UIAssets/friendaddSheet/button_close_x.png", FriendAddCloseButton);
             FriendAddCopyButton = Load("Assets/Art/UIAssets/friendaddSheet/button_copy_blank.png", FriendAddCopyButton);

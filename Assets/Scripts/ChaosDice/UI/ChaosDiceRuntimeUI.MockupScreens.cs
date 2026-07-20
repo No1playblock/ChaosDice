@@ -84,8 +84,11 @@ namespace ChaosDice
             {
                 RefreshLeaderboardScope();
             }
-            EnsureCommanderUpgradeRoster(false);
-            EnsureCommanderDetailUpgradeOverlay();
+            if (!Application.isPlaying || (manager != null && manager.IsBootReady))
+            {
+                EnsureCommanderUpgradeRoster(false);
+                EnsureCommanderDetailUpgradeOverlay();
+            }
         }
 
         private void ApplyMockupScreenEditPreview()
@@ -953,7 +956,7 @@ namespace ChaosDice
                 case CommanderArchetype.Downside:
                     return new[] { "\uD658\uAE09 \uBE44\uC728|+3%|gold", "\uC190\uC2E4 \uBCF4\uD638|+6%|paw", "\uBCF4\uD638 \uD69F\uC218|+1\uD68C|time" };
                 case CommanderArchetype.DiceCraft:
-                    return new[] { "\uAC1C\uC870 \uD655\uB960|+3%|note", "\uC8FC\uC0AC\uC704 \uBCF4\uC815|+6%|dice", "\uD655\uC815 \uC2DC\uAC04|+2\uCD08|time" };
+                    return new[] { "6 \uD655\uB960\u2191|24.5%|dice", "\uCDA9\uC804 \uAC00\uC18D|+1\uCE78|time", "\uBD88\uC6B4 \uC644\uD654|1\uD68C|reroll" };
                 case CommanderArchetype.Combo:
                     return new[] { "\uCF64\uBCF4 \uAC15\uD654|+5%|gold", "\uCF64\uBCF4 \uCDA9\uC804|+1\uCE78|dice", "\uC0C1\uD55C \uB3CC\uD30C|+16%|gem" };
                 default:
@@ -972,7 +975,7 @@ namespace ChaosDice
                 case CommanderArchetype.Downside:
                     return new[] { "\uAD6C\uC81C \uD655\uB960|+3%|paw", "\uC0AC\uC778 \uD6A8\uACFC|+6%|gold", "\uC9C0\uC18D \uC2DC\uAC04|+2\uCD08|time" };
                 case CommanderArchetype.DiceCraft:
-                    return new[] { "\uC81C\uC791 \uD655\uB960|+3%|note", "\uC0AC\uC778 \uD6A8\uACFC|+6%|dice", "\uC9C0\uC18D \uC2DC\uAC04|+2\uCD08|time" };
+                    return new[] { "\uAD81\uADF9 6 \uD655\uB960\u2191|52%|dice", "\uD3ED\uBC1C \uD68C\uC804|2\uCE78|time", "6 \uC5EC\uC6B4|+3%|paw" };
                 case CommanderArchetype.Combo:
                     return new[] { "\uD3ED\uC8FC \uAC15\uD654|+35%|gold", "\uD3ED\uC8FC \uD68C\uC804|2\uCE78|reroll", "\uD3ED\uC8FC \uC774\uC6D4|1\uD68C|time" };
                 default:

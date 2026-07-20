@@ -1,7 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text;
 using UnityEngine;
 
@@ -10,24 +10,89 @@ namespace ChaosDice
     internal static class TowerDatabaseCsv
     {
         private const string RelativePath = "Balance/tower_database.csv";
+        private static StreamingAssetLoadState loadState;
+        private static TowerDefinition[] loadedTowers;
+        private static string loadFailure;
 
         public static string ProjectPath => "Assets/StreamingAssets/" + RelativePath;
+        public static bool IsLoaded => loadState == StreamingAssetLoadState.Loaded;
+        public static string LoadFailure => loadFailure;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetLoadState()
+        {
+            loadState = StreamingAssetLoadState.NotStarted;
+            loadedTowers = null;
+            loadFailure = null;
+        }
+
+#if UNITY_EDITOR
+        internal static void ResetForTests()
+        {
+            ResetLoadState();
+        }
+#endif
+
+        public static IEnumerator PreloadAsync()
+        {
+            if (loadState == StreamingAssetLoadState.Loading)
+            {
+                while (loadState == StreamingAssetLoadState.Loading)
+                {
+                    yield return null;
+                }
+
+                yield break;
+            }
+
+            if (loadState == StreamingAssetLoadState.Loaded || loadState == StreamingAssetLoadState.Failed)
+            {
+                yield break;
+            }
+
+            loadState = StreamingAssetLoadState.Loading;
+            var readResult = default(StreamingAssetsTextResult);
+            yield return StreamingAssetsTextLoader.LoadText(RelativePath, result => readResult = result);
+            if (!readResult.Succeeded)
+            {
+                FailLoad("read failed at " + readResult.Uri + " (" + readResult.Error + ")");
+                yield break;
+            }
+
+            var parsed = ParseRequired(readResult.Text);
+            if (parsed == null || parsed.Length == 0)
+            {
+                FailLoad("parsing failed; no valid CSV tower database was produced");
+                yield break;
+            }
+
+            loadedTowers = parsed;
+            loadState = StreamingAssetLoadState.Loaded;
+        }
 
         public static TowerDefinition[] LoadRequired()
         {
-            var path = Path.Combine(Application.streamingAssetsPath, RelativePath);
-            if (!File.Exists(path))
+            if (loadState != StreamingAssetLoadState.Loaded || loadedTowers == null)
             {
-                Debug.LogError("[TowerDatabaseCsv] Required tower balance CSV is missing: " + path);
-                return Array.Empty<TowerDefinition>();
+                var reason = loadState == StreamingAssetLoadState.Failed
+                    ? loadFailure
+                    : "database queried before asynchronous preload completed (state=" + loadState + ")";
+                var message = "[TowerDatabaseCsv] Cannot query '" + RelativePath + "': " + reason;
+                Debug.LogError(message);
+                throw new InvalidOperationException(message);
             }
 
+            return loadedTowers;
+        }
+
+        private static TowerDefinition[] ParseRequired(string text)
+        {
             try
             {
-                var rows = ParseCsv(File.ReadAllText(path, Encoding.UTF8));
+                var rows = ParseCsv(text);
                 if (rows.Count <= 1)
                 {
-                    Debug.LogError("[TowerDatabaseCsv] CSV has no tower rows.");
+                    Debug.LogError("[TowerDatabaseCsv] '" + RelativePath + "' has no tower rows.");
                     return Array.Empty<TowerDefinition>();
                 }
 
@@ -71,9 +136,17 @@ namespace ChaosDice
             }
             catch (Exception exception)
             {
-                Debug.LogError("[TowerDatabaseCsv] Failed to load required tower CSV.\n" + exception.Message);
+                Debug.LogError("[TowerDatabaseCsv] Failed to parse '" + RelativePath + "': " + exception.Message);
                 return Array.Empty<TowerDefinition>();
             }
+        }
+
+        private static void FailLoad(string reason)
+        {
+            loadFailure = reason;
+            loadState = StreamingAssetLoadState.Failed;
+            loadedTowers = null;
+            Debug.LogError("[TowerDatabaseCsv] Failed to load '" + RelativePath + "': " + reason);
         }
 
         private static bool TryReadRow(
@@ -92,6 +165,10 @@ namespace ChaosDice
             float splashRadius;
             float mergeGrowth;
             float pierceFalloff;
+            float dotTickDamage;
+            float dotDuration;
+            float redeployInterval;
+            float dotTickInterval;
             int basePierceCount;
             int pierceCountPerLevel;
 
@@ -105,17 +182,37 @@ namespace ChaosDice
                 || !TryFloat(cells, header, "MergeGrowth", out mergeGrowth)
                 || !TryInt(cells, header, "BasePierceCount", out basePierceCount)
                 || !TryInt(cells, header, "PierceCountPerLevel", out pierceCountPerLevel)
-                || !TryFloat(cells, header, "PierceFalloff", out pierceFalloff))
+                || !TryFloat(cells, header, "PierceFalloff", out pierceFalloff)
+                || !TryFloat(cells, header, "DotTickDamage", out dotTickDamage)
+                || !TryFloat(cells, header, "DotDuration", out dotDuration)
+                || !TryFloat(cells, header, "RedeployInterval", out redeployInterval)
+                || !TryFloat(cells, header, "DotTickInterval", out dotTickInterval))
             {
                 Debug.LogError("[TowerDatabaseCsv] Line " + line + " contains an invalid or missing value.");
                 return false;
             }
 
-            if (baseDamage < 0f || attackInterval <= 0f || towerRange <= 0f || splashRadius < 0f
+            if (baseDamage < 0f || attackInterval < 0f || towerRange <= 0f || splashRadius < 0f
                 || mergeGrowth < 1f || basePierceCount < 1 || pierceCountPerLevel < 0
-                || pierceFalloff <= 0f || pierceFalloff > 1f)
+                || pierceFalloff <= 0f || pierceFalloff > 1f
+                || dotTickDamage < 0f || dotDuration < 0f || redeployInterval < 0f || dotTickInterval < 0f)
             {
                 Debug.LogError("[TowerDatabaseCsv] Line " + line + " contains an out-of-range combat value.");
+                return false;
+            }
+
+            if (attackType == TowerAttackType.AreaDoT)
+            {
+                if (splashRadius <= 0f || dotTickDamage <= 0f || dotDuration <= 0f
+                    || redeployInterval <= 0f || dotTickInterval <= 0f)
+                {
+                    Debug.LogError("[TowerDatabaseCsv] Line " + line + " contains an invalid AreaDoT contract.");
+                    return false;
+                }
+            }
+            else if (baseDamage <= 0f || attackInterval <= 0f)
+            {
+                Debug.LogError("[TowerDatabaseCsv] Line " + line + " requires positive BaseDamage and AttackInterval.");
                 return false;
             }
 
@@ -132,7 +229,11 @@ namespace ChaosDice
                 MergeGrowth = mergeGrowth,
                 BasePierceCount = basePierceCount,
                 PierceCountPerLevel = pierceCountPerLevel,
-                PierceFalloff = pierceFalloff
+                PierceFalloff = pierceFalloff,
+                DotTickDamage = dotTickDamage,
+                DotDuration = dotDuration,
+                RedeployInterval = redeployInterval,
+                DotTickInterval = dotTickInterval
             };
             return true;
         }

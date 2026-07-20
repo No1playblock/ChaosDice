@@ -53,3 +53,6 @@ sysinfo.txt
 
 # === Crash / dump ===
 sysinfo.txt
+
+# Unity Android 빌드 중간 산출물
+.utmp/

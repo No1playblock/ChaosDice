@@ -62,7 +62,7 @@ namespace ChaosDice
             }
 
             var faction = (TowerFaction)UnityEngine.Random.Range(0, 3);
-            AddTower(faction, Mathf.Clamp(level, 1, 6), worldPosition);
+            AddTower(faction, Mathf.Max(1, level), worldPosition);
             return true;
         }
 
@@ -91,6 +91,11 @@ namespace ChaosDice
         public TowerDefinition GetDefinition(TowerInstance tower)
         {
             return ChaosDiceDefaults.FindTower(definitions, tower.Faction);
+        }
+
+        public TowerDefinition GetDefinition(TowerFaction faction)
+        {
+            return ChaosDiceDefaults.FindTower(definitions, faction);
         }
 
         public Vector2 BoardToWorld(BoardPosition position)
