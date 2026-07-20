@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using NUnit.Framework;
 using UnityEngine;
@@ -409,6 +410,330 @@ namespace ChaosDice.Tests
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
             Assert.That(allocated, Is.Zero);
+        }
+
+        [Test]
+        public void S2T1RegistryImplementsFourteenBoardEconomyBehaviorsAndLeavesThriftyMerchantBlocked()
+        {
+            var keys = new[]
+            {
+                "LuckyHand", "MergeMastery", "MassProduce", "CloneCat", "GoldenHand", "BoardTranscend",
+                "KillStreak", "FireSale", "MidasTouch", "AssetHolder", "GoldShield", "Spender", "RichGuard", "Alchemy"
+            };
+
+            Assert.That(keys.Length, Is.EqualTo(14));
+            for (var i = 0; i < keys.Length; i++)
+            {
+                Assert.That(RuleBehaviorRegistry.IsImplemented(keys[i]), Is.True, keys[i]);
+            }
+            Assert.That(RuleBehaviorRegistry.IsImplemented("ThriftyMerchant"), Is.False);
+        }
+
+        [Test]
+        public void S2T2AllCsvBehaviorKeysRemainRegistered()
+        {
+            var table = LoadRuleCsv();
+            var behaviorIndex = table.HeaderIndex("BehaviorKey");
+            for (var i = 0; i < table.Rows.Count; i++)
+            {
+                var key = Cell(table.Rows[i], behaviorIndex);
+                if (!string.IsNullOrEmpty(key))
+                {
+                    Assert.That(RuleBehaviorRegistry.Contains(key), Is.True, key);
+                }
+            }
+        }
+
+        [Test]
+        public void S2T3GoldSpentFiresOnlyAfterSuccessfulPositiveSpendAndAfterChanged()
+        {
+            var gameObject = new GameObject("S2_GoldSpent_Test");
+            var rules = gameObject.AddComponent<RuleDraftSystem>();
+            var economy = gameObject.AddComponent<EconomySystem>();
+            try
+            {
+                ReindexForTest(rules, Rule(59, RuleTrigger.OnGoldSpent, "Spender", 0.05f, 100f));
+                economy.Configure(rules);
+                economy.ResetRun();
+                var changedCalls = 0;
+                var pendingAtChanged = -1f;
+                Action changed = () =>
+                {
+                    changedCalls++;
+                    pendingAtChanged = rules.RuntimeState.Get(59).Value;
+                };
+                EconomySystem.Changed += changed;
+                try
+                {
+                    Assert.That(economy.TrySpendGold(10), Is.True);
+                    Assert.That(changedCalls, Is.EqualTo(1));
+                    Assert.That(pendingAtChanged, Is.Zero);
+                    Assert.That(rules.RuntimeState.Get(59).Value, Is.EqualTo(0.005f).Within(0.000001f));
+
+                    Assert.That(economy.TrySpendGold(1000), Is.False);
+                    Assert.That(changedCalls, Is.EqualTo(1));
+                    economy.AddGold(10);
+                    Assert.That(changedCalls, Is.EqualTo(2));
+                    Assert.That(rules.RuntimeState.Get(59).Value, Is.EqualTo(0.005f).Within(0.000001f));
+                }
+                finally
+                {
+                    EconomySystem.Changed -= changed;
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
+        public void S2T4MergeMasteryCapsAtThirtyWhileBoardTranscendKeepsGrowing()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(25, RuleTrigger.OnMerge, "MergeMastery", 1.05f, 0f, 30),
+                Rule(29, RuleTrigger.OnMerge, "BoardTranscend", 1.02f)
+            });
+            var frame = new RuleMergeFrame();
+            var args = new RuleTriggerArgs(targetId: 7, mergeFrame: frame);
+            for (var i = 0; i < 35; i++)
+            {
+                frame.Reset();
+                dispatcher.FireTrigger(RuleTrigger.OnMerge, args);
+            }
+
+            Assert.That(dispatcher.RuntimeState.Get(RuleRuntimeScope.Tower, 25, 7).StackCount, Is.EqualTo(30));
+            Assert.That(dispatcher.RuntimeState.Get(29).StackCount, Is.EqualTo(35));
+        }
+
+        [Test]
+        public void S2T5MassProduceAndFireSaleMultiplyAndResetIndependently()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(26, RuleTrigger.OnTowerRoll, "MassProduce", 0.03f),
+                Rule(55, RuleTrigger.Passive, "FireSale", 0.40f)
+            });
+            dispatcher.RuntimeState.EndWave();
+            var frame = new RuleTowerRollFrame();
+            frame.Reset(1);
+            dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, new RuleTriggerArgs(towerRollFrame: frame));
+
+            var mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(0.97f * 0.60f).Within(0.0001f));
+
+            dispatcher.RuntimeState.NotifyTowerRolled();
+            mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(0.97f).Within(0.0001f));
+
+            dispatcher.RuntimeState.EndWave();
+            mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerRollCostMultiplier, Is.EqualTo(1f).Within(0.0001f));
+        }
+
+        [Test]
+        public void S2T6LuckyAndGoldenHandTakeHigherResultWithoutDoublePromotion()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(24, RuleTrigger.OnTowerRoll, "LuckyHand", 1f),
+                Rule(28, RuleTrigger.OnTowerRoll, "GoldenHand", 1f)
+            });
+            var frame = new RuleTowerRollFrame();
+            frame.Reset(1);
+            dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, new RuleTriggerArgs(towerRollFrame: frame));
+            Assert.That(frame.ResultLevel, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void S2T7SpenderPromotesOnNextWaveAndClearsAtWaveEnd()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[] { Rule(59, RuleTrigger.OnGoldSpent, "Spender", 0.05f, 100f) });
+            dispatcher.FireTrigger(RuleTrigger.OnGoldSpent, new RuleTriggerArgs(amount: 200));
+
+            var mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerDamageMultiplier, Is.EqualTo(1f));
+
+            dispatcher.RuntimeState.BeginWave();
+            mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerDamageMultiplier, Is.EqualTo(1.10f).Within(0.0001f));
+
+            dispatcher.RuntimeState.EndWave();
+            mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.TowerDamageMultiplier, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void S2T8GoldShieldAndRichGuardHonorThousandGoldBoundaries()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(58, RuleTrigger.Passive, "GoldShield", 0.02f, 1000f),
+                Rule(60, RuleTrigger.Passive, "RichGuard", 0.03f, 1000f)
+            });
+            var goldValues = new[] { 999, 1000, 1999, 2000 };
+            var groups = new[] { 0, 1, 1, 2 };
+            for (var i = 0; i < goldValues.Length; i++)
+            {
+                dispatcher.RuntimeState.UpdateGold(goldValues[i]);
+                var mods = RuleMods.Identity();
+                dispatcher.ContributeMods(ref mods);
+                Assert.That(mods.LeakDamageMultiplier, Is.EqualTo(1f - groups[i] * 0.02f).Within(0.0001f));
+                Assert.That(mods.TowerDamageMultiplier, Is.EqualTo(1f + groups[i] * 0.03f).Within(0.0001f));
+            }
+        }
+
+        [Test]
+        public void S2T9ProbabilityHandlersAreDeterministicWithFixedSeed()
+        {
+            var first = RunProbabilitySequence(71823);
+            var second = RunProbabilitySequence(71823);
+            Assert.That(second, Is.EqualTo(first));
+        }
+
+        [Test]
+        public void S2T10ConfirmedDataAndUnlimitedEconomyPathsKeepGrowing()
+        {
+            var table = LoadRuleCsv();
+            var valueIndex = table.HeaderIndex("EffectValue");
+            var paramIndex = table.HeaderIndex("EffectParam");
+            var maxStacksIndex = table.HeaderIndex("MaxStacks");
+            Assert.That(Cell(table.RowById(56), valueIndex), Is.EqualTo("0.05"));
+            Assert.That(Cell(table.RowById(54), paramIndex), Is.EqualTo("2.0"));
+            Assert.That(Cell(table.RowById(54), maxStacksIndex), Is.EqualTo("0"));
+            Assert.That(Cell(table.RowById(56), paramIndex), Is.EqualTo("5"));
+            Assert.That(Cell(table.RowById(61), valueIndex), Is.EqualTo("0.01"));
+            Assert.That(Cell(table.RowById(61), paramIndex), Is.EqualTo("100"));
+
+            var fallback = RuleDraftSystem.CreateDefaultRules();
+            Assert.That(FindRule(fallback, 54).EffectParam, Is.EqualTo(2f));
+            Assert.That(FindRule(fallback, 54).MaxStacks, Is.Zero);
+            Assert.That(FindRule(fallback, 56).EffectValue, Is.EqualTo(0.05f));
+            Assert.That(FindRule(fallback, 56).EffectParam, Is.EqualTo(5f));
+            Assert.That(FindRule(fallback, 61).EffectValue, Is.EqualTo(0.01f));
+            Assert.That(FindRule(fallback, 61).EffectParam, Is.EqualTo(100f));
+
+            var state = new RuleRuntimeState();
+            var kill = new KillStreakBehavior();
+            var killRule = Rule(54, RuleTrigger.OnEnemyKilled, "KillStreak", 0.10f, 2f);
+            for (var i = 0; i < 100; i++)
+            {
+                kill.OnTrigger(new RuleContext(killRule, state), new RuleTriggerArgs(time: i));
+            }
+            var mods = RuleMods.Identity();
+            kill.ContributeMods(new RuleContext(killRule, state), ref mods);
+            Assert.That(mods.KillRewardMultiplier, Is.GreaterThan(5f));
+
+            var economyFrame = new RuleEconomyFrame();
+            new AssetHolderBehavior().OnTrigger(
+                new RuleContext(Rule(57, RuleTrigger.OnWaveClear, "AssetHolder", 0.10f), state),
+                new RuleTriggerArgs(gold: 1000000, economyFrame: economyFrame));
+            Assert.That(economyFrame.GoldReward, Is.EqualTo(100000));
+
+            state.UpdateGold(100000);
+            mods = RuleMods.Identity();
+            new GoldShieldBehavior().ContributeMods(
+                new RuleContext(Rule(58, RuleTrigger.Passive, "GoldShield", 0.02f, 1000f), state), ref mods);
+            Assert.That(mods.LeakDamageMultiplier, Is.LessThan(0f));
+
+            var alchemyRule = Rule(61, RuleTrigger.OnPayout, "Alchemy", 0.01f, 100f);
+            new AlchemyBehavior().OnTrigger(new RuleContext(alchemyRule, state), new RuleTriggerArgs(amount: -100000));
+            mods = RuleMods.Identity();
+            new AlchemyBehavior().ContributeMods(new RuleContext(alchemyRule, state), ref mods);
+            Assert.That(mods.TowerDamageMultiplier, Is.GreaterThan(10f));
+        }
+
+        [Test]
+        public void WarmedS2FiveNewTriggerPathsAllocateZeroManagedBytes()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(26, RuleTrigger.OnTowerRoll, "MassProduce", 0.03f),
+                Rule(29, RuleTrigger.OnMerge, "BoardTranscend", 1.02f),
+                Rule(57, RuleTrigger.OnWaveClear, "AssetHolder", 0.10f),
+                Rule(59, RuleTrigger.OnGoldSpent, "Spender", 0.05f, 100f),
+                Rule(61, RuleTrigger.OnPayout, "Alchemy", 0.01f, 100f)
+            });
+            var rollFrame = new RuleTowerRollFrame();
+            var mergeFrame = new RuleMergeFrame();
+            var economyFrame = new RuleEconomyFrame();
+            rollFrame.Reset(1);
+            dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, new RuleTriggerArgs(towerRollFrame: rollFrame));
+            dispatcher.FireTrigger(RuleTrigger.OnMerge, new RuleTriggerArgs(targetId: 1, mergeFrame: mergeFrame));
+            dispatcher.FireTrigger(RuleTrigger.OnWaveClear, new RuleTriggerArgs(gold: 100, economyFrame: economyFrame));
+            dispatcher.FireTrigger(RuleTrigger.OnGoldSpent, new RuleTriggerArgs(amount: 100));
+            dispatcher.FireTrigger(RuleTrigger.OnPayout, new RuleTriggerArgs(amount: -100));
+
+            var rollArgs = new RuleTriggerArgs(towerRollFrame: rollFrame);
+            var mergeArgs = new RuleTriggerArgs(targetId: 1, mergeFrame: mergeFrame);
+            var clearArgs = new RuleTriggerArgs(gold: 100, economyFrame: economyFrame);
+            var spendArgs = new RuleTriggerArgs(amount: 100);
+            var payoutArgs = new RuleTriggerArgs(amount: -100);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 1000; i++)
+            {
+                rollFrame.Reset(1);
+                mergeFrame.Reset();
+                economyFrame.Reset();
+                dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, rollArgs);
+                dispatcher.FireTrigger(RuleTrigger.OnMerge, mergeArgs);
+                dispatcher.FireTrigger(RuleTrigger.OnWaveClear, clearArgs);
+                dispatcher.FireTrigger(RuleTrigger.OnGoldSpent, spendArgs);
+                dispatcher.FireTrigger(RuleTrigger.OnPayout, payoutArgs);
+            }
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.Zero);
+        }
+
+        private static string RunProbabilitySequence(int seed)
+        {
+            UnityEngine.Random.InitState(seed);
+            var roll = new RuleTowerRollFrame();
+            var merge = new RuleMergeFrame();
+            var attack = new RuleAttackFrame();
+            roll.Reset(1);
+            new LuckyHandBehavior().OnTrigger(new RuleContext(Rule(24, RuleTrigger.OnTowerRoll, "LuckyHand", 0.5f), new RuleRuntimeState()), new RuleTriggerArgs(towerRollFrame: roll));
+            new GoldenHandBehavior().OnTrigger(new RuleContext(Rule(28, RuleTrigger.OnTowerRoll, "GoldenHand", 0.5f), new RuleRuntimeState()), new RuleTriggerArgs(towerRollFrame: roll));
+            new CloneCatBehavior().OnTrigger(new RuleContext(Rule(27, RuleTrigger.OnMerge, "CloneCat", 0.5f), new RuleRuntimeState()), new RuleTriggerArgs(mergeFrame: merge));
+            new MidasTouchBehavior().OnTrigger(new RuleContext(Rule(56, RuleTrigger.OnTowerAttack, "MidasTouch", 0.5f, 5f), new RuleRuntimeState()), new RuleTriggerArgs(waveIndex: 10, attackFrame: attack));
+            return roll.ResultLevel + ":" + merge.PreserveMaterial + ":" + attack.GoldReward;
+        }
+
+        private static void ReindexForTest(RuleDraftSystem rules, params RuleDefinition[] definitions)
+        {
+            var activeRulesField = typeof(RuleDraftSystem).GetField("activeRules", BindingFlags.Instance | BindingFlags.NonPublic);
+            var dispatcherField = typeof(RuleDraftSystem).GetField("ruleDispatcher", BindingFlags.Instance | BindingFlags.NonPublic);
+            var activeRules = (List<RuleDefinition>)activeRulesField.GetValue(rules);
+            activeRules.Clear();
+            activeRules.AddRange(definitions);
+            ((RuleEffectDispatcher)dispatcherField.GetValue(rules)).Reindex(activeRules);
+        }
+
+        private static RuleDefinition FindRule(IReadOnlyList<RuleDefinition> rules, int ruleId)
+        {
+            for (var i = 0; i < rules.Count; i++)
+            {
+                if (rules[i] != null && rules[i].RuleId == ruleId)
+                {
+                    return rules[i];
+                }
+            }
+
+            Assert.Fail("Missing fallback RuleId " + ruleId);
+            return null;
         }
 
         private static RuleDefinition Rule(int id, RuleTrigger trigger, string key, float value, float param = 0f, int maxStacks = 0)

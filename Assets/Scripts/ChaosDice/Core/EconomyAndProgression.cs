@@ -12,6 +12,7 @@ namespace ChaosDice
         [SerializeField] private int baseStartingGold = DefaultStartingGold;
         [SerializeField] private int baseTowerRollCost = DefaultBaseTowerRollCost;
         [SerializeField] private float towerRollCostGrowth = DefaultTowerRollCostGrowth;
+        [SerializeField] private RuleDraftSystem rules;
 
         public static event Action Changed;
 
@@ -19,10 +20,17 @@ namespace ChaosDice
         public int StartingGold => Mathf.Max(0, baseStartingGold);
         public int TowerRollCost => GetTowerRollCost(1);
 
+        public void Configure(RuleDraftSystem ruleSystem)
+        {
+            rules = ruleSystem;
+            rules?.UpdateCurrentGold(Gold);
+        }
+
         public void ResetRun()
         {
             Gold = StartingGold;
             Changed?.Invoke();
+            rules?.UpdateCurrentGold(Gold);
         }
 
         public int GetTowerRollCost(int waveNumber)
@@ -48,6 +56,11 @@ namespace ChaosDice
 
             Gold -= amount;
             Changed?.Invoke();
+            rules?.UpdateCurrentGold(Gold);
+            if (amount > 0)
+            {
+                rules?.FireTrigger(RuleTrigger.OnGoldSpent, new RuleTriggerArgs(amount: amount, gold: Gold));
+            }
             return true;
         }
 
@@ -55,6 +68,7 @@ namespace ChaosDice
         {
             Gold = Mathf.Max(0, Gold + amount);
             Changed?.Invoke();
+            rules?.UpdateCurrentGold(Gold);
         }
     }
 

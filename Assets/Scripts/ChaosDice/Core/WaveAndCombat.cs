@@ -58,6 +58,12 @@ namespace ChaosDice
         public bool IsRunning => running;
         public int Spawned => spawned;
         public int TargetCount => currentWave != null && currentWave.SpawnQueue != null ? currentWave.SpawnQueue.Length : 0;
+        public int CurrentWaveNumber => currentWave != null ? currentWave.WaveNumber : 0;
+
+        public bool ContainsEnemy(EnemyRuntime enemy)
+        {
+            return enemy != null && enemies.Contains(enemy);
+        }
 
         public void Configure(ObjectPoolManager poolManager, MergeBoard mergeBoard)
         {
@@ -409,6 +415,7 @@ namespace ChaosDice
         [SerializeField] private WaveSystem wave;
         [SerializeField] private ScoreSystem score;
         [SerializeField] private RuleDraftSystem rules;
+        [SerializeField] private EconomySystem economy;
         [SerializeField] private ObjectPoolManager objectPool;
 
         private struct AttackHit
@@ -448,10 +455,16 @@ namespace ChaosDice
 
         public void Configure(MergeBoard mergeBoard, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem, ObjectPoolManager poolManager)
         {
+            Configure(mergeBoard, waveSystem, scoreSystem, ruleSystem, economy, poolManager);
+        }
+
+        public void Configure(MergeBoard mergeBoard, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem, EconomySystem economySystem, ObjectPoolManager poolManager)
+        {
             board = mergeBoard;
             wave = waveSystem;
             score = scoreSystem;
             rules = ruleSystem;
+            economy = economySystem;
             objectPool = poolManager;
         }
 
@@ -696,8 +709,13 @@ namespace ChaosDice
                 targetHasDot: IsEnemyDotAffected(enemy),
                 isNativePierce: isNativePierce,
                 isDot: isDot,
+                waveIndex: wave != null ? wave.CurrentWaveNumber : 0,
                 attackFrame: attackFrame);
             rules.FireTrigger(RuleTrigger.OnTowerAttack, args);
+            if (attackFrame.GoldReward > 0)
+            {
+                economy?.AddGold(attackFrame.GoldReward);
+            }
             damage *= attackFrame.DamageMultiplier;
             if (enemy != null)
             {
@@ -862,6 +880,20 @@ namespace ChaosDice
             }
 
             var killed = hit.Damage >= enemy.Hp;
+            if (killed && rules != null && wave.ContainsEnemy(enemy))
+            {
+                attackFrame.Reset();
+                var killArgs = new RuleTriggerArgs(
+                    sourceId: hit.SourceTowerId,
+                    targetId: enemy.Id,
+                    worldPosition: hit.HitPosition,
+                    time: Time.time,
+                    isDot: hit.IsDot,
+                    dotChainDepth: hit.DotChainDepth,
+                    attackFrame: attackFrame);
+                rules.FireTrigger(RuleTrigger.OnEnemyKilled, killArgs);
+            }
+
             if (!wave.DamageEnemy(enemy, hit.Damage))
             {
                 return;
@@ -891,16 +923,6 @@ namespace ChaosDice
                 return;
             }
 
-            attackFrame.Reset();
-            var killArgs = new RuleTriggerArgs(
-                sourceId: hit.SourceTowerId,
-                targetId: enemy.Id,
-                worldPosition: hit.HitPosition,
-                time: Time.time,
-                isDot: hit.IsDot,
-                dotChainDepth: hit.DotChainDepth,
-                attackFrame: attackFrame);
-            rules.FireTrigger(RuleTrigger.OnEnemyKilled, killArgs);
             if (attackFrame.PandemicRequested)
             {
                 TrySpreadPandemic(hit);

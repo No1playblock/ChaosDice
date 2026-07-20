@@ -820,6 +820,34 @@ namespace ChaosDice
         public void FireTrigger(RuleTrigger trigger, in RuleTriggerArgs args)
         {
             ruleDispatcher.FireTrigger(trigger, args);
+            if (trigger != RuleTrigger.OnTowerAttack)
+            {
+                RecalculateModifiers();
+            }
+        }
+
+        public void UpdateCurrentGold(int gold)
+        {
+            ruleDispatcher.RuntimeState.UpdateGold(gold);
+            RecalculateModifiers();
+        }
+
+        public void NotifyTowerRolled()
+        {
+            ruleDispatcher.RuntimeState.NotifyTowerRolled();
+            RecalculateModifiers();
+        }
+
+        public void BeginWaveRuntime()
+        {
+            ruleDispatcher.RuntimeState.BeginWave();
+            RecalculateModifiers();
+        }
+
+        public void EndWaveRuntime()
+        {
+            ruleDispatcher.RuntimeState.EndWave();
+            RecalculateModifiers();
         }
 
         public void ContributeTowerRuntimeMods(int towerId, float now, ref RuleMods mods)
@@ -830,6 +858,11 @@ namespace ChaosDice
         public void ResetTowerRuntime(int towerId, RuleRuntimeReset resetFlag)
         {
             ruleDispatcher.RuntimeState.ResetTowerEntries(towerId, resetFlag);
+        }
+
+        public void RemoveTowerRuntime(int towerId)
+        {
+            ruleDispatcher.RuntimeState.RemoveTower(towerId);
         }
 
         public bool HasRuleDot(int enemyId)
@@ -886,7 +919,7 @@ namespace ChaosDice
 
         public int GetLeakDamage(int baseDamage)
         {
-            return Mathf.Max(1, Mathf.RoundToInt(baseDamage * LeakDamageMultiplier));
+            return Mathf.RoundToInt(baseDamage * LeakDamageMultiplier);
         }
 
         public void ApplyGambleSettlement(GambleResult result)
@@ -1303,6 +1336,14 @@ namespace ChaosDice
             AddsPierceTarget |= scriptedMods.AddsPierceTarget;
             PandemicEnabled |= scriptedMods.PandemicEnabled;
             PandemicMaxChain = Mathf.Max(PandemicMaxChain, scriptedMods.PandemicMaxChain);
+            KillRewardMultiplier *= scriptedMods.KillRewardMultiplier;
+            ClearRewardMultiplier *= scriptedMods.ClearRewardMultiplier;
+            TowerRollCostMultiplier *= scriptedMods.TowerRollCostMultiplier;
+            PrepRerollBonus += scriptedMods.PrepRerollBonus;
+            PayoutMultiplier *= scriptedMods.PayoutMultiplier;
+            BaseMaxHpMultiplier *= scriptedMods.BaseMaxHpMultiplier;
+            BaseRepairPercentOnWaveClear += scriptedMods.BaseRepairPercent;
+            LeakDamageMultiplier *= scriptedMods.LeakDamageMultiplier;
         }
 
         private void ApplyRuleToModifiers(RuleDefinition rule)
@@ -1521,14 +1562,14 @@ namespace ChaosDice
                 R(51, "더블다운", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 2.00f, 0f, RuleValueKind.Multiplier, 0, "DoubleDown", "정산 직후 한 번 더 올인할 수 있다.\n이기면 두 배, 지면 전부 잃는다.", "doubledown"),
                 R(52, "대박", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 10.0f, 0.03f, RuleValueKind.Multiplier, 0, "MegaJackpot", "배당을 받을 때 아주 드물게\n어마어마한 잭팟이 터진다.", "megajackpot"),
                 R(53, "잭팟러시", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Flat, 0, "JackpotRush", "가진 골드 중 크게 걸수록\n배당이 더 크게 부풀어 오른다.", "jackpotrush"),
-                R(54, "연쇄사냥", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnEnemyKilled, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 5f, RuleValueKind.Multiplier, 5, "KillStreak", "적을 연속 처치할수록 받는\n골드가 최대 50%까지 커진다.", "killstreak"),
+                R(54, "연쇄사냥", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnEnemyKilled, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 2.0f, RuleValueKind.Multiplier, 0, "KillStreak", "적을 연속 처치할수록 받는\n골드가 계속 커진다.", "killstreak"),
                 R(55, "폭탄세일", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.Passive, RuleCondition.None, 0f, RuleEffect.Scripted, 0.40f, 0f, RuleValueKind.Multiplier, 0, "FireSale", "뽑기를 참을수록 다음 뽑기가\n최대 40%까지 싸진다.", "firesale"),
-                R(56, "미다스", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.15f, 0f, RuleValueKind.Multiplier, 0, "MidasTouch", "타워가 적을 때릴 때 낮은\n확률로 골드가 떨어진다.", "midas"),
+                R(56, "미다스", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 5f, RuleValueKind.Multiplier, 0, "MidasTouch", "타워가 적을 때릴 때 낮은\n확률로 골드가 떨어진다.", "midas"),
                 R(57, "자산가", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 0f, RuleValueKind.Multiplier, 0, "AssetHolder", "웨이브를 클리어할 때 아껴둔\n골드에 비례해 보너스를 받는다.", "assetholder"),
                 R(58, "황금방패", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.Passive, RuleCondition.GoldAtLeast, 1000f, RuleEffect.Scripted, 0.02f, 1000f, RuleValueKind.Multiplier, 0, "GoldShield", "보유 골드 1000마다 베이스가\n받는 피해가 줄어든다.", "goldshield"),
                 R(59, "소비왕", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnGoldSpent, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 100f, RuleValueKind.Multiplier, 0, "Spender", "골드를 쓸수록 다음 웨이브\n타워 피해가 오른다.", "spender"),
                 R(60, "부자몸조심", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.Passive, RuleCondition.GoldAtLeast, 1000f, RuleEffect.Scripted, 0.03f, 1000f, RuleValueKind.Flat, 0, "RichGuard", "갖고 있는 골드 1000마다 모든\n타워의 피해가 3% 오른다.", "richguard"),
-                R(61, "연금술", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 1.0f, 0f, RuleValueKind.Multiplier, 0, "Alchemy", "도박에서 잃은 골드가 사라지지\n않고 타워 화력이 된다.", "alchemy"),
+                R(61, "연금술", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.01f, 100f, RuleValueKind.Multiplier, 0, "Alchemy", "도박에서 잃은 골드가 사라지지\n않고 타워 화력이 된다.", "alchemy"),
                 R(62, "모험심", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.StakeRatioAtLeast, 0.50f, RuleEffect.Scripted, 1.20f, 0.50f, RuleValueKind.Multiplier, 0, "HighRoller", "가진 골드의 절반 이상을\n걸면 배당이 20% 오른다.", "highroller"),
                 R(63, "벼랑끝", RuleTier.Gold, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.Passive, RuleCondition.BaseHpBelow, 0.50f, RuleEffect.TowerDamageMod, 1.30f, 0f, RuleValueKind.Multiplier, 0, "", "베이스 체력이 절반 아래로 떨어지면\n모든 타워의 피해가 30% 오른다.", "brinkedge"),
                 R(64, "배수진", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.20f, 0f, RuleValueKind.Flat, 0, "Martingale", "도박에서 연달아 질수록\n다음 배당이 크게 뛴다.", "martingale"),

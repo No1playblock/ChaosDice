@@ -170,6 +170,8 @@ namespace ChaosDice
         private bool paused;
         private bool bootReady;
         private int gameSpeed = 1;
+        private readonly RuleTowerRollFrame towerRollFrame = new RuleTowerRollFrame();
+        private readonly RuleEconomyFrame economyFrame = new RuleEconomyFrame();
 
         public static event Action<GameState> OnStateChanged;
         public static event Action<GameSnapshotChange> OnSnapshotChanged;
@@ -367,6 +369,7 @@ namespace ChaosDice
             board.ResetRun();
             wave.ResetRun();
             rules.ResetRun();
+            rules.UpdateCurrentGold(economy.Gold);
             playRecord.BeginRun();
             ApplyRuleStateModifiers();
             commanderAbility.Configure(SelectedCommander, meta);
@@ -461,7 +464,20 @@ namespace ChaosDice
                 return false;
             }
 
-            if (!board.RollRandomTowerAtLevel(targetLevel))
+            towerRollFrame.Reset(targetLevel);
+            if (rules != null)
+            {
+                rules.FireTrigger(
+                    RuleTrigger.OnTowerRoll,
+                    new RuleTriggerArgs(
+                        waveIndex: currentWave,
+                        gold: economy.Gold,
+                        amount: cost,
+                        towerRollFrame: towerRollFrame));
+                rules.NotifyTowerRolled();
+            }
+
+            if (!board.RollRandomTowerAtLevel(towerRollFrame.ResultLevel))
             {
                 economy.AddGold(cost);
                 return false;
@@ -489,6 +505,7 @@ namespace ChaosDice
                 return;
             }
 
+            rules?.BeginWaveRuntime();
             SetState(GameState.WaveCombat);
             wave.BeginWave(currentWave);
         }
@@ -597,6 +614,14 @@ namespace ChaosDice
             }
 
             economy.AddGold(result.ReturnAmount);
+            rules?.FireTrigger(
+                RuleTrigger.OnPayout,
+                new RuleTriggerArgs(
+                    handTier: (int)result.Rank,
+                    waveIndex: currentWave,
+                    gold: economy.Gold,
+                    amount: result.Profit,
+                    dice: result.Dice));
             NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
             return result;
         }
@@ -655,6 +680,21 @@ namespace ChaosDice
 
         private void HandleWaveCleared(WaveDefinition waveDefinition)
         {
+            economyFrame.Reset();
+            if (rules != null)
+            {
+                rules.FireTrigger(
+                    RuleTrigger.OnWaveClear,
+                    new RuleTriggerArgs(
+                        waveIndex: waveDefinition.WaveNumber,
+                        gold: economy.Gold,
+                        economyFrame: economyFrame));
+                if (economyFrame.GoldReward > 0)
+                {
+                    economy.AddGold(economyFrame.GoldReward);
+                }
+            }
+
             economy.AddGold(rules != null ? rules.GetClearReward(waveDefinition.ClearReward) : waveDefinition.ClearReward);
             if (rules != null)
             {
@@ -670,6 +710,8 @@ namespace ChaosDice
             {
                 baseHp.Repair(Mathf.RoundToInt(baseHp.MaxHp * rules.BaseRepairPercentOnWaveClear));
             }
+
+            rules?.EndWaveRuntime();
 
             currentWave++;
             EnterPrepPhaseOrRuleDraft();
@@ -786,9 +828,10 @@ namespace ChaosDice
                 commanders = CommanderDatabaseCsv.LoadOrDefault(ChaosDiceDefaults.CreateCommanders());
             }
 
-            board.Configure(towers, objectPool);
+            economy.Configure(rules);
+            board.Configure(towers, objectPool, rules);
             wave.Configure(objectPool, board);
-            combat.Configure(board, wave, score, rules, objectPool);
+            combat.Configure(board, wave, score, rules, economy, objectPool);
         }
 
         private T GetOrAdd<T>() where T : Component
