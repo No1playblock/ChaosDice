@@ -56,3 +56,7 @@ sysinfo.txt
 
 # Unity Android 빌드 중간 산출물
 .utmp/
+
+# Unity 크래시 복구 임시 씬 (버전 관리 대상 아님)
+Assets/_Recovery/
+Assets/_Recovery.meta
