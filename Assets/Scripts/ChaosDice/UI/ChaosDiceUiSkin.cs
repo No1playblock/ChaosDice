@@ -251,6 +251,8 @@ namespace ChaosDice
         public Sprite[] DiceWhite = new Sprite[6];
         public Sprite[] DiceYellow = new Sprite[6];
         public Sprite[] DiceBlue = new Sprite[6];
+        public Sprite[] DiceSpinFrames = new Sprite[12];
+        public RuntimeAnimatorController DiceSpinController;
 
         public Sprite GetDiceSprite(int face, bool useBluePalette = false)
         {
@@ -602,12 +604,24 @@ namespace ChaosDice
             EnsureDiceArray(ref DiceWhite);
             EnsureDiceArray(ref DiceYellow);
             EnsureDiceArray(ref DiceBlue);
+            EnsureSpriteArray(ref DiceSpinFrames, 12);
             for (var i = 0; i < 6; i++)
             {
                 DiceWhite[i] = Load($"Assets/Art/UIAssets/diceOverlay/dice_white_{i + 1}.png", DiceWhite[i]);
                 DiceYellow[i] = Load($"Assets/Art/UIAssets/diceOverlay/dice_yellow_{i + 1}.png", DiceYellow[i]);
                 DiceBlue[i] = Load($"Assets/Art/UIAssets/diceOverlay/dice_blue_{i + 1}.png", DiceBlue[i]);
             }
+
+            for (var i = 0; i < DiceSpinFrames.Length; i++)
+            {
+                DiceSpinFrames[i] = Load(
+                    $"Assets/Art/UIAssets/diceOverlay/DiceAnim/DiceSpin3DLoop/dice_3d_spin_loop_{i + 1:00}.png",
+                    DiceSpinFrames[i]);
+            }
+
+            DiceSpinController = DiceSpinController != null
+                ? DiceSpinController
+                : AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Art/UIAssets/diceOverlay/DiceAnim/DiceSpin.controller");
 
         }
 

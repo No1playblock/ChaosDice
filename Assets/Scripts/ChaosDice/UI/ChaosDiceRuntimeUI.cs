@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Linq;
 using TMPro;
@@ -36,6 +36,13 @@ namespace ChaosDice
         }
 
         private const string CanvasVersionMarkerName = "_GameOverWaveSplit_v1";
+
+        // 12 authored spin frames at 24 fps form one 0.5-second loop.
+        private const int DICE_SPIN_FPS = 24;
+        // UX tuning knob: match the 0.60-second SFX_Dice_Roll clip (GDD F6).
+        private const float DICE_ROLL_DURATION = 0.60f;
+        private const float DICE_LAND_STAGGER = 0.07f;
+        private const float DICE_LAND_JITTER = 0.02f;
 
         [SerializeField] private GameLoopManager manager;
         [SerializeField] private ChaosDiceUiSkin skin;
@@ -93,6 +100,7 @@ namespace ChaosDice
         private TextMeshProUGUI debugStateText;
         private readonly Image[] gambleDiceImages = new Image[5];
         private readonly Image[] overlayDiceImages = new Image[5];
+        private readonly GameObject[] overlayDiceSpinObjects = new GameObject[5];
         private readonly Image[] overlayDiceBorders = new Image[5];
         private readonly Image[] overlayPresetImages = new Image[3];
         private readonly Image[] overlayPayoutRows = new Image[8];
@@ -106,6 +114,7 @@ namespace ChaosDice
         private int overlaySelectedPreset;
         private int overlayPrepRerolls;
         private bool overlayRollStarted;
+        private Coroutine diceRollPresentationCoroutine;
         private bool restoredSavedCommanderSelection;
         private bool balanceUiInitialized;
         private bool bootUiInitialized;
@@ -157,6 +166,8 @@ namespace ChaosDice
             {
                 return;
             }
+
+            CancelDiceRollPresentation();
 
             GameLoopManager.OnStateChanged -= HandleStateChanged;
             GameLoopManager.OnSnapshotChanged -= HandleSnapshotChanged;
@@ -484,6 +495,15 @@ namespace ChaosDice
                 overlayDiceImages[i] = face != null ? face.GetComponent<Image>() : null;
                 var border = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_HOLD_{i}");
                 overlayDiceBorders[i] = border != null ? border.GetComponent<Image>() : null;
+                var spin = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_SPIN_{i}");
+                if (spin == null)
+                {
+                    var dieButton = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_{i}");
+                    spin = CreateDiceSpinLayer(dieButton != null ? dieButton.transform : null, face, border, i);
+                }
+
+                ConfigureDiceSpinLayer(spin);
+                overlayDiceSpinObjects[i] = spin;
             }
             SyncDiceHoldBordersWithReference();
             CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
@@ -2447,6 +2467,7 @@ namespace ChaosDice
                 return;
             }
 
+            CancelDiceRollPresentation();
             overlayRollStarted = false;
             overlayPrepRerolls = 2
                 + (manager.CommanderAbility != null ? manager.CommanderAbility.GetPendingFreeRerolls() : 0)
@@ -2474,6 +2495,8 @@ namespace ChaosDice
             {
                 return;
             }
+
+            CancelDiceRollPresentation();
 
             if (overlayRollStarted)
             {
@@ -2571,6 +2594,7 @@ namespace ChaosDice
             overlayPrepRerolls--;
             GameLoopRequestBus.RequestManualGambleReroll(overlayHeldDice);
             RefreshDiceOverlay();
+            StartDiceRollPresentation();
         }
 
         private bool TryStartDiceRoll()
@@ -2601,6 +2625,7 @@ namespace ChaosDice
             var request = GameLoopRequestBus.RequestManualGambleStart();
             overlayPrepRerolls = request.FreeRerolls;
             RefreshDiceOverlay();
+            StartDiceRollPresentation();
             return true;
         }
 
@@ -2611,6 +2636,7 @@ namespace ChaosDice
                 return;
             }
 
+            CancelDiceRollPresentation();
             var result = GameLoopRequestBus.RequestOpenGambleResolve(overlayStake);
             ShowGamble(result);
             overlayRollStarted = false;
@@ -2627,7 +2653,7 @@ namespace ChaosDice
 
         private void ToggleOverlayDie(int index)
         {
-            if (!overlayRollStarted || index < 0 || index >= overlayHeldDice.Length)
+            if (IsDiceRollPresentationActive || !overlayRollStarted || index < 0 || index >= overlayHeldDice.Length)
             {
                 return;
             }
@@ -2635,6 +2661,149 @@ namespace ChaosDice
             overlayHeldDice[index] = !overlayHeldDice[index];
             GameCueBus.Emit(CueKind.DiceHold, Vector2.zero);
             RefreshDiceOverlay();
+        }
+
+        private bool IsDiceRollPresentationActive => diceRollPresentationCoroutine != null;
+
+        private GameObject CreateDiceSpinLayer(Transform parent, GameObject face, GameObject border, int slot)
+        {
+            if (parent == null)
+            {
+                return null;
+            }
+
+            var sprite = skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0
+                ? skin.DiceSpinFrames[0]
+                : null;
+            var image = AddPixelImage(parent, $"DICE_SPIN_{slot}", sprite, 0, 0, 128, 128, Color.white, true);
+            var spin = image.gameObject;
+            if (border != null)
+            {
+                spin.transform.SetSiblingIndex(border.transform.GetSiblingIndex());
+            }
+            else if (face != null)
+            {
+                spin.transform.SetSiblingIndex(face.transform.GetSiblingIndex() + 1);
+            }
+
+            spin.SetActive(false);
+            return spin;
+        }
+
+        private void ConfigureDiceSpinLayer(GameObject spin)
+        {
+            if (spin == null)
+            {
+                return;
+            }
+
+            var image = spin.GetComponent<Image>();
+            if (image != null)
+            {
+                image.raycastTarget = false;
+                if (image.sprite == null && skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0)
+                {
+                    image.sprite = skin.DiceSpinFrames[0];
+                    image.color = Color.white;
+                }
+            }
+
+            var animator = spin.GetComponent<Animator>();
+            if (animator == null)
+            {
+                animator = spin.AddComponent<Animator>();
+            }
+
+            if (animator.runtimeAnimatorController == null && skin != null)
+            {
+                animator.runtimeAnimatorController = skin.DiceSpinController;
+            }
+        }
+
+        private void StartDiceRollPresentation()
+        {
+            CancelDiceRollPresentation();
+            var rollingSlots = new int[overlayHeldDice.Length];
+            var rollingCount = CollectRollingDiceSlots(overlayHeldDice, rollingSlots);
+            if (rollingCount == 0)
+            {
+                return;
+            }
+
+            SetRollingDiceSpinObjectsActive(rollingSlots, rollingCount, true);
+            diceRollPresentationCoroutine = StartCoroutine(RunDiceRollPresentation(rollingSlots, rollingCount));
+        }
+
+        private static int CollectRollingDiceSlots(bool[] heldMask, int[] rollingSlots)
+        {
+            var count = 0;
+            for (var slot = 0; slot < heldMask.Length; slot++)
+            {
+                if (!heldMask[slot])
+                {
+                    rollingSlots[count++] = slot;
+                }
+            }
+
+            return count;
+        }
+
+        private IEnumerator RunDiceRollPresentation(int[] rollingSlots, int rollingCount)
+        {
+            var previousLandTime = 0f;
+            for (var i = 0; i < rollingCount; i++)
+            {
+                var landTime = DICE_ROLL_DURATION
+                    + i * DICE_LAND_STAGGER
+                    + UnityEngine.Random.Range(-DICE_LAND_JITTER, DICE_LAND_JITTER);
+                var interval = landTime - previousLandTime;
+                if (interval > 0f)
+                {
+                    yield return new WaitForSecondsRealtime(interval);
+                }
+                previousLandTime = landTime;
+
+                var slot = rollingSlots[i];
+                SetDiceSpinObjectActive(slot, false);
+                GameCueBus.Emit(CueKind.DiceLand, Vector2.zero, variant: slot);
+            }
+
+            diceRollPresentationCoroutine = null;
+        }
+
+        private void CancelDiceRollPresentation()
+        {
+            if (diceRollPresentationCoroutine != null)
+            {
+                StopCoroutine(diceRollPresentationCoroutine);
+                diceRollPresentationCoroutine = null;
+            }
+
+            SetAllDiceSpinObjectsActive(false);
+        }
+
+        private void SetRollingDiceSpinObjectsActive(int[] rollingSlots, int rollingCount, bool active)
+        {
+            for (var i = 0; i < rollingCount; i++)
+            {
+                SetDiceSpinObjectActive(rollingSlots[i], active);
+            }
+        }
+
+        private void SetAllDiceSpinObjectsActive(bool active)
+        {
+            for (var slot = 0; slot < overlayDiceSpinObjects.Length; slot++)
+            {
+                SetDiceSpinObjectActive(slot, active);
+            }
+        }
+
+        private void SetDiceSpinObjectActive(int slot, bool active)
+        {
+            if (slot >= 0 && slot < overlayDiceSpinObjects.Length && overlayDiceSpinObjects[slot] != null)
+            {
+                overlayDiceSpinObjects[slot].SetActive(active);
+            }
         }
 
         private static void EmitUiTap()

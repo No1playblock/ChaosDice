@@ -276,6 +276,13 @@ namespace ChaosDice
                 dieButton.AddComponent<Button>().targetGraphic = dieButton.GetComponent<Image>();
                 var die = AddPixelImage(dieButton.transform, "Face", skin != null && skin.DiceWhite != null && skin.DiceWhite.Length > 0 ? skin.DiceWhite[0] : null, 0, 0, 122, 128, Color.white, true);
                 die.name = $"DICE_FACE_{i}";
+                var spinSprite = skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0
+                    ? skin.DiceSpinFrames[0]
+                    : null;
+                var spin = AddPixelImage(dieButton.transform, $"DICE_SPIN_{i}", spinSprite, 0, 0, 128, 128, Color.white, true);
+                var spinAnimator = spin.gameObject.AddComponent<Animator>();
+                spinAnimator.runtimeAnimatorController = skin != null ? skin.DiceSpinController : null;
+                spin.gameObject.SetActive(false);
                 var border = AddPixelImage(dieButton.transform, $"DICE_HOLD_{i}", skin != null ? skin.DiceBorder : null, 0, 0, 128, 128, Color.white, true);
                 border.enabled = false;
             }
