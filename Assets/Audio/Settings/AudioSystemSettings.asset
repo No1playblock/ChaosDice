@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 0}
   m_Name: AudioSystemSettings
   m_EditorClassIdentifier: ChaosDice.Core:ChaosDice:AudioSystemSettings
-  Mixer: {fileID: 0}
-  BgmOutput: {fileID: 0}
-  SfxOutput: {fileID: 0}
-  SnapshotNormal: {fileID: 0}
-  SnapshotDucked: {fileID: 0}
+  Mixer: {fileID: 24100000, guid: a75faeaa22a836144927edc62a7499c5, type: 2}
+  BgmOutput: {fileID: 4138841968795116520, guid: a75faeaa22a836144927edc62a7499c5, type: 2}
+  SfxOutput: {fileID: 7065894236381373777, guid: a75faeaa22a836144927edc62a7499c5, type: 2}
+  SnapshotNormal: {fileID: 24500006, guid: a75faeaa22a836144927edc62a7499c5, type: 2}
+  SnapshotDucked: {fileID: -2979650395456381686, guid: a75faeaa22a836144927edc62a7499c5, type: 2}
   CueCatalog: {fileID: 11400000, guid: 70ed3c0686ea42a458525b6703fd7e18, type: 2}
   ThrottleTable: {fileID: 11400000, guid: 3b2cadb0460922b40ba5fe5712079a5d, type: 2}
   BgmLobby: {fileID: 8300000, guid: 16cb0cc8fa2e65d4ca585b9194177ef3, type: 3}
