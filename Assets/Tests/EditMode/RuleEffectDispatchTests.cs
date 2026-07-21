@@ -942,10 +942,9 @@ namespace ChaosDice.Tests
             Assert.That(payout.GoldReward, Is.EqualTo(64));
             Assert.That(payout.PayoutMultiplier, Is.EqualTo(3f));
 
-            var source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/RuleEffectDispatch.cs"));
+            var source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/RuleBehaviors.Yacht.cs"));
             var start = source.IndexOf("internal static class DiceRuleMath", StringComparison.Ordinal);
-            var end = source.IndexOf("public sealed class HeavyShotBehavior", start, StringComparison.Ordinal);
-            var s3 = source.Substring(start, end - start);
+            var s3 = source.Substring(start);
             Assert.That(s3, Does.Not.Contain("Mathf.Clamp"));
             Assert.That(s3, Does.Not.Contain("Mathf.Min"));
             Assert.That(s3, Does.Not.Contain("Mathf.Max"));
@@ -1004,10 +1003,9 @@ namespace ChaosDice.Tests
             }
             Assert.That(assigned, Is.EqualTo(13));
 
-            var source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/RuleEffectDispatch.cs"));
+            var source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/RuleBehaviors.Yacht.cs"));
             var start = source.IndexOf("internal static class DiceRuleMath", StringComparison.Ordinal);
-            var end = source.IndexOf("public sealed class HeavyShotBehavior", start, StringComparison.Ordinal);
-            var s3 = source.Substring(start, end - start);
+            var s3 = source.Substring(start);
             Assert.That(s3, Does.Not.Contain("TelKind."));
             Assert.That(s3, Does.Not.Contain("RuleId =="));
             Assert.That(s3, Does.Not.Contain("switch (context.Rule.RuleId)"));
