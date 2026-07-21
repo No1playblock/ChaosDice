@@ -49,6 +49,7 @@ namespace ChaosDice
         public float ExecuteHpRatio;
         public int PrepRerollBonus;
         public float PayoutMultiplier;
+        public float GambleStakeLimitMultiplier;
         public float KillRewardMultiplier;
         public float ClearRewardMultiplier;
         public float TowerRollCostMultiplier;
@@ -78,6 +79,7 @@ namespace ChaosDice
                 TowerAreaMultiplier = 1f,
                 TowerDotMultiplier = 1f,
                 PayoutMultiplier = 1f,
+                GambleStakeLimitMultiplier = 1f,
                 KillRewardMultiplier = 1f,
                 ClearRewardMultiplier = 1f,
                 TowerRollCostMultiplier = 1f,
@@ -198,6 +200,7 @@ namespace ChaosDice
         public int Count => entries.Count + entityEntries.Count + dots.Count;
         public int CurrentGold { get; private set; }
         public int WavesWithoutTowerRoll { get; private set; }
+        public int WaveLeakDamage { get; private set; }
 
         public RuleRuntimeEntry Get(int ruleId)
         {
@@ -279,8 +282,14 @@ namespace ChaosDice
             towerRolledThisWave = true;
         }
 
+        public void RegisterLeakDamage(int damage)
+        {
+            WaveLeakDamage += Mathf.Max(0, damage);
+        }
+
         public void BeginWave()
         {
+            WaveLeakDamage = 0;
             entryKeys.Clear();
             foreach (var pair in entries)
             {
@@ -302,6 +311,7 @@ namespace ChaosDice
 
         public void EndWave()
         {
+            WaveLeakDamage = 0;
             if (!towerRolledThisWave)
             {
                 WavesWithoutTowerRoll++;
@@ -512,6 +522,7 @@ namespace ChaosDice
             towerRolledThisWave = false;
             CurrentGold = 0;
             WavesWithoutTowerRoll = 0;
+            WaveLeakDamage = 0;
         }
     }
 
@@ -568,10 +579,14 @@ namespace ChaosDice
     public sealed class RuleEconomyFrame
     {
         public int GoldReward { get; set; }
+        public float ClearRewardMultiplier { get; set; } = 1f;
+        public float BaseRepairPercent { get; set; }
 
         public void Reset()
         {
             GoldReward = 0;
+            ClearRewardMultiplier = 1f;
+            BaseRepairPercent = 0f;
         }
     }
 
@@ -580,6 +595,8 @@ namespace ChaosDice
         public float RandomRoll { get; private set; }
         public float PayoutMultiplier { get; set; } = 1f;
         public float PayoutBonus { get; set; }
+        public float DeterministicMultiplier { get; set; } = 1f;
+        public float SpikeMultiplier { get; set; } = 1f;
         public int GoldReward { get; set; }
         public int BossBounty { get; private set; }
 
@@ -588,6 +605,8 @@ namespace ChaosDice
             RandomRoll = Mathf.Clamp01(randomRoll);
             PayoutMultiplier = 1f;
             PayoutBonus = 0f;
+            DeterministicMultiplier = 1f;
+            SpikeMultiplier = 1f;
             GoldReward = 0;
             BossBounty = bossBounty;
         }
@@ -639,6 +658,7 @@ namespace ChaosDice
 
         public RuleDefinition Rule { get; }
         public RuleRuntimeState RuntimeState { get; }
+        public RuleRuntimeState Runtime => RuntimeState;
 
         public void EmitTel(Vector2 worldPosition, float magnitude)
         {
@@ -702,6 +722,7 @@ namespace ChaosDice
             bool isNativePierce = false,
             bool isDot = false,
             int dotChainDepth = 0,
+            bool commitState = false,
             RuleAttackFrame attackFrame = null,
             RulePayoutFrame payoutFrame = null,
             RuleTowerRollFrame towerRollFrame = null,
@@ -730,6 +751,7 @@ namespace ChaosDice
             IsNativePierce = isNativePierce;
             IsDot = isDot;
             DotChainDepth = dotChainDepth;
+            CommitState = commitState;
             AttackFrame = attackFrame;
             PayoutFrame = payoutFrame;
             TowerRollFrame = towerRollFrame;
@@ -759,6 +781,7 @@ namespace ChaosDice
         public bool IsNativePierce { get; }
         public bool IsDot { get; }
         public int DotChainDepth { get; }
+        public bool CommitState { get; }
         public RuleAttackFrame AttackFrame { get; }
         public RulePayoutFrame PayoutFrame { get; }
         public RuleTowerRollFrame TowerRollFrame { get; }
@@ -771,7 +794,7 @@ namespace ChaosDice
             return new RuleTriggerArgs(
                 SourceId, TargetId, WorldPosition, EnemyHpRatio, handTier, WaveIndex, IsBossWave,
                 Gold, BaseHpRatio, StakeRatio, IsCrit, HitIndex, HitCount, Amount, Dice, Time,
-                NormalizedDistance, TargetHasDot, IsNativePierce, IsDot, DotChainDepth, AttackFrame,
+                NormalizedDistance, TargetHasDot, IsNativePierce, IsDot, DotChainDepth, CommitState, AttackFrame,
                 PayoutFrame, TowerRollFrame, MergeFrame, EconomyFrame, DiceRollFrame);
         }
 
@@ -808,6 +831,21 @@ namespace ChaosDice
 
     public interface IRulePayoutSettlementBehavior
     {
+    }
+
+    public interface IRulePayoutResolvedBehavior
+    {
+        void OnPayoutResolved(RuleContext context, RuleTriggerArgs args);
+    }
+
+    public interface IRuleEnemyNearBaseBehavior
+    {
+        void OnEnemyNearBase(RuleContext context, int enemyId, Vector2 worldPosition);
+    }
+
+    public interface IRuleBaseLethalBehavior
+    {
+        bool TryPreventLethal(RuleContext context, int incomingDamage, Vector2 worldPosition);
     }
 
     public interface IRuleWaveStartBehavior
@@ -852,6 +890,9 @@ namespace ChaosDice
         private readonly List<RuleBinding> modifierBindings = new List<RuleBinding>(72);
         private readonly List<RuleBinding> dicePreprocessorBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> payoutSettlementBindings = new List<RuleBinding>(8);
+        private readonly List<RuleBinding> payoutResolvedBindings = new List<RuleBinding>(2);
+        private readonly List<RuleBinding> enemyNearBaseBindings = new List<RuleBinding>(2);
+        private readonly List<RuleBinding> baseLethalBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> waveStartBindings = new List<RuleBinding>(8);
         private readonly List<RuleBinding> waveProgressBindings = new List<RuleBinding>(2);
         private readonly RuleRuntimeState runtimeState = new RuleRuntimeState();
@@ -883,6 +924,9 @@ namespace ChaosDice
             modifierBindings.Clear();
             dicePreprocessorBindings.Clear();
             payoutSettlementBindings.Clear();
+            payoutResolvedBindings.Clear();
+            enemyNearBaseBindings.Clear();
+            baseLethalBindings.Clear();
             waveStartBindings.Clear();
             waveProgressBindings.Clear();
 
@@ -918,6 +962,9 @@ namespace ChaosDice
                 modifierBindings.Add(binding);
                 if (behavior is IRuleDicePreprocessor) dicePreprocessorBindings.Add(binding);
                 if (behavior is IRulePayoutSettlementBehavior) payoutSettlementBindings.Add(binding);
+                if (behavior is IRulePayoutResolvedBehavior) payoutResolvedBindings.Add(binding);
+                if (behavior is IRuleEnemyNearBaseBehavior) enemyNearBaseBindings.Add(binding);
+                if (behavior is IRuleBaseLethalBehavior) baseLethalBindings.Add(binding);
                 if (behavior is IRuleWaveStartBehavior) waveStartBindings.Add(binding);
                 if (behavior is IRuleWaveProgressBehavior) waveProgressBindings.Add(binding);
             }
@@ -998,6 +1045,39 @@ namespace ChaosDice
             }
         }
 
+        public void FirePayoutResolved(in RuleTriggerArgs args)
+        {
+            for (var i = 0; i < payoutResolvedBindings.Count; i++)
+            {
+                var binding = payoutResolvedBindings[i];
+                ((IRulePayoutResolvedBehavior)binding.Behavior).OnPayoutResolved(new RuleContext(binding.Rule, runtimeState), args);
+            }
+        }
+
+        public void MarkEnemyNearBase(int enemyId, Vector2 worldPosition)
+        {
+            for (var i = 0; i < enemyNearBaseBindings.Count; i++)
+            {
+                var binding = enemyNearBaseBindings[i];
+                ((IRuleEnemyNearBaseBehavior)binding.Behavior).OnEnemyNearBase(new RuleContext(binding.Rule, runtimeState), enemyId, worldPosition);
+            }
+        }
+
+        public bool TryPreventBaseLethal(int incomingDamage, Vector2 worldPosition)
+        {
+            for (var i = 0; i < baseLethalBindings.Count; i++)
+            {
+                var binding = baseLethalBindings[i];
+                if (((IRuleBaseLethalBehavior)binding.Behavior).TryPreventLethal(
+                    new RuleContext(binding.Rule, runtimeState), incomingDamage, worldPosition))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public void FireWaveStart(RuleWaveFrame frame)
         {
             for (var i = 0; i < waveStartBindings.Count; i++)
@@ -1040,6 +1120,9 @@ namespace ChaosDice
             modifierBindings.Clear();
             dicePreprocessorBindings.Clear();
             payoutSettlementBindings.Clear();
+            payoutResolvedBindings.Clear();
+            enemyNearBaseBindings.Clear();
+            baseLethalBindings.Clear();
             waveStartBindings.Clear();
             waveProgressBindings.Clear();
             for (var i = 0; i < triggerBuckets.Length; i++)
@@ -1162,14 +1245,14 @@ namespace ChaosDice
                 new StraightRewardBehavior(),
                 new YachtManiaBehavior(),
                 new PerfectHandBehavior(),
-                new NotImplementedBehavior("BetCap"),
-                new NotImplementedBehavior("WinStreak"),
-                new NotImplementedBehavior("Interest"),
-                new NotImplementedBehavior("DoubleDown"),
-                new NotImplementedBehavior("JackpotRush"),
-                new NotImplementedBehavior("Jackpot"),
-                new NotImplementedBehavior("JackpotHunt"),
-                new NotImplementedBehavior("MegaJackpot"),
+                new BetCapBehavior(),
+                new WinStreakBehavior(),
+                new InterestBehavior(),
+                new OpeningJackpotBehavior(),
+                new JackpotRushBehavior(),
+                new JackpotBehavior(),
+                new JackpotHuntBehavior(),
+                new MegaJackpotBehavior(),
                 new KillStreakBehavior(),
                 new FireSaleBehavior(),
                 new MidasTouchBehavior(),
@@ -1178,16 +1261,16 @@ namespace ChaosDice
                 new SpenderBehavior(),
                 new RichGuardBehavior(),
                 new AlchemyBehavior(),
-                new NotImplementedBehavior("HighRoller"),
-                new NotImplementedBehavior("Martingale"),
-                new NotImplementedBehavior("AllInReward"),
-                new NotImplementedBehavior("Brink"),
+                new HighRollerBehavior(),
+                new MartingaleBehavior(),
+                new AllInRewardBehavior(),
+                new BrinkBehavior(),
                 new RouletteBehavior(),
                 new NotImplementedBehavior("SpikeField"),
-                new NotImplementedBehavior("FlawlessSeal"),
-                new NotImplementedBehavior("TauntWall"),
+                new FlawlessSealBehavior(),
+                new TauntWallBehavior(),
                 new NotImplementedBehavior("LastRoar"),
-                new NotImplementedBehavior("UndyingCore")
+                new UndyingCoreBehavior()
             };
 
             if (allBehaviors.Length != GddBehaviorCount)

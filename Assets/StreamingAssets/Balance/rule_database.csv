@@ -49,7 +49,7 @@ RuleId,RuleName,IconId,Tier,Domain,SynergyTag,Trigger,Condition,ConditionParam,E
 48,잭팟사냥,jackpothunt,Gold,Gold,Payout,OnPayout,HandTierAtLeast,6,Scripted,3.00,0,Multiplier,0,JackpotHunt,포카인드 이상을 맞히면\n배당이 세 배로 터진다.,,,None
 49,연승보너스,winstreak,Gold,Gold,Payout,OnPayout,None,0,Scripted,0.10,5,Flat,5,WinStreak,"도박에서 이길 때마다 배당이 10%씩 최대\n5번 쌓이고, 한 번 잃으면 초기화된다.",,,None
 50,복리,interest,Gold,Gold,Economy,OnWaveClear,None,0,InterestRate,0.05,0,Flat,0,Interest,웨이브를 클리어할 때마다 갖고 있는\n골드의 5%를 이자로 받는다.,,,None
-51,더블다운,doubledown,Platinum,Gold,Risk,OnPayout,None,0,Scripted,2.00,0,Multiplier,0,DoubleDown,"정산 직후 한 번 더 올인할 수 있다.\n이기면 두 배, 지면 전부 잃는다.",,,None
+51,개시잭팟,openingjackpot,Platinum,Gold,Risk,OnPayout,None,0,Scripted,1.50,5,Multiplier,0,OpeningJackpot,라운드의 첫 도박은 배당이\n1.5배로 크게 터진다.,,,None
 52,대박,megajackpot,Platinum,Gold,Payout,OnPayout,None,0,Scripted,10.0,0.03,Multiplier,0,MegaJackpot,배당을 받을 때 아주 드물게\n어마어마한 잭팟이 터진다.,,,None
 53,잭팟러시,jackpotrush,Platinum,Gold,Payout,OnPayout,None,0,Scripted,0.50,0,Flat,0,JackpotRush,가진 골드 중 크게 걸수록\n배당이 더 크게 부풀어 오른다.,,,None
 54,연쇄사냥,killstreak,Silver,Gold,Economy,OnEnemyKilled,None,0,Scripted,0.10,2.0,Multiplier,5,KillStreak,적을 연속 처치할수록 받는\n골드가 최대 50%까지 커진다.,,,None
@@ -62,7 +62,7 @@ RuleId,RuleName,IconId,Tier,Domain,SynergyTag,Trigger,Condition,ConditionParam,E
 61,연금술,alchemy,Platinum,Gold,Economy,OnPayout,None,0,Scripted,0.01,100,Multiplier,0,Alchemy,도박에서 잃은 골드가 사라지지\n않고 타워 화력이 된다.,,,None
 62,모험심,highroller,Silver,Gold,Risk,OnPayout,StakeRatioAtLeast,0.50,Scripted,1.20,0.50,Multiplier,0,HighRoller,가진 골드의 절반 이상을\n걸면 배당이 20% 오른다.,,,None
 63,벼랑끝,brinkedge,Gold,Defense,Base,Passive,BaseHpBelow,0.50,TowerDamageMod,1.30,0,Multiplier,0,,베이스 체력이 절반 아래로 떨어지면\n모든 타워의 피해가 30% 오른다.,,,None
-64,배수진,martingale,Gold,Gold,Risk,OnPayout,None,0,Scripted,0.20,0,Flat,0,Martingale,도박에서 연달아 질수록\n다음 배당이 크게 뛴다.,,,None
+64,배수진,martingale,Gold,Gold,Risk,OnPayout,None,0,Scripted,0.20,3,Flat,3,Martingale,도박에서 연달아 질수록\n다음 배당이 크게 뛴다.,,,None
 65,올인보상,allin,Platinum,Gold,Risk,OnPayout,StakeRatioAtLeast,1.0,Scripted,2.00,0,Multiplier,0,AllInReward,가진 골드를 전부 걸면\n배당이 두 배가 된다.,,,None
 66,파산직전,brokerise,Platinum,Gold,Risk,OnEnemyKilled,GoldBelow,100,Scripted,3.00,100,Multiplier,0,Brink,골드가 100 이하로 떨어지면 적을\n처치할 때 받는 골드가 세 배가 된다.,,,None
 67,러시안룰렛,roulette,Platinum,Gold,Risk,OnPayout,None,0,Scripted,5.00,0.10,Multiplier,0,Roulette,"정산할 때 낮은 확률로 배당이 폭발하거나,\n그보다 조금 높은 확률로 꽝이 된다.",,,None

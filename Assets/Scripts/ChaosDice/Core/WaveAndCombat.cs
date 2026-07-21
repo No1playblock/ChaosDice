@@ -33,6 +33,7 @@ namespace ChaosDice
         [SerializeField] private float laneX = 0f;
         [SerializeField] private float spawnY = 4.55f;
         [SerializeField] private float baseY = 0f;
+        [SerializeField, Range(0f, 1f)] private float baseProximityStart = 0.8f;
         [SerializeField] private Sprite enemySprite;
         [SerializeField] private Sprite pigeonSprite;
         [SerializeField] private Sprite squirrelSprite;
@@ -40,6 +41,7 @@ namespace ChaosDice
         [SerializeField] private Sprite foxSprite;
         [SerializeField] private ObjectPoolManager objectPool;
         [SerializeField] private MergeBoard board;
+        [SerializeField] private RuleDraftSystem rules;
 
         private readonly List<EnemyRuntime> enemies = new List<EnemyRuntime>();
         private readonly List<EnemyRuntime> healthBarCandidates = new List<EnemyRuntime>(EnemyHealthBarCapacity);
@@ -68,13 +70,19 @@ namespace ChaosDice
 
         public void Configure(ObjectPoolManager poolManager, MergeBoard mergeBoard)
         {
+            Configure(poolManager, mergeBoard, rules);
+        }
+
+        public void Configure(ObjectPoolManager poolManager, MergeBoard mergeBoard, RuleDraftSystem ruleSystem)
+        {
             objectPool = poolManager;
             board = mergeBoard;
+            rules = ruleSystem;
         }
 
         public void Configure(ObjectPoolManager poolManager)
         {
-            Configure(poolManager, board);
+            Configure(poolManager, board, rules);
         }
 
         public void ResetRun()
@@ -151,6 +159,14 @@ namespace ChaosDice
             {
                 var enemy = enemies[i];
                 enemy.Position += Vector2.down * enemy.Definition.MoveSpeed * LaneSpeedBase * GetWorldLaneLength() * Time.deltaTime;
+                var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
+                var laneLength = Mathf.Max(0.01f, spawnY - boundaryY);
+                var progress = Mathf.Clamp01((spawnY - enemy.Position.y) / laneLength);
+                if (progress >= baseProximityStart)
+                {
+                    rules?.MarkEnemyNearBase(enemy.Id, enemy.Position);
+                }
+
                 if (HasEnteredBase(enemy))
                 {
                     enemies.RemoveAt(i);

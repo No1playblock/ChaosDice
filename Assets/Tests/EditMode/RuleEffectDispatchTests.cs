@@ -18,7 +18,7 @@ namespace ChaosDice.Tests
             "LuckyHand", "MergeMastery", "MassProduce", "CloneCat", "GoldenHand", "BoardTranscend",
             "EmberDie", "GoldPip", "DiceBless", "BurstDie", "ColdSnap", "DiceStorm", "Bonanza",
             "JackpotDie", "SixLover", "HandGrade", "TripleScale", "StraightReward", "YachtMania",
-            "PerfectHand", "BetCap", "WinStreak", "Interest", "DoubleDown", "JackpotRush", "Jackpot",
+            "PerfectHand", "BetCap", "WinStreak", "Interest", "OpeningJackpot", "JackpotRush", "Jackpot",
             "JackpotHunt", "MegaJackpot", "KillStreak", "FireSale", "MidasTouch", "AssetHolder",
             "GoldShield", "Spender", "RichGuard", "Alchemy", "HighRoller", "Martingale", "AllInReward",
             "Brink", "Roulette", "SpikeField", "FlawlessSeal", "TauntWall", "LastRoar", "UndyingCore"
@@ -1025,6 +1025,268 @@ namespace ChaosDice.Tests
             dispatcher.FireDiceRoll(args);
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 1000; i++) dispatcher.FireDiceRoll(args);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.Zero);
+        }
+
+        [Test]
+        public void S4T1RegistersAllFifteenEffectsAndKeepsDeferredDefenseBlocked()
+        {
+            var implemented = new[]
+            {
+                "Jackpot", "BetCap", "JackpotHunt", "WinStreak", "Interest", "OpeningJackpot",
+                "MegaJackpot", "JackpotRush", "HighRoller", "Martingale", "AllInReward", "Brink",
+                "FlawlessSeal", "TauntWall", "UndyingCore"
+            };
+            Assert.That(implemented.Length, Is.EqualTo(15));
+            for (var i = 0; i < implemented.Length; i++)
+            {
+                Assert.That(RuleBehaviorRegistry.IsImplemented(implemented[i]), Is.True, implemented[i]);
+            }
+
+            Assert.That(RuleBehaviorRegistry.IsImplemented("SpikeField"), Is.False);
+            Assert.That(RuleBehaviorRegistry.IsImplemented("LastRoar"), Is.False);
+            Assert.That(RuleBehaviorRegistry.IsImplemented("ColdSnap"), Is.False);
+        }
+
+        [Test]
+        public void S4T2DeterministicPayoutChannelCapsOnlyAtSettlementComposition()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, condition: RuleCondition.HandTierAtLeast, conditionParam: 6f),
+                Rule(53, RuleTrigger.OnPayout, "JackpotRush", 0.5f),
+                Rule(62, RuleTrigger.OnPayout, "HighRoller", 1.2f, condition: RuleCondition.StakeRatioAtLeast, conditionParam: 0.5f),
+                Rule(65, RuleTrigger.OnPayout, "AllInReward", 2f, condition: RuleCondition.StakeRatioAtLeast, conditionParam: 1f)
+            });
+            var frame = new RulePayoutFrame();
+            frame.Reset(0.5f);
+            dispatcher.FirePayoutSettlement(new RuleTriggerArgs(handTier: 6, stakeRatio: 1f, payoutFrame: frame));
+            Assert.That(frame.DeterministicMultiplier, Is.EqualTo(10.8f).Within(0.0001f));
+
+            var rushOnly = new RulePayoutFrame();
+            rushOnly.Reset(0.5f);
+            new JackpotRushBehavior().OnTrigger(
+                new RuleContext(Rule(53, RuleTrigger.OnPayout, "JackpotRush", 0.5f), new RuleRuntimeState()),
+                new RuleTriggerArgs(stakeRatio: 0.4f, payoutFrame: rushOnly));
+            Assert.That(rushOnly.DeterministicMultiplier, Is.EqualTo(1.2f).Within(0.0001f));
+
+            var go = new GameObject("S4PayoutCap");
+            var rules = go.AddComponent<RuleDraftSystem>();
+            try
+            {
+                ReindexForTest(rules, Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, condition: RuleCondition.HandTierAtLeast, conditionParam: 6f));
+                var result = new GambleResult { Rank = (YahtzeeRank)6, Stake = 100, Payout = 100 };
+                rules.ApplyGambleSettlement(result);
+                Assert.That(result.Payout, Is.EqualTo(156));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void S4T3SpikeChannelBypassesDeterministicCapAndUsesFrameRoll()
+        {
+            var state = new RuleRuntimeState();
+            var frame = new RulePayoutFrame();
+            frame.Reset(0.02f);
+            var args = new RuleTriggerArgs(payoutFrame: frame);
+            new JackpotBehavior().OnTrigger(new RuleContext(Rule(46, RuleTrigger.OnPayout, "Jackpot", 2f, 0.1f), state), args);
+            new MegaJackpotBehavior().OnTrigger(new RuleContext(Rule(52, RuleTrigger.OnPayout, "MegaJackpot", 10f, 0.03f), state), args);
+            Assert.That(frame.SpikeMultiplier, Is.EqualTo(20f));
+            Assert.That(frame.DeterministicMultiplier, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void S4T4WinStreakMigratesToRuntimeStateAndPreviewDoesNotCommit()
+        {
+            var state = new RuleRuntimeState();
+            var behavior = new WinStreakBehavior();
+            var context = new RuleContext(Rule(49, RuleTrigger.OnPayout, "WinStreak", 0.1f, 5f, 5), state);
+
+            for (var i = 0; i < 6; i++)
+            {
+                var frame = new RulePayoutFrame();
+                frame.Reset(0.5f);
+                behavior.OnTrigger(context, new RuleTriggerArgs(amount: 10, commitState: true, payoutFrame: frame));
+                Assert.That(frame.PayoutBonus, Is.EqualTo(0.1f * Mathf.Min(i + 1, 5)).Within(0.0001f));
+            }
+            Assert.That(state.Get(49).StackCount, Is.EqualTo(5));
+
+            var preview = new RulePayoutFrame();
+            preview.Reset(0.5f);
+            behavior.OnTrigger(context, new RuleTriggerArgs(amount: -10, commitState: false, payoutFrame: preview));
+            Assert.That(state.Get(49).StackCount, Is.EqualTo(5));
+            behavior.OnTrigger(context, new RuleTriggerArgs(amount: -10, commitState: true, payoutFrame: preview));
+            Assert.That(state.Get(49).StackCount, Is.Zero);
+        }
+
+        [Test]
+        public void S4T5OpeningJackpotTriggersOncePerFiveWaveRound()
+        {
+            var state = new RuleRuntimeState();
+            var behavior = new OpeningJackpotBehavior();
+            var context = new RuleContext(Rule(51, RuleTrigger.OnPayout, "OpeningJackpot", 1.5f, 5f), state);
+            var first = new RulePayoutFrame();
+            first.Reset(0.5f);
+            behavior.OnTrigger(context, new RuleTriggerArgs(waveIndex: 1, commitState: true, payoutFrame: first));
+            Assert.That(first.DeterministicMultiplier, Is.EqualTo(1.5f));
+
+            var sameRound = new RulePayoutFrame();
+            sameRound.Reset(0.5f);
+            behavior.OnTrigger(context, new RuleTriggerArgs(waveIndex: 5, commitState: true, payoutFrame: sameRound));
+            Assert.That(sameRound.DeterministicMultiplier, Is.EqualTo(1f));
+
+            var nextRound = new RulePayoutFrame();
+            nextRound.Reset(0.5f);
+            behavior.OnTrigger(context, new RuleTriggerArgs(waveIndex: 6, commitState: true, payoutFrame: nextRound));
+            Assert.That(nextRound.DeterministicMultiplier, Is.EqualTo(1.5f));
+        }
+
+        [Test]
+        public void S4T6MartingaleAppliesOldLossCountThenUpdatesAfterResolution()
+        {
+            var state = new RuleRuntimeState();
+            var behavior = new MartingaleBehavior();
+            var context = new RuleContext(Rule(64, RuleTrigger.OnPayout, "Martingale", 0.2f, 3f, 3), state);
+            for (var i = 0; i < 4; i++)
+            {
+                behavior.OnPayoutResolved(context, new RuleTriggerArgs(amount: -1, commitState: true));
+            }
+            Assert.That(state.Get(64).StackCount, Is.EqualTo(3));
+
+            var frame = new RulePayoutFrame();
+            frame.Reset(0.5f);
+            behavior.OnTrigger(context, new RuleTriggerArgs(payoutFrame: frame));
+            Assert.That(frame.DeterministicMultiplier, Is.EqualTo(1.6f).Within(0.0001f));
+            behavior.OnPayoutResolved(context, new RuleTriggerArgs(amount: 1, commitState: true));
+            Assert.That(state.Get(64).StackCount, Is.Zero);
+        }
+
+        [Test]
+        public void S4T7DefenseHandlersUseLeakEnemyAndSessionRuntimeState()
+        {
+            var state = new RuleRuntimeState();
+            var flawless = new FlawlessSealBehavior();
+            var flawlessContext = new RuleContext(Rule(69, RuleTrigger.OnWaveClear, "FlawlessSeal", 2f), state);
+            var economy = new RuleEconomyFrame();
+            economy.Reset();
+            flawless.OnTrigger(flawlessContext, new RuleTriggerArgs(economyFrame: economy));
+            Assert.That(economy.ClearRewardMultiplier, Is.EqualTo(2f));
+
+            state.RegisterLeakDamage(3);
+            economy.Reset();
+            flawless.OnTrigger(flawlessContext, new RuleTriggerArgs(economyFrame: economy));
+            Assert.That(economy.ClearRewardMultiplier, Is.EqualTo(1.25f).Within(0.0001f));
+
+            state.BeginWave();
+            Assert.That(state.WaveLeakDamage, Is.Zero);
+
+            var taunt = new TauntWallBehavior();
+            taunt.OnEnemyNearBase(new RuleContext(Rule(70, RuleTrigger.Passive, "TauntWall", 1.5f), state), 77, Vector2.zero);
+            Assert.That(state.GetEnemyDamageTakenMultiplier(77), Is.EqualTo(1.5f));
+            state.RemoveEnemy(77);
+            Assert.That(state.GetEnemyDamageTakenMultiplier(77), Is.EqualTo(1f));
+
+            var undying = new UndyingCoreBehavior();
+            var undyingContext = new RuleContext(Rule(72, RuleTrigger.OnWaveClear, "UndyingCore", 1.03f, 0.1f), state);
+            economy.Reset();
+            undying.OnTrigger(undyingContext, new RuleTriggerArgs(economyFrame: economy));
+            undying.OnTrigger(undyingContext, new RuleTriggerArgs(economyFrame: economy));
+            var mods = RuleMods.Identity();
+            undying.ContributeMods(undyingContext, ref mods);
+            Assert.That(mods.TowerDamageMultiplier, Is.EqualTo(1.03f * 1.03f).Within(0.0001f));
+            Assert.That(economy.BaseRepairPercent, Is.EqualTo(0.2f).Within(0.0001f));
+            Assert.That(undying.TryPreventLethal(undyingContext, 100, Vector2.zero), Is.True);
+            Assert.That(undying.TryPreventLethal(undyingContext, 100, Vector2.zero), Is.False);
+        }
+
+        [Test]
+        public void S4T8BrinkAndBetCapUseRuleDataThroughModifierDispatch()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(47, RuleTrigger.Passive, "BetCap", 1.5f),
+                Rule(66, RuleTrigger.OnEnemyKilled, "Brink", 3f, condition: RuleCondition.GoldBelow, conditionParam: 100f)
+            });
+            dispatcher.RuntimeState.UpdateGold(100);
+            var mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.GambleStakeLimitMultiplier, Is.EqualTo(1.5f));
+            Assert.That(mods.KillRewardMultiplier, Is.EqualTo(3f));
+
+            dispatcher.RuntimeState.UpdateGold(101);
+            mods = RuleMods.Identity();
+            dispatcher.ContributeMods(ref mods);
+            Assert.That(mods.KillRewardMultiplier, Is.EqualTo(1f));
+
+            var go = new GameObject("S4BetCap");
+            var rules = go.AddComponent<RuleDraftSystem>();
+            try
+            {
+                ReindexForTest(rules, Rule(47, RuleTrigger.Always, "BetCap", 1.5f));
+                Assert.That(rules.GetGambleStakeLimit(100, 1000), Is.EqualTo(150));
+                Assert.That(rules.GetGambleStakeLimit(100, 120), Is.EqualTo(120));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void S4T9NoneTelDoesNotPublishAndHandlersDoNotSelectKindsOrCapLocally()
+        {
+            var count = 0;
+            Action<RuleTelSignal> listener = signal => count++;
+            RuleEffectDispatcher.OnRuleTel += listener;
+            try
+            {
+                var frame = new RulePayoutFrame();
+                frame.Reset(0f);
+                new JackpotBehavior().OnTrigger(
+                    new RuleContext(Rule(46, RuleTrigger.OnPayout, "Jackpot", 2f, 0.1f), new RuleRuntimeState()),
+                    new RuleTriggerArgs(payoutFrame: frame));
+                Assert.That(count, Is.Zero);
+            }
+            finally
+            {
+                RuleEffectDispatcher.OnRuleTel -= listener;
+            }
+
+            var files = new[] { "RuleBehaviors.Payout.cs", "RuleBehaviors.Risk.cs", "RuleBehaviors.Defense.cs" };
+            for (var i = 0; i < files.Length; i++)
+            {
+                var source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core", files[i]));
+                Assert.That(source, Does.Not.Contain("TelKind."));
+                Assert.That(source, Does.Not.Contain("RuleId =="));
+                Assert.That(source, Does.Not.Contain("Mathf.Clamp"));
+                Assert.That(source, Does.Not.Contain("Mathf.Min"));
+                Assert.That(source, Does.Not.Contain("PayoutMultiplierCap"));
+            }
+        }
+
+        [Test]
+        public void S4T10PayoutDispatchAllocatesZeroBytesAfterWarmup()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, condition: RuleCondition.HandTierAtLeast, conditionParam: 6f),
+                Rule(62, RuleTrigger.OnPayout, "HighRoller", 1.2f, condition: RuleCondition.StakeRatioAtLeast, conditionParam: 0.5f),
+                Rule(64, RuleTrigger.OnPayout, "Martingale", 0.2f, 3f, 3),
+                Rule(65, RuleTrigger.OnPayout, "AllInReward", 2f, condition: RuleCondition.StakeRatioAtLeast, conditionParam: 1f)
+            });
+            var frame = new RulePayoutFrame();
+            frame.Reset(0.5f);
+            var args = new RuleTriggerArgs(handTier: 6, stakeRatio: 1f, payoutFrame: frame);
+            dispatcher.FirePayoutSettlement(args);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 1000; i++) dispatcher.FirePayoutSettlement(args);
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             Assert.That(allocated, Is.Zero);
         }

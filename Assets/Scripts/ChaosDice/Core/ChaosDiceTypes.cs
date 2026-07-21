@@ -226,6 +226,7 @@ namespace ChaosDice
         public int RuleGoldReward;
         public int RuleFreeTowerCount;
         public int RuleBossBounty;
+        public int RuleWaveIndex;
 
         public int ReturnAmount => Payout + Refund;
         public int Profit => ReturnAmount - Stake;

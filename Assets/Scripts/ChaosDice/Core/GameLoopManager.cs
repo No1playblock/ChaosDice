@@ -765,7 +765,18 @@ namespace ChaosDice
         private void HandleEnemyLeaked(EnemyRuntime enemy)
         {
             var baseDamage = enemy != null && enemy.Definition != null ? enemy.Definition.LeakDamage : 1;
-            baseHp.Damage(rules != null ? rules.GetLeakDamage(baseDamage) : baseDamage);
+            var damage = rules != null ? rules.GetLeakDamage(baseDamage) : baseDamage;
+            if (rules != null && damage >= baseHp.Hp && rules.TryPreventBaseLethal(damage, enemy != null ? enemy.Position : Vector2.zero))
+            {
+                damage = Mathf.Max(0, baseHp.Hp - 1);
+            }
+
+            baseHp.Damage(damage);
+            if (rules != null)
+            {
+                rules.RegisterLeakDamage(damage);
+                if (enemy != null) rules.RemoveEnemyRuntime(enemy.Id);
+            }
         }
 
         private void HandleWaveCleared(WaveDefinition waveDefinition)
@@ -785,7 +796,8 @@ namespace ChaosDice
                 }
             }
 
-            economy.AddGold(rules != null ? rules.GetClearReward(waveDefinition.ClearReward) : waveDefinition.ClearReward);
+            var clearReward = Mathf.RoundToInt(waveDefinition.ClearReward * economyFrame.ClearRewardMultiplier);
+            economy.AddGold(rules != null ? rules.GetClearReward(clearReward) : clearReward);
             if (rules != null)
             {
                 var interest = rules.GetWaveClearInterest(economy.Gold);
@@ -796,9 +808,10 @@ namespace ChaosDice
             }
 
             score.RegisterWaveClear(waveDefinition.WaveNumber);
-            if (rules != null && rules.BaseRepairPercentOnWaveClear > 0f)
+            var repairPercent = economyFrame.BaseRepairPercent + (rules != null ? rules.BaseRepairPercentOnWaveClear : 0f);
+            if (repairPercent > 0f)
             {
-                baseHp.Repair(Mathf.RoundToInt(baseHp.MaxHp * rules.BaseRepairPercentOnWaveClear));
+                baseHp.Repair(Mathf.RoundToInt(baseHp.MaxHp * repairPercent));
             }
 
             rules?.EndWaveRuntime();
@@ -920,7 +933,7 @@ namespace ChaosDice
 
             economy.Configure(rules);
             board.Configure(towers, objectPool, rules);
-            wave.Configure(objectPool, board);
+            wave.Configure(objectPool, board, rules);
             combat.Configure(board, wave, score, rules, economy, objectPool);
         }
 

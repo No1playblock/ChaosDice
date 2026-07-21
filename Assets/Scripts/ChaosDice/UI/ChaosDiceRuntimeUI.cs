@@ -2520,7 +2520,10 @@ namespace ChaosDice
                 return;
             }
 
-            var max = Mathf.Max(10, manager.Economy.Gold);
+            var availableGold = Mathf.Max(10, manager.Economy.Gold);
+            var max = manager.Rules != null
+                ? Mathf.Max(10, manager.Rules.GetGambleStakeLimit(availableGold, availableGold))
+                : availableGold;
             overlayStake = Mathf.Clamp(stake, 10, max);
             if (preset >= 0)
             {
