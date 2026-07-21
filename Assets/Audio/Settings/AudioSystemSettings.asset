@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: AudioSystemSettings
+  m_EditorClassIdentifier: ChaosDice.Core:ChaosDice:AudioSystemSettings
+  Mixer: {fileID: 0}
+  BgmOutput: {fileID: 0}
+  SfxOutput: {fileID: 0}
+  SnapshotNormal: {fileID: 0}
+  SnapshotDucked: {fileID: 0}
+  CueCatalog: {fileID: 11400000, guid: 70ed3c0686ea42a458525b6703fd7e18, type: 2}
+  ThrottleTable: {fileID: 11400000, guid: 3b2cadb0460922b40ba5fe5712079a5d, type: 2}
+  BgmLobby: {fileID: 8300000, guid: 16cb0cc8fa2e65d4ca585b9194177ef3, type: 3}
+  BgmPrep: {fileID: 8300000, guid: 791b1e3964ca89c4ca50e31450bc30e8, type: 3}
+  BgmCombat: {fileID: 8300000, guid: 77786d0a077cd714eaefbf3584bce20a, type: 3}
+  BgmGameOver: {fileID: 8300000, guid: 4b2175eda200d234abcbddcba5a8294e, type: 3}
+  BgmBossLayer: {fileID: 8300000, guid: f8b6f8ff3d0140341af2c3e0646e2056, type: 3}
+  YahtzeeFanfare: {fileID: 8300000, guid: 9ebbe25fe51ae6640b2ca6abe9ad8930, type: 3}
+  RuleTel: {fileID: 0}
