@@ -345,6 +345,8 @@ namespace ChaosDice
                     dice[i] = RollDie();
                 }
             }
+
+            GameCueBus.Emit(CueKind.DiceRoll, Vector2.zero);
         }
 
         private int RollDie()

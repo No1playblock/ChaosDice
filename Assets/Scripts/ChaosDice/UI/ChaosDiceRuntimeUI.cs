@@ -522,6 +522,7 @@ namespace ChaosDice
             {
                 var button = buttons[i];
                 button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(EmitUiTap);
                 if (button == drawLevelStepperCollapsedButton)
                 {
                     button.onClick.AddListener(ToggleDrawLevelStepper);
@@ -2632,7 +2633,13 @@ namespace ChaosDice
             }
 
             overlayHeldDice[index] = !overlayHeldDice[index];
+            GameCueBus.Emit(CueKind.DiceHold, Vector2.zero);
             RefreshDiceOverlay();
+        }
+
+        private static void EmitUiTap()
+        {
+            GameCueBus.Emit(CueKind.UiTap, Vector2.zero);
         }
 
         private void RefreshDiceOverlay()

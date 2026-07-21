@@ -117,6 +117,7 @@ namespace ChaosDice
             if (Hp == 0)
             {
                 Destroyed?.Invoke();
+                GameCueBus.Emit(CueKind.BaseDestroyed, transform.position);
             }
         }
 

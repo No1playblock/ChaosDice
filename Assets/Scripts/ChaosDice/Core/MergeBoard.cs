@@ -69,6 +69,7 @@ namespace ChaosDice
                 return false;
             }
 
+            GameCueBus.Emit(CueKind.GachaRoll, GetPlacementWorldBounds().center, variant: level);
             var faction = (TowerFaction)UnityEngine.Random.Range(0, 3);
             AddTower(faction, Mathf.Max(1, level), worldPosition);
             return true;
@@ -141,6 +142,7 @@ namespace ChaosDice
                 Cooldown = UnityEngine.Random.value * 0.3f
             };
             towers.Add(tower);
+            GameCueBus.Emit(CueKind.TowerSpawn, worldPosition, variant: (int)faction);
             CreateTowerView(tower);
             Changed?.Invoke();
         }
@@ -384,6 +386,7 @@ namespace ChaosDice
 
             ClearSelectedTower();
             mergeFrame.Reset();
+            GameCueBus.Emit(CueKind.TowerMerge, resultTower.WorldPosition, variant: (int)resultTower.Faction);
             rules?.FireTrigger(
                 RuleTrigger.OnMerge,
                 new RuleTriggerArgs(

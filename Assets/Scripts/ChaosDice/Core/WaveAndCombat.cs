@@ -102,6 +102,7 @@ namespace ChaosDice
         public void BeginWave(int waveNumber)
         {
             currentWave = ChaosDiceDefaults.CreateWave(waveNumber);
+            GameCueBus.Emit(CueKind.WaveStart, Vector2.zero, variant: waveNumber);
             spawned = 0;
             spawnTimer = 0f;
             running = true;
@@ -172,6 +173,10 @@ namespace ChaosDice
                     enemies.RemoveAt(i);
                     ReleaseEnemyView(enemy);
                     EnemyLeaked?.Invoke(enemy);
+                    var baseHp = GetComponent<BaseHPSystem>();
+                    var maxHp = baseHp != null ? Mathf.Max(1, baseHp.MaxHp) : 1;
+                    var leakDamage = enemy.Definition != null ? enemy.Definition.LeakDamage : 0;
+                    GameCueBus.Emit(CueKind.LeakDamage, transform.position, leakDamage / (float)maxHp);
                     Changed?.Invoke();
                 }
             }
@@ -183,7 +188,7 @@ namespace ChaosDice
                 var clearedWave = currentWave;
                 running = false;
                 currentWave = null;
-                WaveCleared?.Invoke(clearedWave);
+                CompleteWave(clearedWave);
                 Changed?.Invoke();
             }
         }
@@ -200,6 +205,10 @@ namespace ChaosDice
             };
             enemies.Add(enemy);
             spawned++;
+            if (currentWave.Kind == WaveKind.Boss && definition.Archetype == EnemyArchetype.Boss)
+            {
+                GameCueBus.Emit(CueKind.BossSpawn, enemy.Position);
+            }
             SpawnProgressed?.Invoke(this, spawned, currentWave.SpawnQueue.Length);
             CreateEnemyView(enemy);
             RefreshEnemyViews();
@@ -243,8 +252,17 @@ namespace ChaosDice
             enemies.Remove(enemy);
             ReleaseEnemyView(enemy);
             EnemyKilled?.Invoke(enemy);
+            var variant = enemy.Definition != null && (enemy.Definition.Archetype == EnemyArchetype.Brute || enemy.Definition.Archetype == EnemyArchetype.Boss) ? 1 : 0;
+            GameCueBus.Emit(CueKind.EnemyKill, enemy.Position, variant: variant);
             Changed?.Invoke();
         }
+
+        private void CompleteWave(WaveDefinition clearedWave)
+        {
+            WaveCleared?.Invoke(clearedWave);
+            GameCueBus.Emit(CueKind.WaveClear, Vector2.zero);
+        }
+
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         public bool DebugCompleteWave()
@@ -256,7 +274,7 @@ namespace ChaosDice
             var clearedWave = currentWave;
             running = false;
             currentWave = null;
-            WaveCleared?.Invoke(clearedWave);
+            CompleteWave(clearedWave);
             Changed?.Invoke();
             return true;
         }
@@ -656,8 +674,12 @@ namespace ChaosDice
                     {
                         damage *= rules.PierceDamageMultiplier;
                     }
-
                     AddAttackHit(hits, tower.Id, enemy, damage * falloff, emberRatio, emberDuration, attackFrame.EmberRuleId);
+                    // Audio clip is currently unowned; reassess moving this cue to ApplyAttackHits when one is added.
+                    if (nativePierce)
+                    {
+                        GameCueBus.Emit(CueKind.PierceHit, enemy.Position, variant: i);
+                    }
                 }
 
                 AppendSpreadHits(hits, hitCount);
@@ -759,6 +781,7 @@ namespace ChaosDice
                 waveIndex: wave != null ? wave.CurrentWaveNumber : 0,
                 attackFrame: attackFrame);
             rules.FireTrigger(RuleTrigger.OnTowerAttack, args);
+            GameCueBus.Emit(CueKind.TowerFire, towerPosition, variant: (int)tower.Faction);
             if (rules.EmberDamageRatio > attackFrame.EmberDamageRatio)
             {
                 attackFrame.EmberDamageRatio = rules.EmberDamageRatio;
@@ -801,6 +824,7 @@ namespace ChaosDice
                 Elapsed = 0f,
                 NextTickAt = Mathf.Max(0.01f, definition.DotTickInterval)
             });
+            GameCueBus.Emit(CueKind.FieldDeploy, position, variant: (int)TowerFaction.Witch);
         }
 
         private void UpdateAreaDotFields(float deltaTime)

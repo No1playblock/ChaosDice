@@ -137,6 +137,7 @@ namespace ChaosDice
 
             ultimatePendingResolution = true;
             ultimateCharge = Mathf.Clamp(chargeRefund, 0f, UltimateChargeMax);
+            GameCueBus.Emit(CueKind.UltimateActivate, Vector2.zero);
             Changed?.Invoke();
             return true;
         }
@@ -475,7 +476,13 @@ namespace ChaosDice
                 return;
             }
 
+            var wasReady = IsUltimateReady;
             ultimateCharge = Mathf.Min(UltimateChargeMax, ultimateCharge + amount);
+            if (!wasReady && IsUltimateReady)
+            {
+                GameCueBus.Emit(CueKind.UltimateReady, Vector2.zero);
+            }
+
             if (notify) Changed?.Invoke();
         }
 
@@ -751,7 +758,7 @@ namespace ChaosDice
             Dispatcher.Reindex(activeRules);
             LastRuleName = rule.RuleName;
             RecalculateModifiers();
-            RuleSelected?.Invoke(rule);
+            CompleteRuleSelection(rule);
             Changed?.Invoke();
             return true;
         }
@@ -796,6 +803,7 @@ namespace ChaosDice
             }
 
             DraftOpened?.Invoke(currentDraftTier);
+            GameCueBus.Emit(CueKind.DraftOpen, Vector2.zero);
             Changed?.Invoke();
         }
 
@@ -840,9 +848,15 @@ namespace ChaosDice
             }
 
             RecalculateModifiers();
-            RuleSelected?.Invoke(rule);
+            CompleteRuleSelection(rule);
             Changed?.Invoke();
             return true;
+        }
+
+        private void CompleteRuleSelection(RuleDefinition rule)
+        {
+            RuleSelected?.Invoke(rule);
+            GameCueBus.Emit(CueKind.RuleSelect, Vector2.zero);
         }
 
         public int GetTowerRollCost(int baseCost)
