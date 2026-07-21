@@ -179,6 +179,42 @@ def parse_tel_kinds(text: str) -> Dict[int, str]:
     return result
 
 
+def parse_synergy_tags(text: str) -> Dict[int, str]:
+    heading = "#### 시너지 태그 매핑 (SynergyTag) — 단일 진실원천"
+    start = text.find(heading)
+    if start < 0:
+        raise ValueError("GDD SynergyTag mapping section not found")
+
+    section = text[start + len(heading) :]
+    next_heading = section.find("\n#### ")
+    if next_heading >= 0:
+        section = section[:next_heading]
+
+    result: Dict[int, str] = {}
+    for line in section.splitlines():
+        cells = markdown_cells(line) if line.lstrip().startswith("|") else []
+        if len(cells) != 4:
+            continue
+        tag_match = re.match(r"^([A-Za-z]+)", cells[1])
+        if not tag_match:
+            continue
+        tag = tag_match.group(1)
+        for id_match in re.finditer(r"(?:^|,\s*)(\d{1,2})\s+", cells[2]):
+            rule_id = int(id_match.group(1))
+            if not 1 <= rule_id <= 72:
+                continue
+            if rule_id in result:
+                raise ValueError(f"duplicate SynergyTag mapping for RuleId {rule_id}")
+            result[rule_id] = tag
+
+    expected_ids = set(range(1, 73))
+    if set(result) != expected_ids:
+        missing = sorted(expected_ids - set(result))
+        extra = sorted(set(result) - expected_ids)
+        raise ValueError(f"GDD SynergyTag mapping must contain IDs 1-72; missing={missing}, extra={extra}")
+    return result
+
+
 def load_existing_csv(path: Path) -> Tuple[List[str], Dict[int, Dict[str, str]]]:
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -203,6 +239,7 @@ def build_rows(
     slugs: Mapping[int, str],
     explicit_max_stacks: Mapping[int, int],
     tel_kinds: Mapping[int, str],
+    synergy_tags: Mapping[int, str],
     existing: Mapping[int, Mapping[str, str]],
 ) -> List[Dict[str, str]]:
     rows: List[Dict[str, str]] = []
@@ -220,7 +257,7 @@ def build_rows(
             "IconId": slugs[rule_id],
             "Tier": rule.tier,
             "Domain": old.get("Domain", ""),
-            "SynergyTag": old.get("SynergyTag", ""),
+            "SynergyTag": synergy_tags[rule_id],
             "Trigger": rule.trigger,
             "Condition": rule.condition,
             "ConditionParam": rule.condition_param,
@@ -335,11 +372,11 @@ def unquote_csharp(value: str) -> str:
     return bytes(value[1:-1], "utf-8").decode("unicode_escape").encode("latin1").decode("utf-8")
 
 
-def parse_csharp_rows(source: str) -> Dict[int, Tuple[str, str, str, str]]:
+def parse_csharp_rows(source: str) -> Dict[int, Tuple[str, str, str, str, str]]:
     if START_MARKER not in source or END_MARKER not in source:
         raise ValueError("generated C# markers not found")
     block = source[source.index(START_MARKER) : source.index(END_MARKER)]
-    parsed: Dict[int, Tuple[str, str, str, str]] = {}
+    parsed: Dict[int, Tuple[str, str, str, str, str]] = {}
     for line in block.splitlines():
         stripped = line.strip()
         if not stripped.startswith("R("):
@@ -355,6 +392,7 @@ def parse_csharp_rows(source: str) -> Dict[int, Tuple[str, str, str, str]]:
         rule_id = int(args[0])
         parsed[rule_id] = (
             unquote_csharp(args[1]),
+            args[4].removeprefix("SynergyTag."),
             args[9].removesuffix("f"),
             args[10].removesuffix("f"),
             unquote_csharp(args[13]),
@@ -369,6 +407,7 @@ def decimal_equal(left: str, right: str) -> bool:
 def validate(
     rules: Mapping[int, GddRule],
     slugs: Mapping[int, str],
+    synergy_tags: Mapping[int, str],
     rows: Sequence[Mapping[str, str]],
     csharp_source: str,
 ) -> None:
@@ -383,19 +422,25 @@ def validate(
     for row in rows:
         rule_id = int(row["RuleId"])
         gdd = rules[rule_id]
-        expected = (gdd.name, gdd.value, gdd.param, gdd.behavior)
-        actual_csv = (row["RuleName"], row["EffectValue"], row["EffectParam"], row["BehaviorKey"])
+        expected = (gdd.name, synergy_tags[rule_id], gdd.value, gdd.param, gdd.behavior)
+        actual_csv = (
+            row["RuleName"],
+            row["SynergyTag"],
+            row["EffectValue"],
+            row["EffectParam"],
+            row["BehaviorKey"],
+        )
         actual_cs = csharp.get(rule_id)
         if actual_cs is None:
             errors.append(f"RuleId {rule_id}: missing C# fallback row")
             continue
-        if actual_csv[0] != expected[0] or actual_csv[3] != expected[3]:
-            errors.append(f"RuleId {rule_id}: CSV name/behavior mismatch: {actual_csv} != {expected}")
-        if not decimal_equal(actual_csv[1], expected[1]) or not decimal_equal(actual_csv[2], expected[2]):
+        if actual_csv[0] != expected[0] or actual_csv[1] != expected[1] or actual_csv[4] != expected[4]:
+            errors.append(f"RuleId {rule_id}: CSV name/synergy/behavior mismatch: {actual_csv} != {expected}")
+        if not decimal_equal(actual_csv[2], expected[2]) or not decimal_equal(actual_csv[3], expected[3]):
             errors.append(f"RuleId {rule_id}: CSV numeric mismatch: {actual_csv} != {expected}")
-        if actual_cs[0] != expected[0] or actual_cs[3] != expected[3]:
-            errors.append(f"RuleId {rule_id}: C# name/behavior mismatch: {actual_cs} != {expected}")
-        if not decimal_equal(actual_cs[1], expected[1]) or not decimal_equal(actual_cs[2], expected[2]):
+        if actual_cs[0] != expected[0] or actual_cs[1] != expected[1] or actual_cs[4] != expected[4]:
+            errors.append(f"RuleId {rule_id}: C# name/synergy/behavior mismatch: {actual_cs} != {expected}")
+        if not decimal_equal(actual_cs[2], expected[2]) or not decimal_equal(actual_cs[3], expected[3]):
             errors.append(f"RuleId {rule_id}: C# numeric mismatch: {actual_cs} != {expected}")
         if row["IconId"] != slugs[rule_id]:
             errors.append(f"RuleId {rule_id}: IconId mismatch")
@@ -432,8 +477,9 @@ def main(argv: Sequence[str]) -> int:
     slugs = parse_icon_slugs(gdd_text, rules)
     explicit_max_stacks = parse_explicit_max_stacks(gdd_text)
     tel_kinds = parse_tel_kinds(gdd_text)
+    synergy_tags = parse_synergy_tags(gdd_text)
     _, existing = load_existing_csv(csv_path)
-    rows = build_rows(rules, slugs, explicit_max_stacks, tel_kinds, existing)
+    rows = build_rows(rules, slugs, explicit_max_stacks, tel_kinds, synergy_tags, existing)
 
     original_csharp = csharp_path.read_text(encoding="utf-8-sig")
     expected_csv = csv_text(rows)
@@ -449,7 +495,7 @@ def main(argv: Sequence[str]) -> int:
         csv_path.write_text(expected_csv, encoding="utf-8", newline="")
         csharp_path.write_text(expected_csharp, encoding="utf-8-sig", newline="")
 
-    validate(rules, slugs, rows, expected_csharp)
+    validate(rules, slugs, synergy_tags, rows, expected_csharp)
     print("Rule data sync OK: 72 CSV rows, 72 C# rows, tiers 19/28/25, empty BehaviorKey IDs 4/5/6/40/43/63.")
     return 0
 

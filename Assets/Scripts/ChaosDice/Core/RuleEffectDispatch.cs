@@ -49,7 +49,6 @@ namespace ChaosDice
         public float ExecuteHpRatio;
         public int PrepRerollBonus;
         public float PayoutMultiplier;
-        public float GambleStakeLimitMultiplier;
         public float KillRewardMultiplier;
         public float ClearRewardMultiplier;
         public float TowerRollCostMultiplier;
@@ -79,7 +78,6 @@ namespace ChaosDice
                 TowerAreaMultiplier = 1f,
                 TowerDotMultiplier = 1f,
                 PayoutMultiplier = 1f,
-                GambleStakeLimitMultiplier = 1f,
                 KillRewardMultiplier = 1f,
                 ClearRewardMultiplier = 1f,
                 TowerRollCostMultiplier = 1f,
@@ -1245,7 +1243,7 @@ namespace ChaosDice
                 new StraightRewardBehavior(),
                 new YachtManiaBehavior(),
                 new PerfectHandBehavior(),
-                new BetCapBehavior(),
+                new BossBetBehavior(),
                 new WinStreakBehavior(),
                 new InterestBehavior(),
                 new OpeningJackpotBehavior(),

@@ -14,13 +14,15 @@ namespace ChaosDice
         }
     }
 
-    public sealed class BetCapBehavior : RuleBehaviorBase
+    public sealed class BossBetBehavior : RuleBehaviorBase, IRulePayoutSettlementBehavior
     {
-        public override string Key => "BetCap";
+        public override string Key => "BossBet";
 
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
+        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            mods.GambleStakeLimitMultiplier *= context.Rule.EffectValue;
+            if (args.PayoutFrame == null) return;
+            args.PayoutFrame.DeterministicMultiplier *= context.Rule.EffectValue;
+            context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }
     }
 

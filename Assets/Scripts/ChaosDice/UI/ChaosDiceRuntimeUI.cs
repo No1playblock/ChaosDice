@@ -2521,9 +2521,7 @@ namespace ChaosDice
             }
 
             var availableGold = Mathf.Max(10, manager.Economy.Gold);
-            var max = manager.Rules != null
-                ? Mathf.Max(10, manager.Rules.GetGambleStakeLimit(availableGold, availableGold))
-                : availableGold;
+            var max = availableGold;
             overlayStake = Mathf.Clamp(stake, 10, max);
             if (preset >= 0)
             {

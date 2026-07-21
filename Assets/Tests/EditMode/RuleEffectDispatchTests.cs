@@ -18,7 +18,7 @@ namespace ChaosDice.Tests
             "LuckyHand", "MergeMastery", "MassProduce", "CloneCat", "GoldenHand", "BoardTranscend",
             "EmberDie", "GoldPip", "DiceBless", "BurstDie", "ColdSnap", "DiceStorm", "Bonanza",
             "JackpotDie", "SixLover", "HandGrade", "TripleScale", "StraightReward", "YachtMania",
-            "PerfectHand", "BetCap", "WinStreak", "Interest", "OpeningJackpot", "JackpotRush", "Jackpot",
+            "PerfectHand", "BossBet", "WinStreak", "Interest", "OpeningJackpot", "JackpotRush", "Jackpot",
             "JackpotHunt", "MegaJackpot", "KillStreak", "FireSale", "MidasTouch", "AssetHolder",
             "GoldShield", "Spender", "RichGuard", "Alchemy", "HighRoller", "Martingale", "AllInReward",
             "Brink", "Roulette", "SpikeField", "FlawlessSeal", "TauntWall", "LastRoar", "UndyingCore"
@@ -981,13 +981,16 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void S3T11CsvOwnsAllThirteenTelAssignmentsAndHandlersDoNotSelectKinds()
+        public void S3T11CsvOwnsAllTwentyThreeTelAssignmentsAndHandlersDoNotSelectKinds()
         {
             var expected = new Dictionary<int, string>
             {
                 { 30, "Status" }, { 31, "Gold" }, { 32, "Empower" }, { 33, "Burst" }, { 35, "Burst" },
                 { 36, "Gold" }, { 37, "Spawn" }, { 38, "Gold" }, { 39, "Payout" }, { 41, "Spawn" },
-                { 42, "Payout" }, { 44, "Payout" }, { 45, "Payout" }
+                { 42, "Payout" }, { 44, "Payout" }, { 45, "Payout" },
+                { 46, "Payout" }, { 47, "Payout" }, { 48, "Payout" }, { 51, "Payout" },
+                { 52, "Payout" }, { 64, "Payout" }, { 66, "Gold" }, { 69, "Gold" },
+                { 70, "Status" }, { 72, "Guard" }
             };
             var table = LoadRuleCsv();
             var idIndex = table.HeaderIndex("RuleId");
@@ -1001,7 +1004,7 @@ namespace ChaosDice.Tests
                 Assert.That(Cell(table.Rows[i], telIndex), Is.EqualTo(kind ?? "None"), "RuleId " + id);
                 if (kind != null) assigned++;
             }
-            Assert.That(assigned, Is.EqualTo(13));
+            Assert.That(assigned, Is.EqualTo(23));
 
             var source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/RuleBehaviors.Yacht.cs"));
             var start = source.IndexOf("internal static class DiceRuleMath", StringComparison.Ordinal);
@@ -1034,7 +1037,7 @@ namespace ChaosDice.Tests
         {
             var implemented = new[]
             {
-                "Jackpot", "BetCap", "JackpotHunt", "WinStreak", "Interest", "OpeningJackpot",
+                "Jackpot", "BossBet", "JackpotHunt", "WinStreak", "Interest", "OpeningJackpot",
                 "MegaJackpot", "JackpotRush", "HighRoller", "Martingale", "AllInReward", "Brink",
                 "FlawlessSeal", "TauntWall", "UndyingCore"
             };
@@ -1191,32 +1194,44 @@ namespace ChaosDice.Tests
             state.RemoveEnemy(77);
             Assert.That(state.GetEnemyDamageTakenMultiplier(77), Is.EqualTo(1f));
 
+            var undyingRule = FindRule(RuleDraftSystem.CreateDefaultRules(), 72);
+            Assert.That(undyingRule.EffectParam, Is.EqualTo(0.1f));
             var undying = new UndyingCoreBehavior();
-            var undyingContext = new RuleContext(Rule(72, RuleTrigger.OnWaveClear, "UndyingCore", 1.03f, 0.1f), state);
+            var undyingContext = new RuleContext(undyingRule, state);
             economy.Reset();
             undying.OnTrigger(undyingContext, new RuleTriggerArgs(economyFrame: economy));
             undying.OnTrigger(undyingContext, new RuleTriggerArgs(economyFrame: economy));
             var mods = RuleMods.Identity();
             undying.ContributeMods(undyingContext, ref mods);
             Assert.That(mods.TowerDamageMultiplier, Is.EqualTo(1.03f * 1.03f).Within(0.0001f));
-            Assert.That(economy.BaseRepairPercent, Is.EqualTo(0.2f).Within(0.0001f));
+            Assert.That(economy.BaseRepairPercent, Is.EqualTo(undyingRule.EffectParam * 2f).Within(0.0001f));
             Assert.That(undying.TryPreventLethal(undyingContext, 100, Vector2.zero), Is.True);
             Assert.That(undying.TryPreventLethal(undyingContext, 100, Vector2.zero), Is.False);
         }
 
         [Test]
-        public void S4T8BrinkAndBetCapUseRuleDataThroughModifierDispatch()
+        public void S4T8BrinkAndBossBetUseRuleDataAndSettlementBossFlag()
         {
             var dispatcher = new RuleEffectDispatcher();
             dispatcher.Reindex(new[]
             {
-                Rule(47, RuleTrigger.Passive, "BetCap", 1.5f),
+                Rule(47, RuleTrigger.OnPayout, "BossBet", 1.5f, telKind: TelKind.Payout, condition: RuleCondition.WaveIsBoss),
                 Rule(66, RuleTrigger.OnEnemyKilled, "Brink", 3f, condition: RuleCondition.GoldBelow, conditionParam: 100f)
             });
+
+            var bossFrame = new RulePayoutFrame();
+            bossFrame.Reset(0.5f);
+            dispatcher.FirePayoutSettlement(new RuleTriggerArgs(isBossWave: true, payoutFrame: bossFrame));
+            Assert.That(bossFrame.DeterministicMultiplier, Is.EqualTo(1.5f));
+
+            var normalFrame = new RulePayoutFrame();
+            normalFrame.Reset(0.5f);
+            dispatcher.FirePayoutSettlement(new RuleTriggerArgs(isBossWave: false, payoutFrame: normalFrame));
+            Assert.That(normalFrame.DeterministicMultiplier, Is.EqualTo(1f));
+
             dispatcher.RuntimeState.UpdateGold(100);
             var mods = RuleMods.Identity();
             dispatcher.ContributeMods(ref mods);
-            Assert.That(mods.GambleStakeLimitMultiplier, Is.EqualTo(1.5f));
             Assert.That(mods.KillRewardMultiplier, Is.EqualTo(3f));
 
             dispatcher.RuntimeState.UpdateGold(101);
@@ -1224,13 +1239,21 @@ namespace ChaosDice.Tests
             dispatcher.ContributeMods(ref mods);
             Assert.That(mods.KillRewardMultiplier, Is.EqualTo(1f));
 
-            var go = new GameObject("S4BetCap");
+            var go = new GameObject("S4BossBet");
             var rules = go.AddComponent<RuleDraftSystem>();
             try
             {
-                ReindexForTest(rules, Rule(47, RuleTrigger.Always, "BetCap", 1.5f));
-                Assert.That(rules.GetGambleStakeLimit(100, 1000), Is.EqualTo(150));
-                Assert.That(rules.GetGambleStakeLimit(100, 120), Is.EqualTo(120));
+                ReindexForTest(
+                    rules,
+                    Rule(47, RuleTrigger.OnPayout, "BossBet", 1.5f, telKind: TelKind.Payout, condition: RuleCondition.WaveIsBoss));
+
+                var boss = new GambleResult { Rank = YahtzeeRank.OnePair, Stake = 100, Payout = 100, RuleWaveIndex = 10 };
+                rules.ApplyGambleSettlement(boss);
+                Assert.That(boss.Payout, Is.EqualTo(150));
+
+                var normal = new GambleResult { Rank = YahtzeeRank.OnePair, Stake = 100, Payout = 100, RuleWaveIndex = 9 };
+                rules.ApplyGambleSettlement(normal);
+                Assert.That(normal.Payout, Is.EqualTo(100));
             }
             finally
             {
@@ -1239,19 +1262,83 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void S4T9NoneTelDoesNotPublishAndHandlersDoNotSelectKindsOrCapLocally()
+        public void S4T9AssignedTelKindsPublishAndFiveNoneRulesAllocateZero()
         {
-            var count = 0;
-            Action<RuleTelSignal> listener = signal => count++;
+            var table = LoadRuleCsv();
+            var telIndex = table.HeaderIndex("TelKind");
+            var assignedIds = new[] { 46, 47, 48, 51, 52, 64, 66, 69, 70, 72 };
+            var assignedKinds = new[]
+            {
+                "Payout", "Payout", "Payout", "Payout", "Payout",
+                "Payout", "Gold", "Gold", "Status", "Guard"
+            };
+            for (var i = 0; i < assignedIds.Length; i++)
+            {
+                Assert.That(Cell(table.RowById(assignedIds[i]), telIndex), Is.EqualTo(assignedKinds[i]), assignedIds[i].ToString());
+            }
+
+            var noneIds = new[] { 49, 50, 53, 62, 65 };
+            for (var i = 0; i < noneIds.Length; i++)
+            {
+                Assert.That(Cell(table.RowById(noneIds[i]), telIndex), Is.EqualTo("None"), noneIds[i].ToString());
+            }
+
+            var emittedIds = new HashSet<int>();
+            Action<RuleTelSignal> listener = signal => emittedIds.Add(signal.RuleId);
             RuleEffectDispatcher.OnRuleTel += listener;
             try
             {
-                var frame = new RulePayoutFrame();
-                frame.Reset(0f);
-                new JackpotBehavior().OnTrigger(
-                    new RuleContext(Rule(46, RuleTrigger.OnPayout, "Jackpot", 2f, 0.1f), new RuleRuntimeState()),
-                    new RuleTriggerArgs(payoutFrame: frame));
-                Assert.That(count, Is.Zero);
+                var state = new RuleRuntimeState();
+                var payout = new RulePayoutFrame();
+                payout.Reset(0f);
+                var payoutArgs = new RuleTriggerArgs(isBossWave: true, amount: 1, payoutFrame: payout);
+                new JackpotBehavior().OnTrigger(new RuleContext(Rule(46, RuleTrigger.OnPayout, "Jackpot", 2f, 1f, telKind: TelKind.Payout), state), payoutArgs);
+                new BossBetBehavior().OnTrigger(new RuleContext(Rule(47, RuleTrigger.OnPayout, "BossBet", 1.5f, telKind: TelKind.Payout), state), payoutArgs);
+                new JackpotHuntBehavior().OnTrigger(new RuleContext(Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, telKind: TelKind.Payout), state), payoutArgs);
+                new OpeningJackpotBehavior().OnTrigger(new RuleContext(Rule(51, RuleTrigger.OnPayout, "OpeningJackpot", 1.5f, 5f, telKind: TelKind.Payout), state), payoutArgs);
+                new MegaJackpotBehavior().OnTrigger(new RuleContext(Rule(52, RuleTrigger.OnPayout, "MegaJackpot", 10f, 1f, telKind: TelKind.Payout), state), payoutArgs);
+                state.AddStack(64, 1, 3);
+                new MartingaleBehavior().OnTrigger(new RuleContext(Rule(64, RuleTrigger.OnPayout, "Martingale", 0.2f, 3f, 3, TelKind.Payout), state), payoutArgs);
+                new BrinkBehavior().OnTrigger(new RuleContext(Rule(66, RuleTrigger.OnEnemyKilled, "Brink", 3f, telKind: TelKind.Gold), state), payoutArgs);
+                var economy = new RuleEconomyFrame();
+                economy.Reset();
+                var economyArgs = new RuleTriggerArgs(economyFrame: economy);
+                new FlawlessSealBehavior().OnTrigger(new RuleContext(Rule(69, RuleTrigger.OnWaveClear, "FlawlessSeal", 2f, telKind: TelKind.Gold), state), economyArgs);
+                new TauntWallBehavior().OnEnemyNearBase(new RuleContext(Rule(70, RuleTrigger.Passive, "TauntWall", 1.5f, telKind: TelKind.Status), state), 70, Vector2.zero);
+                new UndyingCoreBehavior().OnTrigger(new RuleContext(Rule(72, RuleTrigger.OnWaveClear, "UndyingCore", 1.03f, 0.1f, telKind: TelKind.Guard), state), economyArgs);
+                Assert.That(emittedIds, Is.EquivalentTo(assignedIds));
+
+                var noneState = new RuleRuntimeState();
+                var noneFrame = new RulePayoutFrame();
+                noneFrame.Reset(0.5f);
+                var noneArgs = new RuleTriggerArgs(amount: 1, payoutFrame: noneFrame);
+                var winStreak = new WinStreakBehavior();
+                var winContext = new RuleContext(Rule(49, RuleTrigger.OnPayout, "WinStreak", 0.1f, 5f, 5), noneState);
+                var interest = new InterestBehavior();
+                var interestContext = new RuleContext(Rule(50, RuleTrigger.OnWaveClear, "Interest", 0.05f), noneState);
+                var rush = new JackpotRushBehavior();
+                var rushContext = new RuleContext(Rule(53, RuleTrigger.OnPayout, "JackpotRush", 0.5f), noneState);
+                var highRoller = new HighRollerBehavior();
+                var highContext = new RuleContext(Rule(62, RuleTrigger.OnPayout, "HighRoller", 1.2f), noneState);
+                var allIn = new AllInRewardBehavior();
+                var allInContext = new RuleContext(Rule(65, RuleTrigger.OnPayout, "AllInReward", 2f), noneState);
+
+                winStreak.OnTrigger(winContext, noneArgs);
+                interest.OnTrigger(interestContext, noneArgs);
+                rush.OnTrigger(rushContext, noneArgs);
+                highRoller.OnTrigger(highContext, noneArgs);
+                allIn.OnTrigger(allInContext, noneArgs);
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 1000; i++)
+                {
+                    winStreak.OnTrigger(winContext, noneArgs);
+                    interest.OnTrigger(interestContext, noneArgs);
+                    rush.OnTrigger(rushContext, noneArgs);
+                    highRoller.OnTrigger(highContext, noneArgs);
+                    allIn.OnTrigger(allInContext, noneArgs);
+                }
+                Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
+                Assert.That(emittedIds, Is.EquivalentTo(assignedIds));
             }
             finally
             {
