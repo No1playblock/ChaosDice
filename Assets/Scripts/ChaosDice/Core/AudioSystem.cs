@@ -1,0 +1,550 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Audio;
+using UnityEngine.Pool;
+
+namespace ChaosDice
+{
+    public enum BgmTrack
+    {
+        None = 0,
+        Lobby,
+        Prep,
+        Combat,
+        GameOver
+    }
+
+    [CreateAssetMenu(menuName = "Chaos Dice/Audio/System Settings", fileName = "AudioSystemSettings")]
+    public sealed class AudioSystemSettings : ScriptableObject
+    {
+        public AudioMixer Mixer;
+        public AudioMixerGroup BgmOutput;
+        public AudioMixerGroup SfxOutput;
+        public AudioMixerSnapshot SnapshotNormal;
+        public AudioMixerSnapshot SnapshotDucked;
+        public AudioCueCatalog CueCatalog;
+        public SfxThrottleTable ThrottleTable;
+        public AudioClip BgmLobby;
+        public AudioClip BgmPrep;
+        public AudioClip BgmCombat;
+        public AudioClip BgmGameOver;
+        public AudioClip BgmBossLayer;
+        public AudioClip YahtzeeFanfare;
+        public AudioClip RuleTel;
+    }
+
+    [DisallowMultipleComponent]
+    public sealed class AudioSystem : MonoBehaviour
+    {
+        private const string BgmVolumeParameter = "BGMVolume";
+        private const string SfxVolumeParameter = "SFXVolume";
+        private const float MinVolumeDb = -80f;
+        private const float LogEpsilon = 0.0001f;
+        private const float CrossfadeDuration = 1f;
+        private const float BossLayerFadeDuration = 1f;
+        private const float DuckAttack = 0.08f;
+        private const float DuckRelease = 0.35f;
+        private const int PitchPoolSize = 20; // ADR-0010 D2, 2026-07-20 재산정
+
+        private static readonly int[] UnityPriorities = { 128, 0, 32, 64, 128, 200 };
+
+        [SerializeField] private AudioSystemSettings settings;
+
+        private readonly float[] lastPlayTimes = new float[(int)ThrottleGroup.UI + 1];
+        private readonly int[] suppressedCounts = new int[(int)ThrottleGroup.UI + 1];
+        private readonly List<AudioSource> activePitchedSources = new List<AudioSource>(PitchPoolSize);
+        private AudioSource bgmSourceA;
+        private AudioSource bgmSourceB;
+        private AudioSource bossLayerSource;
+        private AudioSource fieldLoopSource;
+        private AudioSource dangerLoopSource;
+        private AudioSource activeBgmSource;
+        private ObjectPool<AudioSource> pitchedSourcePool;
+        private Coroutine crossfadeRoutine;
+        private Coroutine bossLayerRoutine;
+        private BgmTrack currentTrack;
+
+        public BgmTrack CurrentTrack => currentTrack;
+        public bool IsBossLayerActive { get; private set; }
+        public int ActivePitchedSourceCount => activePitchedSources.Count;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Bootstrap()
+        {
+            if (FindFirstObjectByType<AudioSystem>() != null)
+            {
+                return;
+            }
+
+            var loadedSettings = Resources.Load<AudioSystemSettings>("Audio/AudioSystemSettings");
+            if (loadedSettings == null)
+            {
+                return;
+            }
+
+            var audioObject = new GameObject("AudioSystem");
+            audioObject.SetActive(false);
+            DontDestroyOnLoad(audioObject);
+            var audioSystem = audioObject.AddComponent<AudioSystem>();
+            audioSystem.Configure(loadedSettings);
+            audioObject.SetActive(true);
+        }
+
+        private void Awake()
+        {
+            Initialize();
+        }
+
+        public void Configure(AudioSystemSettings value)
+        {
+            settings = value;
+            Initialize();
+        }
+
+        private void Initialize()
+        {
+            if (bgmSourceA != null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < lastPlayTimes.Length; i++)
+            {
+                lastPlayTimes[i] = float.NegativeInfinity;
+            }
+
+            bgmSourceA = CreateSource("BGM_A", true, settings != null ? settings.BgmOutput : null, 0);
+            bgmSourceB = CreateSource("BGM_B", true, settings != null ? settings.BgmOutput : null, 0);
+            bossLayerSource = CreateSource("BGM_BossLayer", true, settings != null ? settings.BgmOutput : null, 0);
+            // TODO(#24 R6): 클립 확보 시 볼륨 스케일(F5)·맥동 연결
+            fieldLoopSource = CreateSource("SFX_FieldLoop", true, settings != null ? settings.SfxOutput : null, 128);
+            dangerLoopSource = CreateSource("SFX_DangerLoop", true, settings != null ? settings.SfxOutput : null, 0);
+            pitchedSourcePool = new ObjectPool<AudioSource>(
+                CreatePitchedSource,
+                source => source.gameObject.SetActive(true),
+                ReleasePitchedSource,
+                source => Destroy(source.gameObject),
+                false,
+                PitchPoolSize,
+                PitchPoolSize);
+        }
+
+        private void OnEnable()
+        {
+            GameCueBus.OnGameCue += HandleGameCue;
+            RuleEffectDispatcher.OnRuleTel += HandleRuleTel;
+            GameLoopManager.OnStateChanged += HandleStateChanged;
+            YahtzeeGambleSystem.OnGambleResolved += HandleGambleResolved;
+        }
+
+        private void OnDisable()
+        {
+            GameCueBus.OnGameCue -= HandleGameCue;
+            RuleEffectDispatcher.OnRuleTel -= HandleRuleTel;
+            GameLoopManager.OnStateChanged -= HandleStateChanged;
+            YahtzeeGambleSystem.OnGambleResolved -= HandleGambleResolved;
+            StopAllCoroutines();
+            crossfadeRoutine = null;
+            bossLayerRoutine = null;
+            StopAllSources();
+        }
+
+        private void OnDestroy()
+        {
+            pitchedSourcePool?.Clear();
+        }
+
+        private void Update()
+        {
+            for (var i = activePitchedSources.Count - 1; i >= 0; i--)
+            {
+                var source = activePitchedSources[i];
+                if (source == null || !source.isPlaying)
+                {
+                    activePitchedSources.RemoveAt(i);
+                    if (source != null)
+                    {
+                        pitchedSourcePool.Release(source);
+                    }
+                }
+            }
+        }
+
+        public void SetBgmVolume(float linear)
+        {
+            SetMixerVolume(BgmVolumeParameter, linear);
+        }
+
+        public void SetSfxVolume(float linear)
+        {
+            SetMixerVolume(SfxVolumeParameter, linear);
+        }
+
+        public bool PassThrottle(ThrottleGroup group, float now)
+        {
+            if (group == ThrottleGroup.None)
+            {
+                return true;
+            }
+
+            var index = (int)group;
+            if (index <= 0 || index >= lastPlayTimes.Length)
+            {
+                return true;
+            }
+
+            var cooldown = settings != null && settings.ThrottleTable != null
+                ? settings.ThrottleTable.GetCooldown(group)
+                : 0f;
+            if (now - lastPlayTimes[index] < cooldown)
+            {
+                suppressedCounts[index]++;
+                return false;
+            }
+
+            lastPlayTimes[index] = now;
+            return true;
+        }
+
+        public int GetSuppressedCount(ThrottleGroup group)
+        {
+            var index = (int)group;
+            return index >= 0 && index < suppressedCounts.Length ? suppressedCounts[index] : 0;
+        }
+
+        public void RequestTrack(BgmTrack track, bool immediate = false)
+        {
+            Initialize();
+            if (track == BgmTrack.None || track == currentTrack)
+            {
+                return;
+            }
+
+            currentTrack = track;
+            var clip = GetTrackClip(track);
+            if (clip == null)
+            {
+                Debug.Log($"[AudioSystem] BGM transition -> {track} (silent: clip unassigned)");
+                return;
+            }
+
+            if (crossfadeRoutine != null)
+            {
+                StopCoroutine(crossfadeRoutine);
+                crossfadeRoutine = null;
+            }
+
+            var from = SelectLouderBgmSource();
+            var to = from == bgmSourceA ? bgmSourceB : bgmSourceA;
+            if (immediate || from == null || !from.isPlaying)
+            {
+                if (from != null) from.Stop();
+                to.clip = clip;
+                to.volume = 1f;
+                to.Play();
+                activeBgmSource = to;
+                return;
+            }
+
+            to.clip = clip;
+            to.volume = 0f;
+            to.Play();
+            crossfadeRoutine = StartCoroutine(CrossfadeMusic(from, to));
+        }
+
+        private void HandleGameCue(in GameCueSignal signal)
+        {
+            if (signal.Kind == CueKind.BossSpawn)
+            {
+                SetBossLayer(true);
+            }
+            else if (signal.Kind == CueKind.WaveClear)
+            {
+                SetBossLayer(false);
+            }
+
+            AudioCueEntry entry;
+            if (settings == null || settings.CueCatalog == null || !settings.CueCatalog.TryGet(signal.Kind, signal.Variant, out entry))
+            {
+                return;
+            }
+
+            PlayEntry(in entry, signal.Magnitude);
+        }
+
+        private void HandleRuleTel(RuleTelSignal signal)
+        {
+            if (signal.Kind == TelKind.None || settings == null || settings.RuleTel == null)
+            {
+                return;
+            }
+
+            PlayClip(settings.RuleTel, ThrottleGroup.RuleTel, Mathf.Clamp01(0.35f + 0.12f * signal.Magnitude), 1f, 128);
+        }
+
+        private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
+        {
+            if (rank != YahtzeeRank.Yahtzee || settings == null || settings.YahtzeeFanfare == null)
+            {
+                return;
+            }
+
+            settings.SnapshotDucked?.TransitionTo(DuckAttack);
+            PlayClip(settings.YahtzeeFanfare, ThrottleGroup.None, 1f, 1f, 0);
+            StartCoroutine(RestoreDuckAfter(settings.YahtzeeFanfare.length));
+        }
+
+        private void HandleStateChanged(GameState state)
+        {
+            switch (state)
+            {
+                case GameState.CommanderSelect:
+                    RequestTrack(BgmTrack.Lobby);
+                    break;
+                case GameState.PrepPhase:
+                    RequestTrack(BgmTrack.Prep);
+                    break;
+                case GameState.WaveCombat:
+                    RequestTrack(BgmTrack.Combat);
+                    break;
+                case GameState.GameOver:
+                    SetBossLayer(false, true);
+                    RequestTrack(BgmTrack.GameOver);
+                    break;
+                case GameState.RuleDraft:
+                    break;
+            }
+        }
+
+        private void PlayEntry(in AudioCueEntry entry, float magnitude)
+        {
+            if (entry.Clip == null)
+            {
+                return;
+            }
+
+            var pitchMin = entry.PitchMin > 0f ? entry.PitchMin : 1f;
+            var pitchMax = entry.PitchMax > 0f ? entry.PitchMax : pitchMin;
+            var pitch = Mathf.Approximately(pitchMin, pitchMax) ? pitchMin : Random.Range(Mathf.Min(pitchMin, pitchMax), Mathf.Max(pitchMin, pitchMax));
+            var volume = Mathf.Clamp01((entry.Volume > 0f ? entry.Volume : 1f) * Mathf.Max(0f, magnitude));
+            PlayClip(entry.Clip, entry.ThrottleGroup, volume, pitch, PriorityToUnity(entry.Priority));
+        }
+
+        private void PlayClip(AudioClip clip, ThrottleGroup group, float volume, float pitch, int priority)
+        {
+            if (clip == null || !PassThrottle(group, Time.unscaledTime))
+            {
+                return;
+            }
+
+            var source = pitchedSourcePool.Get();
+            source.clip = clip;
+            source.volume = volume;
+            source.pitch = pitch;
+            source.priority = priority;
+            source.Play();
+            activePitchedSources.Add(source);
+        }
+
+        private IEnumerator CrossfadeMusic(AudioSource from, AudioSource to)
+        {
+            var elapsed = 0f;
+            var fromStart = from.volume;
+            var toStart = to.volume;
+            while (elapsed < CrossfadeDuration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                var t = Mathf.Clamp01(elapsed / CrossfadeDuration);
+                from.volume = Mathf.Lerp(fromStart, 0f, t);
+                to.volume = Mathf.Lerp(toStart, 1f, t);
+                yield return null;
+            }
+
+            from.Stop();
+            from.clip = null;
+            from.volume = 0f;
+            to.volume = 1f;
+            activeBgmSource = to;
+            crossfadeRoutine = null;
+        }
+
+        private void SetBossLayer(bool active, bool immediate = false)
+        {
+            Initialize();
+            IsBossLayerActive = active;
+            if (bossLayerRoutine != null)
+            {
+                StopCoroutine(bossLayerRoutine);
+                bossLayerRoutine = null;
+            }
+
+            if (!active && immediate)
+            {
+                bossLayerSource.Stop();
+                bossLayerSource.volume = 0f;
+                return;
+            }
+
+            if (active && settings != null && settings.BgmBossLayer != null && !bossLayerSource.isPlaying)
+            {
+                bossLayerSource.clip = settings.BgmBossLayer;
+                bossLayerSource.volume = 0f;
+                bossLayerSource.Play();
+            }
+
+            if (bossLayerSource.isPlaying)
+            {
+                bossLayerRoutine = StartCoroutine(FadeBossLayer(active ? 1f : 0f));
+            }
+            else
+            {
+                Debug.Log($"[AudioSystem] Boss layer {(active ? "on" : "off")} (silent: clip unassigned)");
+            }
+        }
+
+        private IEnumerator FadeBossLayer(float target)
+        {
+            var start = bossLayerSource.volume;
+            var elapsed = 0f;
+            while (elapsed < BossLayerFadeDuration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                bossLayerSource.volume = Mathf.Lerp(start, target, Mathf.Clamp01(elapsed / BossLayerFadeDuration));
+                yield return null;
+            }
+
+            bossLayerSource.volume = target;
+            if (target <= 0f)
+            {
+                bossLayerSource.Stop();
+            }
+            bossLayerRoutine = null;
+        }
+
+        private IEnumerator RestoreDuckAfter(float seconds)
+        {
+            var elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            settings.SnapshotNormal?.TransitionTo(DuckRelease);
+        }
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus)
+            {
+                if (crossfadeRoutine != null) StopCoroutine(crossfadeRoutine);
+                if (bossLayerRoutine != null) StopCoroutine(bossLayerRoutine);
+                crossfadeRoutine = null;
+                bossLayerRoutine = null;
+                PauseAllSources();
+                return;
+            }
+
+            if (activeBgmSource != null && activeBgmSource.clip != null)
+            {
+                activeBgmSource.volume = 1f;
+                activeBgmSource.UnPause();
+            }
+        }
+
+        private void SetMixerVolume(string parameter, float linear)
+        {
+            if (settings == null || settings.Mixer == null)
+            {
+                return;
+            }
+
+            var clamped = Mathf.Clamp01(linear);
+            var db = clamped > LogEpsilon ? Mathf.Log10(clamped) * 20f : MinVolumeDb;
+            settings.Mixer.SetFloat(parameter, Mathf.Max(db, MinVolumeDb));
+        }
+
+        private AudioClip GetTrackClip(BgmTrack track)
+        {
+            if (settings == null) return null;
+            switch (track)
+            {
+                case BgmTrack.Lobby: return settings.BgmLobby;
+                case BgmTrack.Prep: return settings.BgmPrep;
+                case BgmTrack.Combat: return settings.BgmCombat;
+                case BgmTrack.GameOver: return settings.BgmGameOver;
+                default: return null;
+            }
+        }
+
+        private AudioSource SelectLouderBgmSource()
+        {
+            if (bgmSourceA.isPlaying && bgmSourceB.isPlaying)
+            {
+                return bgmSourceA.volume >= bgmSourceB.volume ? bgmSourceA : bgmSourceB;
+            }
+            if (bgmSourceA.isPlaying) return bgmSourceA;
+            if (bgmSourceB.isPlaying) return bgmSourceB;
+            return activeBgmSource;
+        }
+
+        private AudioSource CreateSource(string sourceName, bool loop, AudioMixerGroup output, int priority)
+        {
+            var sourceObject = new GameObject(sourceName);
+            sourceObject.transform.SetParent(transform, false);
+            var source = sourceObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = loop;
+            source.spatialBlend = 0f;
+            source.outputAudioMixerGroup = output;
+            source.priority = priority;
+            return source;
+        }
+
+        private AudioSource CreatePitchedSource()
+        {
+            return CreateSource("SFX_Pitched", false, settings != null ? settings.SfxOutput : null, 128);
+        }
+
+        private static void ReleasePitchedSource(AudioSource source)
+        {
+            source.Stop();
+            source.clip = null;
+            source.volume = 1f;
+            source.pitch = 1f;
+            source.priority = 128;
+            source.gameObject.SetActive(false);
+        }
+
+        private static int PriorityToUnity(int priority)
+        {
+            var index = Mathf.Clamp(priority, 1, 5);
+            return UnityPriorities[index];
+        }
+
+        private void PauseAllSources()
+        {
+            bgmSourceA?.Pause();
+            bgmSourceB?.Pause();
+            bossLayerSource?.Pause();
+            fieldLoopSource?.Pause();
+            dangerLoopSource?.Pause();
+            for (var i = 0; i < activePitchedSources.Count; i++) activePitchedSources[i]?.Pause();
+        }
+
+        private void StopAllSources()
+        {
+            bgmSourceA?.Stop();
+            bgmSourceB?.Stop();
+            bossLayerSource?.Stop();
+            fieldLoopSource?.Stop();
+            dangerLoopSource?.Stop();
+            for (var i = activePitchedSources.Count - 1; i >= 0; i--)
+            {
+                var source = activePitchedSources[i];
+                if (source != null) pitchedSourcePool?.Release(source);
+            }
+            activePitchedSources.Clear();
+        }
+    }
+}
