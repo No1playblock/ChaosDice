@@ -38,6 +38,7 @@ CSV_COLUMNS = [
     "Description",
     "HasBoardMarker",
     "VisualMarker",
+    "TelKind",
 ]
 
 DATA_DRIVEN_IDS = {4, 5, 6, 40, 43, 63}
@@ -165,6 +166,19 @@ def parse_explicit_max_stacks(text: str) -> Dict[int, int]:
     return result
 
 
+def parse_tel_kinds(text: str) -> Dict[int, str]:
+    result: Dict[int, str] = {}
+    row_pattern = re.compile(
+        r"^\|\s*(\d{1,2})\s*\|\s*`[A-Za-z]+`\s*\|\s*`([A-Za-z]+)`\s*\|"
+    )
+    valid = {"Strike", "Burst", "Status", "Chain", "Gold", "Payout", "Spawn", "Empower", "Guard"}
+    for line in text.splitlines():
+        match = row_pattern.match(line)
+        if match and match.group(2) in valid:
+            result[int(match.group(1))] = match.group(2)
+    return result
+
+
 def load_existing_csv(path: Path) -> Tuple[List[str], Dict[int, Dict[str, str]]]:
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -188,6 +202,7 @@ def build_rows(
     rules: Mapping[int, GddRule],
     slugs: Mapping[int, str],
     explicit_max_stacks: Mapping[int, int],
+    tel_kinds: Mapping[int, str],
     existing: Mapping[int, Mapping[str, str]],
 ) -> List[Dict[str, str]]:
     rows: List[Dict[str, str]] = []
@@ -218,6 +233,7 @@ def build_rows(
             "Description": split_description(rule.description),
             "HasBoardMarker": old.get("HasBoardMarker", ""),
             "VisualMarker": old.get("VisualMarker", ""),
+            "TelKind": tel_kinds.get(rule_id, "None"),
         }
         rows.append(row)
     return rows
@@ -260,6 +276,7 @@ def csharp_row(row: Mapping[str, str]) -> str:
         csharp_string(row["BehaviorKey"]),
         csharp_string(row["Description"]),
         csharp_string(row["IconId"]),
+        "TelKind." + row["TelKind"],
     ]
     return "                R(" + ", ".join(args) + "),"
 
@@ -333,8 +350,8 @@ def parse_csharp_rows(source: str) -> Dict[int, Tuple[str, str, str, str]]:
         if not payload.endswith(")"):
             raise ValueError(f"malformed generated R row: {line}")
         args = split_csharp_args(payload[:-1])
-        if len(args) != 16:
-            raise ValueError(f"expected 16 R arguments, got {len(args)}: {line}")
+        if len(args) != 17:
+            raise ValueError(f"expected 17 R arguments, got {len(args)}: {line}")
         rule_id = int(args[0])
         parsed[rule_id] = (
             unquote_csharp(args[1]),
@@ -414,8 +431,9 @@ def main(argv: Sequence[str]) -> int:
     rules = parse_gdd_rules(gdd_text)
     slugs = parse_icon_slugs(gdd_text, rules)
     explicit_max_stacks = parse_explicit_max_stacks(gdd_text)
+    tel_kinds = parse_tel_kinds(gdd_text)
     _, existing = load_existing_csv(csv_path)
-    rows = build_rows(rules, slugs, explicit_max_stacks, existing)
+    rows = build_rows(rules, slugs, explicit_max_stacks, tel_kinds, existing)
 
     original_csharp = csharp_path.read_text(encoding="utf-8-sig")
     expected_csv = csv_text(rows)

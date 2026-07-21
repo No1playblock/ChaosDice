@@ -64,7 +64,7 @@ namespace ChaosDice
 
         public bool RollRandomTowerAtLevel(int level)
         {
-            if (!TryGetFreeWorldPosition(out var worldPosition))
+            if (IsFull || !TryGetFreeWorldPosition(out var worldPosition))
             {
                 return false;
             }
@@ -186,6 +186,7 @@ namespace ChaosDice
             if (objectPool == null)
             {
                 view.transform.SetParent(transform, false);
+                view.AddComponent<SpriteRenderer>();
             }
 
             tower.View = view;

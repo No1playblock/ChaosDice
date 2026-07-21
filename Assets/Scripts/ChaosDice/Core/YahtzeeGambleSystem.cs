@@ -62,19 +62,19 @@ namespace ChaosDice
             State = GambleState.Holding;
         }
 
-        public GambleResult ResolveManual(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null)
+        public GambleResult ResolveManual(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, int waveIndex = 0, int towerRollCost = 0, int bossBounty = 0)
         {
             if (State == GambleState.Rolling || State == GambleState.Resolving)
             {
                 return null;
             }
 
-            var result = ResolveCurrent(Mathf.Max(1, stake), commander, abilities, rules);
+            var result = ResolveCurrent(Mathf.Max(1, stake), commander, abilities, rules, waveIndex, towerRollCost, bossBounty);
             ResetSessionFlags();
             return result;
         }
 
-        public GambleResult Resolve(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null)
+        public GambleResult Resolve(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, int waveIndex = 0, int towerRollCost = 0, int bossBounty = 0)
         {
             if (State == GambleState.Rolling || State == GambleState.Resolving)
             {
@@ -95,7 +95,7 @@ namespace ChaosDice
                 RerollTowardMostCommonFace();
             }
 
-            var result = ResolveCurrent(stake, commander, abilities, rules);
+            var result = ResolveCurrent(stake, commander, abilities, rules, waveIndex, towerRollCost, bossBounty);
             ResetSessionFlags();
             return result;
         }
@@ -138,6 +138,20 @@ namespace ChaosDice
             dice[index] = face;
             return true;
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public bool DebugForceDiceFaces(int first, int second, int third, int fourth, int fifth)
+        {
+            var values = new[] { first, second, third, fourth, fifth };
+            for (var i = 0; i < values.Length; i++)
+            {
+                if (values[i] < MinFace || values[i] > MaxFace) return false;
+            }
+            for (var i = 0; i < values.Length; i++) dice[i] = values[i];
+            State = GambleState.Holding;
+            return true;
+        }
+#endif
 
         public static YahtzeeRank EvaluateRank(IReadOnlyList<int> diceValues)
         {
@@ -398,11 +412,12 @@ namespace ChaosDice
             return count;
         }
 
-        private GambleResult ResolveCurrent(int stake, CommanderProfile commander, CommanderAbilitySystem abilities, RuleDraftSystem rules)
+        private GambleResult ResolveCurrent(int stake, CommanderProfile commander, CommanderAbilitySystem abilities, RuleDraftSystem rules, int waveIndex, int towerRollCost, int bossBounty)
         {
             State = GambleState.Resolving;
             ApplyJanggoNoSixRelief(abilities);
             var result = EvaluateWithCommanderRecovery(stake, commander, abilities);
+            rules?.ApplyConfirmedDiceRoll(result, waveIndex, towerRollCost, bossBounty);
             abilities?.ApplyPreSettlementModifiers(result);
             rules?.ApplyGambleSettlement(result);
             if (abilities != null)

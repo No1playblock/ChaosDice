@@ -607,6 +607,7 @@ namespace ChaosDice
         public string Description;
         public bool HasBoardMarker;
         public RuleVisualMarker VisualMarker;
+        public TelKind TelKind;
 
         public bool IsScripted => !string.IsNullOrEmpty(BehaviorKey) || Effect == RuleEffect.Scripted;
     }
@@ -625,8 +626,22 @@ namespace ChaosDice
         private const int InterestCap = 65;
 
         private readonly List<RuleDefinition> activeRules = new List<RuleDefinition>();
-        private readonly RuleEffectDispatcher ruleDispatcher = new RuleEffectDispatcher();
-        private readonly RulePayoutFrame payoutFrame = new RulePayoutFrame();
+        private RuleEffectDispatcher ruleDispatcher = new RuleEffectDispatcher();
+        private RulePayoutFrame payoutFrame = new RulePayoutFrame();
+        private RuleDiceRollFrame diceRollFrame = new RuleDiceRollFrame();
+        private RuleWaveFrame waveFrame = new RuleWaveFrame();
+        private RuleEffectDispatcher Dispatcher
+        {
+            get
+            {
+                if (ruleDispatcher == null)
+                {
+                    ruleDispatcher = new RuleEffectDispatcher();
+                    ruleDispatcher.Reindex(activeRules);
+                }
+                return ruleDispatcher;
+            }
+        }
         private readonly RuleDefinition[] currentChoices = new RuleDefinition[CardCount];
         private readonly bool[] refreshUsed = new bool[CardCount];
         private RuleDefinition[] allRules;
@@ -658,6 +673,9 @@ namespace ChaosDice
         public float SpreadDamageRatio { get; private set; }
         public float DotMaxHpPerTickAdd { get; private set; }
         public float DotAffectedDamageMultiplier { get; private set; } = 1f;
+        public float EmberDamageRatio { get; private set; }
+        public float EmberDuration { get; private set; }
+        public int EmberRuleId { get; private set; }
         public bool TargetFarthestEnemy { get; private set; }
         public bool AddsPierceTarget { get; private set; }
         public bool PandemicEnabled { get; private set; }
@@ -693,7 +711,7 @@ namespace ChaosDice
         public float BaseRepairPercentOnWaveClear { get; private set; }
         public float LeakDamageMultiplier { get; private set; } = 1f;
         public string LastRuleName { get; private set; } = "No rule";
-        public RuleRuntimeState RuntimeState => ruleDispatcher.RuntimeState;
+        public RuleRuntimeState RuntimeState => Dispatcher.RuntimeState;
 
         private RuleDefinition[] AllRules
         {
@@ -723,6 +741,21 @@ namespace ChaosDice
 
             return null;
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public bool DebugGrantRuleById(int ruleId)
+        {
+            var rule = GetRuleById(ruleId);
+            if (rule == null || HasRule(ruleId)) return false;
+            activeRules.Add(rule);
+            Dispatcher.Reindex(activeRules);
+            LastRuleName = rule.RuleName;
+            RecalculateModifiers();
+            RuleSelected?.Invoke(rule);
+            Changed?.Invoke();
+            return true;
+        }
+#endif
 
         public string[] GetDraftChoices()
         {
@@ -796,7 +829,7 @@ namespace ChaosDice
 
             var rule = currentChoices[index];
             activeRules.Add(rule);
-            ruleDispatcher.Reindex(activeRules);
+            Dispatcher.Reindex(activeRules);
             LastRuleName = rule.RuleName;
             panelOpen = false;
             currentDraftTier = RuleTier.Silver;
@@ -819,7 +852,7 @@ namespace ChaosDice
 
         public void FireTrigger(RuleTrigger trigger, in RuleTriggerArgs args)
         {
-            ruleDispatcher.FireTrigger(trigger, args);
+            Dispatcher.FireTrigger(trigger, args);
             if (trigger != RuleTrigger.OnTowerAttack)
             {
                 RecalculateModifiers();
@@ -828,66 +861,83 @@ namespace ChaosDice
 
         public void UpdateCurrentGold(int gold)
         {
-            ruleDispatcher.RuntimeState.UpdateGold(gold);
+            Dispatcher.RuntimeState.UpdateGold(gold);
             RecalculateModifiers();
         }
 
         public void NotifyTowerRolled()
         {
-            ruleDispatcher.RuntimeState.NotifyTowerRolled();
+            Dispatcher.RuntimeState.NotifyTowerRolled();
             RecalculateModifiers();
         }
 
         public void BeginWaveRuntime()
         {
-            ruleDispatcher.RuntimeState.BeginWave();
+            Dispatcher.RuntimeState.BeginWave();
+            RecalculateModifiers();
+        }
+
+        public int ApplyNextWaveOpening(WaveSystem wave)
+        {
+            if (waveFrame == null) waveFrame = new RuleWaveFrame();
+            waveFrame.Reset(wave, 0f);
+            Dispatcher.FireWaveStart(waveFrame);
+            RecalculateModifiers();
+            return waveFrame.FreeTowerCount;
+        }
+
+        public void ApplyWaveSpawnProgress(WaveSystem wave, float progress)
+        {
+            if (waveFrame == null) waveFrame = new RuleWaveFrame();
+            waveFrame.Reset(wave, progress);
+            Dispatcher.FireWaveProgress(waveFrame);
             RecalculateModifiers();
         }
 
         public void EndWaveRuntime()
         {
-            ruleDispatcher.RuntimeState.EndWave();
+            Dispatcher.RuntimeState.EndWave();
             RecalculateModifiers();
         }
 
         public void ContributeTowerRuntimeMods(int towerId, float now, ref RuleMods mods)
         {
-            ruleDispatcher.RuntimeState.ContributeTowerMods(towerId, now, ref mods);
+            Dispatcher.RuntimeState.ContributeTowerMods(towerId, now, ref mods);
         }
 
         public void ResetTowerRuntime(int towerId, RuleRuntimeReset resetFlag)
         {
-            ruleDispatcher.RuntimeState.ResetTowerEntries(towerId, resetFlag);
+            Dispatcher.RuntimeState.ResetTowerEntries(towerId, resetFlag);
         }
 
         public void RemoveTowerRuntime(int towerId)
         {
-            ruleDispatcher.RuntimeState.RemoveTower(towerId);
+            Dispatcher.RuntimeState.RemoveTower(towerId);
         }
 
         public bool HasRuleDot(int enemyId)
         {
-            return ruleDispatcher.RuntimeState.HasDot(enemyId);
+            return Dispatcher.RuntimeState.HasDot(enemyId);
         }
 
         public void ApplyOrRefreshRuleDot(in RuleDotState dot)
         {
-            ruleDispatcher.RuntimeState.ApplyOrRefreshDot(dot);
+            Dispatcher.RuntimeState.ApplyOrRefreshDot(dot);
         }
 
         public void AdvanceRuleDots(float deltaTime, IRuleDotProcessor processor)
         {
-            ruleDispatcher.RuntimeState.AdvanceDots(deltaTime, processor);
+            Dispatcher.RuntimeState.AdvanceDots(deltaTime, processor);
         }
 
         public void RemoveEnemyRuntime(int enemyId)
         {
-            ruleDispatcher.RuntimeState.RemoveEnemy(enemyId);
+            Dispatcher.RuntimeState.RemoveEnemy(enemyId);
         }
 
         public void RemoveEnemyRuleEntries(int enemyId)
         {
-            ruleDispatcher.RuntimeState.RemoveEnemyEntries(enemyId);
+            Dispatcher.RuntimeState.RemoveEnemyEntries(enemyId);
         }
 
         public int GetKillReward(int baseReward, int currentGold)
@@ -927,6 +977,34 @@ namespace ChaosDice
             ApplyGambleSettlementInternal(result, true);
         }
 
+        public void ApplyConfirmedDiceRoll(GambleResult result, int waveIndex, int towerRollCost, int bossBounty)
+        {
+            if (result == null) return;
+            if (diceRollFrame == null) diceRollFrame = new RuleDiceRollFrame();
+            var ember = HasRule(30) ? GetRuleById(15) : null;
+            diceRollFrame.Reset(
+                (int)result.Rank,
+                result.Stake,
+                towerRollCost,
+                bossBounty,
+                ember != null ? ember.EffectParam : 0f);
+            var args = new RuleTriggerArgs(
+                handTier: (int)result.Rank,
+                waveIndex: waveIndex,
+                amount: result.Stake,
+                dice: result.Dice,
+                diceRollFrame: diceRollFrame);
+            Dispatcher.FireDiceRoll(args);
+            result.Rank = (YahtzeeRank)diceRollFrame.HandTier;
+            result.Pattern = YahtzeeGambleSystem.GetPatternName(result.Rank);
+            result.Multiplier = YahtzeeGambleSystem.GetMultiplier(result.Rank);
+            result.Payout = Mathf.RoundToInt(result.Stake * result.Multiplier);
+            result.RuleGoldReward += diceRollFrame.GoldReward;
+            result.RuleFreeTowerCount += diceRollFrame.FreeTowerCount;
+            result.RuleBossBounty = bossBounty;
+            RecalculateModifiers();
+        }
+
         public void PreviewGambleSettlement(GambleResult result)
         {
             ApplyGambleSettlementInternal(result, false);
@@ -938,26 +1016,21 @@ namespace ChaosDice
             {
                 return;
             }
+            if (payoutFrame == null) payoutFrame = new RulePayoutFrame();
 
             var rankIndex = Mathf.Clamp((int)result.Rank, 0, PayoutMultiplierByRank.Length - 1);
             var multiplier = PayoutMultiplier * PayoutMultiplierByRank[rankIndex];
             var bonus = PayoutBonusFlat + PayoutBonusByRank[rankIndex];
 
-            if (HasRule(39) && result.Dice != null)
-            {
-                for (var i = 0; i < result.Dice.Length; i++)
-                {
-                    if (result.Dice[i] == 6)
-                    {
-                        bonus += 0.05f;
-                    }
-                }
-            }
-
-            if (HasRule(44) && result.Rank == YahtzeeRank.Yahtzee)
-            {
-                multiplier *= 3f;
-            }
+            payoutFrame.Reset(commitState ? UnityEngine.Random.value : 0.5f, result.RuleBossBounty);
+            Dispatcher.FirePayoutSettlement(
+                new RuleTriggerArgs(
+                    handTier: rankIndex,
+                    amount: result.Stake,
+                    dice: result.Dice,
+                    payoutFrame: payoutFrame));
+            bonus += payoutFrame.PayoutBonus;
+            result.RuleGoldReward += payoutFrame.GoldReward;
 
             if (HasRule(49))
             {
@@ -983,15 +1056,14 @@ namespace ChaosDice
             var roulette = FindActiveRule(67);
             if (commitState && roulette != null)
             {
-                payoutFrame.Reset(UnityEngine.Random.value);
-                ruleDispatcher.FireRule(
+                Dispatcher.FireRule(
                     roulette,
                     new RuleTriggerArgs(
                         handTier: rankIndex,
                         amount: result.Payout,
                         payoutFrame: payoutFrame));
-                payoutMultiplier *= payoutFrame.PayoutMultiplier;
             }
+            payoutMultiplier *= payoutFrame.PayoutMultiplier;
 
             if (multiplier > 0f || bonus > 0f || roulette != null)
             {
@@ -1008,7 +1080,7 @@ namespace ChaosDice
         public void ResetRun()
         {
             activeRules.Clear();
-            ruleDispatcher.Reset();
+            Dispatcher.Reset();
             allRules = null;
             panelOpen = false;
             currentDraftTier = RuleTier.Silver;
@@ -1295,6 +1367,9 @@ namespace ChaosDice
             SpreadDamageRatio = 0f;
             DotMaxHpPerTickAdd = 0f;
             DotAffectedDamageMultiplier = 1f;
+            EmberDamageRatio = 0f;
+            EmberDuration = 0f;
+            EmberRuleId = 0;
             TargetFarthestEnemy = false;
             AddsPierceTarget = false;
             PandemicEnabled = false;
@@ -1321,7 +1396,7 @@ namespace ChaosDice
             }
 
             var scriptedMods = RuleMods.Identity();
-            ruleDispatcher.ContributeMods(ref scriptedMods);
+            Dispatcher.ContributeMods(ref scriptedMods);
             TowerDamageMultiplier *= scriptedMods.TowerDamageMultiplier;
             TowerAttackIntervalMultiplier /= Mathf.Max(float.Epsilon, scriptedMods.TowerAttackSpeedMultiplier);
             TowerRangeMultiplier *= scriptedMods.TowerRangeMultiplier;
@@ -1332,6 +1407,9 @@ namespace ChaosDice
             SpreadDamageRatio = Mathf.Max(SpreadDamageRatio, scriptedMods.SpreadDamageRatio);
             DotMaxHpPerTickAdd += scriptedMods.DotMaxHpPerTickAdd;
             DotAffectedDamageMultiplier *= scriptedMods.DotAffectedDamageMultiplier;
+            EmberDamageRatio = scriptedMods.EmberDamageRatio;
+            EmberDuration = scriptedMods.EmberDuration;
+            EmberRuleId = scriptedMods.EmberRuleId;
             TargetFarthestEnemy |= scriptedMods.TargetFarthestEnemy;
             AddsPierceTarget |= scriptedMods.AddsPierceTarget;
             PandemicEnabled |= scriptedMods.PandemicEnabled;
@@ -1478,7 +1556,7 @@ namespace ChaosDice
                 || marker == RuleVisualMarker.AreaRing;
         }
 
-        private static RuleDefinition R(int id, string name, RuleTier tier, RuleDomain domain, SynergyTag tag, RuleTrigger trigger, RuleCondition condition, float conditionParam, RuleEffect effect, float value, float param, RuleValueKind valueKind, int maxStacks, string behavior, string description, string iconId)
+        private static RuleDefinition R(int id, string name, RuleTier tier, RuleDomain domain, SynergyTag tag, RuleTrigger trigger, RuleCondition condition, float conditionParam, RuleEffect effect, float value, float param, RuleValueKind valueKind, int maxStacks, string behavior, string description, string iconId, TelKind telKind)
         {
             var marker = InferVisualMarker(id, effect, condition, behavior);
             return new RuleDefinition
@@ -1499,6 +1577,7 @@ namespace ChaosDice
                 MaxStacks = maxStacks,
                 BehaviorKey = behavior,
                 Description = description,
+                TelKind = telKind,
                 VisualMarker = marker,
                 HasBoardMarker = IsBoardMarkerVisual(marker)
             };
@@ -1509,78 +1588,78 @@ namespace ChaosDice
             return new[]
             {
                 // <auto-generated-rule-data>
-                R(1, "송곳발톱", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.08f, 5f, RuleValueKind.Flat, 5, "ClawStack", "같은 적을 때릴수록 그\n적이 받는 피해가 커진다.", "claw"),
-                R(2, "사냥본능", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnEnemyKilled, RuleCondition.None, 0f, RuleEffect.Scripted, 0.30f, 3f, RuleValueKind.Flat, 0, "HunterInstinct", "적을 처치하면 잠깐 그 타워의\n치명타 확률이 확 오른다.", "feraleye"),
-                R(3, "연타", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.02f, 15f, RuleValueKind.Multiplier, 15, "ComboRamp", "연속으로 때릴수록 피해가 2%씩 최대\n30%까지 쌓이고, 멈추면 초기화된다.", "flurry"),
-                R(4, "약점포착", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.TowerPctCurrentHp, 0.025f, 0f, RuleValueKind.Flat, 0, "", "타워의 공격이 적의 현재 체력\n2.5%만큼 추가 피해를 준다.", "weakpoint"),
-                R(5, "쌍격", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.DoubleAttackChance, 0.25f, 0f, RuleValueKind.Flat, 0, "", "타워가 25% 확률로\n한 번 더 때린다.", "doubleclaw"),
-                R(6, "처형타", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.EnemyHpBelow, 0.12f, RuleEffect.Execute, 1.0f, 0f, RuleValueKind.Flat, 0, "", "체력이 12% 아래로 떨어진 적은\n타워에 맞는 즉시 처치된다.", "execute"),
-                R(7, "광란", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 1.30f, 1.0f, RuleValueKind.Multiplier, 0, "Frenzy", "치명타가 터진 타워는 1초 동안 공격 속도가\n30% 빨라지고, 효과는 겹쳐 쌓인다.", "frenzy"),
-                R(8, "망원조준", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.15f, 0f, RuleValueKind.Multiplier, 0, "LongScope", "사거리가 늘고 타워가\n가장 먼 적부터 노린다.", "scope"),
-                R(9, "강타", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.20f, 0.90f, RuleValueKind.Multiplier, 0, "HeavyShot", "모든 타워의 피해가 20% 오르는\n대신 공격 속도가 10% 느려진다.", "heavyshot"),
-                R(10, "정밀사격", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.2f, 0f, RuleValueKind.Flat, 5, "CritRamp", "치명타를 낼수록 다음\n치명타가 더 세진다.", "precision"),
-                R(11, "관통의지", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.12f, 0f, RuleValueKind.Flat, 0, "PierceRamp", "한 발이 여러 적을 꿰뚫으면 스쳐 간\n적 하나당 피해가 12%씩 커진다.", "pierceramp"),
-                R(12, "저격안", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.40f, 0f, RuleValueKind.Flat, 0, "Snipe", "타워에서 멀리 있는 적일수록 더 아프게\n맞아, 피해가 최대 40%까지 커진다.", "longsight"),
-                R(13, "관통탄", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Flat, 0, "PiercePlus", "모든 공격이 적 하나를 더 꿰뚫는다. 원래\n관통하던 타워는 피해가 50% 늘어난다.", "pierceround"),
-                R(14, "일점집중", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.80f, 0.60f, RuleValueKind.Multiplier, 0, "FocusFire", "모든 타워의 피해가 80% 오르는\n대신 공격 속도가 40% 느려진다.", "focusfire"),
-                R(15, "불씨", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 3.0f, RuleValueKind.Multiplier, 0, "Ember", "타워에 맞은 적은 3초 동안 불타며\n피해의 5%씩 지속 피해를 입는다.", "ember"),
-                R(16, "넓은반경", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.20f, 0.02f, RuleValueKind.Multiplier, 0, "WideRadius", "장판이 넓어지고 적이\n몰릴수록 더 아프게 터진다.", "radius"),
-                R(17, "맹독", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.40f, 0f, RuleValueKind.Multiplier, 0, "DotAmp", "모든 지속 피해가 40%\n더 아프게 들어간다.", "venom"),
-                R(18, "확산", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 0f, RuleValueKind.Flat, 0, "Spread", "단일 타워도 주변 적에게 5%의 피해를\n흘리고, 광역 타워는 반경이 넓어진다.", "spread"),
-                R(19, "다수성", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 0f, RuleValueKind.Flat, 0, "Multikill", "한 번의 공격이 여러 적을 때리면 맞은 적\n하나당 그 공격의 피해가 5%씩 커진다.", "multikill"),
-                R(20, "저주", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 1.20f, 0f, RuleValueKind.Multiplier, 0, "Curse", "지속 피해에 걸린 적은 모든\n공격을 20% 더 아프게 받는다.", "curse"),
-                R(21, "지옥불", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.012f, 0f, RuleValueKind.Flat, 0, "Hellfire", "모든 지속 피해에 적 최대 체력의\n1.2%가 초당 추가로 얹힌다.", "hellfire"),
-                R(22, "대역병", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnEnemyKilled, RuleCondition.None, 0f, RuleEffect.Scripted, 1.40f, 1.30f, RuleValueKind.Multiplier, 5, "Pandemic", "지속 피해의 반경이 40%, 피해가 30%\n커지고 지속 피해로 죽은 적은 병을 옮긴다.", "pandemic"),
-                R(23, "알뜰상인", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Merge, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Flat, 0, "ThriftyMerchant", "타워를 팔수록 그 웨이브\n환급률이 더 올라간다.", "refund"),
-                R(24, "행운의손", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 0f, RuleValueKind.Flat, 0, "LuckyHand", "타워를 뽑을 때 10% 확률로\n2레벨 타워가 바로 나온다.", "luckyhand"),
-                R(25, "머지달인", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnMerge, RuleCondition.None, 0f, RuleEffect.Scripted, 1.05f, 30f, RuleValueKind.Multiplier, 30, "MergeMastery", "머지할 때마다 그 결과 타워의 피해가 5%씩\n영구히 오른다. 최대 30번까지 쌓인다.", "mergemastery"),
-                R(26, "양산형", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Merge, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.03f, 0f, RuleValueKind.Multiplier, 0, "MassProduce", "타워를 뽑을수록 다음\n뽑기가 싸진다.", "massproduce"),
-                R(27, "복제묘", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnMerge, RuleCondition.None, 0f, RuleEffect.Scripted, 0.25f, 0f, RuleValueKind.Flat, 0, "CloneCat", "머지할 때 25% 확률로 재료 타워\n한 기가 사라지지 않고 남는다.", "clonecat"),
-                R(28, "황금손", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.30f, 0f, RuleValueKind.Flat, 0, "GoldenHand", "타워를 뽑을 때 30% 확률로\n한 단계 위 레벨이 나온다.", "goldenhand"),
-                R(29, "보드초월", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnMerge, RuleCondition.None, 0f, RuleEffect.Scripted, 1.02f, 0f, RuleValueKind.Multiplier, 0, "BoardTranscend", "머지할 때마다 모든 타워의 피해가\n2%씩 영구히 오르며, 상한이 없다.", "transcend"),
-                R(30, "불씨주사위", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 6f, RuleValueKind.Flat, 0, "EmberDie", "6이 나온 수만큼 다음 웨이브\n동안 타워 공격이 적을 불태운다.", "emberdie"),
-                R(31, "연금주사위", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 1f, 1f, RuleValueKind.Flat, 0, "GoldPip", "1이 나온 주사위는\n골드로 바뀐다.", "goldpip"),
-                R(32, "주사위축복", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.02f, 0f, RuleValueKind.Flat, 0, "DiceBless", "굴린 눈이 높을수록 다음 웨이브\n동안 모든 타워가 세진다.", "dicebless"),
-                R(33, "폭발주사위", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.06f, 6f, RuleValueKind.Flat, 0, "BurstDie", "6이 두 개 이상이면 다음 웨이브\n시작 시 번개 폭풍이 몰아친다.", "burstdie"),
-                R(34, "한파", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "ColdSnap", "낮은 눈이 많을수록 다음\n웨이브 시작 시 적을 얼린다.", "coldsnap"),
-                R(35, "주사위폭풍", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.HandTierIs, 7f, RuleEffect.Scripted, 0.50f, 0.50f, RuleValueKind.Flat, 0, "DiceStorm", "야추를 완성하면 다음\n웨이브에 운석우가 쏟아진다.", "dicestorm"),
-                R(36, "노다지", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.01f, 0f, RuleValueKind.Flat, 0, "Bonanza", "굴린 주사위 눈을 모두\n합한 만큼 골드를 받는다.", "bonanza"),
-                R(37, "잭팟주사위", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.HandTierAtLeast, 3f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "JackpotDie", "같은 눈이 세 개 이상이면 다음\n웨이브에 무료 타워를 받는다.", "jackpotdie"),
-                R(38, "페어수집", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 1f, RuleEffect.Scripted, 0.02f, 0f, RuleValueKind.Flat, 0, "HandGrade", "맞힌 족보의 등급이 높을수록\n보너스 골드를 받는다.", "handgrade"),
-                R(39, "식스러버", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 6f, RuleValueKind.Flat, 0, "SixLover", "족보에 들어간 6 하나당\n배당이 5%p 오른다.", "sixlover"),
-                R(40, "풀하우스왕", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 4f, RuleEffect.PayoutMultModTier, 2.00f, 4f, RuleValueKind.Multiplier, 0, "", "풀하우스를 맞히면 배당이\n두 배로 터진다.", "fullhouse"),
-                R(41, "스트보상", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnDiceRoll, RuleCondition.HandTierIs, 5f, RuleEffect.Scripted, 2f, 1f, RuleValueKind.Flat, 0, "StraightReward", "스트레이트를 맞히면 골드와 함께\n무료 타워 한 기를 받는다.", "straight"),
-                R(42, "트리플특화", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 3f, RuleEffect.Scripted, 0.10f, 0f, RuleValueKind.Flat, 0, "TripleScale", "트리플 이상은 족보가\n높을수록 배당이 크게 뛴다.", "triple"),
-                R(43, "포카인드", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 6f, RuleEffect.PayoutMultModTier, 2.00f, 6f, RuleValueKind.Multiplier, 0, "", "포카인드를 맞히면\n배당이 2배가 된다.", "fourkind"),
-                R(44, "야추광", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 7f, RuleEffect.Scripted, 3.00f, 1f, RuleValueKind.Multiplier, 0, "YachtMania", "야추를 맞히면 배당이 3배가\n되고 보스급 골드가 쏟아진다.", "yachtmania"),
-                R(45, "완벽한손", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "PerfectHand", "족보를 한 단계 위로 쳐준다.\n원페어는 투페어로 정산된다.", "perfecthand"),
-                R(46, "큰손", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 2.00f, 0.10f, RuleValueKind.Multiplier, 0, "Jackpot", "배당을 받을 때 낮은\n확률로 두 배가 된다.", "jackpot"),
-                R(47, "베팅상한", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.50f, 0f, RuleValueKind.Multiplier, 0, "BetCap", "한 번에 걸 수 있는 최대\n금액이 50% 늘어난다.", "betcap"),
-                R(48, "잭팟사냥", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 6f, RuleEffect.Scripted, 3.00f, 0f, RuleValueKind.Multiplier, 0, "JackpotHunt", "포카인드 이상을 맞히면\n배당이 세 배로 터진다.", "jackpothunt"),
-                R(49, "연승보너스", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 5f, RuleValueKind.Flat, 5, "WinStreak", "도박에서 이길 때마다 배당이 10%씩 최대\n5번 쌓이고, 한 번 잃으면 초기화된다.", "winstreak"),
-                R(50, "복리", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.InterestRate, 0.05f, 0f, RuleValueKind.Flat, 0, "Interest", "웨이브를 클리어할 때마다 갖고 있는\n골드의 5%를 이자로 받는다.", "interest"),
-                R(51, "더블다운", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 2.00f, 0f, RuleValueKind.Multiplier, 0, "DoubleDown", "정산 직후 한 번 더 올인할 수 있다.\n이기면 두 배, 지면 전부 잃는다.", "doubledown"),
-                R(52, "대박", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 10.0f, 0.03f, RuleValueKind.Multiplier, 0, "MegaJackpot", "배당을 받을 때 아주 드물게\n어마어마한 잭팟이 터진다.", "megajackpot"),
-                R(53, "잭팟러시", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Flat, 0, "JackpotRush", "가진 골드 중 크게 걸수록\n배당이 더 크게 부풀어 오른다.", "jackpotrush"),
-                R(54, "연쇄사냥", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnEnemyKilled, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 2.0f, RuleValueKind.Multiplier, 5, "KillStreak", "적을 연속 처치할수록 받는\n골드가 최대 50%까지 커진다.", "killstreak"),
-                R(55, "폭탄세일", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.Passive, RuleCondition.None, 0f, RuleEffect.Scripted, 0.40f, 0.20f, RuleValueKind.Multiplier, 0, "FireSale", "뽑기를 참을수록 다음 뽑기가\n최대 40%까지 싸진다.", "firesale"),
-                R(56, "미다스", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 5f, RuleValueKind.Multiplier, 0, "MidasTouch", "타워가 적을 때릴 때 낮은\n확률로 골드가 떨어진다.", "midas"),
-                R(57, "자산가", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 0f, RuleValueKind.Multiplier, 0, "AssetHolder", "웨이브를 클리어할 때 아껴둔\n골드에 비례해 보너스를 받는다.", "assetholder"),
-                R(58, "황금방패", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.Passive, RuleCondition.GoldAtLeast, 1000f, RuleEffect.Scripted, 0.02f, 1000f, RuleValueKind.Multiplier, 0, "GoldShield", "보유 골드 1000마다 베이스가\n받는 피해가 줄어든다.", "goldshield"),
-                R(59, "소비왕", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnGoldSpent, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 100f, RuleValueKind.Multiplier, 0, "Spender", "골드를 쓸수록 다음 웨이브\n타워 피해가 오른다.", "spender"),
-                R(60, "부자몸조심", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.Passive, RuleCondition.GoldAtLeast, 1000f, RuleEffect.Scripted, 0.03f, 1000f, RuleValueKind.Flat, 0, "RichGuard", "갖고 있는 골드 1000마다 모든\n타워의 피해가 3% 오른다.", "richguard"),
-                R(61, "연금술", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.01f, 100f, RuleValueKind.Multiplier, 0, "Alchemy", "도박에서 잃은 골드가 사라지지\n않고 타워 화력이 된다.", "alchemy"),
-                R(62, "모험심", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.StakeRatioAtLeast, 0.50f, RuleEffect.Scripted, 1.20f, 0.50f, RuleValueKind.Multiplier, 0, "HighRoller", "가진 골드의 절반 이상을\n걸면 배당이 20% 오른다.", "highroller"),
-                R(63, "벼랑끝", RuleTier.Gold, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.Passive, RuleCondition.BaseHpBelow, 0.50f, RuleEffect.TowerDamageMod, 1.30f, 0f, RuleValueKind.Multiplier, 0, "", "베이스 체력이 절반 아래로 떨어지면\n모든 타워의 피해가 30% 오른다.", "brinkedge"),
-                R(64, "배수진", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.20f, 0f, RuleValueKind.Flat, 0, "Martingale", "도박에서 연달아 질수록\n다음 배당이 크게 뛴다.", "martingale"),
-                R(65, "올인보상", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.StakeRatioAtLeast, 1.0f, RuleEffect.Scripted, 2.00f, 0f, RuleValueKind.Multiplier, 0, "AllInReward", "가진 골드를 전부 걸면\n배당이 두 배가 된다.", "allin"),
-                R(66, "파산직전", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnEnemyKilled, RuleCondition.GoldBelow, 100f, RuleEffect.Scripted, 3.00f, 100f, RuleValueKind.Multiplier, 0, "Brink", "골드가 100 이하로 떨어지면 적을\n처치할 때 받는 골드가 세 배가 된다.", "brokerise"),
-                R(67, "러시안룰렛", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 5.00f, 0.10f, RuleValueKind.Multiplier, 0, "Roulette", "정산할 때 낮은 확률로 배당이 폭발하거나,\n그보다 조금 높은 확률로 꽝이 된다.", "roulette"),
-                R(68, "가시밭", RuleTier.Silver, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Multiplier, 0, "SpikeField", "베이스 앞 가시밭이 지나는 적마다\n피해를 주고 느리게 만든다.", "spikefield"),
-                R(69, "무결의증표", RuleTier.Silver, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.Scripted, 2.00f, 0f, RuleValueKind.Multiplier, 0, "FlawlessSeal", "베이스가 덜 다치고 클리어할수록\n더 많은 골드를 받는다.", "flawlessseal"),
-                R(70, "도발장벽", RuleTier.Gold, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.Passive, RuleCondition.None, 0f, RuleEffect.Scripted, 1.50f, 0f, RuleValueKind.Multiplier, 0, "TauntWall", "베이스에 다가온 적은 표식이 찍혀\n모든 타워에게 더 크게 맞는다.", "tauntwall"),
-                R(71, "최후의포효", RuleTier.Gold, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.Passive, RuleCondition.BaseHpBelow, 0.30f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "LastRoar", "베이스가 위태로워지면 충격파로\n모든 적을 밀어내고 기절시킨다.", "lastroar"),
-                R(72, "불사의핵", RuleTier.Platinum, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.Scripted, 1.03f, 0f, RuleValueKind.Multiplier, 0, "UndyingCore", "베이스가 버틸수록 회복하고\n모든 타워가 영구히 강해진다.", "undyingcore"),
+                R(1, "송곳발톱", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.08f, 5f, RuleValueKind.Flat, 5, "ClawStack", "같은 적을 때릴수록 그\n적이 받는 피해가 커진다.", "claw", TelKind.None),
+                R(2, "사냥본능", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnEnemyKilled, RuleCondition.None, 0f, RuleEffect.Scripted, 0.30f, 3f, RuleValueKind.Flat, 0, "HunterInstinct", "적을 처치하면 잠깐 그 타워의\n치명타 확률이 확 오른다.", "feraleye", TelKind.None),
+                R(3, "연타", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.02f, 15f, RuleValueKind.Multiplier, 15, "ComboRamp", "연속으로 때릴수록 피해가 2%씩 최대\n30%까지 쌓이고, 멈추면 초기화된다.", "flurry", TelKind.None),
+                R(4, "약점포착", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.TowerPctCurrentHp, 0.025f, 0f, RuleValueKind.Flat, 0, "", "타워의 공격이 적의 현재 체력\n2.5%만큼 추가 피해를 준다.", "weakpoint", TelKind.None),
+                R(5, "쌍격", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.DoubleAttackChance, 0.25f, 0f, RuleValueKind.Flat, 0, "", "타워가 25% 확률로\n한 번 더 때린다.", "doubleclaw", TelKind.None),
+                R(6, "처형타", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.EnemyHpBelow, 0.12f, RuleEffect.Execute, 1.0f, 0f, RuleValueKind.Flat, 0, "", "체력이 12% 아래로 떨어진 적은\n타워에 맞는 즉시 처치된다.", "execute", TelKind.None),
+                R(7, "광란", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Rapid, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 1.30f, 1.0f, RuleValueKind.Multiplier, 0, "Frenzy", "치명타가 터진 타워는 1초 동안 공격 속도가\n30% 빨라지고, 효과는 겹쳐 쌓인다.", "frenzy", TelKind.None),
+                R(8, "망원조준", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.15f, 0f, RuleValueKind.Multiplier, 0, "LongScope", "사거리가 늘고 타워가\n가장 먼 적부터 노린다.", "scope", TelKind.None),
+                R(9, "강타", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.20f, 0.90f, RuleValueKind.Multiplier, 0, "HeavyShot", "모든 타워의 피해가 20% 오르는\n대신 공격 속도가 10% 느려진다.", "heavyshot", TelKind.None),
+                R(10, "정밀사격", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.2f, 0f, RuleValueKind.Flat, 5, "CritRamp", "치명타를 낼수록 다음\n치명타가 더 세진다.", "precision", TelKind.None),
+                R(11, "관통의지", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.12f, 0f, RuleValueKind.Flat, 0, "PierceRamp", "한 발이 여러 적을 꿰뚫으면 스쳐 간\n적 하나당 피해가 12%씩 커진다.", "pierceramp", TelKind.None),
+                R(12, "저격안", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.40f, 0f, RuleValueKind.Flat, 0, "Snipe", "타워에서 멀리 있는 적일수록 더 아프게\n맞아, 피해가 최대 40%까지 커진다.", "longsight", TelKind.None),
+                R(13, "관통탄", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Flat, 0, "PiercePlus", "모든 공격이 적 하나를 더 꿰뚫는다. 원래\n관통하던 타워는 피해가 50% 늘어난다.", "pierceround", TelKind.None),
+                R(14, "일점집중", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Pierce, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.80f, 0.60f, RuleValueKind.Multiplier, 0, "FocusFire", "모든 타워의 피해가 80% 오르는\n대신 공격 속도가 40% 느려진다.", "focusfire", TelKind.None),
+                R(15, "불씨", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 3.0f, RuleValueKind.Multiplier, 0, "Ember", "타워에 맞은 적은 3초 동안 불타며\n피해의 5%씩 지속 피해를 입는다.", "ember", TelKind.None),
+                R(16, "넓은반경", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.20f, 0.02f, RuleValueKind.Multiplier, 0, "WideRadius", "장판이 넓어지고 적이\n몰릴수록 더 아프게 터진다.", "radius", TelKind.None),
+                R(17, "맹독", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.40f, 0f, RuleValueKind.Multiplier, 0, "DotAmp", "모든 지속 피해가 40%\n더 아프게 들어간다.", "venom", TelKind.None),
+                R(18, "확산", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 0f, RuleValueKind.Flat, 0, "Spread", "단일 타워도 주변 적에게 5%의 피해를\n흘리고, 광역 타워는 반경이 넓어진다.", "spread", TelKind.None),
+                R(19, "다수성", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 0f, RuleValueKind.Flat, 0, "Multikill", "한 번의 공격이 여러 적을 때리면 맞은 적\n하나당 그 공격의 피해가 5%씩 커진다.", "multikill", TelKind.None),
+                R(20, "저주", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 1.20f, 0f, RuleValueKind.Multiplier, 0, "Curse", "지속 피해에 걸린 적은 모든\n공격을 20% 더 아프게 받는다.", "curse", TelKind.None),
+                R(21, "지옥불", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.012f, 0f, RuleValueKind.Flat, 0, "Hellfire", "모든 지속 피해에 적 최대 체력의\n1.2%가 초당 추가로 얹힌다.", "hellfire", TelKind.None),
+                R(22, "대역병", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnEnemyKilled, RuleCondition.None, 0f, RuleEffect.Scripted, 1.40f, 1.30f, RuleValueKind.Multiplier, 5, "Pandemic", "지속 피해의 반경이 40%, 피해가 30%\n커지고 지속 피해로 죽은 적은 병을 옮긴다.", "pandemic", TelKind.None),
+                R(23, "알뜰상인", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Merge, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Flat, 0, "ThriftyMerchant", "타워를 팔수록 그 웨이브\n환급률이 더 올라간다.", "refund", TelKind.None),
+                R(24, "행운의손", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 0f, RuleValueKind.Flat, 0, "LuckyHand", "타워를 뽑을 때 10% 확률로\n2레벨 타워가 바로 나온다.", "luckyhand", TelKind.None),
+                R(25, "머지달인", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnMerge, RuleCondition.None, 0f, RuleEffect.Scripted, 1.05f, 30f, RuleValueKind.Multiplier, 30, "MergeMastery", "머지할 때마다 그 결과 타워의 피해가 5%씩\n영구히 오른다. 최대 30번까지 쌓인다.", "mergemastery", TelKind.None),
+                R(26, "양산형", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Merge, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.03f, 0f, RuleValueKind.Multiplier, 0, "MassProduce", "타워를 뽑을수록 다음\n뽑기가 싸진다.", "massproduce", TelKind.None),
+                R(27, "복제묘", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnMerge, RuleCondition.None, 0f, RuleEffect.Scripted, 0.25f, 0f, RuleValueKind.Flat, 0, "CloneCat", "머지할 때 25% 확률로 재료 타워\n한 기가 사라지지 않고 남는다.", "clonecat", TelKind.None),
+                R(28, "황금손", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.30f, 0f, RuleValueKind.Flat, 0, "GoldenHand", "타워를 뽑을 때 30% 확률로\n한 단계 위 레벨이 나온다.", "goldenhand", TelKind.None),
+                R(29, "보드초월", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnMerge, RuleCondition.None, 0f, RuleEffect.Scripted, 1.02f, 0f, RuleValueKind.Multiplier, 0, "BoardTranscend", "머지할 때마다 모든 타워의 피해가\n2%씩 영구히 오르며, 상한이 없다.", "transcend", TelKind.None),
+                R(30, "불씨주사위", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 6f, RuleValueKind.Flat, 0, "EmberDie", "6이 나온 수만큼 다음 웨이브\n동안 타워 공격이 적을 불태운다.", "emberdie", TelKind.Status),
+                R(31, "연금주사위", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 1f, 1f, RuleValueKind.Flat, 0, "GoldPip", "1이 나온 주사위는\n골드로 바뀐다.", "goldpip", TelKind.Gold),
+                R(32, "주사위축복", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.02f, 0f, RuleValueKind.Flat, 0, "DiceBless", "굴린 눈이 높을수록 다음 웨이브\n동안 모든 타워가 세진다.", "dicebless", TelKind.Empower),
+                R(33, "폭발주사위", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.06f, 6f, RuleValueKind.Flat, 0, "BurstDie", "6이 두 개 이상이면 다음 웨이브\n시작 시 번개 폭풍이 몰아친다.", "burstdie", TelKind.Burst),
+                R(34, "한파", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "ColdSnap", "낮은 눈이 많을수록 다음\n웨이브 시작 시 적을 얼린다.", "coldsnap", TelKind.None),
+                R(35, "주사위폭풍", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.HandTierIs, 7f, RuleEffect.Scripted, 0.50f, 0.50f, RuleValueKind.Flat, 0, "DiceStorm", "야추를 완성하면 다음\n웨이브에 운석우가 쏟아진다.", "dicestorm", TelKind.Burst),
+                R(36, "노다지", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.01f, 0f, RuleValueKind.Flat, 0, "Bonanza", "굴린 주사위 눈을 모두\n합한 만큼 골드를 받는다.", "bonanza", TelKind.Gold),
+                R(37, "잭팟주사위", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.HandTierAtLeast, 3f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "JackpotDie", "같은 눈이 세 개 이상이면 다음\n웨이브에 무료 타워를 받는다.", "jackpotdie", TelKind.Spawn),
+                R(38, "페어수집", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 1f, RuleEffect.Scripted, 0.02f, 0f, RuleValueKind.Flat, 0, "HandGrade", "맞힌 족보의 등급이 높을수록\n보너스 골드를 받는다.", "handgrade", TelKind.Gold),
+                R(39, "식스러버", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 6f, RuleValueKind.Flat, 0, "SixLover", "족보에 들어간 6 하나당\n배당이 5%p 오른다.", "sixlover", TelKind.Payout),
+                R(40, "풀하우스왕", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 4f, RuleEffect.PayoutMultModTier, 2.00f, 4f, RuleValueKind.Multiplier, 0, "", "풀하우스를 맞히면 배당이\n두 배로 터진다.", "fullhouse", TelKind.None),
+                R(41, "스트보상", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnDiceRoll, RuleCondition.HandTierIs, 5f, RuleEffect.Scripted, 2f, 1f, RuleValueKind.Flat, 0, "StraightReward", "스트레이트를 맞히면 골드와 함께\n무료 타워 한 기를 받는다.", "straight", TelKind.Spawn),
+                R(42, "트리플특화", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 3f, RuleEffect.Scripted, 0.10f, 0f, RuleValueKind.Flat, 0, "TripleScale", "트리플 이상은 족보가\n높을수록 배당이 크게 뛴다.", "triple", TelKind.Payout),
+                R(43, "포카인드", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 6f, RuleEffect.PayoutMultModTier, 2.00f, 6f, RuleValueKind.Multiplier, 0, "", "포카인드를 맞히면\n배당이 2배가 된다.", "fourkind", TelKind.None),
+                R(44, "야추광", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 7f, RuleEffect.Scripted, 3.00f, 1f, RuleValueKind.Multiplier, 0, "YachtMania", "야추를 맞히면 배당이 3배가\n되고 보스급 골드가 쏟아진다.", "yachtmania", TelKind.Payout),
+                R(45, "완벽한손", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "PerfectHand", "족보를 한 단계 위로 쳐준다.\n원페어는 투페어로 정산된다.", "perfecthand", TelKind.Payout),
+                R(46, "큰손", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 2.00f, 0.10f, RuleValueKind.Multiplier, 0, "Jackpot", "배당을 받을 때 낮은\n확률로 두 배가 된다.", "jackpot", TelKind.None),
+                R(47, "베팅상한", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 1.50f, 0f, RuleValueKind.Multiplier, 0, "BetCap", "한 번에 걸 수 있는 최대\n금액이 50% 늘어난다.", "betcap", TelKind.None),
+                R(48, "잭팟사냥", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 6f, RuleEffect.Scripted, 3.00f, 0f, RuleValueKind.Multiplier, 0, "JackpotHunt", "포카인드 이상을 맞히면\n배당이 세 배로 터진다.", "jackpothunt", TelKind.None),
+                R(49, "연승보너스", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 5f, RuleValueKind.Flat, 5, "WinStreak", "도박에서 이길 때마다 배당이 10%씩 최대\n5번 쌓이고, 한 번 잃으면 초기화된다.", "winstreak", TelKind.None),
+                R(50, "복리", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.InterestRate, 0.05f, 0f, RuleValueKind.Flat, 0, "Interest", "웨이브를 클리어할 때마다 갖고 있는\n골드의 5%를 이자로 받는다.", "interest", TelKind.None),
+                R(51, "더블다운", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 2.00f, 0f, RuleValueKind.Multiplier, 0, "DoubleDown", "정산 직후 한 번 더 올인할 수 있다.\n이기면 두 배, 지면 전부 잃는다.", "doubledown", TelKind.None),
+                R(52, "대박", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 10.0f, 0.03f, RuleValueKind.Multiplier, 0, "MegaJackpot", "배당을 받을 때 아주 드물게\n어마어마한 잭팟이 터진다.", "megajackpot", TelKind.None),
+                R(53, "잭팟러시", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Flat, 0, "JackpotRush", "가진 골드 중 크게 걸수록\n배당이 더 크게 부풀어 오른다.", "jackpotrush", TelKind.None),
+                R(54, "연쇄사냥", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnEnemyKilled, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 2.0f, RuleValueKind.Multiplier, 5, "KillStreak", "적을 연속 처치할수록 받는\n골드가 최대 50%까지 커진다.", "killstreak", TelKind.None),
+                R(55, "폭탄세일", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.Passive, RuleCondition.None, 0f, RuleEffect.Scripted, 0.40f, 0.20f, RuleValueKind.Multiplier, 0, "FireSale", "뽑기를 참을수록 다음 뽑기가\n최대 40%까지 싸진다.", "firesale", TelKind.None),
+                R(56, "미다스", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 5f, RuleValueKind.Multiplier, 0, "MidasTouch", "타워가 적을 때릴 때 낮은\n확률로 골드가 떨어진다.", "midas", TelKind.None),
+                R(57, "자산가", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 0f, RuleValueKind.Multiplier, 0, "AssetHolder", "웨이브를 클리어할 때 아껴둔\n골드에 비례해 보너스를 받는다.", "assetholder", TelKind.None),
+                R(58, "황금방패", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.Passive, RuleCondition.GoldAtLeast, 1000f, RuleEffect.Scripted, 0.02f, 1000f, RuleValueKind.Multiplier, 0, "GoldShield", "보유 골드 1000마다 베이스가\n받는 피해가 줄어든다.", "goldshield", TelKind.None),
+                R(59, "소비왕", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnGoldSpent, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 100f, RuleValueKind.Multiplier, 0, "Spender", "골드를 쓸수록 다음 웨이브\n타워 피해가 오른다.", "spender", TelKind.None),
+                R(60, "부자몸조심", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.Passive, RuleCondition.GoldAtLeast, 1000f, RuleEffect.Scripted, 0.03f, 1000f, RuleValueKind.Flat, 0, "RichGuard", "갖고 있는 골드 1000마다 모든\n타워의 피해가 3% 오른다.", "richguard", TelKind.None),
+                R(61, "연금술", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Economy, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.01f, 100f, RuleValueKind.Multiplier, 0, "Alchemy", "도박에서 잃은 골드가 사라지지\n않고 타워 화력이 된다.", "alchemy", TelKind.None),
+                R(62, "모험심", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.StakeRatioAtLeast, 0.50f, RuleEffect.Scripted, 1.20f, 0.50f, RuleValueKind.Multiplier, 0, "HighRoller", "가진 골드의 절반 이상을\n걸면 배당이 20% 오른다.", "highroller", TelKind.None),
+                R(63, "벼랑끝", RuleTier.Gold, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.Passive, RuleCondition.BaseHpBelow, 0.50f, RuleEffect.TowerDamageMod, 1.30f, 0f, RuleValueKind.Multiplier, 0, "", "베이스 체력이 절반 아래로 떨어지면\n모든 타워의 피해가 30% 오른다.", "brinkedge", TelKind.None),
+                R(64, "배수진", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.20f, 0f, RuleValueKind.Flat, 0, "Martingale", "도박에서 연달아 질수록\n다음 배당이 크게 뛴다.", "martingale", TelKind.None),
+                R(65, "올인보상", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.StakeRatioAtLeast, 1.0f, RuleEffect.Scripted, 2.00f, 0f, RuleValueKind.Multiplier, 0, "AllInReward", "가진 골드를 전부 걸면\n배당이 두 배가 된다.", "allin", TelKind.None),
+                R(66, "파산직전", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnEnemyKilled, RuleCondition.GoldBelow, 100f, RuleEffect.Scripted, 3.00f, 100f, RuleValueKind.Multiplier, 0, "Brink", "골드가 100 이하로 떨어지면 적을\n처치할 때 받는 골드가 세 배가 된다.", "brokerise", TelKind.None),
+                R(67, "러시안룰렛", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Risk, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 5.00f, 0.10f, RuleValueKind.Multiplier, 0, "Roulette", "정산할 때 낮은 확률로 배당이 폭발하거나,\n그보다 조금 높은 확률로 꽝이 된다.", "roulette", TelKind.None),
+                R(68, "가시밭", RuleTier.Silver, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Multiplier, 0, "SpikeField", "베이스 앞 가시밭이 지나는 적마다\n피해를 주고 느리게 만든다.", "spikefield", TelKind.None),
+                R(69, "무결의증표", RuleTier.Silver, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.Scripted, 2.00f, 0f, RuleValueKind.Multiplier, 0, "FlawlessSeal", "베이스가 덜 다치고 클리어할수록\n더 많은 골드를 받는다.", "flawlessseal", TelKind.None),
+                R(70, "도발장벽", RuleTier.Gold, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.Passive, RuleCondition.None, 0f, RuleEffect.Scripted, 1.50f, 0f, RuleValueKind.Multiplier, 0, "TauntWall", "베이스에 다가온 적은 표식이 찍혀\n모든 타워에게 더 크게 맞는다.", "tauntwall", TelKind.None),
+                R(71, "최후의포효", RuleTier.Gold, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.Passive, RuleCondition.BaseHpBelow, 0.30f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "LastRoar", "베이스가 위태로워지면 충격파로\n모든 적을 밀어내고 기절시킨다.", "lastroar", TelKind.None),
+                R(72, "불사의핵", RuleTier.Platinum, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.Scripted, 1.03f, 0f, RuleValueKind.Multiplier, 0, "UndyingCore", "베이스가 버틸수록 회복하고\n모든 타워가 영구히 강해진다.", "undyingcore", TelKind.None),
                 // </auto-generated-rule-data>
             };
         }

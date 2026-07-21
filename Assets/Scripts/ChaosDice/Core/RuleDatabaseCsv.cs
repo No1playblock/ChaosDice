@@ -27,6 +27,7 @@ namespace ChaosDice
         public string Description;
         public bool HasBoardMarker;
         public RuleVisualMarker VisualMarker;
+        public TelKind TelKind;
 
         public RuleDefinition ToRuleDefinition()
         {
@@ -49,7 +50,8 @@ namespace ChaosDice
                 BehaviorKey = BehaviorKey,
                 Description = Description,
                 HasBoardMarker = HasBoardMarker,
-                VisualMarker = VisualMarker
+                VisualMarker = VisualMarker,
+                TelKind = TelKind
             };
         }
     }
@@ -256,6 +258,7 @@ namespace ChaosDice
             var inferredMarker = RuleDraftSystem.InferVisualMarker(row.RuleId, row.Effect, row.Condition, row.BehaviorKey);
             row.VisualMarker = EnumValue(cells, header, "VisualMarker", fallback != null ? fallback.VisualMarker : inferredMarker, line);
             row.HasBoardMarker = BoolValue(cells, header, "HasBoardMarker", fallback != null ? fallback.HasBoardMarker : RuleDraftSystem.IsBoardMarkerVisual(row.VisualMarker), line);
+            row.TelKind = EnumValue(cells, header, "TelKind", fallback != null ? fallback.TelKind : TelKind.None, line);
             return true;
         }
 

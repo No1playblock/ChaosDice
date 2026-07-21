@@ -68,8 +68,8 @@ namespace ChaosDice
         TwoPair = 2,
         Triple = 3,
         FullHouse = 4,
-        FourOfAKind = 5,
-        Straight = 6,
+        Straight = 5,
+        FourOfAKind = 6,
         Yahtzee = 7
     }
 
@@ -80,8 +80,8 @@ namespace ChaosDice
         TwoPair = 2,
         Triple = 3,
         FullHouse = 4,
-        FourKind = 5,
-        Straight = 6,
+        Straight = 5,
+        FourKind = 6,
         Yacht = 7
     }
 
@@ -223,6 +223,9 @@ namespace ChaosDice
         public int[] Dice;
         public string Pattern;
         public float Multiplier;
+        public int RuleGoldReward;
+        public int RuleFreeTowerCount;
+        public int RuleBossBounty;
 
         public int ReturnAmount => Payout + Refund;
         public int Profit => ReturnAmount - Stake;

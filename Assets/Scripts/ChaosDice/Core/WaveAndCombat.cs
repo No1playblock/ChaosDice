@@ -53,6 +53,7 @@ namespace ChaosDice
         public static event Action<EnemyRuntime> EnemyKilled;
         public static event Action<EnemyRuntime> EnemyLeaked;
         public static event Action<WaveDefinition> WaveCleared;
+        public static event Action<WaveSystem, int, int> SpawnProgressed;
 
         public IReadOnlyList<EnemyRuntime> Enemies => enemies;
         public bool IsRunning => running;
@@ -96,7 +97,20 @@ namespace ChaosDice
             spawned = 0;
             spawnTimer = 0f;
             running = true;
+            if (currentWave.SpawnQueue.Length > 0) SpawnEnemy();
             Changed?.Invoke();
+        }
+
+        public int DamageAllEnemiesByMaxHpRatio(float ratio)
+        {
+            var hitCount = 0;
+            for (var i = enemies.Count - 1; i >= 0; i--)
+            {
+                var enemy = enemies[i];
+                if (enemy == null || enemy.Definition == null) continue;
+                if (DamageEnemy(enemy, enemy.Definition.MaxHp * ratio)) hitCount++;
+            }
+            return hitCount;
         }
 
         public bool DamageEnemy(EnemyRuntime enemy, float damage)
@@ -170,6 +184,7 @@ namespace ChaosDice
             };
             enemies.Add(enemy);
             spawned++;
+            SpawnProgressed?.Invoke(this, spawned, currentWave.SpawnQueue.Length);
             CreateEnemyView(enemy);
             RefreshEnemyViews();
             Changed?.Invoke();
@@ -214,6 +229,22 @@ namespace ChaosDice
             EnemyKilled?.Invoke(enemy);
             Changed?.Invoke();
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public bool DebugCompleteWave()
+        {
+            if (!running || currentWave == null) return false;
+            for (var i = enemies.Count - 1; i >= 0; i--) ReleaseEnemyView(enemies[i]);
+            enemies.Clear();
+            spawned = currentWave.SpawnQueue.Length;
+            var clearedWave = currentWave;
+            running = false;
+            currentWave = null;
+            WaveCleared?.Invoke(clearedWave);
+            Changed?.Invoke();
+            return true;
+        }
+#endif
 
         private void CreateEnemyView(EnemyRuntime enemy)
         {
@@ -712,6 +743,12 @@ namespace ChaosDice
                 waveIndex: wave != null ? wave.CurrentWaveNumber : 0,
                 attackFrame: attackFrame);
             rules.FireTrigger(RuleTrigger.OnTowerAttack, args);
+            if (rules.EmberDamageRatio > attackFrame.EmberDamageRatio)
+            {
+                attackFrame.EmberDamageRatio = rules.EmberDamageRatio;
+                attackFrame.EmberDuration = rules.EmberDuration;
+                attackFrame.EmberRuleId = rules.EmberRuleId;
+            }
             if (attackFrame.GoldReward > 0)
             {
                 economy?.AddGold(attackFrame.GoldReward);

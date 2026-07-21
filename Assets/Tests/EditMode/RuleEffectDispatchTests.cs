@@ -166,8 +166,8 @@ namespace ChaosDice.Tests
             RuleEffectDispatcher.OnRuleTel += listener;
             try
             {
-                var context = new RuleContext(new RuleDefinition { RuleId = 17 }, new RuleRuntimeState());
-                context.EmitTel(TelKind.Aura, new Vector2(2f, 3f), 1.5f);
+                var context = new RuleContext(new RuleDefinition { RuleId = 17, TelKind = TelKind.Status }, new RuleRuntimeState());
+                context.EmitTel(new Vector2(2f, 3f), 1.5f);
             }
             finally
             {
@@ -176,7 +176,7 @@ namespace ChaosDice.Tests
 
             Assert.That(callCount, Is.EqualTo(1));
             Assert.That(received.RuleId, Is.EqualTo(17));
-            Assert.That(received.Kind, Is.EqualTo(TelKind.Aura));
+            Assert.That(received.Kind, Is.EqualTo(TelKind.Status));
             Assert.That(received.WorldPos, Is.EqualTo(new Vector2(2f, 3f)));
             Assert.That(received.Magnitude, Is.EqualTo(1.5f));
         }
@@ -728,6 +728,338 @@ namespace ChaosDice.Tests
             Assert.That(allocated, Is.Zero);
         }
 
+        [Test]
+        public void S3T1RegistersThirteenHandlersAndKeepsColdSnapBlocked()
+        {
+            var implemented = new[]
+            {
+                "EmberDie", "GoldPip", "DiceBless", "BurstDie", "DiceStorm", "Bonanza", "JackpotDie",
+                "HandGrade", "SixLover", "StraightReward", "TripleScale", "YachtMania", "PerfectHand"
+            };
+            Assert.That(implemented.Length, Is.EqualTo(13));
+            for (var i = 0; i < implemented.Length; i++)
+            {
+                Assert.That(RuleBehaviorRegistry.IsImplemented(implemented[i]), Is.True, implemented[i]);
+            }
+            Assert.That(RuleBehaviorRegistry.IsImplemented("ColdSnap"), Is.False);
+        }
+
+        [Test]
+        public void S3T2EveryCsvBehaviorKeyRemainsRegistered()
+        {
+            var table = LoadRuleCsv();
+            var behavior = table.HeaderIndex("BehaviorKey");
+            for (var i = 0; i < table.Rows.Count; i++)
+            {
+                var key = Cell(table.Rows[i], behavior);
+                if (!string.IsNullOrEmpty(key)) Assert.That(RuleBehaviorRegistry.Contains(key), Is.True, key);
+            }
+        }
+
+        [Test]
+        public void S3T3OnDiceRollFiresOnlyAtConfirmedSettlement()
+        {
+            var go = new GameObject("S3T3");
+            var gamble = go.AddComponent<YahtzeeGambleSystem>();
+            var rules = go.AddComponent<RuleDraftSystem>();
+            var telCount = 0;
+            Action<RuleTelSignal> listener = signal => { if (signal.RuleId == 36) telCount++; };
+            RuleEffectDispatcher.OnRuleTel += listener;
+            try
+            {
+                ReindexForTest(rules, Rule(36, RuleTrigger.OnDiceRoll, "Bonanza", 0.01f, telKind: TelKind.Gold));
+                gamble.BeginManualRoll();
+                Assert.That(telCount, Is.Zero);
+                gamble.RerollManual(new[] { false, false, false, false, false });
+                Assert.That(telCount, Is.Zero);
+                Assert.That(gamble.DebugForceDiceFaces(6, 6, 6, 6, 6), Is.True);
+                var result = gamble.ResolveManual(100, null, null, rules, 1, 20, 50);
+                Assert.That(result, Is.Not.Null);
+                Assert.That(telCount, Is.EqualTo(1));
+                Assert.That(result.RuleGoldReward, Is.EqualTo(30));
+            }
+            finally
+            {
+                RuleEffectDispatcher.OnRuleTel -= listener;
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void S3T4PerfectHandUpgradesBeforePayoutAndKeepsYahtzeeAtSeven()
+        {
+            var go = new GameObject("S3T4");
+            var gamble = go.AddComponent<YahtzeeGambleSystem>();
+            var rules = go.AddComponent<RuleDraftSystem>();
+            try
+            {
+                ReindexForTest(rules, Rule(45, RuleTrigger.OnDiceRoll, "PerfectHand", 1f, telKind: TelKind.Payout));
+                Assert.That(gamble.DebugForceDiceFaces(6, 6, 6, 6, 5), Is.True);
+                var upgraded = gamble.ResolveManual(100, null, null, rules);
+                Assert.That(upgraded.Rank, Is.EqualTo(YahtzeeRank.Yahtzee));
+                Assert.That(upgraded.Payout, Is.EqualTo(400));
+
+                Assert.That(gamble.DebugForceDiceFaces(6, 6, 6, 6, 6), Is.True);
+                var capped = gamble.ResolveManual(100, null, null, rules);
+                Assert.That(capped.Rank, Is.EqualTo(YahtzeeRank.Yahtzee));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void S3T5PerfectHandPromotesFourKindAndArmsDiceStorm()
+        {
+            var go = new GameObject("S3T5");
+            var gamble = go.AddComponent<YahtzeeGambleSystem>();
+            var rules = go.AddComponent<RuleDraftSystem>();
+            try
+            {
+                var storm = Rule(35, RuleTrigger.OnDiceRoll, "DiceStorm", 0.5f, 0.5f, condition: RuleCondition.HandTierIs, conditionParam: 7f, telKind: TelKind.Burst);
+                ReindexForTest(rules, storm, Rule(45, RuleTrigger.OnDiceRoll, "PerfectHand", 1f, telKind: TelKind.Payout));
+                gamble.DebugForceDiceFaces(6, 6, 6, 6, 5);
+                var result = gamble.ResolveManual(100, null, null, rules);
+                Assert.That(result.Rank, Is.EqualTo(YahtzeeRank.Yahtzee));
+                Assert.That(rules.RuntimeState.Get(35).Value, Is.EqualTo(0.5f).Within(0.0001f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void S3T6ReservationsPromoteConsumeAndExpireAtTheirSpecifiedLifetimes()
+        {
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[]
+            {
+                Rule(30, RuleTrigger.OnDiceRoll, "EmberDie", 0.05f, 6f, telKind: TelKind.Status),
+                Rule(32, RuleTrigger.OnDiceRoll, "DiceBless", 0.02f, telKind: TelKind.Empower),
+                Rule(33, RuleTrigger.OnDiceRoll, "BurstDie", 0.06f, 6f, telKind: TelKind.Burst),
+                Rule(35, RuleTrigger.OnDiceRoll, "DiceStorm", 0.5f, 0.5f, condition: RuleCondition.HandTierIs, conditionParam: 7f, telKind: TelKind.Burst),
+                Rule(37, RuleTrigger.OnDiceRoll, "JackpotDie", 1f, condition: RuleCondition.HandTierAtLeast, conditionParam: 3f, telKind: TelKind.Spawn)
+            });
+            var diceFrame = new RuleDiceRollFrame();
+            diceFrame.Reset(7, 100, 20, 50, 3f);
+            var dice = new[] { 6, 6, 6, 6, 6 };
+            dispatcher.FireDiceRoll(new RuleTriggerArgs(handTier: 7, dice: dice, diceRollFrame: diceFrame));
+            Assert.That(dispatcher.RuntimeState.Get(30).ActiveValue, Is.Zero);
+            Assert.That(dispatcher.RuntimeState.Get(33).Value, Is.GreaterThan(0f));
+
+            dispatcher.RuntimeState.BeginWave();
+            var go = new GameObject("S3Wave");
+            var wave = go.AddComponent<WaveSystem>();
+            try
+            {
+                var waveFrame = new RuleWaveFrame();
+                waveFrame.Reset(wave, 0f);
+                dispatcher.FireWaveStart(waveFrame);
+                Assert.That(dispatcher.RuntimeState.Get(30).ActiveValue, Is.GreaterThan(0f));
+                Assert.That(dispatcher.RuntimeState.Get(32).ActiveValue, Is.GreaterThan(0f));
+                Assert.That(dispatcher.RuntimeState.Get(33).ActiveValue, Is.Zero);
+                Assert.That(dispatcher.RuntimeState.Get(37).ActiveValue, Is.Zero);
+                Assert.That(waveFrame.FreeTowerCount, Is.EqualTo(3));
+
+                waveFrame.Reset(wave, 0.49f);
+                dispatcher.FireWaveProgress(waveFrame);
+                Assert.That(dispatcher.RuntimeState.Get(35).ActiveValue, Is.EqualTo(0.5f).Within(0.0001f));
+                waveFrame.Reset(wave, 0.5f);
+                dispatcher.FireWaveProgress(waveFrame);
+                Assert.That(dispatcher.RuntimeState.Get(35).ActiveValue, Is.Zero);
+
+                dispatcher.RuntimeState.EndWave();
+                Assert.That(dispatcher.RuntimeState.Get(30).ActiveValue, Is.Zero);
+                Assert.That(dispatcher.RuntimeState.Get(32).ActiveValue, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void S3T7FreeTowerCostsNoGoldAndFullBoardDeliveryIsDeferred()
+        {
+            var go = new GameObject("S3T7");
+            var board = go.AddComponent<MergeBoard>();
+            var economy = go.AddComponent<EconomySystem>();
+            var manager = go.AddComponent<GameLoopManager>();
+            try
+            {
+                SetPrivate(board, "width", 1);
+                SetPrivate(board, "depth", 1);
+                board.Configure(new[]
+                {
+                    new TowerDefinition { Faction = TowerFaction.Alley, Color = Color.white },
+                    new TowerDefinition { Faction = TowerFaction.Sniper, Color = Color.white },
+                    new TowerDefinition { Faction = TowerFaction.Witch, Color = Color.white }
+                }, null);
+                economy.ResetRun();
+                var gold = economy.Gold;
+                Assert.That(board.RollRandomTowerAtLevel(1), Is.True);
+                Assert.That(economy.Gold, Is.EqualTo(gold));
+                Assert.That(board.RollRandomTowerAtLevel(1), Is.False);
+
+                SetPrivate(manager, "board", board);
+                typeof(GameLoopManager).GetMethod("QueueFreeTowers", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(manager, new object[] { 1 });
+                Assert.That((int)GetPrivate(manager, "deferredFreeTowerCount"), Is.EqualTo(1));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void S3T8GoldFaucetsAndPayoutsUseCsvCoefficientsWithoutCaps()
+        {
+            var diceFrame = new RuleDiceRollFrame();
+            diceFrame.Reset(7, 100, 20, 50, 3f);
+            var state = new RuleRuntimeState();
+            new GoldPipBehavior().OnTrigger(
+                new RuleContext(Rule(31, RuleTrigger.OnDiceRoll, "GoldPip", 1f, 1f, telKind: TelKind.Gold), state),
+                new RuleTriggerArgs(dice: new[] { 1, 1, 4, 5, 6 }, diceRollFrame: diceFrame));
+            new BonanzaBehavior().OnTrigger(
+                new RuleContext(Rule(36, RuleTrigger.OnDiceRoll, "Bonanza", 0.01f, telKind: TelKind.Gold), state),
+                new RuleTriggerArgs(dice: new[] { 6, 6, 6, 6, 6 }, diceRollFrame: diceFrame));
+            new StraightRewardBehavior().OnTrigger(
+                new RuleContext(Rule(41, RuleTrigger.OnDiceRoll, "StraightReward", 2f, 1f, telKind: TelKind.Spawn), state),
+                new RuleTriggerArgs(diceRollFrame: diceFrame));
+            Assert.That(diceFrame.GoldReward, Is.EqualTo(72));
+            Assert.That(diceFrame.FreeTowerCount, Is.EqualTo(1));
+
+            var payout = new RulePayoutFrame();
+            payout.Reset(0.5f, 50);
+            new HandGradeBehavior().OnTrigger(
+                new RuleContext(Rule(38, RuleTrigger.OnPayout, "HandGrade", 0.02f, telKind: TelKind.Gold), state),
+                new RuleTriggerArgs(handTier: 7, amount: 100, payoutFrame: payout));
+            new YachtManiaBehavior().OnTrigger(
+                new RuleContext(Rule(44, RuleTrigger.OnPayout, "YachtMania", 3f, 1f, telKind: TelKind.Payout), state),
+                new RuleTriggerArgs(handTier: 7, payoutFrame: payout));
+            Assert.That(payout.GoldReward, Is.EqualTo(64));
+            Assert.That(payout.PayoutMultiplier, Is.EqualTo(3f));
+
+            var source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/RuleEffectDispatch.cs"));
+            var start = source.IndexOf("internal static class DiceRuleMath", StringComparison.Ordinal);
+            var end = source.IndexOf("public sealed class HeavyShotBehavior", start, StringComparison.Ordinal);
+            var s3 = source.Substring(start, end - start);
+            Assert.That(s3, Does.Not.Contain("Mathf.Clamp"));
+            Assert.That(s3, Does.Not.Contain("Mathf.Min"));
+            Assert.That(s3, Does.Not.Contain("Mathf.Max"));
+        }
+
+        [Test]
+        public void S3T9FixedInputsProduceIdenticalResults()
+        {
+            var first = ResolveBonanzaWithSeed(9127);
+            var second = ResolveBonanzaWithSeed(9127);
+            Assert.That(second, Is.EqualTo(first));
+        }
+
+        [Test]
+        public void S3T10NoneTelPublishesNothingAndAllocatesZeroBytes()
+        {
+            var count = 0;
+            Action<RuleTelSignal> listener = signal => count++;
+            RuleEffectDispatcher.OnRuleTel += listener;
+            try
+            {
+                var context = new RuleContext(new RuleDefinition { RuleId = 32, TelKind = TelKind.None }, new RuleRuntimeState());
+                context.EmitTel(Vector2.zero, 30f);
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 1000; i++) context.EmitTel(Vector2.zero, 30f);
+                var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.That(count, Is.Zero);
+                Assert.That(allocated, Is.Zero);
+            }
+            finally
+            {
+                RuleEffectDispatcher.OnRuleTel -= listener;
+            }
+        }
+
+        [Test]
+        public void S3T11CsvOwnsAllThirteenTelAssignmentsAndHandlersDoNotSelectKinds()
+        {
+            var expected = new Dictionary<int, string>
+            {
+                { 30, "Status" }, { 31, "Gold" }, { 32, "Empower" }, { 33, "Burst" }, { 35, "Burst" },
+                { 36, "Gold" }, { 37, "Spawn" }, { 38, "Gold" }, { 39, "Payout" }, { 41, "Spawn" },
+                { 42, "Payout" }, { 44, "Payout" }, { 45, "Payout" }
+            };
+            var table = LoadRuleCsv();
+            var idIndex = table.HeaderIndex("RuleId");
+            var telIndex = table.HeaderIndex("TelKind");
+            var assigned = 0;
+            for (var i = 0; i < table.Rows.Count; i++)
+            {
+                var id = int.Parse(Cell(table.Rows[i], idIndex));
+                string kind;
+                expected.TryGetValue(id, out kind);
+                Assert.That(Cell(table.Rows[i], telIndex), Is.EqualTo(kind ?? "None"), "RuleId " + id);
+                if (kind != null) assigned++;
+            }
+            Assert.That(assigned, Is.EqualTo(13));
+
+            var source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/RuleEffectDispatch.cs"));
+            var start = source.IndexOf("internal static class DiceRuleMath", StringComparison.Ordinal);
+            var end = source.IndexOf("public sealed class HeavyShotBehavior", start, StringComparison.Ordinal);
+            var s3 = source.Substring(start, end - start);
+            Assert.That(s3, Does.Not.Contain("TelKind."));
+            Assert.That(s3, Does.Not.Contain("RuleId =="));
+            Assert.That(s3, Does.Not.Contain("switch (context.Rule.RuleId)"));
+        }
+
+        [Test]
+        public void S3T12TelWithNoSubscribersIsSafeAndOnDiceRollAllocatesZero()
+        {
+            var context = new RuleContext(new RuleDefinition { RuleId = 36, TelKind = TelKind.Gold }, new RuleRuntimeState());
+            Assert.DoesNotThrow(() => context.EmitTel(Vector2.zero, 30f));
+
+            var dispatcher = new RuleEffectDispatcher();
+            dispatcher.Reindex(new[] { Rule(31, RuleTrigger.OnDiceRoll, "GoldPip", 1f, 1f, telKind: TelKind.None) });
+            var frame = new RuleDiceRollFrame();
+            frame.Reset(0, 100, 20, 50, 3f);
+            var args = new RuleTriggerArgs(dice: new[] { 1, 2, 3, 4, 5 }, diceRollFrame: frame);
+            dispatcher.FireDiceRoll(args);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 1000; i++) dispatcher.FireDiceRoll(args);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.Zero);
+        }
+
+        private static int ResolveBonanzaWithSeed(int seed)
+        {
+            UnityEngine.Random.InitState(seed);
+            var go = new GameObject("S3Seed");
+            var gamble = go.AddComponent<YahtzeeGambleSystem>();
+            var rules = go.AddComponent<RuleDraftSystem>();
+            try
+            {
+                ReindexForTest(rules, Rule(36, RuleTrigger.OnDiceRoll, "Bonanza", 0.01f, telKind: TelKind.None));
+                gamble.DebugForceDiceFaces(1, 2, 3, 4, 5);
+                var result = gamble.ResolveManual(100, null, null, rules);
+                return result.Payout + result.RuleGoldReward * 1000 + (int)result.Rank;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        private static void SetPrivate(object target, string name, object value)
+        {
+            target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
+        }
+
+        private static object GetPrivate(object target, string name)
+        {
+            return target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(target);
+        }
+
         private static string RunProbabilitySequence(int seed)
         {
             UnityEngine.Random.InitState(seed);
@@ -750,6 +1082,7 @@ namespace ChaosDice.Tests
             activeRules.Clear();
             activeRules.AddRange(definitions);
             ((RuleEffectDispatcher)dispatcherField.GetValue(rules)).Reindex(activeRules);
+            typeof(RuleDraftSystem).GetMethod("RecalculateModifiers", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(rules, null);
         }
 
         private static RuleDefinition FindRule(IReadOnlyList<RuleDefinition> rules, int ruleId)
@@ -766,18 +1099,29 @@ namespace ChaosDice.Tests
             return null;
         }
 
-        private static RuleDefinition Rule(int id, RuleTrigger trigger, string key, float value, float param = 0f, int maxStacks = 0)
+        private static RuleDefinition Rule(
+            int id,
+            RuleTrigger trigger,
+            string key,
+            float value,
+            float param = 0f,
+            int maxStacks = 0,
+            TelKind telKind = TelKind.None,
+            RuleCondition condition = RuleCondition.None,
+            float conditionParam = 0f)
         {
             return new RuleDefinition
             {
                 RuleId = id,
                 Trigger = trigger,
-                Condition = RuleCondition.None,
+                Condition = condition,
+                ConditionParam = conditionParam,
                 Effect = RuleEffect.Scripted,
                 BehaviorKey = key,
                 EffectValue = value,
                 EffectParam = param,
-                MaxStacks = maxStacks
+                MaxStacks = maxStacks,
+                TelKind = telKind
             };
         }
 

@@ -46,6 +46,7 @@ namespace ChaosDice
             RuleDraftSystem.DraftOpened += HandleRuleDraftOpened;
             RuleDraftSystem.RuleSelected += HandleRuleSelected;
             RuleDraftSystem.RuleActivationChanged += HandleRuleActivationChanged;
+            RuleEffectDispatcher.OnRuleTel += HandleRuleTel;
             ruleFeedbackEventsBound = true;
             EnsureRuleFeedbackLayer();
             EnsureAugmentChip();
@@ -58,6 +59,7 @@ namespace ChaosDice
                 RuleDraftSystem.DraftOpened -= HandleRuleDraftOpened;
                 RuleDraftSystem.RuleSelected -= HandleRuleSelected;
                 RuleDraftSystem.RuleActivationChanged -= HandleRuleActivationChanged;
+                RuleEffectDispatcher.OnRuleTel -= HandleRuleTel;
                 ruleFeedbackEventsBound = false;
             }
         }
@@ -146,6 +148,42 @@ namespace ChaosDice
             var color = active ? RuleFeedbackTierColor(rule.Tier) : new Color(0.62f, 0.62f, 0.66f, 0.92f);
             var toast = CreateRuleFeedbackText("RuleActivationToast", (active ? "ON " : "OFF ") + rule.RuleName, color, 28f);
             AddRuleFeedback(toast, start, end, new Vector2(320f, 74f), new Vector2(350f, 74f), 1.20f, true, false);
+        }
+
+        // PLACEHOLDER: T3 텔 확인용 — #22 VFX 착수 시 교체
+        private void HandleRuleTel(RuleTelSignal signal)
+        {
+            if (signal.Kind == TelKind.None) return;
+            EnsureRuleFeedbackLayer();
+            var scale = 1f + 0.1f * signal.Magnitude;
+            var color = RuleTelColor(signal.Kind);
+            var label = CreateRuleFeedbackText("RuleTelPlaceholder", signal.Kind.ToString().ToUpperInvariant(), color, 34f);
+            AddRuleFeedback(
+                label,
+                new Vector2(0f, 120f),
+                new Vector2(0f, 158f),
+                new Vector2(210f, 72f) * scale,
+                new Vector2(232f, 78f) * scale,
+                0.50f,
+                true,
+                true);
+        }
+
+        private static Color RuleTelColor(TelKind kind)
+        {
+            switch (kind)
+            {
+                case TelKind.Strike: return new Color(1f, 0.35f, 0.25f, 1f);
+                case TelKind.Burst: return new Color(1f, 0.56f, 0.16f, 1f);
+                case TelKind.Status: return new Color(0.72f, 0.35f, 1f, 1f);
+                case TelKind.Chain: return new Color(0.35f, 0.82f, 1f, 1f);
+                case TelKind.Gold: return new Color(1f, 0.86f, 0.20f, 1f);
+                case TelKind.Payout: return new Color(0.45f, 1f, 0.55f, 1f);
+                case TelKind.Spawn: return new Color(0.25f, 0.92f, 0.78f, 1f);
+                case TelKind.Empower: return new Color(0.45f, 0.65f, 1f, 1f);
+                case TelKind.Guard: return new Color(0.72f, 0.82f, 0.92f, 1f);
+                default: return Color.white;
+            }
         }
 
         private void EnsureRuleFeedbackLayer()
