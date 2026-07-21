@@ -1,7 +1,8 @@
 {
-  "name": "ChaosDice.Runtime",
+  "name": "ChaosDice.UI",
   "rootNamespace": "ChaosDice",
   "references": [
+    "ChaosDice.Core",
     "Unity.InputSystem",
     "Unity.TextMeshPro"
   ],

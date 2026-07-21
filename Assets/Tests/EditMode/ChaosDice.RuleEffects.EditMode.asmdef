@@ -1,7 +1,7 @@
 {
   "name": "ChaosDice.RuleEffects.EditModeTests",
   "references": [
-    "ChaosDice.Runtime"
+    "ChaosDice.Core"
   ],
   "includePlatforms": [
     "Editor"

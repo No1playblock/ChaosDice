@@ -59491,7 +59491,7 @@ MonoScript:
   m_ExecutionOrder: 0
   m_ClassName: RangeDismissSurface
   m_Namespace: ChaosDice
-  m_AssemblyName: ChaosDice.Runtime
+  m_AssemblyName: ChaosDice.Core
 --- !u!1 &1049311919
 GameObject:
   m_ObjectHideFlags: 0
@@ -97041,7 +97041,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 1048246298}
   m_Name: 
-  m_EditorClassIdentifier: ChaosDice.Runtime::ChaosDice.RangeDismissSurface
+  m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.RangeDismissSurface
 --- !u!1 &1747203199
 GameObject:
   m_ObjectHideFlags: 0
