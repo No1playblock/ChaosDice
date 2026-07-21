@@ -30,6 +30,8 @@ namespace ChaosDice
         private readonly int[] dice = new int[DiceCount];
         private readonly bool[] holdMask = new bool[DiceCount];
         private System.Random deterministicRandom;
+        private int biasedFace;
+        private float biasedFaceProbability;
 
         public static event Action<YahtzeeRank, int, int, bool> OnGambleResolved;
 
@@ -38,9 +40,12 @@ namespace ChaosDice
         public GambleState State { get; private set; } = GambleState.Idle;
         public IReadOnlyList<int> Dice => dice;
 
-        public void BeginManualRoll()
+        public int BiasedFace => biasedFace;
+        public float BiasedFaceProbability => biasedFaceProbability;
+
+        public void BeginManualRoll(CommanderAbilitySystem abilities = null)
         {
-            BeginRoll();
+            BeginRoll(abilities);
             RollUnheld();
             State = GambleState.Holding;
         }
@@ -54,27 +59,22 @@ namespace ChaosDice
             }
 
             RollUnheld();
-            for (var i = 0; i < DiceCount; i++)
-            {
-                holdMask[i] = false;
-            }
-
             State = GambleState.Holding;
         }
 
-        public GambleResult ResolveManual(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null)
+        public GambleResult ResolveManual(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, int waveIndex = 0, int towerRollCost = 0, int bossBounty = 0)
         {
             if (State == GambleState.Rolling || State == GambleState.Resolving)
             {
                 return null;
             }
 
-            var result = ResolveCurrent(Mathf.Max(1, stake), commander, abilities, rules);
+            var result = ResolveCurrent(Mathf.Max(1, stake), commander, abilities, rules, waveIndex, towerRollCost, bossBounty);
             ResetSessionFlags();
             return result;
         }
 
-        public GambleResult Resolve(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null)
+        public GambleResult Resolve(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, int waveIndex = 0, int towerRollCost = 0, int bossBounty = 0)
         {
             if (State == GambleState.Rolling || State == GambleState.Resolving)
             {
@@ -82,7 +82,7 @@ namespace ChaosDice
             }
 
             stake = Mathf.Max(1, stake);
-            BeginRoll();
+            BeginRoll(abilities);
             RollUnheld();
             State = GambleState.Holding;
 
@@ -95,10 +95,7 @@ namespace ChaosDice
                 RerollTowardMostCommonFace();
             }
 
-            var diceCraftBudget = abilities != null ? abilities.ConsumeDiceCraftBudgetForGamble() : GetPassiveDiceCraftBudget(commander);
-            ApplyBestDiceCraft(diceCraftBudget);
-
-            var result = ResolveCurrent(stake, commander, abilities, rules);
+            var result = ResolveCurrent(stake, commander, abilities, rules, waveIndex, towerRollCost, bossBounty);
             ResetSessionFlags();
             return result;
         }
@@ -113,6 +110,24 @@ namespace ChaosDice
             deterministicRandom = null;
         }
 
+        public void SetFaceBias(int face, float probability)
+        {
+            if (face < MinFace || face > MaxFace || probability <= 0f)
+            {
+                ClearFaceBias();
+                return;
+            }
+
+            biasedFace = face;
+            biasedFaceProbability = Mathf.Clamp(probability, 0f, 0.999999f);
+        }
+
+        public void ClearFaceBias()
+        {
+            biasedFace = 0;
+            biasedFaceProbability = 0f;
+        }
+
         public bool SetDie(int index, int face)
         {
             if (index < 0 || index >= DiceCount || face < MinFace || face > MaxFace)
@@ -123,6 +138,20 @@ namespace ChaosDice
             dice[index] = face;
             return true;
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public bool DebugForceDiceFaces(int first, int second, int third, int fourth, int fifth)
+        {
+            var values = new[] { first, second, third, fourth, fifth };
+            for (var i = 0; i < values.Length; i++)
+            {
+                if (values[i] < MinFace || values[i] > MaxFace) return false;
+            }
+            for (var i = 0; i < values.Length; i++) dice[i] = values[i];
+            State = GambleState.Holding;
+            return true;
+        }
+#endif
 
         public static YahtzeeRank EvaluateRank(IReadOnlyList<int> diceValues)
         {
@@ -296,9 +325,11 @@ namespace ChaosDice
             return Mathf.Max(0, payout);
         }
 
-        private void BeginRoll()
+        private void BeginRoll(CommanderAbilitySystem abilities)
         {
             State = GambleState.Rolling;
+            ClearFaceBias();
+            abilities?.ConfigureFaceBiasForGamble(this);
             for (var i = 0; i < DiceCount; i++)
             {
                 holdMask[i] = false;
@@ -318,6 +349,19 @@ namespace ChaosDice
 
         private int RollDie()
         {
+            if (biasedFace >= MinFace && biasedFace <= MaxFace && biasedFaceProbability > 0f)
+            {
+                var sample = deterministicRandom != null ? deterministicRandom.NextDouble() : UnityEngine.Random.value;
+                if (sample < biasedFaceProbability)
+                {
+                    return biasedFace;
+                }
+
+                var normalized = (sample - biasedFaceProbability) / (1d - biasedFaceProbability);
+                var otherFaceIndex = Mathf.Clamp((int)(normalized * (MaxFace - MinFace)), 0, 4);
+                return otherFaceIndex >= biasedFace - MinFace ? otherFaceIndex + 2 : otherFaceIndex + 1;
+            }
+
             return deterministicRandom != null ? deterministicRandom.Next(MinFace, MaxFace + 1) : UnityEngine.Random.Range(MinFace, MaxFace + 1);
         }
 
@@ -341,10 +385,6 @@ namespace ChaosDice
             }
 
             RollUnheld();
-            for (var i = 0; i < DiceCount; i++)
-            {
-                holdMask[i] = false;
-            }
         }
 
         private int CountBestGroup()
@@ -372,10 +412,12 @@ namespace ChaosDice
             return count;
         }
 
-        private GambleResult ResolveCurrent(int stake, CommanderProfile commander, CommanderAbilitySystem abilities, RuleDraftSystem rules)
+        private GambleResult ResolveCurrent(int stake, CommanderProfile commander, CommanderAbilitySystem abilities, RuleDraftSystem rules, int waveIndex, int towerRollCost, int bossBounty)
         {
             State = GambleState.Resolving;
+            ApplyJanggoNoSixRelief(abilities);
             var result = EvaluateWithCommanderRecovery(stake, commander, abilities);
+            rules?.ApplyConfirmedDiceRoll(result, waveIndex, towerRollCost, bossBounty);
             abilities?.ApplyPreSettlementModifiers(result);
             rules?.ApplyGambleSettlement(result);
             if (abilities != null)
@@ -392,6 +434,31 @@ namespace ChaosDice
             OnGambleResolved?.Invoke(result.Rank, result.Stake, result.ReturnAmount, false);
             State = GambleState.Idle;
             return result;
+        }
+
+        private void ApplyJanggoNoSixRelief(CommanderAbilitySystem abilities)
+        {
+            var rerolls = abilities != null ? abilities.GetJanggoNoSixReliefRerolls() : 0;
+            for (var attempt = 0; attempt < rerolls && CountFace(CommanderAbilitySystem.JANGGO_LOAD_FACE) == 0; attempt++)
+            {
+                var index = FindFirstUnheldDie();
+                if (index < 0)
+                {
+                    return;
+                }
+
+                dice[index] = RollDie();
+            }
+        }
+
+        private int FindFirstUnheldDie()
+        {
+            for (var i = 0; i < DiceCount; i++)
+            {
+                if (!holdMask[i]) return i;
+            }
+
+            return -1;
         }
 
         private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile commander, CommanderAbilitySystem abilities)
@@ -488,52 +555,6 @@ namespace ChaosDice
             }
         }
 
-        private void ApplyBestDiceCraft(int budget)
-        {
-            budget = Mathf.Clamp(budget, 0, 4);
-            for (var i = 0; i < budget; i++)
-            {
-                var targetFace = FindMostCommonFace();
-                var index = FindFirstDifferentDie(targetFace);
-                if (index < 0)
-                {
-                    return;
-                }
-
-                SetDie(index, targetFace);
-            }
-        }
-
-        private int FindMostCommonFace()
-        {
-            var bestFace = MinFace;
-            var bestCount = -1;
-            for (var face = MinFace; face <= MaxFace; face++)
-            {
-                var count = CountFace(face);
-                if (count > bestCount)
-                {
-                    bestCount = count;
-                    bestFace = face;
-                }
-            }
-
-            return bestFace;
-        }
-
-        private int FindFirstDifferentDie(int face)
-        {
-            for (var i = 0; i < DiceCount; i++)
-            {
-                if (dice[i] != face)
-                {
-                    return i;
-                }
-            }
-
-            return -1;
-        }
-
         private void RollAll()
         {
             for (var i = 0; i < DiceCount; i++)
@@ -548,11 +569,8 @@ namespace ChaosDice
             {
                 holdMask[i] = false;
             }
-        }
 
-        private static int GetPassiveDiceCraftBudget(CommanderProfile commander)
-        {
-            return commander != null && commander.Archetype == CommanderArchetype.DiceCraft ? 1 : 0;
+            ClearFaceBias();
         }
 
         private static void ApplyRefund(GambleResult result, float refundRate)

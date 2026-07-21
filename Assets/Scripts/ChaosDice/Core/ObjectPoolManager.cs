@@ -203,6 +203,10 @@ namespace ChaosDice
 
     public sealed class ObjectPoolManager : MonoBehaviour
     {
+        private const string InactiveRootName = "InactivePooledViews";
+        private const float DamageNumberSpawnRadius = 64f;
+        private static readonly Vector2 DamageNumberBaseOffset = new Vector2(0f, 46f);
+
         [SerializeField] private int initialTowerCapacity = 32;
         [SerializeField] private int initialEnemyCapacity = 48;
         [SerializeField] private Material towerLevelFontMaterial;
@@ -329,6 +333,11 @@ namespace ChaosDice
 #if UNITY_EDITOR
             AutoAssignAssets();
 #endif
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
             EnsureRoots();
             Prewarm(PooledViewKind.Tower, initialTowerCapacity);
             Prewarm(PooledViewKind.Enemy, initialEnemyCapacity);
@@ -341,6 +350,11 @@ namespace ChaosDice
 
         public void SetUiRoot(RectTransform uiRoot)
         {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
             if (activeUiRoot == uiRoot)
             {
                 EnsureEnemyHealthBarPool();
@@ -808,7 +822,8 @@ namespace ChaosDice
             var rect = view.GetComponent<RectTransform>();
             var text = view.GetComponent<TextMeshProUGUI>();
             var outline = view.GetComponent<Outline>() ?? view.AddComponent<Outline>();
-            var start = WorldToUiPosition(worldPosition) + new Vector2(UnityEngine.Random.Range(-28f, 28f), 46f);
+            var randomOffset = UnityEngine.Random.insideUnitCircle * DamageNumberSpawnRadius;
+            var start = WorldToUiPosition(worldPosition) + DamageNumberBaseOffset + randomOffset;
             var end = start + new Vector2(0f, 72f);
             var color = new Color(1f, 0.95f, 0.72f, 1f);
 
@@ -864,6 +879,9 @@ namespace ChaosDice
             var view = activeUiRoot != null
                 ? new GameObject(kind == PooledViewKind.Tower ? "PooledTower" : "PooledEnemy", typeof(RectTransform), typeof(Image))
                 : new GameObject(kind == PooledViewKind.Tower ? "PooledTower" : "PooledEnemy");
+#if UNITY_EDITOR
+            view.hideFlags = HideFlags.DontSaveInEditor;
+#endif
             view.transform.SetParent(inactiveRoot, false);
 
             var pooled = view.AddComponent<PooledView>();
@@ -1806,10 +1824,18 @@ namespace ChaosDice
                 return;
             }
 
-            var root = new GameObject("InactivePooledViews");
-            root.transform.SetParent(transform, false);
-            root.SetActive(false);
-            inactiveRoot = root.transform;
+            inactiveRoot = transform.Find(InactiveRootName);
+            if (inactiveRoot == null)
+            {
+                var root = new GameObject(InactiveRootName);
+                root.transform.SetParent(transform, false);
+                inactiveRoot = root.transform;
+            }
+
+#if UNITY_EDITOR
+            inactiveRoot.gameObject.hideFlags = HideFlags.DontSaveInEditor;
+#endif
+            inactiveRoot.gameObject.SetActive(false);
         }
     }
 }

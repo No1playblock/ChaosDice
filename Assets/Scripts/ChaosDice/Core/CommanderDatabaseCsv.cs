@@ -1,7 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Text;
 using UnityEngine;
 
@@ -59,24 +59,89 @@ namespace ChaosDice
         private const string RelativePath = "Balance/commander_database.csv";
         private const string FullBodyPrefix = "Assets/Art/Commanders/FullBody/";
         private const string PortraitPrefix = "Assets/Art/Commanders/Portrait/";
+        private static StreamingAssetLoadState loadState;
+        private static CommanderProfile[] loadedCommanders;
+        private static string loadFailure;
 
         public static string ProjectPath => "Assets/StreamingAssets/" + RelativePath;
+        public static bool IsLoaded => loadState == StreamingAssetLoadState.Loaded;
+        public static string LoadFailure => loadFailure;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetLoadState()
+        {
+            loadState = StreamingAssetLoadState.NotStarted;
+            loadedCommanders = null;
+            loadFailure = null;
+        }
+
+#if UNITY_EDITOR
+        internal static void ResetForTests()
+        {
+            ResetLoadState();
+        }
+#endif
+
+        public static IEnumerator PreloadAsync(CommanderProfile[] defaultCommanders)
+        {
+            if (loadState == StreamingAssetLoadState.Loading)
+            {
+                while (loadState == StreamingAssetLoadState.Loading)
+                {
+                    yield return null;
+                }
+
+                yield break;
+            }
+
+            if (loadState == StreamingAssetLoadState.Loaded || loadState == StreamingAssetLoadState.Failed)
+            {
+                yield break;
+            }
+
+            loadState = StreamingAssetLoadState.Loading;
+            var readResult = default(StreamingAssetsTextResult);
+            yield return StreamingAssetsTextLoader.LoadText(RelativePath, result => readResult = result);
+            if (!readResult.Succeeded)
+            {
+                FailLoad("read failed at " + readResult.Uri + " (" + readResult.Error + ")");
+                yield break;
+            }
+
+            var parsed = ParseOrDefault(readResult.Text, defaultCommanders);
+            if (parsed == null || parsed.Length == 0 || ReferenceEquals(parsed, defaultCommanders))
+            {
+                FailLoad("parsing failed; no valid CSV commander database was produced");
+                yield break;
+            }
+
+            loadedCommanders = parsed;
+            loadState = StreamingAssetLoadState.Loaded;
+        }
 
         public static CommanderProfile[] LoadOrDefault(CommanderProfile[] defaultCommanders)
         {
-            var path = Path.Combine(Application.streamingAssetsPath, RelativePath);
-            if (!File.Exists(path))
+            if (loadState != StreamingAssetLoadState.Loaded || loadedCommanders == null)
             {
-                return defaultCommanders;
+                var reason = loadState == StreamingAssetLoadState.Failed
+                    ? loadFailure
+                    : "database queried before asynchronous preload completed (state=" + loadState + ")";
+                var message = "[CommanderDatabaseCsv] Cannot query '" + RelativePath + "': " + reason;
+                Debug.LogError(message);
+                throw new InvalidOperationException(message);
             }
 
+            return loadedCommanders;
+        }
+
+        private static CommanderProfile[] ParseOrDefault(string text, CommanderProfile[] defaultCommanders)
+        {
             try
             {
-                var text = File.ReadAllText(path, Encoding.UTF8);
                 var rows = ParseCsv(text);
                 if (rows.Count <= 1)
                 {
-                    Debug.LogWarning("[CommanderDatabaseCsv] CSV has no commander rows. Using built-in default commanders.");
+                    Debug.LogError("[CommanderDatabaseCsv] '" + RelativePath + "' has no commander rows.");
                     return defaultCommanders;
                 }
 
@@ -103,7 +168,7 @@ namespace ChaosDice
 
                 if (loaded.Count == 0)
                 {
-                    Debug.LogWarning("[CommanderDatabaseCsv] No valid CSV commanders were loaded. Using built-in default commanders.");
+                    Debug.LogError("[CommanderDatabaseCsv] '" + RelativePath + "' produced no valid commander rows.");
                     return defaultCommanders;
                 }
 
@@ -112,9 +177,17 @@ namespace ChaosDice
             }
             catch (Exception exception)
             {
-                Debug.LogWarning("[CommanderDatabaseCsv] Failed to load commander CSV. Using built-in default commanders.\n" + exception.Message);
+                Debug.LogError("[CommanderDatabaseCsv] Failed to parse '" + RelativePath + "': " + exception.Message);
                 return defaultCommanders;
             }
+        }
+
+        private static void FailLoad(string reason)
+        {
+            loadFailure = reason;
+            loadState = StreamingAssetLoadState.Failed;
+            loadedCommanders = null;
+            Debug.LogError("[CommanderDatabaseCsv] Failed to load '" + RelativePath + "': " + reason);
         }
 
         private static Dictionary<int, CommanderProfile> BuildDefaultsById(CommanderProfile[] defaultCommanders)
@@ -160,7 +233,7 @@ namespace ChaosDice
             int commanderId;
             if (!int.TryParse(commanderIdText, NumberStyles.Integer, CultureInfo.InvariantCulture, out commanderId) || commanderId < 0)
             {
-                Debug.LogWarning("[CommanderDatabaseCsv] Line " + line + " has invalid CommanderId. Skipped.");
+                Debug.LogError("[CommanderDatabaseCsv] '" + RelativePath + "' line " + line + " has invalid CommanderId. Skipped.");
                 return false;
             }
 
@@ -191,7 +264,7 @@ namespace ChaosDice
                 || !HasCompleteBranches(row.PassiveBranches)
                 || !HasCompleteBranches(row.UltimateBranches))
             {
-                Debug.LogWarning("[CommanderDatabaseCsv] Line " + line + " has incomplete ability or branch display data. Skipped.");
+                Debug.LogError("[CommanderDatabaseCsv] '" + RelativePath + "' line " + line + " has incomplete ability or branch display data. Skipped.");
                 return false;
             }
 
@@ -271,7 +344,7 @@ namespace ChaosDice
             var parts = serialized.Split(new[] { '|' }, StringSplitOptions.None);
             if (parts.Length < 6)
             {
-                Debug.LogWarning("[CommanderDatabaseCsv] Line " + line + " has invalid " + column + ". Expected Name|Description|Icon|Rank1|Rank2|Rank3.");
+                Debug.LogError("[CommanderDatabaseCsv] '" + RelativePath + "' line " + line + " has invalid " + column + ". Expected Name|Description|Icon|Rank1|Rank2|Rank3.");
                 return fallback;
             }
 
@@ -312,7 +385,7 @@ namespace ChaosDice
                 return value;
             }
 
-            Debug.LogWarning("[CommanderDatabaseCsv] Line " + line + " has invalid " + column + ". Using default value.");
+            Debug.LogError("[CommanderDatabaseCsv] '" + RelativePath + "' line " + line + " has invalid " + column + ". Using default value.");
             return fallback;
         }
 

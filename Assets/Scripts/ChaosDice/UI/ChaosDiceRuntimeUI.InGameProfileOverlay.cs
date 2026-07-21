@@ -14,6 +14,12 @@ namespace ChaosDice
         private const float HandRecordBarMinWidth = 96f;
         private const float HandRecordBarHeight = 32f;
         private const float HandRecordBarLeftX = HandRecordBarCenterX - HandRecordBarMaxWidth * 0.5f;
+        private const float HandRecordRowSpacing = 91f;
+        private const float HandRecordRowDividerWidth = 850f;
+        private const float HandRecordRowDividerHeight = 3f;
+        private const float InGameProfileTabWidth = 292f;
+        private const float InGameProfileSelectedCheckHeight = 40f;
+        private const float InGameProfileSelectedCheckYOffset = -53f;
 
         private void EnsureInGameProfileOverlay()
         {
@@ -32,6 +38,29 @@ namespace ChaosDice
                 var root = FindChild(canvas.transform, "Root");
                 inGameProfileOverlayPanel = CreateInGameProfileOverlay(root != null ? root.transform : canvas.transform);
                 SetVisible(inGameProfileOverlayPanel, false);
+            }
+
+            ApplyInGameProfileTypography();
+        }
+
+        private void ApplyInGameProfileTypography()
+        {
+            if (inGameProfileOverlayPanel == null)
+            {
+                return;
+            }
+
+            var fontMaterial = skin != null ? skin.InGameProfileFontMaterial : null;
+            var labels = inGameProfileOverlayPanel.GetComponentsInChildren<TextMeshProUGUI>(true);
+            for (var i = 0; i < labels.Length; i++)
+            {
+                var label = labels[i];
+                label.fontStyle |= FontStyles.Bold;
+                if (fontMaterial != null && label.fontSharedMaterial != fontMaterial)
+                {
+                    label.fontSharedMaterial = fontMaterial;
+                    label.UpdateMeshPadding();
+                }
             }
         }
 
@@ -84,7 +113,8 @@ namespace ChaosDice
             else if (name == "RUN INFO COMMANDER") button.onClick.AddListener(() => SetInGameProfileTab(1));
             else button.onClick.AddListener(() => SetInGameProfileTab(2));
             AddPixelText(tab.transform, "Label", label, 0, 3, 240, 62, 39, CreamText(), TextAlignmentOptions.Center);
-            AddPixelImage(tab.transform, "SelectedCheck", skin != null ? skin.InGameProfileSelectedTabCheck : null, 0, -66, 155, 48, Color.white, true);
+            AddPixelImage(parent, GetInGameProfileSelectedCheckName(name), skin != null ? skin.InGameProfileSelectedTabCheck : null,
+                x, 530f + InGameProfileSelectedCheckYOffset, InGameProfileTabWidth, InGameProfileSelectedCheckHeight, Color.white, false);
         }
 
         private void BuildInGameAugmentContent(Transform parent)
@@ -139,7 +169,7 @@ namespace ChaosDice
             for (var i = 0; i < RunHandLog.RankCount; i++)
             {
                 var row = CreatePanel("HandRow" + i, parent, new Color(0f, 0f, 0f, 0f));
-                Place(row.GetComponent<RectTransform>(), 0, 330 - i * 91, 820, 78);
+                Place(row.GetComponent<RectTransform>(), 0, 330 - i * HandRecordRowSpacing, 820, 78);
                 AddPixelImage(row.transform, "Icon", HandRecordIcon(i), -350, 0, 62, 62, Color.white, true);
                 AddPixelText(row.transform, "Name", HandRankDisplayName(i), -250, 0, 190, 54, 31, BrownText(), TextAlignmentOptions.Left);
                 AddPixelPanel(row.transform, "BarBack", HandRecordBarCenterX, 0, HandRecordBarMaxWidth, HandRecordBarHeight, new Color(0.78f, 0.64f, 0.42f, 0.34f), skin != null ? skin.InGameProfileUltimateProgressEmpty : null);
@@ -152,6 +182,15 @@ namespace ChaosDice
                 fill.GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
                 fill.SetActive(false);
                 AddPixelText(row.transform, "Count", "0회", 350, 0, 100, 50, 30, BrownText(), TextAlignmentOptions.Right);
+
+                if (i < RunHandLog.RankCount - 1)
+                {
+                    var dividerY = 330f - (i + 0.5f) * HandRecordRowSpacing;
+                    var divider = AddPixelPanel(parent, "HandRowDivider" + i, 0, dividerY,
+                        HandRecordRowDividerWidth, HandRecordRowDividerHeight,
+                        new Color(0.83f, 0.61f, 0.30f, 0.32f), null);
+                    divider.GetComponent<Image>().raycastTarget = false;
+                }
             }
 
             var summary = AddPixelPanel(parent, "LifetimeSummary", 0, -465, 850, 132, new Color(1f, 0.94f, 0.80f, 1f), skin != null ? skin.InGameProfilePassivePanel : null);
@@ -205,9 +244,63 @@ namespace ChaosDice
             if (buttonRoot == null) return;
             var selected = inGameProfileTab == tab;
             ApplySprite(buttonRoot.GetComponent<Image>(), selected ? (skin != null ? skin.InGameProfileTabSelected : null) : (skin != null ? skin.InGameProfileTabInactive : null), Color.white);
-            SetVisible(FindChild(buttonRoot.transform, "SelectedCheck"), selected);
+            SetVisible(EnsureInGameProfileSelectedCheck(buttonRoot, name), selected);
             var label = FindFirstLabel(FindChild(buttonRoot.transform, "Label"));
             if (label != null) label.color = selected ? BrownText() : CreamText();
+        }
+
+        private static string GetInGameProfileSelectedCheckName(string tabName)
+        {
+            return tabName + " SelectedCheck";
+        }
+
+        private GameObject EnsureInGameProfileSelectedCheck(GameObject buttonRoot, string tabName)
+        {
+            if (buttonRoot == null || buttonRoot.transform.parent == null)
+            {
+                return null;
+            }
+
+            var sheet = buttonRoot.transform.parent;
+            var checkName = GetInGameProfileSelectedCheckName(tabName);
+            var selectedCheck = FindChild(sheet, checkName);
+            if (selectedCheck == null)
+            {
+                selectedCheck = FindChild(buttonRoot.transform, "SelectedCheck");
+                if (selectedCheck != null)
+                {
+                    selectedCheck.name = checkName;
+                    selectedCheck.transform.SetParent(sheet, false);
+                }
+            }
+
+            if (selectedCheck == null)
+            {
+                return null;
+            }
+
+            var tabRect = buttonRoot.GetComponent<RectTransform>();
+            var checkRect = selectedCheck.GetComponent<RectTransform>();
+            if (tabRect != null && checkRect != null)
+            {
+                checkRect.anchorMin = new Vector2(0.5f, 0.5f);
+                checkRect.anchorMax = new Vector2(0.5f, 0.5f);
+                checkRect.pivot = new Vector2(0.5f, 0.5f);
+                checkRect.anchoredPosition = tabRect.anchoredPosition + new Vector2(0f, InGameProfileSelectedCheckYOffset);
+                checkRect.sizeDelta = new Vector2(InGameProfileTabWidth, InGameProfileSelectedCheckHeight);
+            }
+
+            var image = selectedCheck.GetComponent<Image>();
+            ApplySprite(image, skin != null ? skin.InGameProfileSelectedTabCheck : null, Color.white);
+            if (image != null)
+            {
+                image.raycastTarget = false;
+            }
+
+            // Content panels are earlier siblings; the check must be later so it
+            // renders above the selected content edge.
+            selectedCheck.transform.SetAsLastSibling();
+            return selectedCheck;
         }
 
         private void RefreshInGameProfileOverlay()

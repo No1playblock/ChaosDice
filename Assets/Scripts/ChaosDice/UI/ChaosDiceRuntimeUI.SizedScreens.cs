@@ -183,7 +183,7 @@ namespace ChaosDice
             var drawButton = AddHudActionButton(actionBar, "ROLL TOWER", -240, 0, 150, 150,
                 new Color(0.95f, 0.62f, 0.08f, 1f), skin != null ? skin.InGameHudDrawButton : null);
             AddPixelImage(drawButton.transform, "DrawIcon", skin != null ? skin.InGameHudDrawIcon : null, 0, 32, 76, 68, Color.white, true);
-            AddPixelText(drawButton.transform, "DrawLabel", "\uBF51\uAE30", 0, -13, 118, 38, 27, Color.white, TextAlignmentOptions.Center);
+            AddPixelText(drawButton.transform, "DrawLabel", "\uD0C0\uC6CC \uC0DD\uC131", 0, -13, 118, 38, 27, Color.white, TextAlignmentOptions.Center);
             AddPixelPanel(drawButton.transform, "DrawCostPanel", 0, -51, 108, 34, new Color(0.36f, 0.20f, 0.05f, 0.72f), skin != null ? skin.InGameHudDrawCostPanel : null);
             AddPixelImage(drawButton.transform, "DrawCostIcon", skin != null ? skin.InGameHudGoldIcon : null, -29, -51, 23, 23, Color.white, true);
             AddPixelText(drawButton.transform, "DrawCostText", string.Empty, 15, -51, 62, 28, 21, CreamText(), TextAlignmentOptions.Center);

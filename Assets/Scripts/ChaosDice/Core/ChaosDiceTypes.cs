@@ -35,6 +35,13 @@ namespace ChaosDice
         Boss
     }
 
+    public enum WaveKind
+    {
+        Normal,
+        Spike,
+        Boss
+    }
+
     public enum CommanderArchetype
     {
         BetSize,
@@ -61,8 +68,8 @@ namespace ChaosDice
         TwoPair = 2,
         Triple = 3,
         FullHouse = 4,
-        FourOfAKind = 5,
-        Straight = 6,
+        Straight = 5,
+        FourOfAKind = 6,
         Yahtzee = 7
     }
 
@@ -73,8 +80,8 @@ namespace ChaosDice
         TwoPair = 2,
         Triple = 3,
         FullHouse = 4,
-        FourKind = 5,
-        Straight = 6,
+        Straight = 5,
+        FourKind = 6,
         Yacht = 7
     }
 
@@ -104,6 +111,7 @@ namespace ChaosDice
         public Color Color;
         public float Damage;
         public float Range;
+        // AreaDoT uses RedeployInterval instead of FireInterval.
         public float FireInterval;
         public float SplashRadius;
         public TowerAttackType AttackType;
@@ -111,6 +119,10 @@ namespace ChaosDice
         public int BasePierceCount;
         public int PierceCountPerLevel;
         public float PierceFalloff;
+        public float DotTickDamage;
+        public float DotDuration;
+        public float RedeployInterval;
+        public float DotTickInterval;
     }
 
     [Serializable]
@@ -134,6 +146,8 @@ namespace ChaosDice
         public float MaxHp;
         public float MoveSpeed;
         public int GoldReward;
+        public int LeakDamage;
+        public float SpawnCost;
     }
 
     public sealed class EnemyRuntime
@@ -149,10 +163,11 @@ namespace ChaosDice
     public sealed class WaveDefinition
     {
         public int WaveNumber;
-        public int EnemyCount;
+        public WaveKind Kind;
         public float SpawnInterval;
-        public EnemyDefinition Enemy;
+        public EnemyDefinition[] SpawnQueue;
         public int ClearReward;
+        public float RequiredPower;
     }
 
     [Serializable]
@@ -208,6 +223,9 @@ namespace ChaosDice
         public int[] Dice;
         public string Pattern;
         public float Multiplier;
+        public int RuleGoldReward;
+        public int RuleFreeTowerCount;
+        public int RuleBossBounty;
 
         public int ReturnAmount => Payout + Refund;
         public int Profit => ReturnAmount - Stake;
@@ -326,7 +344,7 @@ namespace ChaosDice
                 CreateCommander(1, "extra_roll", "\uC624\uB69D\uC774", CommanderArchetype.ExtraRoll, "\uCD94\uAC00 \uAD74\uB9BC", "\uAF5D \uC871\uBCF4\uB97C \uD55C \uBC88 \uB354 \uBCF5\uAD6C\uD560 \uAE30\uD68C\uB97C \uC90D\uB2C8\uB2E4.", "\uC774\uBC88 \uB3C4\uBC15\uC5D0 \uBB34\uB8CC \uB9AC\uB864\uC744 \uB300\uB7C9\uC73C\uB85C \uC90D\uB2C8\uB2E4.", "ottugi_passive_extra_roll", "ottugi_ultimate_free_rerolls", "commander-ottugi-kakao-doodle.png", "commander_portrait_ottugi_circle_alpha-soft.png"),
                 CreateCommander(2, "jackpot", "\uB7ED\uD0A4", CommanderArchetype.Jackpot, "\uC7AD\uD31F", "\uC57C\uCD94\uC640 \uD3EC\uCE74\uC778\uB4DC \uBC30\uC728\uC774 \uC99D\uAC00\uD569\uB2C8\uB2E4.", "\uB2E4\uC74C \uC815\uC0B0\uC758 \uC871\uBCF4\uB97C \uD55C \uB2E8\uACC4 \uC62C\uB9BD\uB2C8\uB2E4.", "lucky_passive_jackpot_multiplier", "lucky_ultimate_rank_ladder", "commander-lucky-kakao-doodle.png", "commander_portrait_lucky_circle_facefix_alpha-soft.png"),
                 CreateCommander(3, "downside", "\uB178\uC7A5", CommanderArchetype.Downside, "\uD558\uBC29 \uBCF4\uD638", "\uC190\uC2E4 \uC815\uC0B0 \uC2DC \uC190\uC2E4\uBD84\uC758 \uC77C\uBD80\uB97C \uD658\uAE09\uD569\uB2C8\uB2E4.", "\uC774\uBC88 \uBCA0\uD305\uC758 \uC190\uC2E4\uC744 \uD06C\uAC8C \uBCF4\uD638\uD569\uB2C8\uB2E4.", "nojang_passive_loss_refund", "nojang_ultimate_loss_guard", "commander-nojang-kakao-doodle.png", "commander_portrait_nojang_circle_alpha-soft.png"),
-                CreateCommander(4, "dice_craft", "\uC7A5\uACE0", CommanderArchetype.DiceCraft, "\uC8FC\uC0AC\uC704 \uAC1C\uC870", "\uAD74\uB9BC \uD6C4 \uC8FC\uC0AC\uC704 1\uAC1C\uC758 \uB208\uC744 \uC9C0\uC815\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.", "\uC774\uBC88 \uB3C4\uBC15\uC5D0\uC11C \uC8FC\uC0AC\uC704 3\uAC1C\uC758 \uB208\uC744 \uC9C0\uC815\uD569\uB2C8\uB2E4.", "jango_passive_set_die", "jango_ultimate_set_three_dice", "commander-jango-kakao-doodle-handfix-clothesfix.png", "commander_portrait_jango_circle_alpha-soft.png"),
+                CreateCommander(4, "dice_craft", "\uC7A5\uACE0", CommanderArchetype.DiceCraft, "\uB0A9\uC8FC\uC0AC\uC704", "\uBAA8\uB4E0 \uC8FC\uC0AC\uC704\uC5D0 6\uC774 \uC798 \uB098\uC635\uB2C8\uB2E4.", "\uC774\uBC88 \uB3C4\uBC15 6 \uD655\uB960\uC744 \uD06C\uAC8C \uC62C\uB9BD\uB2C8\uB2E4.", "jango_passive_loaded_six", "jango_ultimate_lucky_six", "commander-jango-kakao-doodle-handfix-clothesfix.png", "commander_portrait_jango_circle_alpha-soft.png"),
                 CreateCommander(5, "combo", "\uBC88\uAC1C", CommanderArchetype.Combo, "\uC5F0\uC1C4 \uCF64\uBCF4", "\uC900\uBE44 \uB2E8\uACC4\uC5D0\uC11C \uB3C4\uBC15\uC744 \uC5F0\uB2EC\uC544 \uD560\uC218\uB85D \uC774\uAE34 \uBC30\uB2F9\uC774 \uCEE4\uC9D1\uB2C8\uB2E4.", "\uC774\uBC88 \uC900\uBE44 \uB2E8\uACC4 \uB05D\uAE4C\uC9C0 \uCF64\uBCF4\uB97C \uCD5C\uB300\uB85C \uD3ED\uC8FC\uC2DC\uD0B5\uB2C8\uB2E4.", "beongae_passive_combo", "beongae_ultimate_overdrive", "commander-beongae-kakao-doodle.png", "commander_portrait_beongae_circle_alpha-soft.png")
             };
         }
@@ -351,82 +369,255 @@ namespace ChaosDice
 
         public static WaveDefinition CreateWave(int waveNumber)
         {
-            var tier = Mathf.Max(0, waveNumber - 1);
-            var archetype = SelectEnemyArchetype(waveNumber);
+            return CreateWave(waveNumber, EnemyDatabaseCsv.LoadRequired());
+        }
+
+        // GDD #4 Enemy/Wave Data, formulas F1-F4, balance lock 2026-07-20.
+        internal const float HpGrowth = 1.30f;
+        internal const float BountyGrowth = 1.05f;
+        internal const float BudgetBase = 6f;
+        internal const float BudgetGrowth = 1.12f;
+        internal const int SpikePeriod = 5;
+        internal const int BossPeriod = 10;
+        internal const float SpikeMultiplier = 1.8f;
+        internal const float RequiredPowerSafety = 1.5f;
+        internal const int BaseClearReward = 10;
+        internal const int ClearRewardGrowth = 3;
+
+        internal static WaveDefinition CreateWave(int waveNumber, EnemyDefinition[] baseEnemies)
+        {
+            var normalizedWave = Mathf.Max(1, waveNumber);
+            var kind = GetWaveKind(normalizedWave);
+            var budget = CalculateWaveBudget(normalizedWave);
+            var scaled = CreateScaledDefinitions(normalizedWave, baseEnemies);
+            var types = new List<EnemyDefinition>(4);
+            var counts = new List<int>(4);
+            AddMobCount(types, counts, scaled, EnemyArchetype.Grunt, budget, GetBudgetShare(kind, EnemyArchetype.Grunt));
+            AddMobCount(types, counts, scaled, EnemyArchetype.Runner, budget, GetBudgetShare(kind, EnemyArchetype.Runner));
+            AddMobCount(types, counts, scaled, EnemyArchetype.Brute, budget, GetBudgetShare(kind, EnemyArchetype.Brute));
+            if (kind == WaveKind.Boss)
+            {
+                types.Add(FindEnemy(scaled, EnemyArchetype.Boss));
+                counts.Add(1);
+            }
+
             return new WaveDefinition
             {
-                WaveNumber = waveNumber,
-                EnemyCount = 8 + tier * 2,
-                SpawnInterval = Mathf.Max(0.28f, 0.78f - tier * 0.025f),
-                Enemy = new EnemyDefinition
-                {
-                    Archetype = archetype,
-                    DisplayName = GetEnemyDisplayName(archetype),
-                    Color = Color.Lerp(new Color(0.7f, 0.9f, 0.8f), new Color(0.95f, 0.45f, 0.55f), Mathf.Clamp01(tier / 12f)),
-                    MaxHp = 24f + tier * 7f,
-                    MoveSpeed = 0.92f + tier * 0.035f,
-                    GoldReward = 4 + tier / 2
-                },
-                ClearReward = 26 + tier * 4
+                WaveNumber = normalizedWave,
+                Kind = kind,
+                SpawnInterval = CalculateSpawnInterval(normalizedWave),
+                SpawnQueue = Interleave(types, counts),
+                ClearReward = BaseClearReward + ClearRewardGrowth * (normalizedWave - 1),
+                RequiredPower = CalculateRequiredPower(normalizedWave, kind, budget, scaled)
             };
         }
 
-        private static EnemyArchetype SelectEnemyArchetype(int waveNumber)
+        internal static bool IsBossWave(int waveNumber)
         {
-            if (waveNumber <= 10)
+            return waveNumber > 0 && waveNumber % BossPeriod == 0;
+        }
+
+        internal static bool IsSpikeWave(int waveNumber)
+        {
+            return waveNumber > 0 && waveNumber % SpikePeriod == 0 && !IsBossWave(waveNumber);
+        }
+
+        internal static float CalculateWaveBudget(int waveNumber)
+        {
+            var normalizedWave = Mathf.Max(1, waveNumber);
+            var budget = BudgetBase * Mathf.Pow(BudgetGrowth, normalizedWave - 1);
+            return IsSpikeWave(normalizedWave) ? budget * SpikeMultiplier : budget;
+        }
+
+        internal static float CalculateSpawnInterval(int waveNumber)
+        {
+            return IsSpikeWave(waveNumber)
+                ? WaveSystem.BaseSpawnInterval / SpikeMultiplier
+                : WaveSystem.BaseSpawnInterval;
+        }
+
+        internal static int ScaleHp(float baseHp, int waveNumber)
+        {
+            return Mathf.RoundToInt(baseHp * Mathf.Pow(HpGrowth, Mathf.Max(1, waveNumber) - 1));
+        }
+
+        internal static int ScaleBounty(int baseBounty, int waveNumber)
+        {
+            return Mathf.RoundToInt(baseBounty * Mathf.Pow(BountyGrowth, Mathf.Max(1, waveNumber) - 1));
+        }
+
+        private static WaveKind GetWaveKind(int waveNumber)
+        {
+            if (IsBossWave(waveNumber))
             {
-                switch (waveNumber)
+                return WaveKind.Boss;
+            }
+
+            return IsSpikeWave(waveNumber) ? WaveKind.Spike : WaveKind.Normal;
+        }
+
+        private static EnemyDefinition[] CreateScaledDefinitions(int waveNumber, EnemyDefinition[] baseEnemies)
+        {
+            if (baseEnemies == null || baseEnemies.Length == 0)
+            {
+                throw new InvalidOperationException("Enemy database is empty.");
+            }
+
+            var scaled = new EnemyDefinition[baseEnemies.Length];
+            for (var i = 0; i < baseEnemies.Length; i++)
+            {
+                var source = baseEnemies[i];
+                scaled[i] = new EnemyDefinition
                 {
-                    case 3:
-                    case 5:
-                    case 8:
-                        return EnemyArchetype.Runner;
-                    case 7:
-                    case 9:
-                        return EnemyArchetype.Brute;
-                    case 10:
-                        return EnemyArchetype.Boss;
-                    default:
-                        return EnemyArchetype.Grunt;
+                    Archetype = source.Archetype,
+                    DisplayName = source.DisplayName,
+                    Color = source.Color,
+                    MaxHp = ScaleHp(source.MaxHp, waveNumber),
+                    MoveSpeed = source.MoveSpeed,
+                    GoldReward = ScaleBounty(source.GoldReward, waveNumber),
+                    LeakDamage = source.LeakDamage,
+                    SpawnCost = source.SpawnCost
+                };
+            }
+
+            return scaled;
+        }
+
+        private static void AddMobCount(List<EnemyDefinition> types, List<int> counts, EnemyDefinition[] enemies, EnemyArchetype archetype, float budget, float share)
+        {
+            if (share <= 0f)
+            {
+                return;
+            }
+
+            var enemy = FindEnemy(enemies, archetype);
+            var count = Mathf.Max(1, Mathf.RoundToInt(budget * share / enemy.SpawnCost));
+            types.Add(enemy);
+            counts.Add(count);
+        }
+
+        private static EnemyDefinition[] Interleave(List<EnemyDefinition> types, List<int> counts)
+        {
+            var total = 0;
+            for (var i = 0; i < counts.Count; i++)
+            {
+                total += counts[i];
+            }
+
+            var queue = new EnemyDefinition[total];
+            var placed = new int[counts.Count];
+            for (var position = 0; position < total; position++)
+            {
+                var selected = -1;
+                var selectedDeficit = float.NegativeInfinity;
+                for (var i = 0; i < counts.Count; i++)
+                {
+                    if (placed[i] >= counts[i])
+                    {
+                        continue;
+                    }
+
+                    var deficit = (position + 1f) * counts[i] / total - placed[i];
+                    if (deficit > selectedDeficit)
+                    {
+                        selected = i;
+                        selectedDeficit = deficit;
+                    }
+                }
+
+                queue[position] = types[selected];
+                placed[selected]++;
+            }
+
+            return queue;
+        }
+
+        private static float CalculateRequiredPower(int waveNumber, WaveKind kind, float budget, EnemyDefinition[] scaled)
+        {
+            var weightedHp = 0f;
+            var fractionalCount = 0f;
+            var maxHp = 0f;
+            var minimumCrossTime = float.PositiveInfinity;
+            var mobArchetypes = new[] { EnemyArchetype.Grunt, EnemyArchetype.Runner, EnemyArchetype.Brute };
+            for (var i = 0; i < mobArchetypes.Length; i++)
+            {
+                var archetype = mobArchetypes[i];
+                var share = GetBudgetShare(kind, archetype);
+                if (share <= 0f)
+                {
+                    continue;
+                }
+
+                var enemy = FindEnemy(scaled, archetype);
+                var count = budget * share / enemy.SpawnCost;
+                weightedHp += enemy.MaxHp * count;
+                fractionalCount += count;
+                maxHp = Mathf.Max(maxHp, enemy.MaxHp);
+                minimumCrossTime = Mathf.Min(minimumCrossTime, CalculateCrossTime(enemy.MoveSpeed));
+            }
+
+            var averageHp = weightedHp / Mathf.Max(float.Epsilon, fractionalCount);
+            var arrivalRate = averageHp / CalculateSpawnInterval(waveNumber);
+            var burstNeed = maxHp / minimumCrossTime;
+            var mobNeed = Mathf.Max(arrivalRate, burstNeed);
+            var bossNeed = 0f;
+            if (kind == WaveKind.Boss)
+            {
+                var boss = FindEnemy(scaled, EnemyArchetype.Boss);
+                bossNeed = boss.MaxHp / CalculateCrossTime(boss.MoveSpeed);
+            }
+
+            return Mathf.RoundToInt((mobNeed + bossNeed) * RequiredPowerSafety);
+        }
+
+        private static float CalculateCrossTime(float relativeMoveSpeed)
+        {
+            return WaveSystem.MaxDepth / (relativeMoveSpeed * WaveSystem.LaneSpeedBase);
+        }
+
+        private static float GetBudgetShare(WaveKind kind, EnemyArchetype archetype)
+        {
+            if (kind == WaveKind.Spike)
+            {
+                switch (archetype)
+                {
+                    case EnemyArchetype.Grunt: return 0.20f;
+                    case EnemyArchetype.Runner: return 0.70f;
+                    case EnemyArchetype.Brute: return 0.10f;
+                    default: return 0f;
                 }
             }
 
-            if (waveNumber % 10 == 0)
+            if (kind == WaveKind.Boss)
             {
-                return EnemyArchetype.Boss;
+                switch (archetype)
+                {
+                    case EnemyArchetype.Grunt: return 0.50f;
+                    case EnemyArchetype.Runner: return 0.50f;
+                    default: return 0f;
+                }
             }
 
-            if (waveNumber % 5 == 0)
+            switch (archetype)
             {
-                return (waveNumber / 5) % 4 == 1
-                    ? EnemyArchetype.Runner
-                    : EnemyArchetype.Brute;
-            }
-
-            switch (waveNumber % 4)
-            {
-                case 0:
-                    return EnemyArchetype.Brute;
-                case 2:
-                    return EnemyArchetype.Runner;
-                default:
-                    return EnemyArchetype.Grunt;
+                case EnemyArchetype.Grunt: return 0.50f;
+                case EnemyArchetype.Runner: return 0.30f;
+                case EnemyArchetype.Brute: return 0.20f;
+                default: return 0f;
             }
         }
 
-        private static string GetEnemyDisplayName(EnemyArchetype archetype)
+        private static EnemyDefinition FindEnemy(EnemyDefinition[] enemies, EnemyArchetype archetype)
         {
-            switch (archetype)
+            for (var i = 0; i < enemies.Length; i++)
             {
-                case EnemyArchetype.Runner:
-                    return "Chaos Squirrel";
-                case EnemyArchetype.Brute:
-                    return "Chaos Raccoon";
-                case EnemyArchetype.Boss:
-                    return "Chaos Fox Boss";
-                default:
-                    return "Chaos Pigeon";
+                if (enemies[i].Archetype == archetype)
+                {
+                    return enemies[i];
+                }
             }
+
+            throw new InvalidOperationException("Enemy database is missing archetype " + archetype + ".");
         }
 
         public static TowerDefinition FindTower(TowerDefinition[] towers, TowerFaction faction)

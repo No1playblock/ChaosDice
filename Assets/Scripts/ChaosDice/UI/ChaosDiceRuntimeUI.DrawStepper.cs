@@ -8,7 +8,6 @@ namespace ChaosDice
     public sealed partial class ChaosDiceRuntimeUI
     {
         private const int DrawLevelMin = 1;
-        private const int DrawLevelMax = 6;
         private const float DrawLevelStepperSlideDuration = 0.25f;
         private const float DrawLevelStepperSlideDistance = 86f;
 
@@ -269,7 +268,7 @@ namespace ChaosDice
 
         private void ChangeDrawTargetLevel(int delta)
         {
-            var maxAffordableLevel = manager != null ? manager.GetMaxAffordableTowerRollLevel(DrawLevelMax) : DrawLevelMax;
+            var maxAffordableLevel = manager != null ? manager.GetMaxAffordableTowerRollLevel() : DrawLevelMin;
             drawTargetLevel = Mathf.Clamp(drawTargetLevel + delta, DrawLevelMin, maxAffordableLevel);
             RefreshDrawLevelStepper();
         }
@@ -289,7 +288,7 @@ namespace ChaosDice
                 return;
             }
 
-            var maxAffordableLevel = manager.GetMaxAffordableTowerRollLevel(DrawLevelMax);
+            var maxAffordableLevel = manager.GetMaxAffordableTowerRollLevel();
             drawTargetLevel = Mathf.Clamp(drawTargetLevel, DrawLevelMin, maxAffordableLevel);
             if (drawLevelValueText != null)
             {
@@ -308,7 +307,7 @@ namespace ChaosDice
 
             if (drawLevelPlusButton != null)
             {
-                drawLevelPlusButton.interactable = drawTargetLevel < DrawLevelMax && drawTargetLevel < maxAffordableLevel;
+                drawLevelPlusButton.interactable = drawTargetLevel < maxAffordableLevel;
             }
 
             ApplyDrawLevelStepperVisibility();

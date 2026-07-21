@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -104,10 +105,11 @@ namespace ChaosDice
         private int overlayStake = 10;
         private int overlaySelectedPreset;
         private int overlayPrepRerolls;
-        private int overlayDiceCraftRemaining;
         private bool overlayRollStarted;
         private bool restoredSavedCommanderSelection;
-        private readonly bool[] overlayCraftedDice = new bool[5];
+        private bool balanceUiInitialized;
+        private bool bootUiInitialized;
+        private int pendingCommanderRunIndex = -1;
         private UiRefreshArea pendingRefreshAreas;
 
         private void Awake()
@@ -125,18 +127,28 @@ namespace ChaosDice
         {
             if (!Application.isPlaying)
             {
+#if UNITY_EDITOR
                 EnsureEditModeCanvas();
+#endif
                 return;
             }
 
             ResolveDependencies();
             EnsureEventSystem();
             EnsureCanvasBuilt();
-            BindButtonActions();
             GameLoopManager.OnStateChanged += HandleStateChanged;
             GameLoopManager.OnSnapshotChanged += HandleSnapshotChanged;
+            GameLoopManager.OnBootCompleted += HandleBootCompleted;
             BindRuleFeedbackEvents();
-            Refresh();
+            if (BalanceDatabaseBootstrap.IsLoaded)
+            {
+                HandleBalanceLoaded();
+            }
+
+            if (manager != null && manager.IsBootReady)
+            {
+                HandleBootCompleted();
+            }
         }
 
         private void OnDisable()
@@ -148,20 +160,52 @@ namespace ChaosDice
 
             GameLoopManager.OnStateChanged -= HandleStateChanged;
             GameLoopManager.OnSnapshotChanged -= HandleSnapshotChanged;
+            GameLoopManager.OnBootCompleted -= HandleBootCompleted;
             UnbindRuleFeedbackEvents();
+            balanceUiInitialized = false;
+            bootUiInitialized = false;
+            pendingCommanderRunIndex = -1;
             pendingRefreshAreas = UiRefreshArea.None;
         }
 
-        private void Start()
+        private IEnumerator Start()
         {
             if (!Application.isPlaying)
             {
-                return;
+                yield break;
             }
 
             ResolveDependencies();
             EnsureCanvasBuilt();
+            yield return BalanceDatabaseBootstrap.PreloadAsync();
+            if (!BalanceDatabaseBootstrap.IsLoaded)
+            {
+                Debug.LogError("[ChaosDiceRuntimeUI] Lobby boot blocked because balance CSV preload failed: " + BalanceDatabaseBootstrap.LoadFailure);
+                enabled = false;
+                yield break;
+            }
+
+            HandleBalanceLoaded();
+            if (manager != null && manager.IsBootReady)
+            {
+                HandleBootCompleted();
+            }
+        }
+
+        private void HandleBalanceLoaded()
+        {
+            if (balanceUiInitialized || !BalanceDatabaseBootstrap.IsLoaded)
+            {
+                return;
+            }
+
+            balanceUiInitialized = true;
+            EnsureCommanderUpgradeRoster(true);
+            EnsureCommanderDetailUpgradeOverlay();
             BindButtonActions();
+            RefreshRuntimeVisibility();
+            RefreshCommander();
+            RefreshLobbySilverBellAmountLabels();
         }
 
         private void LateUpdate()
@@ -190,6 +234,26 @@ namespace ChaosDice
             }
         }
 #endif
+
+        private void HandleBootCompleted()
+        {
+            ResolveDependencies();
+            if (bootUiInitialized || manager == null || !manager.IsBootReady)
+            {
+                return;
+            }
+
+            HandleBalanceLoaded();
+            bootUiInitialized = true;
+            BindButtonActions();
+            Refresh();
+            if (pendingCommanderRunIndex >= 0)
+            {
+                var commanderIndex = pendingCommanderRunIndex;
+                pendingCommanderRunIndex = -1;
+                GameLoopRequestBus.RequestStartRun(commanderIndex);
+            }
+        }
 
         private void HandleStateChanged(GameState state)
         {
@@ -222,7 +286,7 @@ namespace ChaosDice
             // Preserve hand-authored UGUI changes in the scene; missing markers are repaired without rebuilding the canvas.
             EnsureCanvasVersionMarker(canvas.transform);
             CacheGeneratedReferences();
-            if (Application.isPlaying)
+            if (Application.isPlaying && manager != null && manager.IsBootReady)
             {
                 BindButtonActions();
             }
@@ -358,7 +422,9 @@ namespace ChaosDice
             var commanderRoot = commanderPanel != null ? commanderPanel.transform : null;
             var commanderCard = FindChild(commanderRoot, "CommanderCard");
             commanderName = FindFirstLabel(FindChild(commanderRoot, "CharacterName")) ?? FindFirstLabel(commanderCard);
-            commanderStyleText = FindFirstLabel(FindChild(commanderRoot, "CharacterStyle"));
+            var commanderStyleBadge = FindChild(commanderRoot, "CharacterStyleBadge")
+                                      ?? FindChild(commanderRoot, "CharacterStyle");
+            commanderStyleText = FindFirstLabel(commanderStyleBadge);
             commanderBestRecordText = FindFirstLabel(FindChild(commanderRoot, "CharacterBestRecord"));
             commanderDetails = commanderStyleText ?? FindLabel(commanderCard, 1);
             lobbySilverBellText = FindFirstLabel(FindChild(commanderRoot, "LobbySilverBellAmount"));
@@ -1499,7 +1565,7 @@ namespace ChaosDice
 
             if (commanderBestRecordText != null)
             {
-                commanderBestRecordText.text = $"\uCD5C\uACE0 \uAE30\uB85D: \uC6E8\uC774\uBE0C {GetCommanderBestWave(selectedCommanderIndex)}";
+                commanderBestRecordText.text = $"\uCD5C\uACE0 \uAE30\uB85D: \uC6E8\uC774\uBE0C {GetCommanderBestWave(commander.CommanderId)}";
             }
 
             if (lobbySilverBellText != null)
@@ -1524,8 +1590,18 @@ namespace ChaosDice
 
         private CommanderProfile[] GetCommanderProfiles()
         {
-            var commanders = manager != null ? manager.Commanders : null;
-            return commanders != null && commanders.Length > 0 ? commanders : CommanderDatabaseCsv.LoadOrDefault(ChaosDiceDefaults.CreateCommanders());
+            if (!Application.isPlaying)
+            {
+                return ChaosDiceDefaults.CreateCommanders();
+            }
+
+            BalanceDatabaseBootstrap.EnsureLoaded();
+            if (manager != null && manager.IsBootReady)
+            {
+                return manager.Commanders;
+            }
+
+            return CommanderDatabaseCsv.LoadOrDefault(ChaosDiceDefaults.CreateCommanders());
         }
 
         private int GetSilverBellCount()
@@ -1568,7 +1644,7 @@ namespace ChaosDice
                 case CommanderArchetype.Downside:
                     return "\uC704\uD5D8 \uC911\uAC1C";
                 case CommanderArchetype.DiceCraft:
-                    return "\uC8FC\uC0AC\uC704 \uC7A5\uC778";
+                    return "\uB0A9\uC8FC\uC0AC\uC704";
                 case CommanderArchetype.Combo:
                     return "\uC5F0\uC1C4 \uCF64\uBCF4";
                 default:
@@ -1578,7 +1654,7 @@ namespace ChaosDice
 
         private static int GetCommanderBestWave(int index)
         {
-            return SaveManager.LoadHighScore();
+            return SaveManager.LoadCommanderHighScore(index);
         }
 
         private void RestoreSavedCommanderSelection(int commanderCount)
@@ -1780,7 +1856,7 @@ namespace ChaosDice
                 boardFullText.gameObject.SetActive(manager.Board.IsFull);
             }
 
-            SetButtonLabel("ROLL TOWER", "\uBF51\uAE30");
+            SetButtonLabel("ROLL TOWER", "\uD0C0\uC6CC \uC0DD\uC131");
             SetButtonLabel("GAMBLE 40", "\uB3C4\uBC15");
             SetButtonLabel("START WAVE", "\uC804\uD22C \uC2DC\uC791");
 
@@ -2017,12 +2093,12 @@ namespace ChaosDice
         {
             switch (tag)
             {
-                case SynergyTag.Alley:
-                    return "골목";
-                case SynergyTag.Sniper:
-                    return "저격";
-                case SynergyTag.Witch:
-                    return "마녀";
+                case SynergyTag.Rapid:
+                    return "속사";
+                case SynergyTag.Pierce:
+                    return "관통";
+                case SynergyTag.Area:
+                    return "광역";
                 case SynergyTag.Merge:
                     return "머지";
                 case SynergyTag.Dice:
@@ -2314,12 +2390,25 @@ namespace ChaosDice
                 return;
             }
 
+            if (!BalanceDatabaseBootstrap.IsLoaded)
+            {
+                Debug.LogError("[ChaosDiceRuntimeUI] Start run rejected because balance CSV preload has not completed.");
+                return;
+            }
+
+            pendingCommanderRunIndex = selectedCommanderIndex;
+
             if (!manager.gameObject.activeSelf)
             {
                 manager.gameObject.SetActive(true);
             }
 
-            GameLoopRequestBus.RequestStartRun(selectedCommanderIndex);
+            if (manager.IsBootReady)
+            {
+                var commanderIndex = pendingCommanderRunIndex;
+                pendingCommanderRunIndex = -1;
+                GameLoopRequestBus.RequestStartRun(commanderIndex);
+            }
         }
 
         private void ShowGamble(GambleResult result)
@@ -2361,12 +2450,10 @@ namespace ChaosDice
             overlayPrepRerolls = 2
                 + (manager.CommanderAbility != null ? manager.CommanderAbility.GetPendingFreeRerolls() : 0)
                 + (manager.Rules != null ? manager.Rules.PrepRerollBonus : 0);
-            overlayDiceCraftRemaining = 0;
             overlaySelectedPreset = 0;
             for (var i = 0; i < overlayHeldDice.Length; i++)
             {
                 overlayHeldDice[i] = false;
-                overlayCraftedDice[i] = false;
                 overlayDiceHighlightGroups[i] = 0;
             }
 
@@ -2506,13 +2593,11 @@ namespace ChaosDice
             for (var i = 0; i < overlayHeldDice.Length; i++)
             {
                 overlayHeldDice[i] = false;
-                overlayCraftedDice[i] = false;
                 overlayDiceHighlightGroups[i] = 0;
             }
 
             var request = GameLoopRequestBus.RequestManualGambleStart();
             overlayPrepRerolls = request.FreeRerolls;
-            overlayDiceCraftRemaining = request.DiceCraftBudget;
             RefreshDiceOverlay();
             return true;
         }
@@ -2542,27 +2627,6 @@ namespace ChaosDice
         {
             if (!overlayRollStarted || index < 0 || index >= overlayHeldDice.Length)
             {
-                return;
-            }
-
-            if (manager != null && manager.Gamble != null && manager.SelectedCommander != null && manager.SelectedCommander.Archetype == CommanderArchetype.DiceCraft && (overlayDiceCraftRemaining > 0 || overlayCraftedDice[index]))
-            {
-                if (!overlayCraftedDice[index])
-                {
-                    overlayCraftedDice[index] = true;
-                    overlayDiceCraftRemaining--;
-                }
-
-                var values = GetOverlayDiceValues();
-                var nextFace = values[index] >= 6 ? 1 : values[index] + 1;
-                GameLoopRequestBus.RequestManualDieSet(index, nextFace);
-                overlayHeldDice[index] = true;
-                if (diceOverlayHintText != null)
-                {
-                    diceOverlayHintText.text = overlayDiceCraftRemaining > 0 ? $"장고 개조 {overlayDiceCraftRemaining}개 남음" : "장고 개조 완료";
-                }
-
-                RefreshDiceOverlay();
                 return;
             }
 
@@ -3270,7 +3334,7 @@ namespace ChaosDice
                 case "HOME":
                     return "\uBA54\uC778 \uB85C\uBE44";
                 case "ROLL TOWER":
-                    return "\uBF51\uAE30";
+                    return "\uD0C0\uC6CC \uC0DD\uC131";
                 case "MERGE":
                     return "\uD569\uC131";
                 case "GAMBLE 40":

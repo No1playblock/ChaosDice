@@ -16,6 +16,7 @@ namespace ChaosDice
         [SerializeField] private Sprite sniperTowerSprite;
         [SerializeField] private Sprite witchTowerSprite;
         [SerializeField] private ObjectPoolManager objectPool;
+        [SerializeField] private RuleDraftSystem rules;
         [SerializeField] private float towerDropRadius = 0.72f;
         [SerializeField] private int randomPlacementAttempts = 80;
 
@@ -23,6 +24,7 @@ namespace ChaosDice
         private TowerDefinition[] definitions;
         private int nextTowerId = 1;
         private int selectedTowerId = -1;
+        private readonly RuleMergeFrame mergeFrame = new RuleMergeFrame();
 
         public static event Action Changed;
 
@@ -32,8 +34,14 @@ namespace ChaosDice
 
         public void Configure(TowerDefinition[] towerDefinitions, ObjectPoolManager poolManager)
         {
+            Configure(towerDefinitions, poolManager, rules);
+        }
+
+        public void Configure(TowerDefinition[] towerDefinitions, ObjectPoolManager poolManager, RuleDraftSystem ruleSystem)
+        {
             definitions = towerDefinitions;
             objectPool = poolManager;
+            rules = ruleSystem;
         }
 
         public void ResetRun()
@@ -56,13 +64,13 @@ namespace ChaosDice
 
         public bool RollRandomTowerAtLevel(int level)
         {
-            if (!TryGetFreeWorldPosition(out var worldPosition))
+            if (IsFull || !TryGetFreeWorldPosition(out var worldPosition))
             {
                 return false;
             }
 
             var faction = (TowerFaction)UnityEngine.Random.Range(0, 3);
-            AddTower(faction, Mathf.Clamp(level, 1, 6), worldPosition);
+            AddTower(faction, Mathf.Max(1, level), worldPosition);
             return true;
         }
 
@@ -74,13 +82,7 @@ namespace ChaosDice
                 {
                     if (towers[i].Faction == towers[j].Faction && towers[i].Level == towers[j].Level)
                     {
-                        ClearSelectedTower();
-                        towers[i].Level++;
-                        RefreshTowerView(towers[i]);
-                        ReleaseTowerView(towers[j]);
-                        towers.RemoveAt(j);
-                        Changed?.Invoke();
-                        return true;
+                        return MergeTowers(towers[i], towers[j]);
                     }
                 }
             }
@@ -91,6 +93,11 @@ namespace ChaosDice
         public TowerDefinition GetDefinition(TowerInstance tower)
         {
             return ChaosDiceDefaults.FindTower(definitions, tower.Faction);
+        }
+
+        public TowerDefinition GetDefinition(TowerFaction faction)
+        {
+            return ChaosDiceDefaults.FindTower(definitions, faction);
         }
 
         public Vector2 BoardToWorld(BoardPosition position)
@@ -179,6 +186,7 @@ namespace ChaosDice
             if (objectPool == null)
             {
                 view.transform.SetParent(transform, false);
+                view.AddComponent<SpriteRenderer>();
             }
 
             tower.View = view;
@@ -361,16 +369,44 @@ namespace ChaosDice
 
             if (targetTower.Faction == tower.Faction && targetTower.Level == tower.Level)
             {
-                ClearSelectedTower();
-                targetTower.Level++;
-                ReleaseTowerView(tower);
-                towers.Remove(tower);
-                RefreshTowerView(targetTower);
-                Changed?.Invoke();
-                return true;
+                return MergeTowers(targetTower, tower);
             }
 
             return false;
+        }
+
+        private bool MergeTowers(TowerInstance resultTower, TowerInstance materialTower)
+        {
+            if (resultTower == null || materialTower == null || resultTower == materialTower)
+            {
+                return false;
+            }
+
+            ClearSelectedTower();
+            mergeFrame.Reset();
+            rules?.FireTrigger(
+                RuleTrigger.OnMerge,
+                new RuleTriggerArgs(
+                    sourceId: materialTower.Id,
+                    targetId: resultTower.Id,
+                    worldPosition: resultTower.WorldPosition,
+                    mergeFrame: mergeFrame));
+
+            resultTower.Level++;
+            RefreshTowerView(resultTower);
+            if (mergeFrame.PreserveMaterial)
+            {
+                RefreshTowerView(materialTower);
+            }
+            else
+            {
+                rules?.RemoveTowerRuntime(materialTower.Id);
+                ReleaseTowerView(materialTower);
+                towers.Remove(materialTower);
+            }
+
+            Changed?.Invoke();
+            return true;
         }
 
         private void ReleaseTowerView(TowerInstance tower)
