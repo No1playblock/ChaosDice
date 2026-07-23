@@ -15,25 +15,6 @@ namespace ChaosDice
         GameOver
     }
 
-    [CreateAssetMenu(menuName = "Chaos Dice/Audio/System Settings", fileName = "AudioSystemSettings")]
-    public sealed class AudioSystemSettings : ScriptableObject
-    {
-        public AudioMixer Mixer;
-        public AudioMixerGroup BgmOutput;
-        public AudioMixerGroup SfxOutput;
-        public AudioMixerSnapshot SnapshotNormal;
-        public AudioMixerSnapshot SnapshotDucked;
-        public AudioCueCatalog CueCatalog;
-        public SfxThrottleTable ThrottleTable;
-        public AudioClip BgmLobby;
-        public AudioClip BgmPrep;
-        public AudioClip BgmCombat;
-        public AudioClip BgmGameOver;
-        public AudioClip BgmBossLayer;
-        public AudioClip YahtzeeFanfare;
-        public AudioClip RuleTel;
-    }
-
     [DisallowMultipleComponent]
     public sealed class AudioSystem : MonoBehaviour
     {
@@ -96,6 +77,12 @@ namespace ChaosDice
             Initialize();
         }
 
+        private void Start()
+        {
+            var manager = FindFirstObjectByType<GameLoopManager>();
+            HandleStateChanged(manager != null ? manager.State : GameState.CommanderSelect);
+        }
+
         public void Configure(AudioSystemSettings value)
         {
             settings = value;
@@ -128,6 +115,8 @@ namespace ChaosDice
                 false,
                 PitchPoolSize,
                 PitchPoolSize);
+            SetBgmVolume(SaveManager.LoadBgmVolume());
+            SetSfxVolume(SaveManager.LoadSfxVolume());
         }
 
         private void OnEnable()
@@ -173,7 +162,8 @@ namespace ChaosDice
 
         public void SetBgmVolume(float linear)
         {
-            SetMixerVolume(BgmVolumeParameter, linear);
+            var baseGain = settings != null ? settings.BgmBaseGain : 1f;
+            SetMixerVolume(BgmVolumeParameter, linear * Mathf.Clamp01(baseGain));
         }
 
         public void SetSfxVolume(float linear)

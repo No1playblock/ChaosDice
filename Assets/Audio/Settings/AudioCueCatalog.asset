@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: ee58f2427ed858c4bb5e4138b7a6252b, type: 3}
   m_Name: AudioCueCatalog
   m_EditorClassIdentifier: ChaosDice.Core:ChaosDice:AudioCueCatalog
   entries:

@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 972334f6ee763674ca06666e5eee64b9, type: 3}
   m_Name: SfxThrottleTable
   m_EditorClassIdentifier: ChaosDice.Core:ChaosDice:SfxThrottleTable
   entries:

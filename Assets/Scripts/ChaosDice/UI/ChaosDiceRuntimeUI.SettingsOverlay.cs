@@ -315,12 +315,22 @@ namespace ChaosDice
         private void SetSettingsBgmVolume(float value)
         {
             SaveManager.SaveBgmVolume(value);
+            var audioSystem = FindFirstObjectByType<AudioSystem>();
+            if (audioSystem != null)
+            {
+                audioSystem.SetBgmVolume(value);
+            }
             RefreshSettingsVolumeState();
         }
 
         private void SetSettingsSfxVolume(float value)
         {
             SaveManager.SaveSfxVolume(value);
+            var audioSystem = FindFirstObjectByType<AudioSystem>();
+            if (audioSystem != null)
+            {
+                audioSystem.SetSfxVolume(value);
+            }
             RefreshSettingsVolumeState();
         }
 

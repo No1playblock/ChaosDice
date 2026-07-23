@@ -64,6 +64,7 @@ namespace ChaosDice.EditorTools
 
             var systemSettings = LoadOrCreate<AudioSystemSettings>(SystemSettingsPath);
             systemSettings.CueCatalog = cueCatalog;
+            systemSettings.BgmBaseGain = 0.5f;
             systemSettings.ThrottleTable = throttleTable;
             systemSettings.BgmLobby = LoadClip("Assets/Audio/BGM/BGM_Lobby.wav");
             systemSettings.BgmPrep = LoadClip("Assets/Audio/BGM/BGM_Prep.wav");

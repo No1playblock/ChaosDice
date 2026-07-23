@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 6445274979aa7ed429ec80611b6bf582, type: 3}
   m_Name: AudioSystemSettings
   m_EditorClassIdentifier: ChaosDice.Core:ChaosDice:AudioSystemSettings
   Mixer: {fileID: 24100000, guid: a75faeaa22a836144927edc62a7499c5, type: 2}
@@ -19,6 +19,7 @@ MonoBehaviour:
   SnapshotDucked: {fileID: -2979650395456381686, guid: a75faeaa22a836144927edc62a7499c5, type: 2}
   CueCatalog: {fileID: 11400000, guid: 70ed3c0686ea42a458525b6703fd7e18, type: 2}
   ThrottleTable: {fileID: 11400000, guid: 3b2cadb0460922b40ba5fe5712079a5d, type: 2}
+  BgmBaseGain: 0.5
   BgmLobby: {fileID: 8300000, guid: 16cb0cc8fa2e65d4ca585b9194177ef3, type: 3}
   BgmPrep: {fileID: 8300000, guid: 791b1e3964ca89c4ca50e31450bc30e8, type: 3}
   BgmCombat: {fileID: 8300000, guid: 77786d0a077cd714eaefbf3584bce20a, type: 3}
