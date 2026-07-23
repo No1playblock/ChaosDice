@@ -1,4 +1,9 @@
+using System;
+using System.Collections;
+using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace ChaosDice.Tests
 {
@@ -45,6 +50,187 @@ namespace ChaosDice.Tests
             Assert.That(
                 YahtzeeGambleSystem.CalculatePayout(100, YahtzeeRank.Straight),
                 Is.EqualTo(220));
+        }
+
+        [Test]
+        public void G1_FirstTwoEntriesSucceedAndThirdIsBlocked()
+        {
+            WithHarness((manager, gamble, economy) =>
+            {
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+                Assert.That(manager.TrySpendGambleStake(10), Is.True, "first stake");
+                gamble.CancelOpenGambleEntry();
+
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+                Assert.That(manager.TrySpendGambleStake(10), Is.True, "second stake");
+                gamble.CancelOpenGambleEntry();
+
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False);
+                Assert.That(gamble.GamblesThisRound, Is.EqualTo(2));
+                Assert.That(gamble.GamblesLeftThisRound, Is.Zero);
+                Assert.That(economy.Gold, Is.EqualTo(80));
+            });
+        }
+
+        [Test]
+        public void G2_CancelBeforeRollingConsumesChargeButNoGold()
+        {
+            WithHarness((manager, gamble, economy) =>
+            {
+                var goldBefore = economy.Gold;
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+                gamble.CancelOpenGambleEntry();
+
+                Assert.That(economy.Gold, Is.EqualTo(goldBefore));
+                Assert.That(gamble.GamblesThisRound, Is.EqualTo(1));
+            });
+        }
+
+        [Test]
+        public void G3_TwoEntriesExhaustTheWholeFirstRound()
+        {
+            WithHarness((manager, gamble, economy) =>
+            {
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True, "W2 first entry");
+                gamble.CancelOpenGambleEntry();
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True, "W2 second entry");
+                gamble.CancelOpenGambleEntry();
+
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False, "W3");
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False, "W4");
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False, "W5");
+                Assert.That(gamble.GamblesThisRound, Is.EqualTo(2));
+            });
+        }
+
+        [Test]
+        public void G4_RoundTwoBoundaryResetsCharges()
+        {
+            WithHarness((manager, gamble, economy) =>
+            {
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+                gamble.CancelOpenGambleEntry();
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+                gamble.CancelOpenGambleEntry();
+
+                WaveSystem.EmitRoundBoundary(2);
+
+                Assert.That(gamble.GamblesThisRound, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisRound, Is.EqualTo(2));
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+                gamble.CancelOpenGambleEntry();
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+            });
+        }
+
+        [Test]
+        public void G5_RunResetClearsConsumedCharges()
+        {
+            WithHarness((manager, gamble, economy) =>
+            {
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+                SetState(manager, GameState.GameOver);
+                gamble.ResetRun();
+
+                Assert.That(gamble.GamblesThisRound, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisRound, Is.EqualTo(2));
+                Assert.That(gamble.State, Is.EqualTo(GambleState.Idle));
+            });
+        }
+
+        [Test]
+        public void G6_WaveCombatEntryIsBlockedWithoutConsumingCharge()
+        {
+            WithHarness((manager, gamble, economy) =>
+            {
+                SetState(manager, GameState.WaveCombat);
+
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False);
+                Assert.That(gamble.GamblesThisRound, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisRound, Is.EqualTo(2));
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator G7_OpenSettlementStillResolvesAfterLastChargeWasConsumed()
+        {
+            yield return BalanceDatabaseBootstrap.PreloadAsync();
+            Assert.That(BalanceDatabaseBootstrap.IsLoaded, Is.True, BalanceDatabaseBootstrap.LoadFailure);
+
+            var go = new GameObject("YahtzeeHardCap_G7");
+            try
+            {
+                var economy = go.AddComponent<EconomySystem>();
+                var gamble = go.AddComponent<YahtzeeGambleSystem>();
+                var manager = go.AddComponent<GameLoopManager>();
+                SetPrivate(manager, "economy", economy);
+                SetPrivate(manager, "gamble", gamble);
+                SetState(manager, GameState.PrepPhase);
+                economy.ResetRun();
+
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True);
+                gamble.CancelOpenGambleEntry();
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True);
+                Assert.That(economy.TrySpendGold(10), Is.True);
+                Assert.That(gamble.DebugForceDiceFaces(1, 2, 3, 4, 5), Is.True);
+
+                var result = manager.ResolveOpenGamble(10);
+
+                Assert.That(result, Is.Not.Null);
+                Assert.That(gamble.GamblesThisRound, Is.EqualTo(2));
+                Assert.That(gamble.HasOpenGambleEntry, Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        private static void WithHarness(Action<GameLoopManager, YahtzeeGambleSystem, EconomySystem> action)
+        {
+            var go = new GameObject("YahtzeeHardCapTests");
+            GameLoopManager manager = null;
+            YahtzeeGambleSystem gamble = null;
+            try
+            {
+                var economy = go.AddComponent<EconomySystem>();
+                gamble = go.AddComponent<YahtzeeGambleSystem>();
+                manager = go.AddComponent<GameLoopManager>();
+                SetPrivate(manager, "economy", economy);
+                SetPrivate(manager, "gamble", gamble);
+                SetState(manager, GameState.PrepPhase);
+                economy.ResetRun();
+                InvokeLifecycle(gamble, "OnEnable");
+                InvokeLifecycle(manager, "OnEnable");
+                action(manager, gamble, economy);
+            }
+            finally
+            {
+                if (manager != null) InvokeLifecycle(manager, "OnDisable");
+                if (gamble != null) InvokeLifecycle(gamble, "OnDisable");
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        private static void SetPrivate<T>(object target, string fieldName, T value)
+        {
+            var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, fieldName);
+            field.SetValue(target, value);
+        }
+
+        private static void SetState(GameLoopManager manager, GameState state)
+        {
+            var method = typeof(GameLoopManager).GetMethod("SetState", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            method.Invoke(manager, new object[] { state });
+        }
+
+        private static void InvokeLifecycle(object target, string methodName)
+        {
+            var method = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, methodName);
+            method.Invoke(target, null);
         }
     }
 }

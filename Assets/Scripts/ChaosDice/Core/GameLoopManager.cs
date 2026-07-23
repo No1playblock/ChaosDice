@@ -50,6 +50,11 @@ namespace ChaosDice
         public bool Succeeded { get; internal set; }
     }
 
+    public sealed class GambleChargeRequest
+    {
+        public bool Succeeded { get; internal set; }
+    }
+
     public sealed class GambleResolutionRequest
     {
         public GambleResolutionRequest(int stake) => Stake = stake;
@@ -84,6 +89,8 @@ namespace ChaosDice
         public static event Action StartWaveRequested;
         public static event Action<GambleResolutionRequest> GambleRequested;
         public static event Action<GambleStakeRequest> GambleStakeSpendRequested;
+        public static event Action<GambleChargeRequest> GambleChargeRequested;
+
         public static event Action<GambleResolutionRequest> OpenGambleResolveRequested;
         public static event Action<ManualGambleStartRequest> ManualGambleStartRequested;
         public static event Action<bool[]> ManualGambleRerollRequested;
@@ -124,6 +131,14 @@ namespace ChaosDice
             GambleStakeSpendRequested?.Invoke(request);
             return request.Succeeded;
         }
+
+        public static bool RequestGambleCharge()
+        {
+            var request = new GambleChargeRequest();
+            GambleChargeRequested?.Invoke(request);
+            return request.Succeeded;
+        }
+
 
         public static GambleResult RequestOpenGambleResolve(int stake)
         {
@@ -249,6 +264,8 @@ namespace ChaosDice
             GameLoopRequestBus.StartWaveRequested += StartWave;
             GameLoopRequestBus.GambleRequested += HandleGambleRequested;
             GameLoopRequestBus.GambleStakeSpendRequested += HandleGambleStakeSpendRequested;
+            GameLoopRequestBus.GambleChargeRequested += HandleGambleChargeRequested;
+
             GameLoopRequestBus.OpenGambleResolveRequested += HandleOpenGambleResolveRequested;
             GameLoopRequestBus.ManualGambleStartRequested += HandleManualGambleStartRequested;
             GameLoopRequestBus.ManualGambleRerollRequested += HandleManualGambleRerollRequested;
@@ -286,6 +303,8 @@ namespace ChaosDice
             GameLoopRequestBus.StartWaveRequested -= StartWave;
             GameLoopRequestBus.GambleRequested -= HandleGambleRequested;
             GameLoopRequestBus.GambleStakeSpendRequested -= HandleGambleStakeSpendRequested;
+            GameLoopRequestBus.GambleChargeRequested -= HandleGambleChargeRequested;
+
             GameLoopRequestBus.OpenGambleResolveRequested -= HandleOpenGambleResolveRequested;
             GameLoopRequestBus.ManualGambleStartRequested -= HandleManualGambleStartRequested;
             GameLoopRequestBus.ManualGambleRerollRequested -= HandleManualGambleRerollRequested;
@@ -304,6 +323,17 @@ namespace ChaosDice
         private void HandleMergeTowerPairRequested() => MergeTowerPair();
         private void HandleGambleRequested(GambleResolutionRequest request) => request.Result = GambleGold(request.Stake);
         private void HandleGambleStakeSpendRequested(GambleStakeRequest request) => request.Succeeded = TrySpendGambleStake(request.Stake);
+        private void HandleGambleChargeRequested(GambleChargeRequest request)
+        {
+            request.Succeeded = State == GameState.PrepPhase
+                                && gamble != null
+                                && gamble.TryConsumeGambleCharge();
+            if (request.Succeeded)
+            {
+                NotifySnapshot(GameSnapshotChange.Gamble);
+            }
+        }
+
         private void HandleOpenGambleResolveRequested(GambleResolutionRequest request) => request.Result = ResolveOpenGamble(request.Stake);
         private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
         {
@@ -375,6 +405,8 @@ namespace ChaosDice
             score.ResetRun();
             board.ResetRun();
             wave.ResetRun();
+            gamble.ResetRun();
+
             rules.ResetRun();
             rules.UpdateCurrentGold(economy.Gold);
             playRecord.BeginRun();
@@ -525,8 +557,19 @@ namespace ChaosDice
                 return null;
             }
 
+            if (gamble == null || !gamble.HasGambleChargeLeft)
+            {
+                return null;
+            }
+
             if (!economy.TrySpendGold(stake))
             {
+                return null;
+            }
+
+            if (!gamble.TryConsumeGambleCharge())
+            {
+                economy.AddGold(stake);
                 return null;
             }
 
@@ -534,11 +577,13 @@ namespace ChaosDice
             if (result == null)
             {
                 economy.AddGold(stake);
+                gamble.CancelOpenGambleEntry();
                 NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
                 return null;
             }
 
             ApplyResolvedGambleRewards(result);
+            gamble.CancelOpenGambleEntry();
             NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
             return result;
         }
@@ -546,6 +591,11 @@ namespace ChaosDice
         public bool TrySpendGambleStake(int stake)
         {
             if (State != GameState.PrepPhase)
+            {
+                return false;
+            }
+
+            if (gamble == null || !gamble.HasOpenGambleEntry)
             {
                 return false;
             }
@@ -617,11 +667,13 @@ namespace ChaosDice
             if (result == null)
             {
                 economy.AddGold(stake);
+                gamble.CancelOpenGambleEntry();
                 NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
                 return null;
             }
 
             ApplyResolvedGambleRewards(result);
+            gamble.CancelOpenGambleEntry();
             NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Gamble);
             return result;
         }

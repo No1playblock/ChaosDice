@@ -10,6 +10,9 @@ namespace ChaosDice
         private const int MinFace = 1;
         private const int MaxFace = 6;
         private const int PrepFreeRerolls = 2;
+        // GDD #11 R14/F5. This is the sole retry hard cap; changing it requires a balance check.
+        private const int MaxGamblesPerRound = 2;
+
         private const float BetSizePassiveCoeff = 0.0005f;
         private const float BetSizePassiveCap = 0.5f;
         private const float LuckyPassiveBonus = 0.3f;
@@ -32,6 +35,8 @@ namespace ChaosDice
         private System.Random deterministicRandom;
         private int biasedFace;
         private float biasedFaceProbability;
+        private bool hasOpenGambleEntry;
+
 
         public static event Action<YahtzeeRank, int, int, bool> OnGambleResolved;
 
@@ -42,6 +47,46 @@ namespace ChaosDice
 
         public int BiasedFace => biasedFace;
         public float BiasedFaceProbability => biasedFaceProbability;
+        public int GamblesThisRound { get; private set; }
+        public int MaxGamblesPerRoundValue => MaxGamblesPerRound;
+        public int GamblesLeftThisRound => Mathf.Max(0, MaxGamblesPerRound - GamblesThisRound);
+        public bool HasGambleChargeLeft => GamblesThisRound < MaxGamblesPerRound;
+        public bool HasOpenGambleEntry => hasOpenGambleEntry;
+
+        private void OnEnable() => WaveSystem.RoundBoundaryReached += HandleRoundBoundary;
+        private void OnDisable() => WaveSystem.RoundBoundaryReached -= HandleRoundBoundary;
+        private void HandleRoundBoundary(int roundIndex) => ResetRound();
+
+        /// <summary>Consumes one charge when a gamble entry succeeds.</summary>
+        public bool TryConsumeGambleCharge()
+        {
+            if (!HasGambleChargeLeft)
+            {
+                return false;
+            }
+
+            GamblesThisRound++;
+            hasOpenGambleEntry = true;
+            return true;
+        }
+
+        /// <summary>Clears the active entry reservation without refunding its consumed charge.</summary>
+        public void CancelOpenGambleEntry() => hasOpenGambleEntry = false;
+
+        public void ResetRound()
+        {
+            GamblesThisRound = 0;
+            hasOpenGambleEntry = false;
+        }
+
+        public void ResetRun()
+        {
+            GamblesThisRound = 0;
+            hasOpenGambleEntry = false;
+            ResetSessionFlags();
+            State = GambleState.Idle;
+        }
+
 
         public void BeginManualRoll(CommanderAbilitySystem abilities = null)
         {

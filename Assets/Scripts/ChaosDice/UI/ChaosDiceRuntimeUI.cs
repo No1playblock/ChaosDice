@@ -116,6 +116,8 @@ namespace ChaosDice
         private int overlaySelectedPreset;
         private int overlayPrepRerolls;
         private bool overlayRollStarted;
+        private bool overlayCloseConfirmationArmed;
+
         private Coroutine diceRollPresentationCoroutine;
         private bool restoredSavedCommanderSelection;
         private bool balanceUiInitialized;
@@ -2386,9 +2388,17 @@ namespace ChaosDice
             var inRun = manager.State == GameState.PrepPhase || manager.State == GameState.WaveCombat;
             var inPrep = manager.State == GameState.PrepPhase;
             var rollCost = manager.GetTowerRollCostForLevel(drawTargetLevel);
+            var gamble = manager.Gamble;
             SetButtonInteractable("ROLL TOWER", inRun && !manager.Board.IsFull && manager.Economy.Gold >= rollCost);
             SetButtonInteractable("MERGE", inRun && manager.Board.Towers.Count >= 2);
-            SetButtonInteractable("GAMBLE 40", inPrep && manager.Economy.Gold >= 10);
+            SetButtonInteractable(
+                "GAMBLE 40",
+                inPrep && manager.Economy.Gold >= 10 && gamble != null && gamble.HasGambleChargeLeft);
+            SetButtonLabel(
+                "GAMBLE 40",
+                gamble != null
+                    ? $"도박 {gamble.GamblesLeftThisRound}/{gamble.MaxGamblesPerRoundValue}"
+                    : "도박");
             SetButtonInteractable("START WAVE", inPrep);
             SetButtonInteractable("ULTIMATE", inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
             RefreshDrawLevelStepper();
@@ -2464,13 +2474,19 @@ namespace ChaosDice
                 return;
             }
 
-            if (manager.State != GameState.PrepPhase)
+            if (diceOverlayPanel.activeSelf || manager.State != GameState.PrepPhase)
+            {
+                return;
+            }
+
+            if (!GameLoopRequestBus.RequestGambleCharge())
             {
                 return;
             }
 
             CancelDiceRollPresentation();
             overlayRollStarted = false;
+            overlayCloseConfirmationArmed = false;
             overlayPrepRerolls = 2
                 + (manager.CommanderAbility != null ? manager.CommanderAbility.GetPendingFreeRerolls() : 0)
                 + (manager.Rules != null ? manager.Rules.PrepRerollBonus : 0);
@@ -2510,6 +2526,19 @@ namespace ChaosDice
                 return;
             }
 
+            if (!overlayCloseConfirmationArmed)
+            {
+                overlayCloseConfirmationArmed = true;
+                if (diceOverlayHintText != null)
+                {
+                    diceOverlayHintText.text = "굴리지 않고 닫으면 이번 라운드 도박 1회를 소모합니다. 닫을까요?";
+                }
+
+                return;
+            }
+
+            overlayCloseConfirmationArmed = false;
+            manager?.Gamble?.CancelOpenGambleEntry();
             diceOverlayPanel.SetActive(false);
         }
 
