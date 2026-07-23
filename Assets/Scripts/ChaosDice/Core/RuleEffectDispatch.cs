@@ -48,7 +48,6 @@ namespace ChaosDice
         public float TowerDoubleAttackChance;
         public float ExecuteHpRatio;
         public int PrepRerollBonus;
-        public float PayoutMultiplier;
         public float KillRewardMultiplier;
         public float ClearRewardMultiplier;
         public float TowerRollCostMultiplier;
@@ -77,7 +76,6 @@ namespace ChaosDice
                 TowerRangeMultiplier = 1f,
                 TowerAreaMultiplier = 1f,
                 TowerDotMultiplier = 1f,
-                PayoutMultiplier = 1f,
                 KillRewardMultiplier = 1f,
                 ClearRewardMultiplier = 1f,
                 TowerRollCostMultiplier = 1f,
@@ -590,23 +588,31 @@ namespace ChaosDice
 
     public sealed class RulePayoutFrame
     {
-        public float RandomRoll { get; private set; }
-        public float PayoutMultiplier { get; set; } = 1f;
-        public float PayoutBonus { get; set; }
-        public float DeterministicMultiplier { get; set; } = 1f;
+        private const int RuleIdMax = 72;
+        private readonly float[] rolls = new float[RuleIdMax + 1];
+        private bool previewMode;
+
+        public float PayoutBonusSum { get; set; }
         public float SpikeMultiplier { get; set; } = 1f;
         public int GoldReward { get; set; }
         public int BossBounty { get; private set; }
 
-        public void Reset(float randomRoll, int bossBounty = 0)
+        public void Reset(bool preview, int bossBounty = 0)
         {
-            RandomRoll = Mathf.Clamp01(randomRoll);
-            PayoutMultiplier = 1f;
-            PayoutBonus = 0f;
-            DeterministicMultiplier = 1f;
+            System.Array.Fill(rolls, -1f);
+            previewMode = preview;
+            PayoutBonusSum = 0f;
             SpikeMultiplier = 1f;
             GoldReward = 0;
             BossBounty = bossBounty;
+        }
+
+        public float GetRoll(int ruleId)
+        {
+            if (previewMode) return 0.5f;
+            if (ruleId < 0 || ruleId > RuleIdMax) return 0.5f;
+            if (rolls[ruleId] < 0f) rolls[ruleId] = UnityEngine.Random.value;
+            return rolls[ruleId];
         }
     }
 

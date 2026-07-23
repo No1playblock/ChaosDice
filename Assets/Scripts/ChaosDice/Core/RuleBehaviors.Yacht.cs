@@ -229,7 +229,7 @@ namespace ChaosDice
             if (context.Rule == null || args.PayoutFrame == null) return;
             var count = args.CountDiceFace(Mathf.RoundToInt(context.Rule.EffectParam));
             if (count <= 0) return;
-            args.PayoutFrame.PayoutBonus += context.Rule.EffectValue * count;
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue * count;
             context.EmitTel(Vector2.zero, count);
         }
     }
@@ -255,7 +255,7 @@ namespace ChaosDice
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             if (context.Rule == null || args.PayoutFrame == null) return;
-            args.PayoutFrame.PayoutBonus += context.Rule.EffectValue * (args.HandTier - 2);
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue * (args.HandTier - 2);
             context.EmitTel(Vector2.zero, args.HandTier);
         }
     }
@@ -267,7 +267,7 @@ namespace ChaosDice
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             if (context.Rule == null || args.PayoutFrame == null) return;
-            args.PayoutFrame.PayoutMultiplier *= context.Rule.EffectValue;
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue - 1f;
             var reward = Mathf.RoundToInt(args.PayoutFrame.BossBounty * context.Rule.EffectParam);
             args.PayoutFrame.GoldReward += reward;
             context.EmitTel(Vector2.zero, reward);

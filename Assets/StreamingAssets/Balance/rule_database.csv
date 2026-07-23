@@ -39,14 +39,14 @@ RuleId,RuleName,IconId,Tier,Domain,SynergyTag,Trigger,Condition,ConditionParam,E
 38,페어수집,handgrade,Silver,Yacht,Hand,OnPayout,HandTierAtLeast,1,Scripted,0.02,0,Flat,0,HandGrade,맞힌 족보의 등급이 높을수록\n보너스 골드를 받는다.,,,Gold
 39,식스러버,sixlover,Silver,Yacht,Hand,OnPayout,None,0,Scripted,0.05,6,Flat,0,SixLover,족보에 들어간 6 하나당\n배당이 5%p 오른다.,,,Payout
 40,풀하우스왕,fullhouse,Gold,Yacht,Hand,OnPayout,HandTierIs,4,PayoutMultModTier,2.00,4,Multiplier,0,,풀하우스를 맞히면 배당이\n두 배로 터진다.,,,None
-41,스트보상,straight,Gold,Yacht,Hand,OnDiceRoll,HandTierIs,5,Scripted,2,1,Flat,0,StraightReward,스트레이트를 맞히면 골드와 함께\n무료 타워 한 기를 받는다.,,,Spawn
+41,스트보상,straight,Gold,Yacht,Hand,OnDiceRoll,HandTierIs,6,Scripted,2,1,Flat,0,StraightReward,스트레이트를 맞히면 골드와 함께\n무료 타워 한 기를 받는다.,,,Spawn
 42,트리플특화,triple,Gold,Yacht,Hand,OnPayout,HandTierAtLeast,3,Scripted,0.10,0,Flat,0,TripleScale,트리플 이상은 족보가\n높을수록 배당이 크게 뛴다.,,,Payout
-43,포카인드,fourkind,Platinum,Yacht,Hand,OnPayout,HandTierIs,6,PayoutMultModTier,2.00,6,Multiplier,0,,포카인드를 맞히면\n배당이 2배가 된다.,,,None
+43,포카인드,fourkind,Platinum,Yacht,Hand,OnPayout,HandTierIs,5,PayoutMultModTier,2.00,5,Multiplier,0,,포카인드를 맞히면\n배당이 2배가 된다.,,,None
 44,야추광,yachtmania,Platinum,Yacht,Hand,OnPayout,HandTierIs,7,Scripted,3.00,1,Multiplier,0,YachtMania,야추를 맞히면 배당이 3배가\n되고 보스급 골드가 쏟아진다.,,,Payout
 45,완벽한손,perfecthand,Platinum,Yacht,Hand,OnDiceRoll,None,0,Scripted,1,0,Flat,0,PerfectHand,족보를 한 단계 위로 쳐준다.\n원페어는 투페어로 정산된다.,,,Payout
 46,큰손,jackpot,Silver,Gold,Payout,OnPayout,None,0,Scripted,2.00,0.10,Multiplier,0,Jackpot,배당을 받을 때 낮은\n확률로 두 배가 된다.,,,Payout
 47,결전베팅,bossbet,Silver,Gold,Payout,OnPayout,WaveIsBoss,0,Scripted,1.50,0,Multiplier,0,BossBet,보스가 오는 웨이브의 도박은\n배당이 1.5배가 된다.,,,Payout
-48,잭팟사냥,jackpothunt,Gold,Gold,Payout,OnPayout,HandTierAtLeast,6,Scripted,3.00,0,Multiplier,0,JackpotHunt,포카인드 이상을 맞히면\n배당이 세 배로 터진다.,,,Payout
+48,잭팟사냥,jackpothunt,Gold,Gold,Payout,OnPayout,HandTierAtLeast,5,Scripted,3.00,0,Multiplier,0,JackpotHunt,포카인드 이상을 맞히면\n배당이 세 배로 터진다.,,,Payout
 49,연승보너스,winstreak,Gold,Gold,Payout,OnPayout,None,0,Scripted,0.10,5,Flat,5,WinStreak,"도박에서 이길 때마다 배당이 10%씩 최대\n5번 쌓이고, 한 번 잃으면 초기화된다.",,,None
 50,복리,interest,Gold,Gold,Payout,OnWaveClear,None,0,InterestRate,0.05,0,Flat,0,Interest,웨이브를 클리어할 때마다 갖고 있는\n골드의 5%를 이자로 받는다.,,,None
 51,개시잭팟,openingjackpot,Platinum,Gold,Payout,OnPayout,None,0,Scripted,1.50,5,Multiplier,0,OpeningJackpot,라운드의 첫 도박은 배당이\n1.5배로 크게 터진다.,,,Payout

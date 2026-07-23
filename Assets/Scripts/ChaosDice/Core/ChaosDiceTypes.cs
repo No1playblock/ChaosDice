@@ -68,8 +68,8 @@ namespace ChaosDice
         TwoPair = 2,
         Triple = 3,
         FullHouse = 4,
-        Straight = 5,
-        FourOfAKind = 6,
+        FourOfAKind = 5,
+        Straight = 6,
         Yahtzee = 7
     }
 

@@ -295,11 +295,12 @@ namespace ChaosDice.Tests
             Assert.That(RouletteBehavior.ResolveMultiplier(p, multiplier, 0.75f), Is.EqualTo(1f));
 
             var frame = new RulePayoutFrame();
-            frame.Reset(0.25f);
+            frame.Reset(false);
+            ((float[])GetPrivate(frame, "rolls"))[67] = 0.25f;
             new RouletteBehavior().OnTrigger(
                 new RuleContext(Rule(67, RuleTrigger.OnPayout, "Roulette", multiplier, p), new RuleRuntimeState()),
                 new RuleTriggerArgs(payoutFrame: frame));
-            Assert.That(frame.PayoutMultiplier, Is.Zero);
+            Assert.That(frame.SpikeMultiplier, Is.Zero);
             Assert.That(RuleBehaviorRegistry.IsImplemented("Roulette"), Is.True);
         }
 
@@ -786,7 +787,7 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void S3T4PerfectHandUpgradesBeforePayoutAndKeepsYahtzeeAtSeven()
+        public void S3T4PerfectHandUsesDocumentRankLadderAndKeepsYahtzeeAtSeven()
         {
             var go = new GameObject("S3T4");
             var gamble = go.AddComponent<YahtzeeGambleSystem>();
@@ -796,8 +797,8 @@ namespace ChaosDice.Tests
                 ReindexForTest(rules, Rule(45, RuleTrigger.OnDiceRoll, "PerfectHand", 1f, telKind: TelKind.Payout));
                 Assert.That(gamble.DebugForceDiceFaces(6, 6, 6, 6, 5), Is.True);
                 var upgraded = gamble.ResolveManual(100, null, null, rules);
-                Assert.That(upgraded.Rank, Is.EqualTo(YahtzeeRank.Yahtzee));
-                Assert.That(upgraded.Payout, Is.EqualTo(400));
+                Assert.That(upgraded.Rank, Is.EqualTo(YahtzeeRank.Straight));
+                Assert.That(upgraded.Payout, Is.EqualTo(220));
 
                 Assert.That(gamble.DebugForceDiceFaces(6, 6, 6, 6, 6), Is.True);
                 var capped = gamble.ResolveManual(100, null, null, rules);
@@ -810,16 +811,16 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void S3T5PerfectHandPromotesFourKindAndArmsDiceStorm()
+        public void S3T5PerfectHandPromotesStraightAndArmsDiceStorm()
         {
             var go = new GameObject("S3T5");
             var gamble = go.AddComponent<YahtzeeGambleSystem>();
             var rules = go.AddComponent<RuleDraftSystem>();
             try
             {
-                var storm = Rule(35, RuleTrigger.OnDiceRoll, "DiceStorm", 0.5f, 0.5f, condition: RuleCondition.HandTierIs, conditionParam: 7f, telKind: TelKind.Burst);
+                var storm = Rule(35, RuleTrigger.OnDiceRoll, "DiceStorm", 0.5f, 0.5f, condition: RuleCondition.HandTierIs, conditionParam: (float)YahtzeeRank.Yahtzee, telKind: TelKind.Burst);
                 ReindexForTest(rules, storm, Rule(45, RuleTrigger.OnDiceRoll, "PerfectHand", 1f, telKind: TelKind.Payout));
-                gamble.DebugForceDiceFaces(6, 6, 6, 6, 5);
+                gamble.DebugForceDiceFaces(1, 2, 3, 4, 5);
                 var result = gamble.ResolveManual(100, null, null, rules);
                 Assert.That(result.Rank, Is.EqualTo(YahtzeeRank.Yahtzee));
                 Assert.That(rules.RuntimeState.Get(35).Value, Is.EqualTo(0.5f).Within(0.0001f));
@@ -839,8 +840,8 @@ namespace ChaosDice.Tests
                 Rule(30, RuleTrigger.OnDiceRoll, "EmberDie", 0.05f, 6f, telKind: TelKind.Status),
                 Rule(32, RuleTrigger.OnDiceRoll, "DiceBless", 0.02f, telKind: TelKind.Empower),
                 Rule(33, RuleTrigger.OnDiceRoll, "BurstDie", 0.06f, 6f, telKind: TelKind.Burst),
-                Rule(35, RuleTrigger.OnDiceRoll, "DiceStorm", 0.5f, 0.5f, condition: RuleCondition.HandTierIs, conditionParam: 7f, telKind: TelKind.Burst),
-                Rule(37, RuleTrigger.OnDiceRoll, "JackpotDie", 1f, condition: RuleCondition.HandTierAtLeast, conditionParam: 3f, telKind: TelKind.Spawn)
+                Rule(35, RuleTrigger.OnDiceRoll, "DiceStorm", 0.5f, 0.5f, condition: RuleCondition.HandTierIs, conditionParam: (float)YahtzeeRank.Yahtzee, telKind: TelKind.Burst),
+                Rule(37, RuleTrigger.OnDiceRoll, "JackpotDie", 1f, condition: RuleCondition.HandTierAtLeast, conditionParam: (float)YahtzeeRank.Triple, telKind: TelKind.Spawn)
             });
             var diceFrame = new RuleDiceRollFrame();
             diceFrame.Reset(7, 100, 20, 50, 3f);
@@ -932,7 +933,7 @@ namespace ChaosDice.Tests
             Assert.That(diceFrame.FreeTowerCount, Is.EqualTo(1));
 
             var payout = new RulePayoutFrame();
-            payout.Reset(0.5f, 50);
+            payout.Reset(true, 50);
             new HandGradeBehavior().OnTrigger(
                 new RuleContext(Rule(38, RuleTrigger.OnPayout, "HandGrade", 0.02f, telKind: TelKind.Gold), state),
                 new RuleTriggerArgs(handTier: 7, amount: 100, payoutFrame: payout));
@@ -940,7 +941,7 @@ namespace ChaosDice.Tests
                 new RuleContext(Rule(44, RuleTrigger.OnPayout, "YachtMania", 3f, 1f, telKind: TelKind.Payout), state),
                 new RuleTriggerArgs(handTier: 7, payoutFrame: payout));
             Assert.That(payout.GoldReward, Is.EqualTo(64));
-            Assert.That(payout.PayoutMultiplier, Is.EqualTo(3f));
+            Assert.That(payout.PayoutBonusSum, Is.EqualTo(2f));
 
             var source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/RuleBehaviors.Yacht.cs"));
             var start = source.IndexOf("internal static class DiceRuleMath", StringComparison.Ordinal);
@@ -1053,36 +1054,36 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void S4T2DeterministicPayoutChannelCapsOnlyAtSettlementComposition()
+        public void S4T2DeterministicPayoutContributionsComposeAdditivelyWithoutCap()
         {
             var dispatcher = new RuleEffectDispatcher();
             dispatcher.Reindex(new[]
             {
-                Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, condition: RuleCondition.HandTierAtLeast, conditionParam: 6f),
+                Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, condition: RuleCondition.HandTierAtLeast, conditionParam: (float)YahtzeeRank.FourOfAKind),
                 Rule(53, RuleTrigger.OnPayout, "JackpotRush", 0.5f),
                 Rule(62, RuleTrigger.OnPayout, "HighRoller", 1.2f, condition: RuleCondition.StakeRatioAtLeast, conditionParam: 0.5f),
                 Rule(65, RuleTrigger.OnPayout, "AllInReward", 2f, condition: RuleCondition.StakeRatioAtLeast, conditionParam: 1f)
             });
             var frame = new RulePayoutFrame();
-            frame.Reset(0.5f);
-            dispatcher.FirePayoutSettlement(new RuleTriggerArgs(handTier: 6, stakeRatio: 1f, payoutFrame: frame));
-            Assert.That(frame.DeterministicMultiplier, Is.EqualTo(10.8f).Within(0.0001f));
+            frame.Reset(true);
+            dispatcher.FirePayoutSettlement(new RuleTriggerArgs(handTier: (int)YahtzeeRank.FourOfAKind, stakeRatio: 1f, payoutFrame: frame));
+            Assert.That(frame.PayoutBonusSum, Is.EqualTo(3.7f).Within(0.0001f));
 
             var rushOnly = new RulePayoutFrame();
-            rushOnly.Reset(0.5f);
+            rushOnly.Reset(true);
             new JackpotRushBehavior().OnTrigger(
                 new RuleContext(Rule(53, RuleTrigger.OnPayout, "JackpotRush", 0.5f), new RuleRuntimeState()),
                 new RuleTriggerArgs(stakeRatio: 0.4f, payoutFrame: rushOnly));
-            Assert.That(rushOnly.DeterministicMultiplier, Is.EqualTo(1.2f).Within(0.0001f));
+            Assert.That(rushOnly.PayoutBonusSum, Is.EqualTo(0.2f).Within(0.0001f));
 
-            var go = new GameObject("S4PayoutCap");
+            var go = new GameObject("S4AdditivePayout");
             var rules = go.AddComponent<RuleDraftSystem>();
             try
             {
-                ReindexForTest(rules, Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, condition: RuleCondition.HandTierAtLeast, conditionParam: 6f));
-                var result = new GambleResult { Rank = (YahtzeeRank)6, Stake = 100, Payout = 100 };
+                ReindexForTest(rules, Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, condition: RuleCondition.HandTierAtLeast, conditionParam: (float)YahtzeeRank.FourOfAKind));
+                var result = new GambleResult { Rank = YahtzeeRank.FourOfAKind, Stake = 100, Payout = 100 };
                 rules.ApplyGambleSettlement(result);
-                Assert.That(result.Payout, Is.EqualTo(156));
+                Assert.That(result.Payout, Is.EqualTo(300));
             }
             finally
             {
@@ -1091,16 +1092,18 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void S4T3SpikeChannelBypassesDeterministicCapAndUsesFrameRoll()
+        public void S4T3SpikeChannelsUseIndependentFrameRolls()
         {
             var state = new RuleRuntimeState();
             var frame = new RulePayoutFrame();
-            frame.Reset(0.02f);
+            frame.Reset(false);
+            ((float[])GetPrivate(frame, "rolls"))[46] = 0.02f;
+            ((float[])GetPrivate(frame, "rolls"))[52] = 0.02f;
             var args = new RuleTriggerArgs(payoutFrame: frame);
             new JackpotBehavior().OnTrigger(new RuleContext(Rule(46, RuleTrigger.OnPayout, "Jackpot", 2f, 0.1f), state), args);
             new MegaJackpotBehavior().OnTrigger(new RuleContext(Rule(52, RuleTrigger.OnPayout, "MegaJackpot", 10f, 0.03f), state), args);
             Assert.That(frame.SpikeMultiplier, Is.EqualTo(20f));
-            Assert.That(frame.DeterministicMultiplier, Is.EqualTo(1f));
+            Assert.That(frame.PayoutBonusSum, Is.Zero);
         }
 
         [Test]
@@ -1113,14 +1116,14 @@ namespace ChaosDice.Tests
             for (var i = 0; i < 6; i++)
             {
                 var frame = new RulePayoutFrame();
-                frame.Reset(0.5f);
+                frame.Reset(true);
                 behavior.OnTrigger(context, new RuleTriggerArgs(amount: 10, commitState: true, payoutFrame: frame));
-                Assert.That(frame.PayoutBonus, Is.EqualTo(0.1f * Mathf.Min(i + 1, 5)).Within(0.0001f));
+                Assert.That(frame.PayoutBonusSum, Is.EqualTo(0.1f * Mathf.Min(i + 1, 5)).Within(0.0001f));
             }
             Assert.That(state.Get(49).StackCount, Is.EqualTo(5));
 
             var preview = new RulePayoutFrame();
-            preview.Reset(0.5f);
+            preview.Reset(true);
             behavior.OnTrigger(context, new RuleTriggerArgs(amount: -10, commitState: false, payoutFrame: preview));
             Assert.That(state.Get(49).StackCount, Is.EqualTo(5));
             behavior.OnTrigger(context, new RuleTriggerArgs(amount: -10, commitState: true, payoutFrame: preview));
@@ -1134,19 +1137,19 @@ namespace ChaosDice.Tests
             var behavior = new OpeningJackpotBehavior();
             var context = new RuleContext(Rule(51, RuleTrigger.OnPayout, "OpeningJackpot", 1.5f, 5f), state);
             var first = new RulePayoutFrame();
-            first.Reset(0.5f);
+            first.Reset(true);
             behavior.OnTrigger(context, new RuleTriggerArgs(waveIndex: 1, commitState: true, payoutFrame: first));
-            Assert.That(first.DeterministicMultiplier, Is.EqualTo(1.5f));
+            Assert.That(first.PayoutBonusSum, Is.EqualTo(0.5f));
 
             var sameRound = new RulePayoutFrame();
-            sameRound.Reset(0.5f);
+            sameRound.Reset(true);
             behavior.OnTrigger(context, new RuleTriggerArgs(waveIndex: 5, commitState: true, payoutFrame: sameRound));
-            Assert.That(sameRound.DeterministicMultiplier, Is.EqualTo(1f));
+            Assert.That(sameRound.PayoutBonusSum, Is.Zero);
 
             var nextRound = new RulePayoutFrame();
-            nextRound.Reset(0.5f);
+            nextRound.Reset(true);
             behavior.OnTrigger(context, new RuleTriggerArgs(waveIndex: 6, commitState: true, payoutFrame: nextRound));
-            Assert.That(nextRound.DeterministicMultiplier, Is.EqualTo(1.5f));
+            Assert.That(nextRound.PayoutBonusSum, Is.EqualTo(0.5f));
         }
 
         [Test]
@@ -1162,9 +1165,9 @@ namespace ChaosDice.Tests
             Assert.That(state.Get(64).StackCount, Is.EqualTo(3));
 
             var frame = new RulePayoutFrame();
-            frame.Reset(0.5f);
+            frame.Reset(true);
             behavior.OnTrigger(context, new RuleTriggerArgs(payoutFrame: frame));
-            Assert.That(frame.DeterministicMultiplier, Is.EqualTo(1.6f).Within(0.0001f));
+            Assert.That(frame.PayoutBonusSum, Is.EqualTo(0.6f).Within(0.0001f));
             behavior.OnPayoutResolved(context, new RuleTriggerArgs(amount: 1, commitState: true));
             Assert.That(state.Get(64).StackCount, Is.Zero);
         }
@@ -1220,14 +1223,14 @@ namespace ChaosDice.Tests
             });
 
             var bossFrame = new RulePayoutFrame();
-            bossFrame.Reset(0.5f);
+            bossFrame.Reset(true);
             dispatcher.FirePayoutSettlement(new RuleTriggerArgs(isBossWave: true, payoutFrame: bossFrame));
-            Assert.That(bossFrame.DeterministicMultiplier, Is.EqualTo(1.5f));
+            Assert.That(bossFrame.PayoutBonusSum, Is.EqualTo(0.5f));
 
             var normalFrame = new RulePayoutFrame();
-            normalFrame.Reset(0.5f);
+            normalFrame.Reset(true);
             dispatcher.FirePayoutSettlement(new RuleTriggerArgs(isBossWave: false, payoutFrame: normalFrame));
-            Assert.That(normalFrame.DeterministicMultiplier, Is.EqualTo(1f));
+            Assert.That(normalFrame.PayoutBonusSum, Is.Zero);
 
             dispatcher.RuntimeState.UpdateGold(100);
             var mods = RuleMods.Identity();
@@ -1290,7 +1293,7 @@ namespace ChaosDice.Tests
             {
                 var state = new RuleRuntimeState();
                 var payout = new RulePayoutFrame();
-                payout.Reset(0f);
+                payout.Reset(true);
                 var payoutArgs = new RuleTriggerArgs(isBossWave: true, amount: 1, payoutFrame: payout);
                 new JackpotBehavior().OnTrigger(new RuleContext(Rule(46, RuleTrigger.OnPayout, "Jackpot", 2f, 1f, telKind: TelKind.Payout), state), payoutArgs);
                 new BossBetBehavior().OnTrigger(new RuleContext(Rule(47, RuleTrigger.OnPayout, "BossBet", 1.5f, telKind: TelKind.Payout), state), payoutArgs);
@@ -1310,7 +1313,7 @@ namespace ChaosDice.Tests
 
                 var noneState = new RuleRuntimeState();
                 var noneFrame = new RulePayoutFrame();
-                noneFrame.Reset(0.5f);
+                noneFrame.Reset(true);
                 var noneArgs = new RuleTriggerArgs(amount: 1, payoutFrame: noneFrame);
                 var winStreak = new WinStreakBehavior();
                 var winContext = new RuleContext(Rule(49, RuleTrigger.OnPayout, "WinStreak", 0.1f, 5f, 5), noneState);
@@ -1363,14 +1366,14 @@ namespace ChaosDice.Tests
             var dispatcher = new RuleEffectDispatcher();
             dispatcher.Reindex(new[]
             {
-                Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, condition: RuleCondition.HandTierAtLeast, conditionParam: 6f),
+                Rule(48, RuleTrigger.OnPayout, "JackpotHunt", 3f, condition: RuleCondition.HandTierAtLeast, conditionParam: (float)YahtzeeRank.FourOfAKind),
                 Rule(62, RuleTrigger.OnPayout, "HighRoller", 1.2f, condition: RuleCondition.StakeRatioAtLeast, conditionParam: 0.5f),
                 Rule(64, RuleTrigger.OnPayout, "Martingale", 0.2f, 3f, 3),
                 Rule(65, RuleTrigger.OnPayout, "AllInReward", 2f, condition: RuleCondition.StakeRatioAtLeast, conditionParam: 1f)
             });
             var frame = new RulePayoutFrame();
-            frame.Reset(0.5f);
-            var args = new RuleTriggerArgs(handTier: 6, stakeRatio: 1f, payoutFrame: frame);
+            frame.Reset(true);
+            var args = new RuleTriggerArgs(handTier: (int)YahtzeeRank.FourOfAKind, stakeRatio: 1f, payoutFrame: frame);
             dispatcher.FirePayoutSettlement(args);
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 1000; i++) dispatcher.FirePayoutSettlement(args);

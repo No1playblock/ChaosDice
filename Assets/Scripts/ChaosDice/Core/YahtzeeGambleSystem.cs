@@ -282,9 +282,8 @@ namespace ChaosDice
                 return multiplier;
             }
 
-            var rankIndex = Mathf.Clamp((int)rank, 0, rules.PayoutMultiplierByRank.Length - 1);
-            multiplier *= rules.PayoutMultiplier * rules.PayoutMultiplierByRank[rankIndex];
-            multiplier += rules.PayoutBonusFlat + rules.PayoutBonusByRank[rankIndex];
+            var rankIndex = Mathf.Clamp((int)rank, 0, rules.PayoutBonusByRank.Length - 1);
+            multiplier *= 1f + rules.PayoutBonusFlat + rules.PayoutBonusByRank[rankIndex];
             return Mathf.Max(0f, multiplier);
         }
 

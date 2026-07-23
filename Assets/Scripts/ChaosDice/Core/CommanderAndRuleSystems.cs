@@ -624,7 +624,6 @@ namespace ChaosDice
         private const float ShareSilver = 0.40f;
         private const float ShareGold = 0.35f;
         private const float SharePlatinum = 0.25f;
-        public const float PayoutMultiplierCap = 1.56f;
         private const int CardCount = 3;
         // 복리(50) 이자 상한. 2026-07-20 /balance-check: 200 -> 65.
         // 근거: 200이면 라운드(5준비단계)당 최대 +1,000골드 = 후반 라운드 수입(W16-20 약 2,175)의 46%를
@@ -691,19 +690,8 @@ namespace ChaosDice
         public float ClearRewardMultiplier { get; private set; } = 1f;
         public float TowerRollCostMultiplier { get; private set; } = 1f;
         public int PrepRerollBonus { get; private set; }
-        public float PayoutMultiplier { get; private set; } = 1f;
         public float PayoutBonusFlat { get; private set; }
-        [NonSerialized] private float[] payoutMultiplierByRank = new float[8];
         [NonSerialized] private float[] payoutBonusByRank = new float[8];
-
-        public float[] PayoutMultiplierByRank
-        {
-            get
-            {
-                if (payoutMultiplierByRank == null) payoutMultiplierByRank = new float[8];
-                return payoutMultiplierByRank;
-            }
-        }
 
         public float[] PayoutBonusByRank
         {
@@ -1046,11 +1034,10 @@ namespace ChaosDice
             var bankrollBeforeStake = Dispatcher.RuntimeState.CurrentGold + result.Stake;
             var stakeRatio = bankrollBeforeStake > 0 ? result.Stake / (float)bankrollBeforeStake : 0f;
 
-            var rankIndex = Mathf.Clamp((int)result.Rank, 0, PayoutMultiplierByRank.Length - 1);
-            var multiplier = PayoutMultiplier * PayoutMultiplierByRank[rankIndex];
+            var rankIndex = Mathf.Clamp((int)result.Rank, 0, PayoutBonusByRank.Length - 1);
             var bonus = PayoutBonusFlat + PayoutBonusByRank[rankIndex];
 
-            payoutFrame.Reset(commitState ? UnityEngine.Random.value : 0.5f, result.RuleBossBounty);
+            payoutFrame.Reset(!commitState, result.RuleBossBounty);
             Dispatcher.FirePayoutSettlement(
                 new RuleTriggerArgs(
                     handTier: rankIndex,
@@ -1062,10 +1049,9 @@ namespace ChaosDice
                     dice: result.Dice,
                     commitState: commitState,
                     payoutFrame: payoutFrame));
-            bonus += payoutFrame.PayoutBonus;
+            bonus += payoutFrame.PayoutBonusSum;
             result.RuleGoldReward += payoutFrame.GoldReward;
 
-            var payoutMultiplier = Mathf.Max(0f, multiplier + bonus);
             var roulette = FindActiveRule(67);
             if (commitState && roulette != null)
             {
@@ -1076,11 +1062,10 @@ namespace ChaosDice
                         amount: result.Payout,
                         payoutFrame: payoutFrame));
             }
-            payoutMultiplier *= payoutFrame.PayoutMultiplier;
-            payoutMultiplier *= Mathf.Min(payoutFrame.DeterministicMultiplier, PayoutMultiplierCap);
-            payoutMultiplier *= payoutFrame.SpikeMultiplier;
 
-            if (multiplier > 0f || bonus > 0f || roulette != null)
+            var payoutMultiplier = Mathf.Max(0f, 1f + bonus) * payoutFrame.SpikeMultiplier;
+
+            if (bonus != 0f || payoutFrame.SpikeMultiplier != 1f || roulette != null)
             {
                 result.Payout = Mathf.RoundToInt(result.Payout * payoutMultiplier);
                 result.Multiplier = result.Stake > 0 ? result.Payout / (float)result.Stake : 0f;
@@ -1402,15 +1387,13 @@ namespace ChaosDice
             ClearRewardMultiplier = 1f;
             TowerRollCostMultiplier = 1f;
             PrepRerollBonus = 0;
-            PayoutMultiplier = 1f;
             PayoutBonusFlat = 0f;
             BetRefundOnLoss = 0f;
             BaseMaxHpMultiplier = 1f;
             BaseRepairPercentOnWaveClear = 0f;
             LeakDamageMultiplier = 1f;
-            for (var i = 0; i < PayoutMultiplierByRank.Length; i++)
+            for (var i = 0; i < PayoutBonusByRank.Length; i++)
             {
-                PayoutMultiplierByRank[i] = 1f;
                 PayoutBonusByRank[i] = 0f;
             }
 
@@ -1442,7 +1425,6 @@ namespace ChaosDice
             ClearRewardMultiplier *= scriptedMods.ClearRewardMultiplier;
             TowerRollCostMultiplier *= scriptedMods.TowerRollCostMultiplier;
             PrepRerollBonus += scriptedMods.PrepRerollBonus;
-            PayoutMultiplier *= scriptedMods.PayoutMultiplier;
             BaseMaxHpMultiplier *= scriptedMods.BaseMaxHpMultiplier;
             BaseRepairPercentOnWaveClear += scriptedMods.BaseRepairPercent;
             LeakDamageMultiplier *= scriptedMods.LeakDamageMultiplier;
@@ -1509,10 +1491,10 @@ namespace ChaosDice
                     break;
                 case RuleEffect.PayoutMultModTier:
                     var rank = Mathf.Clamp(Mathf.RoundToInt(rule.EffectParam), 1, 7);
-                    PayoutMultiplierByRank[rank] *= rule.EffectValue;
+                    PayoutBonusByRank[rank] += rule.EffectValue - 1f;
                     break;
                 case RuleEffect.PayoutMultMod:
-                    PayoutMultiplier *= rule.EffectValue;
+                    PayoutBonusFlat += rule.EffectValue - 1f;
                     break;
                 case RuleEffect.KillRewardMod:
                     KillRewardMultiplier *= rule.EffectValue;
@@ -1652,14 +1634,14 @@ namespace ChaosDice
                 R(38, "페어수집", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 1f, RuleEffect.Scripted, 0.02f, 0f, RuleValueKind.Flat, 0, "HandGrade", "맞힌 족보의 등급이 높을수록\n보너스 골드를 받는다.", "handgrade", TelKind.Gold),
                 R(39, "식스러버", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 6f, RuleValueKind.Flat, 0, "SixLover", "족보에 들어간 6 하나당\n배당이 5%p 오른다.", "sixlover", TelKind.Payout),
                 R(40, "풀하우스왕", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 4f, RuleEffect.PayoutMultModTier, 2.00f, 4f, RuleValueKind.Multiplier, 0, "", "풀하우스를 맞히면 배당이\n두 배로 터진다.", "fullhouse", TelKind.None),
-                R(41, "스트보상", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnDiceRoll, RuleCondition.HandTierIs, 5f, RuleEffect.Scripted, 2f, 1f, RuleValueKind.Flat, 0, "StraightReward", "스트레이트를 맞히면 골드와 함께\n무료 타워 한 기를 받는다.", "straight", TelKind.Spawn),
+                R(41, "스트보상", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnDiceRoll, RuleCondition.HandTierIs, 6f, RuleEffect.Scripted, 2f, 1f, RuleValueKind.Flat, 0, "StraightReward", "스트레이트를 맞히면 골드와 함께\n무료 타워 한 기를 받는다.", "straight", TelKind.Spawn),
                 R(42, "트리플특화", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 3f, RuleEffect.Scripted, 0.10f, 0f, RuleValueKind.Flat, 0, "TripleScale", "트리플 이상은 족보가\n높을수록 배당이 크게 뛴다.", "triple", TelKind.Payout),
-                R(43, "포카인드", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 6f, RuleEffect.PayoutMultModTier, 2.00f, 6f, RuleValueKind.Multiplier, 0, "", "포카인드를 맞히면\n배당이 2배가 된다.", "fourkind", TelKind.None),
+                R(43, "포카인드", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 5f, RuleEffect.PayoutMultModTier, 2.00f, 5f, RuleValueKind.Multiplier, 0, "", "포카인드를 맞히면\n배당이 2배가 된다.", "fourkind", TelKind.None),
                 R(44, "야추광", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnPayout, RuleCondition.HandTierIs, 7f, RuleEffect.Scripted, 3.00f, 1f, RuleValueKind.Multiplier, 0, "YachtMania", "야추를 맞히면 배당이 3배가\n되고 보스급 골드가 쏟아진다.", "yachtmania", TelKind.Payout),
                 R(45, "완벽한손", RuleTier.Platinum, RuleDomain.Yacht, SynergyTag.Hand, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "PerfectHand", "족보를 한 단계 위로 쳐준다.\n원페어는 투페어로 정산된다.", "perfecthand", TelKind.Payout),
                 R(46, "큰손", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 2.00f, 0.10f, RuleValueKind.Multiplier, 0, "Jackpot", "배당을 받을 때 낮은\n확률로 두 배가 된다.", "jackpot", TelKind.Payout),
                 R(47, "결전베팅", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.WaveIsBoss, 0f, RuleEffect.Scripted, 1.50f, 0f, RuleValueKind.Multiplier, 0, "BossBet", "보스가 오는 웨이브의 도박은\n배당이 1.5배가 된다.", "bossbet", TelKind.Payout),
-                R(48, "잭팟사냥", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 6f, RuleEffect.Scripted, 3.00f, 0f, RuleValueKind.Multiplier, 0, "JackpotHunt", "포카인드 이상을 맞히면\n배당이 세 배로 터진다.", "jackpothunt", TelKind.Payout),
+                R(48, "잭팟사냥", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.HandTierAtLeast, 5f, RuleEffect.Scripted, 3.00f, 0f, RuleValueKind.Multiplier, 0, "JackpotHunt", "포카인드 이상을 맞히면\n배당이 세 배로 터진다.", "jackpothunt", TelKind.Payout),
                 R(49, "연승보너스", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 5f, RuleValueKind.Flat, 5, "WinStreak", "도박에서 이길 때마다 배당이 10%씩 최대\n5번 쌓이고, 한 번 잃으면 초기화된다.", "winstreak", TelKind.None),
                 R(50, "복리", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.InterestRate, 0.05f, 0f, RuleValueKind.Flat, 0, "Interest", "웨이브를 클리어할 때마다 갖고 있는\n골드의 5%를 이자로 받는다.", "interest", TelKind.None),
                 R(51, "개시잭팟", RuleTier.Platinum, RuleDomain.Gold, SynergyTag.Payout, RuleTrigger.OnPayout, RuleCondition.None, 0f, RuleEffect.Scripted, 1.50f, 5f, RuleValueKind.Multiplier, 0, "OpeningJackpot", "라운드의 첫 도박은 배당이\n1.5배로 크게 터진다.", "openingjackpot", TelKind.Payout),

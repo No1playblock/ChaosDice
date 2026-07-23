@@ -7,7 +7,7 @@ namespace ChaosDice
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             if (args.PayoutFrame == null) return;
-            args.PayoutFrame.DeterministicMultiplier *= context.Rule.EffectValue;
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue - 1f;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }
     }
@@ -20,7 +20,7 @@ namespace ChaosDice
         {
             if (args.PayoutFrame == null) return;
             var losses = context.Runtime.Get(context.Rule.RuleId).StackCount;
-            args.PayoutFrame.DeterministicMultiplier *= 1f + context.Rule.EffectValue * losses;
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue * losses;
             if (losses > 0) context.EmitTel(args.WorldPosition, losses);
         }
 
@@ -50,7 +50,7 @@ namespace ChaosDice
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             if (args.PayoutFrame == null) return;
-            args.PayoutFrame.DeterministicMultiplier *= context.Rule.EffectValue;
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue - 1f;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }
     }

@@ -218,8 +218,8 @@ namespace ChaosDice
                 return;
             }
 
-            var outcome = ResolveMultiplier(rule.EffectParam, rule.EffectValue, args.PayoutFrame.RandomRoll);
-            args.PayoutFrame.PayoutMultiplier *= outcome;
+            var outcome = ResolveMultiplier(rule.EffectParam, rule.EffectValue, args.PayoutFrame.GetRoll(rule.RuleId));
+            args.PayoutFrame.SpikeMultiplier *= outcome;
             context.EmitConfiguredTel(args.WorldPosition, outcome);
         }
     }

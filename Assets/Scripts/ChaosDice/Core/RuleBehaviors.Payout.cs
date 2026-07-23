@@ -8,7 +8,7 @@ namespace ChaosDice
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (args.PayoutFrame == null || args.PayoutFrame.RandomRoll >= context.Rule.EffectParam) return;
+            if (args.PayoutFrame == null || args.PayoutFrame.GetRoll(context.Rule.RuleId) >= context.Rule.EffectParam) return;
             args.PayoutFrame.SpikeMultiplier *= context.Rule.EffectValue;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }
@@ -21,7 +21,7 @@ namespace ChaosDice
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             if (args.PayoutFrame == null) return;
-            args.PayoutFrame.DeterministicMultiplier *= context.Rule.EffectValue;
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue - 1f;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }
     }
@@ -33,7 +33,7 @@ namespace ChaosDice
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             if (args.PayoutFrame == null) return;
-            args.PayoutFrame.DeterministicMultiplier *= context.Rule.EffectValue;
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue - 1f;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }
     }
@@ -51,7 +51,7 @@ namespace ChaosDice
                 var maximum = context.Rule.MaxStacks > 0 ? context.Rule.MaxStacks : Mathf.RoundToInt(context.Rule.EffectParam);
                 var next = entry.StackCount + 1;
                 entry.StackCount = maximum > 0 && next > maximum ? maximum : next;
-                args.PayoutFrame.PayoutBonus += context.Rule.EffectValue * entry.StackCount;
+                args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue * entry.StackCount;
                 context.EmitTel(args.WorldPosition, entry.StackCount);
             }
             else
@@ -80,7 +80,7 @@ namespace ChaosDice
             var round = Mathf.Max(0, args.WaveIndex - 1) / interval;
             var entry = context.Runtime.Get(context.Rule.RuleId);
             if (entry.Flag && entry.Counter == round) return;
-            args.PayoutFrame.DeterministicMultiplier *= context.Rule.EffectValue;
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue - 1f;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
             if (!args.CommitState) return;
             entry.Flag = true;
@@ -95,7 +95,7 @@ namespace ChaosDice
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (args.PayoutFrame == null || args.PayoutFrame.RandomRoll >= context.Rule.EffectParam) return;
+            if (args.PayoutFrame == null || args.PayoutFrame.GetRoll(context.Rule.RuleId) >= context.Rule.EffectParam) return;
             args.PayoutFrame.SpikeMultiplier *= context.Rule.EffectValue;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }
@@ -108,7 +108,7 @@ namespace ChaosDice
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             if (args.PayoutFrame == null) return;
-            args.PayoutFrame.DeterministicMultiplier *= 1f + context.Rule.EffectValue * args.StakeRatio;
+            args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue * args.StakeRatio;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }
     }
