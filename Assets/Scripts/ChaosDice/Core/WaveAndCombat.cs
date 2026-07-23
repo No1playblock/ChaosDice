@@ -8,6 +8,10 @@ namespace ChaosDice
     public sealed class WaveSystem : MonoBehaviour
     {
         private static readonly int[] RuleDraftWaveSchedule = { 1, 7, 15, 20 };
+        // GDD #12 R6b round boundary. Reset source for the Yahtzee gamble hard cap (#11 R14/F5).
+        // Keep independent from SpikePeriod even though both currently default to 5:
+        // changing spike tuning must not change gamble balance (Yahtzee GDD E18).
+        public const int RoundLength = 5;
         private const int EnemyHealthBarCapacity = 24;
         private const float EnemyHealthBarBaseWidth = 72f;
         // GDD #12 Wave Progression, F1/F2, locked 2026-07-20.
@@ -28,6 +32,18 @@ namespace ChaosDice
             }
 
             return false;
+        }
+
+        /// <summary>Returns the one-based round index for W1-W5, W6-W10, and so on.</summary>
+        public static int RoundIndex(int waveNumber)
+        {
+            return ((Mathf.Max(1, waveNumber) - 1) / RoundLength) + 1;
+        }
+
+        /// <summary>Returns whether the wave is the first wave of its five-wave round.</summary>
+        public static bool IsRoundBoundary(int waveNumber)
+        {
+            return (Mathf.Max(1, waveNumber) - 1) % RoundLength == 0;
         }
 
         [SerializeField] private float laneX = 0f;
@@ -56,12 +72,18 @@ namespace ChaosDice
         public static event Action<EnemyRuntime> EnemyLeaked;
         public static event Action<WaveDefinition> WaveCleared;
         public static event Action<WaveSystem, int, int> SpawnProgressed;
+        public static event Action<int> RoundBoundaryReached;
 
         public IReadOnlyList<EnemyRuntime> Enemies => enemies;
         public bool IsRunning => running;
         public int Spawned => spawned;
         public int TargetCount => currentWave != null && currentWave.SpawnQueue != null ? currentWave.SpawnQueue.Length : 0;
         public int CurrentWaveNumber => currentWave != null ? currentWave.WaveNumber : 0;
+
+        internal static void EmitRoundBoundary(int roundIndex)
+        {
+            RoundBoundaryReached?.Invoke(roundIndex);
+        }
 
         public bool ContainsEnemy(EnemyRuntime enemy)
         {

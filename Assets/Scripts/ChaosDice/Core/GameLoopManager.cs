@@ -167,6 +167,7 @@ namespace ChaosDice
         private TowerDefinition[] towers;
         private CommanderProfile[] commanders;
         private int currentWave = 1;
+        private int lastBoundaryRoundIndex;
         private bool paused;
         private bool bootReady;
         private int gameSpeed = 1;
@@ -366,6 +367,7 @@ namespace ChaosDice
             meta.SelectCommander(commanderIndex);
             SelectedCommander = commanders[commanderIndex];
             currentWave = 1;
+            lastBoundaryRoundIndex = 0;
             deferredFreeTowerCount = 0;
 
             economy.ResetRun();
@@ -822,6 +824,13 @@ namespace ChaosDice
 
         private void EnterPrepPhaseOrRuleDraft()
         {
+            var roundIndex = WaveSystem.RoundIndex(currentWave);
+            if (WaveSystem.IsRoundBoundary(currentWave) && roundIndex != lastBoundaryRoundIndex)
+            {
+                lastBoundaryRoundIndex = roundIndex;
+                WaveSystem.EmitRoundBoundary(roundIndex);
+            }
+
             if (rules != null && WaveSystem.IsRuleDraftWave(currentWave))
             {
                 rules.OpenDraft(currentWave);
