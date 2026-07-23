@@ -90,6 +90,9 @@ namespace ChaosDice.Tests
                 Assert.That(spin, Is.Not.Null, "spin " + slot);
                 Assert.That(spin.activeSelf, Is.False, "spin " + slot);
                 Assert.That(spin.GetComponent<UnityEngine.UI.Image>().raycastTarget, Is.False, "spin " + slot);
+                var spinRect = spin.GetComponent<RectTransform>();
+                Assert.That(spinRect.sizeDelta.x, Is.EqualTo(181f));
+                Assert.That(spinRect.sizeDelta.y, Is.EqualTo(183f));
                 Assert.That(spin.GetComponent<Animator>().runtimeAnimatorController, Is.SameAs(skin.DiceSpinController));
                 var parent = spin.transform.parent;
                 var face = parent.Find("DICE_FACE_" + slot);

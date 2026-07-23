@@ -43,6 +43,8 @@ namespace ChaosDice
         private const float DICE_ROLL_DURATION = 0.60f;
         private const float DICE_LAND_STAGGER = 0.07f;
         private const float DICE_LAND_JITTER = 0.02f;
+        private const float DICE_SPIN_WIDTH = 181f;
+        private const float DICE_SPIN_HEIGHT = 183f;
 
         [SerializeField] private GameLoopManager manager;
         [SerializeField] private ChaosDiceUiSkin skin;
@@ -2675,7 +2677,7 @@ namespace ChaosDice
             var sprite = skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0
                 ? skin.DiceSpinFrames[0]
                 : null;
-            var image = AddPixelImage(parent, $"DICE_SPIN_{slot}", sprite, 0, 0, 128, 128, Color.white, true);
+            var image = AddPixelImage(parent, $"DICE_SPIN_{slot}", sprite, 0, 0, DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT, Color.white, true);
             var spin = image.gameObject;
             if (border != null)
             {
@@ -2695,6 +2697,12 @@ namespace ChaosDice
             if (spin == null)
             {
                 return;
+            }
+
+            var rect = spin.GetComponent<RectTransform>();
+            if (rect != null)
+            {
+                rect.sizeDelta = new Vector2(DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT);
             }
 
             var image = spin.GetComponent<Image>();
@@ -2800,9 +2808,22 @@ namespace ChaosDice
 
         private void SetDiceSpinObjectActive(int slot, bool active)
         {
-            if (slot >= 0 && slot < overlayDiceSpinObjects.Length && overlayDiceSpinObjects[slot] != null)
+            if (slot < 0 || slot >= overlayDiceSpinObjects.Length)
             {
-                overlayDiceSpinObjects[slot].SetActive(active);
+                return;
+            }
+
+            var spin = overlayDiceSpinObjects[slot];
+            var showSpin = active && spin != null;
+            if (spin != null)
+            {
+                spin.SetActive(showSpin);
+            }
+
+            var face = overlayDiceImages[slot];
+            if (face != null)
+            {
+                face.gameObject.SetActive(!showSpin);
             }
         }
 

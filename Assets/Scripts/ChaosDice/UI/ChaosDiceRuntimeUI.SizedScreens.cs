@@ -279,7 +279,7 @@ namespace ChaosDice
                 var spinSprite = skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0
                     ? skin.DiceSpinFrames[0]
                     : null;
-                var spin = AddPixelImage(dieButton.transform, $"DICE_SPIN_{i}", spinSprite, 0, 0, 128, 128, Color.white, true);
+                var spin = AddPixelImage(dieButton.transform, $"DICE_SPIN_{i}", spinSprite, 0, 0, DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT, Color.white, true);
                 var spinAnimator = spin.gameObject.AddComponent<Animator>();
                 spinAnimator.runtimeAnimatorController = skin != null ? skin.DiceSpinController : null;
                 spin.gameObject.SetActive(false);
