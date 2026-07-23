@@ -224,14 +224,16 @@ def load_existing_csv(path: Path) -> Tuple[List[str], Dict[int, Dict[str, str]]]
         return list(reader.fieldnames), rows
 
 
-def split_description(text: str) -> str:
-    text = " ".join(text.split())
-    spaces = [i for i, char in enumerate(text) if char == " "]
-    if not spaces:
-        return text
-    midpoint = len(text) / 2.0
-    split_at = min(spaces, key=lambda index: abs(index - midpoint))
-    return text[:split_at] + r"\n" + text[split_at + 1 :]
+def normalize_description(text: str) -> str:
+    """설명문을 한 줄로 정규화한다 — 개행을 넣지 않는다.
+
+    2026-07-23: 구 `split_description()`은 중앙 공백을 `\\n`으로 바꿔 2줄로 강제 분할했다.
+    문구 길이가 제각각이라 UI에서 줄이 어색하게 끊겼고(사용자 보고), 런타임에서
+    `RuleDefinition.NormalizeDescriptionForDisplay()`가 되돌리고 있었다 —
+    즉 생성기가 넣고 런타임이 빼는 왕복이었다. 소스에서 넣지 않는 쪽으로 정리한다.
+    줄바꿈은 UI 레이아웃(폭·폰트)이 결정할 문제이지 데이터가 결정할 문제가 아니다.
+    """
+    return " ".join(text.split())
 
 
 def build_rows(
@@ -267,7 +269,7 @@ def build_rows(
             "ValueKind": value_kind,
             "MaxStacks": str(max_stacks),
             "BehaviorKey": rule.behavior,
-            "Description": split_description(rule.description),
+            "Description": normalize_description(rule.description),
             "HasBoardMarker": old.get("HasBoardMarker", ""),
             "VisualMarker": old.get("VisualMarker", ""),
             "TelKind": tel_kinds.get(rule_id, "None"),
