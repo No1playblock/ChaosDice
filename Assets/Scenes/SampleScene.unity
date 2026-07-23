@@ -12779,7 +12779,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 128, y: 128}
+  m_SizeDelta: {x: 181, y: 183}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!95 &257009818
 Animator:
@@ -67845,7 +67845,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 128, y: 128}
+  m_SizeDelta: {x: 181, y: 183}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!95 &1200441512
 Animator:
@@ -99509,7 +99509,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 128, y: 128}
+  m_SizeDelta: {x: 181, y: 183}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!95 &1789803768
 Animator:
@@ -111381,6 +111381,7 @@ MonoBehaviour:
   laneX: 0
   spawnY: 4.8
   baseY: 0
+  baseProximityStart: 0.8
   enemySprite: {fileID: 0}
   pigeonSprite: {fileID: 21300000, guid: f679bf379915c124397b941a62626f5b, type: 3}
   squirrelSprite: {fileID: 21300000, guid: ce872ba7d8e6e8a42a3a09dbf2114559, type: 3}
@@ -111388,6 +111389,7 @@ MonoBehaviour:
   foxSprite: {fileID: 21300000, guid: c772f7697dcc5914aa9e13d6630b0fcd, type: 3}
   objectPool: {fileID: 1995923514}
   board: {fileID: 1995923508}
+  rules: {fileID: 0}
 --- !u!114 &1995923508
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -111414,6 +111416,7 @@ MonoBehaviour:
   sniperTowerSprite: {fileID: 21300000, guid: 8490049106993794098a66d4c5b5579f, type: 3}
   witchTowerSprite: {fileID: 21300000, guid: bc41633e1e63d294788eb0550fc23071, type: 3}
   objectPool: {fileID: 1995923514}
+  rules: {fileID: 0}
   towerDropRadius: 0.72
   randomPlacementAttempts: 80
 --- !u!114 &1995923509
@@ -111455,6 +111458,7 @@ MonoBehaviour:
   baseStartingGold: 100
   baseTowerRollCost: 20
   towerRollCostGrowth: 1
+  rules: {fileID: 0}
 --- !u!114 &1995923512
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -111511,6 +111515,19 @@ MonoBehaviour:
   towerLevelFontMaterial: {fileID: 2100000, guid: cf65b681823c2d14f80a7ab56b29128f, type: 2}
   enemyHpBarEmptySprite: {fileID: 21300000, guid: 536102423191c91449c3caec890d0622, type: 3}
   enemyHpBarFullSprite: {fileID: 21300000, guid: bbb013e75c3dbbf4da7a56c39cce016a, type: 3}
+  alleyAttackFrames:
+  - {fileID: 21300000, guid: c3fb041d51e89404bba161dafba2932d, type: 3}
+  - {fileID: 21300000, guid: 88fbde641745bbf4fa8aeac8d6ef9080, type: 3}
+  - {fileID: 21300000, guid: 22da391838842a84083b5efbd1950e0a, type: 3}
+  - {fileID: 21300000, guid: 2350333207b95b94eb9871c25cba9b9c, type: 3}
+  - {fileID: 21300000, guid: 801475ed6b40bdf43a5a0af6f633a16d, type: 3}
+  - {fileID: 21300000, guid: 39889fa52141e34499a06bb5763027ea, type: 3}
+  - {fileID: 21300000, guid: f3b6d69d1e45c7149a5bb8274f04cc15, type: 3}
+  - {fileID: 21300000, guid: b3ebbb15433d7774a8436e61f6962eb6, type: 3}
+  - {fileID: 21300000, guid: a38f34c0381bc694f92cdd103d70727b, type: 3}
+  - {fileID: 21300000, guid: dc98eb02c9320f04882c40998c4614bc, type: 3}
+  - {fileID: 21300000, guid: 9d819ec488a9f954f85a017f48b961af, type: 3}
+  - {fileID: 21300000, guid: 79cd9ddbeba4726468e21a9584956cb3, type: 3}
   sniperAttackFrames:
   - {fileID: 21300000, guid: d4887d2fb3f01dc46afe996a31bf4ed8, type: 3}
   - {fileID: 21300000, guid: ecf29eb0f02dbe544bbc19aad9b5ba4b, type: 3}
@@ -111537,6 +111554,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: b1fdf6526d99af345ae82e1829652d33, type: 3}
   - {fileID: 21300000, guid: f886828ae8f2f0146be8d1d05b187d60, type: 3}
   - {fileID: 21300000, guid: 3ea7370fe2c59b2498e1430028d0586d, type: 3}
+  alleyAnimatorController: {fileID: 9100000, guid: 5319737f8aa30bb4292ad026dfc84050, type: 2}
   sniperAnimatorController: {fileID: 9100000, guid: e72ed1ad8df4e484e9306e68b9d94d86, type: 2}
   witchAnimatorController: {fileID: 9100000, guid: ef77d0b334d7fe24ba81becd72d89487, type: 2}
 --- !u!114 &1995923515
@@ -112915,7 +112933,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 128, y: 128}
+  m_SizeDelta: {x: 181, y: 183}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!95 &2025824159
 Animator:
@@ -119338,7 +119356,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 128, y: 128}
+  m_SizeDelta: {x: 181, y: 183}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!95 &2134747077
 Animator:

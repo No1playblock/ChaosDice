@@ -212,8 +212,10 @@ namespace ChaosDice
         [SerializeField] private Material towerLevelFontMaterial;
         [SerializeField] private Sprite enemyHpBarEmptySprite;
         [SerializeField] private Sprite enemyHpBarFullSprite;
+        [SerializeField] private Sprite[] alleyAttackFrames;
         [SerializeField] private Sprite[] sniperAttackFrames;
         [SerializeField] private Sprite[] witchAttackFrames;
+        [SerializeField] private RuntimeAnimatorController alleyAnimatorController;
         [SerializeField] private RuntimeAnimatorController sniperAnimatorController;
         [SerializeField] private RuntimeAnimatorController witchAnimatorController;
 
@@ -243,6 +245,8 @@ namespace ChaosDice
         private const string TowerLevelFontMaterialPath = "Assets/Fonts/ONE Mobile Title Atlas Material_Outline.mat";
         private const string EnemyHpBarEmptySpritePath = "Assets/Art/UIAssets/InGameHUD/HpBar/monster_hp_bar_empty.png";
         private const string EnemyHpBarFullSpritePath = "Assets/Art/UIAssets/InGameHUD/HpBar/monster_hp_bar_full.png";
+        private const string AlleyAttackFramesFolder = "Assets/Resources/Towers/Alley_Anim2";
+        private const string AlleyAnimatorControllerPath = "Assets/Resources/Towers/Alley_Anim2/AlleyTower.controller";
         private const string SniperAttackFramesFolder = "Assets/Resources/Towers/Sniper_Anim2";
         private const string SniperAnimatorControllerPath = "Assets/Resources/Towers/Sniper_Anim2/SniperTower.controller";
         private const string WitchAttackFramesFolder = "Assets/Resources/Towers/Witch_Anim2";
@@ -279,6 +283,12 @@ namespace ChaosDice
                 changed |= enemyHpBarFullSprite != null;
             }
 
+            if (alleyAttackFrames == null || alleyAttackFrames.Length == 0)
+            {
+                alleyAttackFrames = LoadTowerFrames(AlleyAttackFramesFolder);
+                changed |= alleyAttackFrames.Length > 0;
+            }
+
             if (sniperAttackFrames == null || sniperAttackFrames.Length == 0)
             {
                 sniperAttackFrames = LoadTowerFrames(SniperAttackFramesFolder);
@@ -289,6 +299,12 @@ namespace ChaosDice
             {
                 witchAttackFrames = LoadTowerFrames(WitchAttackFramesFolder);
                 changed |= witchAttackFrames.Length > 0;
+            }
+
+            if (alleyAnimatorController == null)
+            {
+                alleyAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(AlleyAnimatorControllerPath);
+                changed |= alleyAnimatorController != null;
             }
 
             if (sniperAnimatorController == null)
@@ -719,7 +735,7 @@ namespace ChaosDice
 
         public void PlayTowerAttack(TowerFaction faction, Vector2 fromWorld, Vector2 toWorld, float areaRadius, GameObject towerView, Action hitHandler)
         {
-            if (faction == TowerFaction.Sniper || faction == TowerFaction.Witch)
+            if (faction == TowerFaction.Alley || faction == TowerFaction.Sniper || faction == TowerFaction.Witch)
             {
                 var impactHandler = CreateAnimatedTowerImpactHandler(faction, fromWorld, toWorld, areaRadius, hitHandler);
                 if (PlayTowerAnimatorAttack(towerView, faction, impactHandler))
@@ -755,10 +771,15 @@ namespace ChaosDice
                 {
                     PlayBeam(fromWorld, toWorld);
                 }
-                else if (activeUiRoot != null)
+                else if (activeUiRoot != null && faction == TowerFaction.Witch)
                 {
                     PlayAreaPulse(toWorld, Mathf.Max(0.35f, areaRadius));
                 }
+                else if (activeUiRoot != null)
+                {
+                    PlayProjectile(fromWorld, toWorld);
+                }
+
 
                 hitHandler?.Invoke();
             };
@@ -785,7 +806,7 @@ namespace ChaosDice
 
             EnsureTowerUiVisual(pooled);
 
-            if (faction != TowerFaction.Sniper && faction != TowerFaction.Witch)
+            if (faction != TowerFaction.Alley && faction != TowerFaction.Sniper && faction != TowerFaction.Witch)
             {
                 pooled.AttackNotifyRelay?.ClearPendingHits();
                 pooled.Animator.runtimeAnimatorController = null;
@@ -1314,7 +1335,15 @@ namespace ChaosDice
 
         private Sprite[] GetTowerAttackFrames(TowerFaction faction)
         {
-            return faction == TowerFaction.Witch ? witchAttackFrames : sniperAttackFrames;
+            switch (faction)
+            {
+                case TowerFaction.Alley:
+                    return alleyAttackFrames;
+                case TowerFaction.Witch:
+                    return witchAttackFrames;
+                default:
+                    return sniperAttackFrames;
+            }
         }
 
         public Sprite GetTowerIdleSprite(TowerFaction faction)
@@ -1325,7 +1354,15 @@ namespace ChaosDice
 
         private RuntimeAnimatorController GetTowerAnimatorController(TowerFaction faction)
         {
-            return faction == TowerFaction.Witch ? witchAnimatorController : sniperAnimatorController;
+            switch (faction)
+            {
+                case TowerFaction.Alley:
+                    return alleyAnimatorController;
+                case TowerFaction.Witch:
+                    return witchAnimatorController;
+                default:
+                    return sniperAnimatorController;
+            }
         }
 
         private bool PlayTowerAnimatorAttack(GameObject towerView, TowerFaction faction, Action hitHandler)
