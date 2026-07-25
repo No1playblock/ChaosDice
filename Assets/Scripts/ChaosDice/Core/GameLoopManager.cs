@@ -879,6 +879,7 @@ namespace ChaosDice
             }
 
             rules?.EndWaveRuntime();
+            gamble?.ResetRound();
 
             currentWave++;
             EnterPrepPhaseOrRuleDraft();

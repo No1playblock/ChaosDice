@@ -86,21 +86,54 @@ namespace ChaosDice.Tests
             });
         }
 
-        [Test]
-        public void G3_TwoEntriesExhaustTheWholeFirstRound()
+        [UnityTest]
+        public IEnumerator G3_WaveClearRestoresTwoGambleEntriesForNextWave()
         {
-            WithHarness((manager, gamble, economy) =>
-            {
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True, "W2 first entry");
-                gamble.CancelOpenGambleEntry();
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True, "W2 second entry");
-                gamble.CancelOpenGambleEntry();
+            yield return BalanceDatabaseBootstrap.PreloadAsync();
+            Assert.That(BalanceDatabaseBootstrap.IsLoaded, Is.True, BalanceDatabaseBootstrap.LoadFailure);
 
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False, "W3");
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False, "W4");
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False, "W5");
+            var go = new GameObject("YahtzeeHardCap_G3");
+            try
+            {
+                var manager = go.AddComponent<GameLoopManager>();
+                manager.StartRun(0);
+                if (manager.State == GameState.RuleDraft)
+                {
+                    manager.ApplyRuleChoice(0);
+                }
+
+                Assert.That(manager.State, Is.EqualTo(GameState.PrepPhase));
+                var gamble = manager.Gamble;
+
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W1 first entry");
+                gamble.CancelOpenGambleEntry();
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W1 second entry");
+                gamble.CancelOpenGambleEntry();
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.False, "W1 third entry");
+
+                manager.StartWave();
+                Assert.That(manager.State, Is.EqualTo(GameState.WaveCombat));
+                var handleWaveCleared = typeof(GameLoopManager).GetMethod(
+                    "HandleWaveCleared",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(handleWaveCleared, Is.Not.Null);
+                handleWaveCleared.Invoke(manager, new object[] { ChaosDiceDefaults.CreateWave(1) });
+                Assert.That(manager.CurrentWave, Is.EqualTo(2));
+                Assert.That(manager.State, Is.EqualTo(GameState.PrepPhase));
+                Assert.That(gamble.GamblesThisRound, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisRound, Is.EqualTo(2));
+
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W2 first entry");
+                gamble.CancelOpenGambleEntry();
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W2 second entry");
+                gamble.CancelOpenGambleEntry();
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.False, "W2 third entry");
                 Assert.That(gamble.GamblesThisRound, Is.EqualTo(2));
-            });
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
         }
 
         [Test]
