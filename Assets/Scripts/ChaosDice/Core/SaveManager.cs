@@ -256,6 +256,26 @@ namespace ChaosDice
             SaveNonNegativeInt(KeySilverBell, value);
         }
 
+        /// <summary>
+        /// 은방울 잔액을 기록하되 디스크 flush(<see cref="PlayerPrefs.Save"/>)는 생략한다.
+        /// 천적 처치 드롭 전용 — 세션당 약 75회 발생하므로(#19 F5: 300처치 × 0.25)
+        /// 매번 flush하면 안드로이드에서 프레임 히칭이 생긴다.
+        /// 실제 디스크 반영은 <see cref="FlushSilverBell"/>가 담당하며,
+        /// GameLoopManager가 OnApplicationPause(true)에서 호출한다(#6, ADR-0011 SIGKILL 대응).
+        /// </summary>
+        public static void SaveSilverBellDeferred(int value)
+        {
+            EnsureInitialized();
+            PlayerPrefs.SetInt(KeySilverBell, Mathf.Max(0, value));
+        }
+
+        /// <summary>지연 저장된 은방울 값을 디스크에 flush한다.</summary>
+        public static void FlushSilverBell()
+        {
+            EnsureInitialized();
+            PlayerPrefs.Save();
+        }
+
         public static int LoadSilverBell()
         {
             EnsureInitialized();

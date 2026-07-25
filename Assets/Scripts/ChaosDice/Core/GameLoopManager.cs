@@ -349,10 +349,18 @@ namespace ChaosDice
 
         private void OnApplicationPause(bool pauseStatus)
         {
-            if (pauseStatus && playRecord != null)
+            if (!pauseStatus)
+            {
+                return;
+            }
+
+            if (playRecord != null)
             {
                 playRecord.Flush();
             }
+
+            // 드롭된 은방울은 지연 저장돼 있다 — 강제 종료 전에 디스크로 넘긴다 (#19 E6)
+            meta?.FlushPendingSilverBell();
         }
 
         private IEnumerator Start()
@@ -814,6 +822,8 @@ namespace ChaosDice
             var reward = rules != null ? rules.GetKillReward(enemy.Definition.GoldReward, economy.Gold) : enemy.Definition.GoldReward;
             economy.AddGold(reward);
             score.RegisterKill();
+            // 은방울 영구 드롭 (#19 F1, ADR-0011 — GLM 직접 호출 전용)
+            meta?.OnEnemyKilled(currentWave);
         }
 
         private void HandleEnemyLeaked(EnemyRuntime enemy)
@@ -905,6 +915,9 @@ namespace ChaosDice
                 playRecord.Flush();
                 playRecord.EndRun();
             }
+
+            // 그 판에 드롭된 은방울은 GameOver에도 유지된다 (#19 E7) — 여기서 디스크 확정
+            meta?.FlushPendingSilverBell();
 
             SetState(GameState.GameOver);
         }
