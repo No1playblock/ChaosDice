@@ -66,6 +66,7 @@ namespace ChaosDice
             var back = AddPixelPanel(header.transform, "SETTINGS_BACK", -438, 0, 132, 132, Color.white, skin != null ? skin.SettingsBackButton : null);
             var backButton = back.AddComponent<Button>();
             backButton.targetGraphic = back.GetComponent<Image>();
+            SetUiCommand(back, UiCommand.SettingsBack);
             AddPixelImage(header.transform, "TitlePawLeft", skin != null ? skin.ProfilePawIcon : null, -150, 0, 45, 45, new Color(0.78f, 0.56f, 0.25f), true);
             AddPixelText(header.transform, "Title", "설정", 0, 0, 280, 100, 64, BrownText(), TextAlignmentOptions.Center);
             AddPixelImage(header.transform, "TitlePawRight", skin != null ? skin.ProfilePawIcon : null, 150, 0, 45, 45, new Color(0.78f, 0.56f, 0.25f), true);
@@ -93,6 +94,7 @@ namespace ChaosDice
             var logout = AddPixelPanel(accountCard.transform, "SETTINGS_LOGOUT", 168, -42, 590, 72, Color.white, skin != null ? skin.SettingsLogoutButton : null);
             settingsLogoutButton = logout.AddComponent<Button>();
             settingsLogoutButton.targetGraphic = logout.GetComponent<Image>();
+            SetUiCommand(logout, UiCommand.SettingsLogout);
             AddPixelText(logout.transform, "Text", "로그아웃", 0, 0, 500, 54, 34, BrownText(), TextAlignmentOptions.Center);
 
             AddSettingsLegalRow(content, "SETTINGS_TERMS", "서비스 이용약관", skin != null ? skin.SettingsTermsIcon : null, -442 + offset);
@@ -106,6 +108,7 @@ namespace ChaosDice
             var reset = AddPixelPanel(resetPanel.transform, "SETTINGS_RESET", 0, -70, 820, 82, Color.white, skin != null ? skin.SettingsDeleteAllButton : null);
             settingsResetButton = reset.AddComponent<Button>();
             settingsResetButton.targetGraphic = reset.GetComponent<Image>();
+            SetUiCommand(reset, UiCommand.SettingsResetOpen);
             AddPixelText(reset.transform, "Text", "모든 데이터 삭제", 0, 0, 720, 60, 34, new Color(0.72f, 0.17f, 0.05f), TextAlignmentOptions.Center);
             settingsPauseRestrictionText = AddPixelText(content, "PauseRestriction", "게임 중에는 계정 및 데이터 설정을 변경할 수 없습니다", 0, -928 + offset, 820, 44, 24, new Color(0.58f, 0.33f, 0.16f), TextAlignmentOptions.Center);
             settingsPauseRestrictionText.gameObject.SetActive(false);
@@ -212,6 +215,7 @@ namespace ChaosDice
             var toggle = AddPixelPanel(parent, "SETTINGS_MOTION_TOGGLE", 350, y, 170, 76, Color.white, skin != null ? skin.SettingsToggleTrackOff : null);
             var toggleButton = toggle.AddComponent<Button>();
             toggleButton.targetGraphic = toggle.GetComponent<Image>();
+            SetUiCommand(toggle, UiCommand.SettingsMotionToggle);
             settingsMotionTrack = toggle.GetComponent<Image>();
             var knob = AddPixelImage(toggle.transform, "SettingsMotionKnob", skin != null ? skin.SettingsToggleKnob : null, -43, 0, 70, 70, Color.white, true);
             settingsMotionKnob = knob.rectTransform;
@@ -222,6 +226,7 @@ namespace ChaosDice
             var row = AddPixelPanel(parent, commandName, 0, y, 960, 84, Color.white, skin != null ? skin.SettingsLegalRowPanel : null);
             var button = row.AddComponent<Button>();
             button.targetGraphic = row.GetComponent<Image>();
+            SetUiCommand(row, commandName == "SETTINGS_TERMS" ? UiCommand.SettingsTerms : UiCommand.SettingsPrivacy);
             AddPixelImage(row.transform, "Icon", icon, -408, 0, 62, 62, Color.white, true);
             AddPixelText(row.transform, "Text", label, -110, 0, 560, 62, 34, BrownText(), TextAlignmentOptions.Left);
             AddPixelText(row.transform, "Arrow", "›", 415, 0, 60, 70, 58, BrownText(), TextAlignmentOptions.Center);
@@ -232,6 +237,7 @@ namespace ChaosDice
             var hit = AddPixelPanel(parent, name, x, y, width, height, new Color(1f, 1f, 1f, 0f), null);
             var button = hit.AddComponent<Button>();
             button.targetGraphic = hit.GetComponent<Image>();
+            SetUiCommand(hit, UiCommand.SettingsSpeed, name == "SETTINGS_SPEED_2" ? 2 : 1);
         }
 
         private GameObject CreateSettingsResetConfirmation(Transform parent)
@@ -240,8 +246,8 @@ namespace ChaosDice
             var panel = AddPixelPanel(dim.transform, "Panel", 0, 0, 820, 430, new Color(1f, 0.95f, 0.84f, 1f), skin != null ? skin.SettingsDataResetPanel : null);
             AddPixelText(panel.transform, "Title", "모든 데이터를 삭제할까요?", 0, 112, 700, 70, 44, new Color(0.70f, 0.16f, 0.05f), TextAlignmentOptions.Center);
             AddPixelText(panel.transform, "Body", "초기화 범위와 서버 연동 정책이 확정되지 않아\n현재 빌드에서는 데이터가 삭제되지 않습니다.", 0, 25, 690, 100, 28, BrownText(), TextAlignmentOptions.Center);
-            var cancel = MakePixelButton(panel.transform, "SETTINGS_RESET_CANCEL", "취소", -180, -120, 300, 82, CreamButton(), 32, skin != null ? skin.SettingsLogoutButton : null);
-            var confirm = MakePixelButton(panel.transform, "SETTINGS_RESET_CONFIRM", "확인", 180, -120, 300, 82, OrangeButton(), 32, skin != null ? skin.SettingsDeleteAllButton : null);
+            var cancel = MakePixelButton(panel.transform, "SETTINGS_RESET_CANCEL", "취소", -180, -120, 300, 82, CreamButton(), 32, skin != null ? skin.SettingsLogoutButton : null, UiCommand.SettingsResetClose);
+            var confirm = MakePixelButton(panel.transform, "SETTINGS_RESET_CONFIRM", "확인", 180, -120, 300, 82, OrangeButton(), 32, skin != null ? skin.SettingsDeleteAllButton : null, UiCommand.SettingsResetClose);
             cancel.navigation = new Navigation { mode = Navigation.Mode.None };
             confirm.navigation = new Navigation { mode = Navigation.Mode.None };
             return dim;

@@ -6,12 +6,11 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
-        private const int CommanderUpgradeV2BranchMaxRank = 3;
-        private const int CommanderUpgradeV2TrackMaxRank = 9;
-        private const int CommanderUpgradeV2MasteryMaxRank = 18;
-        private const int CommanderUpgradeV2UnlockCost = 30;
-        private const int CommanderUpgradeV2RankCost = 60;
-        private const int CommanderUpgradeV2ResetCost = 80;
+        // #19 v6 (2026-07-23): 값은 MetaConstants가 단일 소유한다 — 여기서 재정의하지 말 것.
+        private const int CommanderUpgradeV2BranchMaxRank = MetaConstants.MAX_RANK;          // 5
+        private const int CommanderUpgradeV2TrackMaxRank = MetaConstants.MAX_RANK * 3;       // 15 (트랙 3갈래)
+        private const int CommanderUpgradeV2MasteryMaxRank = MetaConstants.MAX_RANK * 6;     // 30 (커맨더 6갈래)
+        private const int CommanderUpgradeV2ResetCost = MetaConstants.SHARD_RESET_COST;      // 500
         private bool commanderDetailUltimateTab;
 
         private void BuildCommanderDetailUpgradeOverlayV2(Transform parent, int commanderIndex)
@@ -29,6 +28,7 @@ namespace ChaosDice
             var close = AddPixelPanel(card.transform, "CLOSE", -408, 820, 106, 106, OrangeButton(), skin != null ? skin.CommanderOverlayCloseButton : null);
             var closeButton = close.AddComponent<Button>();
             closeButton.targetGraphic = close.GetComponent<Image>();
+            SetUiCommand(close, UiCommand.CloseOverlay);
             closeButton.onClick.AddListener(CloseCommanderDetailUpgradeOverlay);
 
             AddPixelText(card.transform, "CommanderName", commander.DisplayName, 0, 814, 430, 94, 66, BrownText(), TextAlignmentOptions.Center);
@@ -49,12 +49,14 @@ namespace ChaosDice
             var passiveHit = AddPixelPanel(tabs.transform, "PASSIVE TAB", -215, 514, 450, 150, new Color(1f, 1f, 1f, 0f), null);
             var passiveButton = passiveHit.AddComponent<Button>();
             passiveButton.targetGraphic = passiveHit.GetComponent<Image>();
+            SetUiCommand(passiveHit, UiCommand.TrackPassive);
             passiveButton.onClick.AddListener(() => SetCommanderDetailTrack(false));
             AddPixelText(passiveHit.transform, "PassiveTabLabel", "패시브", 0, 22, 300, 58, 42, BrownText(), TextAlignmentOptions.Center);
             AddPixelText(passiveHit.transform, "PassiveTabProgress", "강화 0/9", 0, -34, 260, 48, 30, new Color(0.52f, 0.18f, 0.06f), TextAlignmentOptions.Center);
             var ultimateHit = AddPixelPanel(tabs.transform, "ULTIMATE TAB", 225, 514, 450, 150, new Color(1f, 1f, 1f, 0f), null);
             var ultimateButton = ultimateHit.AddComponent<Button>();
             ultimateButton.targetGraphic = ultimateHit.GetComponent<Image>();
+            SetUiCommand(ultimateHit, UiCommand.TrackUltimate);
             ultimateButton.onClick.AddListener(() => SetCommanderDetailTrack(true));
             AddPixelText(ultimateHit.transform, "UltimateTabLabel", "궁극", 0, 14.7f, 300, 58, 42, new Color(1f, 0.88f, 0.60f), TextAlignmentOptions.Center);
             AddPixelText(ultimateHit.transform, "UltimateTabProgress", "강화 0/9", 0, -41.3f, 260, 48, 30, new Color(1f, 0.82f, 0.30f), TextAlignmentOptions.Center);
@@ -72,6 +74,7 @@ namespace ChaosDice
             var reset = AddPixelPanel(card.transform, "TRACK RESET", 0, -876, 590, 86, new Color(0.25f, 0.13f, 0.06f, 1f), skin != null ? skin.CommanderOverlayV2ResetButton : null);
             var resetButton = reset.AddComponent<Button>();
             resetButton.targetGraphic = reset.GetComponent<Image>();
+            SetUiCommand(reset, UiCommand.TrackResetOpen);
             resetButton.onClick.AddListener(OpenCommanderTrackResetConfirmation);
             AddPixelText(reset.transform, "Text", "패시브 리셋", -54, 0, 300, 58, 35, new Color(1f, 0.91f, 0.66f), TextAlignmentOptions.Center);
             AddPixelImage(reset.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, 143, 0, 48, 52, Color.white, true);
@@ -104,17 +107,27 @@ namespace ChaosDice
             pip3.raycastTarget = true;
             PlaceAnchored(pip3.rectTransform, new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), -25, -1, 50, 50);
 
+            // 🔴 미완 (2026-07-23, #19 v6): MAX_RANK가 3 → 5로 올랐는데 핍 이미지는 Level1~3만 있다.
+            // SetCommanderUpgradeV2RankPips의 루프는 MAX_RANK까지 돌지만 Level4/Level5 자식이 없어
+            // 조용히 건너뛴다 → 랭크 4·5를 올려도 핍이 3칸에서 멈춰 보인다(기능은 정상, 표시만 누락).
+            // Level4/5를 여기서 추가하지 않은 이유: 이 컨테이너는 폭 170.31px에 50px 핍 3개를
+            // 앵커(0/0.5/1)로 배치하는 구조라, 5개를 넣으면 250px가 필요해 겹친다.
+            // 컨테이너 폭·핍 크기 재산정이 선행돼야 하며 이는 sizing 재측 대상이다
+            // (design/ux/commander-upgrade-menu.md OQ12).
+            // 그때까지는 텍스트 폴백(RankPipsV2)만 5칸을 정확히 렌더한다.
+
             AddPixelText(branch.transform, "Description", string.Empty, -48.0685f, 2.0705f, 407.863f, 75.86f, 27, BrownText(), TextAlignmentOptions.TopLeft);
             var next = AddPixelPanel(branch.transform, "NextValue", -117.79f, -70, 268.43f, 56, new Color(0.992f, 0.953f, 0.717f), skin != null ? skin.CommanderOverlayV2BranchNextValuePanel : null);
             AddPixelText(next.transform, "Text", "해금 -> 효과", 0, 0, 268.43f, 44, 27, new Color(0.52f, 0.20f, 0.06f), TextAlignmentOptions.Center);
             var upgrade = AddPixelPanel(branch.transform, "UPGRADE", 293.04f, -57, 247.93f, 82, Color.white, skin != null ? skin.CommanderOverlayV2UpgradeButton : null);
             var button = upgrade.AddComponent<Button>();
             button.targetGraphic = upgrade.GetComponent<Image>();
+            SetUiCommand(upgrade, UiCommand.BranchUpgrade, index);
             var captured = index;
             button.onClick.AddListener(() => UpgradeCommanderDetailBranchV2(captured));
             var action = AddPixelText(upgrade.transform, "Action", "해금", -62.8f, 0, 112, 54, 32, Color.white, TextAlignmentOptions.Center);
             AddPixelImage(upgrade.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, 36.2f, 0, 42, 48, Color.white, true);
-            var cost = AddPixelText(upgrade.transform, "Cost", CommanderUpgradeV2UnlockCost.ToString(), 86.2f, 0, 64, 50, 29, Color.white, TextAlignmentOptions.Center);
+            var cost = AddPixelText(upgrade.transform, "Cost", MetaConstants.RankCost(1).ToString(), 86.2f, 0, 64, 50, 29, Color.white, TextAlignmentOptions.Center);
             if (skin != null && skin.CommanderOverlayV2ButtonFontMaterial != null)
             {
                 action.fontSharedMaterial = skin.CommanderOverlayV2ButtonFontMaterial;
@@ -131,11 +144,13 @@ namespace ChaosDice
             var cancel = AddPixelPanel(panel.transform, "CANCEL", -170, -120, 280, 82, CreamButton(), skin != null ? skin.CommanderOverlayResetButton : null);
             var cancelButton = cancel.AddComponent<Button>();
             cancelButton.targetGraphic = cancel.GetComponent<Image>();
+            SetUiCommand(cancel, UiCommand.TrackResetCancel);
             cancelButton.onClick.AddListener(() => SetVisible(overlay, false));
             AddPixelText(cancel.transform, "Text", "취소", 0, 0, 220, 54, 32, BrownText(), TextAlignmentOptions.Center);
             var confirm = AddPixelPanel(panel.transform, "CONFIRM", 170, -120, 280, 82, OrangeButton(), skin != null ? skin.CommanderOverlayV2UpgradeButton : null);
             var confirmButton = confirm.AddComponent<Button>();
             confirmButton.targetGraphic = confirm.GetComponent<Image>();
+            SetUiCommand(confirm, UiCommand.TrackResetConfirm);
             confirmButton.onClick.AddListener(ResetCommanderDetailTrackV2);
             AddPixelText(confirm.transform, "Text", "초기화", 0, 0, 220, 54, 32, Color.white, TextAlignmentOptions.Center);
             SetVisible(overlay, false);
@@ -236,7 +251,7 @@ namespace ChaosDice
             var upgrade = FindChild(card.transform, "UPGRADE");
             if (upgrade != null)
             {
-                var cost = rank == 0 ? CommanderUpgradeV2UnlockCost : CommanderUpgradeV2RankCost;
+                var cost = MetaConstants.RankCost(rank + 1);   // 현재 랭크 -> 다음 랭크 비용 (#19 F2)
                 SetChildLabelText(upgrade.transform, "Action", rank >= CommanderUpgradeV2BranchMaxRank ? "MAX" : rank == 0 ? "해금" : "강화");
                 SetChildLabelText(upgrade.transform, "Cost", rank >= CommanderUpgradeV2BranchMaxRank ? string.Empty : cost.ToString());
                 SetChildImageSprite(upgrade.transform, "SilverBellIcon", rank >= CommanderUpgradeV2BranchMaxRank ? null : (skin != null ? skin.IconPermanentBell : null));
@@ -275,7 +290,7 @@ namespace ChaosDice
             var commander = profiles[Mathf.Clamp(commanderDetailUpgradeIndex, 0, profiles.Length - 1)];
             var branchId = CommanderBranchIdV2(commanderDetailUltimateTab, branchIndex);
             var rank = GetCommanderBranchRank(commander, branchId);
-            var cost = rank == 0 ? CommanderUpgradeV2UnlockCost : CommanderUpgradeV2RankCost;
+            var cost = MetaConstants.RankCost(rank + 1);   // 현재 랭크 -> 다음 랭크 비용 (#19 F2)
             if (GameLoopRequestBus.RequestCommanderBranchUpgrade(commanderDetailUpgradeIndex, branchId, cost, CommanderUpgradeV2BranchMaxRank))
             {
                 RefreshCommanderUpgradeV2BranchPipsImmediately(branchIndex, rank + 1);
@@ -336,7 +351,7 @@ namespace ChaosDice
                 var rank = meta.GetCommanderBranchRank(commander.Id, branchId);
                 if (rank > 0)
                 {
-                    refund += CommanderUpgradeV2UnlockCost + (rank - 1) * CommanderUpgradeV2RankCost;
+                    refund += MetaConstants.CumulativeCost(rank);   // 랭크 0->rank 누적 투자액 (#19 F2)
                     meta.SetCommanderBranchRank(commander.Id, branchId, 0);
                 }
             }
@@ -376,7 +391,14 @@ namespace ChaosDice
 
         private static string RankPipsV2(int rank)
         {
-            return (rank > 0 ? "[X]" : "[ ]") + " " + (rank > 1 ? "[X]" : "[ ]") + " " + (rank > 2 ? "[X]" : "[ ]");
+            var sb = new System.Text.StringBuilder();
+            for (var level = 1; level <= CommanderUpgradeV2BranchMaxRank; level++)
+            {
+                if (level > 1) sb.Append(' ');
+                sb.Append(level <= rank ? "[X]" : "[ ]");
+            }
+
+            return sb.ToString();
         }
 
         private void SetCommanderUpgradeV2RankPips(Transform card, int rank)

@@ -73,6 +73,7 @@ namespace ChaosDice
             Stretch(dim.GetComponent<RectTransform>());
             var dimButton = dim.AddComponent<Button>();
             dimButton.targetGraphic = dim.GetComponent<Image>();
+            SetUiCommand(dim, UiCommand.CloseInGameProfile);
             dimButton.onClick.AddListener(CloseInGameProfileOverlay);
 
             var sheet = AddPixelPanel(overlay.transform, "RunInfoSheet", 0, -70, 980, 1510, new Color(1f, 0.95f, 0.82f, 1f), skin != null ? skin.InGameProfileRunPanel : null);
@@ -83,6 +84,7 @@ namespace ChaosDice
             var close = AddPixelPanel(sheet.transform, "RUN INFO CLOSE", 402, 650, 104, 104, OrangeButton(), skin != null ? skin.InGameProfileCloseButton : null);
             var closeButton = close.AddComponent<Button>();
             closeButton.targetGraphic = close.GetComponent<Image>();
+            SetUiCommand(close, UiCommand.CloseInGameProfile);
             closeButton.onClick.AddListener(CloseInGameProfileOverlay);
 
             AddInGameProfileTabButton(sheet.transform, "RUN INFO AUGMENT", "증강", -302);
@@ -109,6 +111,7 @@ namespace ChaosDice
             var tab = AddPixelPanel(parent, name, x, 530, 292, 124, new Color(0.24f, 0.14f, 0.06f, 1f), skin != null ? skin.InGameProfileTabInactive : null);
             var button = tab.AddComponent<Button>();
             button.targetGraphic = tab.GetComponent<Image>();
+            SetUiCommand(tab, UiCommand.ProfileTab, name == "RUN INFO COMMANDER" ? 1 : name == "RUN INFO HANDS" ? 2 : 0);
             if (name == "RUN INFO AUGMENT") button.onClick.AddListener(() => SetInGameProfileTab(0));
             else if (name == "RUN INFO COMMANDER") button.onClick.AddListener(() => SetInGameProfileTab(1));
             else button.onClick.AddListener(() => SetInGameProfileTab(2));

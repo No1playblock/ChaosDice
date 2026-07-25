@@ -25,7 +25,7 @@ namespace ChaosDice
             AddPixelImage(profile.transform, "ProfilePortraitBorder", skin != null ? skin.MainLobbyV4PortraitBorder : null, -230, 0, 112, 113, Color.white, true);
             var name = AddPixelText(profile.transform, "ProfileName", "\uB0E5\uC774\uB300\uC7A5", 15, 0, 340, 72, 42, BrownText(), TextAlignmentOptions.Left);
             name.fontStyle = FontStyles.Bold;
-            MakePixelButton(profile.transform, "PROFILE", string.Empty, 0, 0, 600, 120, new Color(1f, 1f, 1f, 0f), 1, null);
+            MakePixelButton(profile.transform, "PROFILE", string.Empty, 0, 0, 600, 120, new Color(1f, 1f, 1f, 0f), 1, null, UiCommand.OpenProfile);
         }
 
         private void AddMainLobbyV4BottomNav(Transform parent, string selected, float bottom)
@@ -55,6 +55,10 @@ namespace ChaosDice
                 selected || skin == null ? null : skin.MainLobbyV4NavInactiveTab);
             var button = tab.AddComponent<Button>();
             button.targetGraphic = tab.GetComponent<Image>();
+            var command = commandName == "COMMANDERS" ? UiCommand.ShowCommanderUpgrade
+                : commandName == "RANK" ? UiCommand.ShowLeaderboard
+                : UiCommand.ReturnToLobby;
+            SetUiCommand(tab, command);
             AddPixelImage(tab.transform, commandName + "Icon", icon, 0, 36, 100, 100, Color.white, true);
             var text = AddPixelText(tab.transform, "Text", display, 0, -62.6f, 300, 58, 32, BrownText(), TextAlignmentOptions.Center);
             text.enableAutoSizing = true;
