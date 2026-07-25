@@ -879,7 +879,11 @@ namespace ChaosDice
             }
 
             rules?.EndWaveRuntime();
-            gamble?.ResetRound();
+
+            // GDD #11 R14/E15 — 도박 하드캡은 웨이브 단위다. 라운드 경계와 무관하게 매 웨이브 리셋.
+            // 미사용분 이월 없음(E17). 라운드 경계 신호(WaveSystem.RoundBoundaryReached)에
+            // 연결하지 말 것 — 그러면 5웨이브에 2회가 되어 밸런스 전제가 바뀐다.
+            gamble?.ResetWave();
 
             currentWave++;
             EnterPrepPhaseOrRuleDraft();

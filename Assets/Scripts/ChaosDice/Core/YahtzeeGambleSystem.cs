@@ -10,8 +10,12 @@ namespace ChaosDice
         private const int MinFace = 1;
         private const int MaxFace = 6;
         private const int PrepFreeRerolls = 2;
-        // GDD #11 R14/F5. This is the sole retry hard cap; changing it requires a balance check.
-        private const int MaxGamblesPerRound = 2;
+        // GDD #11 R14/F5. 웨이브(=준비단계)당 도박 진입 상한.
+        // ⛔ 2026-07-24 현재 이 값은 미검증이다 — 구 검증(정책 편차 0.069 등)은
+        //    "라운드당 2회" 격자에서 나온 것이고, 웨이브당 2회는 라운드 환산 10회로
+        //    F5가 검증한 격자(1·2·3·5·15) 밖이다. 변경 시 반드시 /balance-check 동반.
+        //    FAIL 시 후퇴선은 1(라운드 환산 5회). 3 이상 금지(환산 15회 = 검증된 머니프린터).
+        private const int MaxGamblesPerWave = 2;
 
         private const float BetSizePassiveCoeff = 0.0005f;
         private const float BetSizePassiveCap = 0.5f;
@@ -47,15 +51,11 @@ namespace ChaosDice
 
         public int BiasedFace => biasedFace;
         public float BiasedFaceProbability => biasedFaceProbability;
-        public int GamblesThisRound { get; private set; }
-        public int MaxGamblesPerRoundValue => MaxGamblesPerRound;
-        public int GamblesLeftThisRound => Mathf.Max(0, MaxGamblesPerRound - GamblesThisRound);
-        public bool HasGambleChargeLeft => GamblesThisRound < MaxGamblesPerRound;
+        public int GamblesThisWave { get; private set; }
+        public int MaxGamblesPerWaveValue => MaxGamblesPerWave;
+        public int GamblesLeftThisWave => Mathf.Max(0, MaxGamblesPerWave - GamblesThisWave);
+        public bool HasGambleChargeLeft => GamblesThisWave < MaxGamblesPerWave;
         public bool HasOpenGambleEntry => hasOpenGambleEntry;
-
-        private void OnEnable() => WaveSystem.RoundBoundaryReached += HandleRoundBoundary;
-        private void OnDisable() => WaveSystem.RoundBoundaryReached -= HandleRoundBoundary;
-        private void HandleRoundBoundary(int roundIndex) => ResetRound();
 
         /// <summary>Consumes one charge when a gamble entry succeeds.</summary>
         public bool TryConsumeGambleCharge()
@@ -65,7 +65,7 @@ namespace ChaosDice
                 return false;
             }
 
-            GamblesThisRound++;
+            GamblesThisWave++;
             hasOpenGambleEntry = true;
             return true;
         }
@@ -73,15 +73,15 @@ namespace ChaosDice
         /// <summary>Clears the active entry reservation without refunding its consumed charge.</summary>
         public void CancelOpenGambleEntry() => hasOpenGambleEntry = false;
 
-        public void ResetRound()
+        public void ResetWave()
         {
-            GamblesThisRound = 0;
+            GamblesThisWave = 0;
             hasOpenGambleEntry = false;
         }
 
         public void ResetRun()
         {
-            GamblesThisRound = 0;
+            GamblesThisWave = 0;
             hasOpenGambleEntry = false;
             ResetSessionFlags();
             State = GambleState.Idle;

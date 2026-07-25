@@ -66,8 +66,8 @@ namespace ChaosDice.Tests
                 gamble.CancelOpenGambleEntry();
 
                 Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False);
-                Assert.That(gamble.GamblesThisRound, Is.EqualTo(2));
-                Assert.That(gamble.GamblesLeftThisRound, Is.Zero);
+                Assert.That(gamble.GamblesThisWave, Is.EqualTo(2));
+                Assert.That(gamble.GamblesLeftThisWave, Is.Zero);
                 Assert.That(economy.Gold, Is.EqualTo(80));
             });
         }
@@ -82,7 +82,7 @@ namespace ChaosDice.Tests
                 gamble.CancelOpenGambleEntry();
 
                 Assert.That(economy.Gold, Is.EqualTo(goldBefore));
-                Assert.That(gamble.GamblesThisRound, Is.EqualTo(1));
+                Assert.That(gamble.GamblesThisWave, Is.EqualTo(1));
             });
         }
 
@@ -113,22 +113,18 @@ namespace ChaosDice.Tests
 
                 manager.StartWave();
                 Assert.That(manager.State, Is.EqualTo(GameState.WaveCombat));
-                var handleWaveCleared = typeof(GameLoopManager).GetMethod(
-                    "HandleWaveCleared",
-                    BindingFlags.Instance | BindingFlags.NonPublic);
-                Assert.That(handleWaveCleared, Is.Not.Null);
-                handleWaveCleared.Invoke(manager, new object[] { ChaosDiceDefaults.CreateWave(1) });
+                CompleteWave(manager, 1);
                 Assert.That(manager.CurrentWave, Is.EqualTo(2));
                 Assert.That(manager.State, Is.EqualTo(GameState.PrepPhase));
-                Assert.That(gamble.GamblesThisRound, Is.Zero);
-                Assert.That(gamble.GamblesLeftThisRound, Is.EqualTo(2));
+                Assert.That(gamble.GamblesThisWave, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisWave, Is.EqualTo(2));
 
                 Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W2 first entry");
                 gamble.CancelOpenGambleEntry();
                 Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W2 second entry");
                 gamble.CancelOpenGambleEntry();
                 Assert.That(gamble.TryConsumeGambleCharge(), Is.False, "W2 third entry");
-                Assert.That(gamble.GamblesThisRound, Is.EqualTo(2));
+                Assert.That(gamble.GamblesThisWave, Is.EqualTo(2));
             }
             finally
             {
@@ -137,7 +133,7 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void G4_RoundTwoBoundaryResetsCharges()
+        public void G4b_RoundBoundarySignalDoesNotResetWaveCharges()
         {
             WithHarness((manager, gamble, economy) =>
             {
@@ -148,11 +144,9 @@ namespace ChaosDice.Tests
 
                 WaveSystem.EmitRoundBoundary(2);
 
-                Assert.That(gamble.GamblesThisRound, Is.Zero);
-                Assert.That(gamble.GamblesLeftThisRound, Is.EqualTo(2));
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
-                gamble.CancelOpenGambleEntry();
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+                Assert.That(gamble.GamblesThisWave, Is.EqualTo(2));
+                Assert.That(gamble.GamblesLeftThisWave, Is.Zero);
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False);
             });
         }
 
@@ -165,8 +159,8 @@ namespace ChaosDice.Tests
                 SetState(manager, GameState.GameOver);
                 gamble.ResetRun();
 
-                Assert.That(gamble.GamblesThisRound, Is.Zero);
-                Assert.That(gamble.GamblesLeftThisRound, Is.EqualTo(2));
+                Assert.That(gamble.GamblesThisWave, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisWave, Is.EqualTo(2));
                 Assert.That(gamble.State, Is.EqualTo(GambleState.Idle));
             });
         }
@@ -179,8 +173,8 @@ namespace ChaosDice.Tests
                 SetState(manager, GameState.WaveCombat);
 
                 Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False);
-                Assert.That(gamble.GamblesThisRound, Is.Zero);
-                Assert.That(gamble.GamblesLeftThisRound, Is.EqualTo(2));
+                Assert.That(gamble.GamblesThisWave, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisWave, Is.EqualTo(2));
             });
         }
 
@@ -210,7 +204,7 @@ namespace ChaosDice.Tests
                 var result = manager.ResolveOpenGamble(10);
 
                 Assert.That(result, Is.Not.Null);
-                Assert.That(gamble.GamblesThisRound, Is.EqualTo(2));
+                Assert.That(gamble.GamblesThisWave, Is.EqualTo(2));
                 Assert.That(gamble.HasOpenGambleEntry, Is.False);
             }
             finally
@@ -219,28 +213,146 @@ namespace ChaosDice.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator G8_NonBoundaryWaveClearResetsCharges()
+        {
+            yield return BalanceDatabaseBootstrap.PreloadAsync();
+            Assert.That(BalanceDatabaseBootstrap.IsLoaded, Is.True, BalanceDatabaseBootstrap.LoadFailure);
+
+            var go = new GameObject("YahtzeeHardCap_G8");
+            try
+            {
+                var manager = go.AddComponent<GameLoopManager>();
+                manager.StartRun(0);
+                if (manager.State == GameState.RuleDraft)
+                {
+                    manager.ApplyRuleChoice(0);
+                }
+
+                SetPrivate(manager, "currentWave", 2);
+                var gamble = manager.Gamble;
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W2 first entry");
+                gamble.CancelOpenGambleEntry();
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W2 second entry");
+                gamble.CancelOpenGambleEntry();
+
+                CompleteWave(manager, 2);
+
+                Assert.That(manager.CurrentWave, Is.EqualTo(3));
+                Assert.That(WaveSystem.IsRoundBoundary(manager.CurrentWave), Is.False);
+                Assert.That(gamble.GamblesThisWave, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisWave, Is.EqualTo(2));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator G9_UnusedChargesDoNotCarryIntoNextWave()
+        {
+            yield return BalanceDatabaseBootstrap.PreloadAsync();
+            Assert.That(BalanceDatabaseBootstrap.IsLoaded, Is.True, BalanceDatabaseBootstrap.LoadFailure);
+
+            var go = new GameObject("YahtzeeHardCap_G9");
+            try
+            {
+                var manager = go.AddComponent<GameLoopManager>();
+                manager.StartRun(0);
+                if (manager.State == GameState.RuleDraft)
+                {
+                    manager.ApplyRuleChoice(0);
+                }
+
+                SetPrivate(manager, "currentWave", 2);
+                var gamble = manager.Gamble;
+                Assert.That(gamble.GamblesThisWave, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisWave, Is.EqualTo(2));
+
+                CompleteWave(manager, 2);
+
+                Assert.That(manager.CurrentWave, Is.EqualTo(3));
+                Assert.That(gamble.GamblesThisWave, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisWave, Is.EqualTo(2), "unused charges must reset, not carry to four");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator G10_DraftChoiceDoesNotResetWaveChargesTwice()
+        {
+            yield return BalanceDatabaseBootstrap.PreloadAsync();
+            Assert.That(BalanceDatabaseBootstrap.IsLoaded, Is.True, BalanceDatabaseBootstrap.LoadFailure);
+
+            var go = new GameObject("YahtzeeHardCap_G10");
+            try
+            {
+                var manager = go.AddComponent<GameLoopManager>();
+                manager.StartRun(0);
+                Assert.That(manager.State, Is.EqualTo(GameState.RuleDraft));
+                manager.ApplyRuleChoice(0);
+                Assert.That(manager.State, Is.EqualTo(GameState.PrepPhase));
+
+                SetPrivate(manager, "currentWave", 6);
+                CompleteWave(manager, 6);
+                Assert.That(manager.CurrentWave, Is.EqualTo(7));
+                Assert.That(manager.State, Is.EqualTo(GameState.RuleDraft));
+
+                var gamble = manager.Gamble;
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W7 first entry before draft choice");
+                gamble.CancelOpenGambleEntry();
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "W7 second entry before draft choice");
+                gamble.CancelOpenGambleEntry();
+                Assert.That(gamble.GamblesLeftThisWave, Is.Zero);
+
+                manager.ApplyRuleChoice(0);
+
+                Assert.That(manager.State, Is.EqualTo(GameState.PrepPhase));
+                Assert.That(gamble.GamblesThisWave, Is.EqualTo(2));
+                Assert.That(gamble.GamblesLeftThisWave, Is.Zero, "draft selection must not perform a second wave reset");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        private static void CompleteWave(GameLoopManager manager, int waveNumber)
+        {
+            var handleWaveCleared = typeof(GameLoopManager).GetMethod(
+                "HandleWaveCleared",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(handleWaveCleared, Is.Not.Null);
+            handleWaveCleared.Invoke(manager, new object[] { ChaosDiceDefaults.CreateWave(waveNumber) });
+        }
+
+
+
+
+
         private static void WithHarness(Action<GameLoopManager, YahtzeeGambleSystem, EconomySystem> action)
         {
             var go = new GameObject("YahtzeeHardCapTests");
             GameLoopManager manager = null;
-            YahtzeeGambleSystem gamble = null;
             try
             {
                 var economy = go.AddComponent<EconomySystem>();
-                gamble = go.AddComponent<YahtzeeGambleSystem>();
+                var gamble = go.AddComponent<YahtzeeGambleSystem>();
                 manager = go.AddComponent<GameLoopManager>();
                 SetPrivate(manager, "economy", economy);
                 SetPrivate(manager, "gamble", gamble);
                 SetState(manager, GameState.PrepPhase);
                 economy.ResetRun();
-                InvokeLifecycle(gamble, "OnEnable");
                 InvokeLifecycle(manager, "OnEnable");
                 action(manager, gamble, economy);
             }
             finally
             {
                 if (manager != null) InvokeLifecycle(manager, "OnDisable");
-                if (gamble != null) InvokeLifecycle(gamble, "OnDisable");
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }

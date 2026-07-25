@@ -2173,7 +2173,7 @@ namespace ChaosDice
             SetButtonLabel(
                 "GAMBLE 40",
                 gamble != null
-                    ? $"도박 {gamble.GamblesLeftThisRound}/{gamble.MaxGamblesPerRoundValue}"
+                    ? $"도박 {gamble.GamblesLeftThisWave}/{gamble.MaxGamblesPerWaveValue}"
                     : "도박");
             SetButtonInteractable(UiCommand.StartWave, inPrep);
             SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
@@ -2307,7 +2307,7 @@ namespace ChaosDice
                 overlayCloseConfirmationArmed = true;
                 if (diceOverlayHintText != null)
                 {
-                    diceOverlayHintText.text = "굴리지 않고 닫으면 이번 라운드 도박 1회를 소모합니다. 닫을까요?";
+                    diceOverlayHintText.text = "굴리지 않고 닫으면 이번 웨이브 도박 1회를 소모합니다. 닫을까요?";
                 }
 
                 return;

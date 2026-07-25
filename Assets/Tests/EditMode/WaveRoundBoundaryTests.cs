@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 
 
+// 이 이벤트는 현재 구독자가 0이다(GDD #12 R6b) — 삭제 금지, #28 부활 대비.
 namespace ChaosDice.Tests
 {
     public sealed class WaveRoundBoundaryTests
