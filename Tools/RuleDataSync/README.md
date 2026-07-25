@@ -1,7 +1,8 @@
 # Rule data synchronization
 
-`sync_rule_data.py` parses the 72-row data table, Scripted Behaviors, and
-pictogram slug table from the rule GDD. It generates both runtime copies:
+`sync_rule_data.py` parses the 72-row data table, Scripted Behaviors,
+pictogram slugs, `TelKind`, and `VisualMarker`/`HasBoardMarker` authority
+tables from the rule GDD. It generates both runtime copies:
 
 - `Assets/StreamingAssets/Balance/rule_database.csv`
 - the marked `R(...)` fallback block in `CommanderAndRuleSystems.cs`
@@ -21,7 +22,7 @@ python Tools/RuleDataSync/sync_rule_data.py `
   --check
 ```
 
-The generator preserves runtime-only columns (`Domain`, `SynergyTag`,
-`MaxStacks`, `HasBoardMarker`, and `VisualMarker`) by `RuleId`, except for
-explicit `MaxStacks=N` declarations in the GDD. `IconId` is regenerated from
-the GDD pictogram slug table.
+The generator preserves only runtime fields that do not yet have a GDD
+authority (`Domain`, plus `MaxStacks` when no explicit `MaxStacks=N`
+declaration exists). `IconId`, `SynergyTag`, `TelKind`, `VisualMarker`, and
+`HasBoardMarker` are regenerated from their GDD authority tables.

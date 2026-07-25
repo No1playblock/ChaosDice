@@ -29,10 +29,9 @@ namespace ChaosDice
             GameOver = 1 << 6,
             Buttons = 1 << 7,
             Profile = 1 << 8,
-            RuleFeedback = 1 << 9,
             Debug = 1 << 10,
             All = Hierarchy | Visibility | Commander | LobbyCurrency | Run | Rule |
-                  GameOver | Buttons | Profile | RuleFeedback | Debug
+                  GameOver | Buttons | Profile | Debug
         }
 
         private const string CanvasVersionMarkerName = "_GameOverWaveSplit_v1";
@@ -432,7 +431,6 @@ namespace ChaosDice
             ApplyEntityLayerOrder();
             ConfigureEntityLayer();
             EnsureRuleFeedbackLayer();
-            EnsureAugmentChip();
 
             var commanderRoot = commanderPanel != null ? commanderPanel.transform : null;
             var commanderCard = FindChild(commanderRoot, "CommanderCard");
@@ -1268,7 +1266,7 @@ namespace ChaosDice
             if ((changes & GameSnapshotChange.Rules) != 0)
             {
                 areas |= UiRefreshArea.Run | UiRefreshArea.Rule | UiRefreshArea.Buttons |
-                         UiRefreshArea.Profile | UiRefreshArea.RuleFeedback;
+                         UiRefreshArea.Profile;
             }
 
             if ((changes & GameSnapshotChange.Meta) != 0)
@@ -1356,11 +1354,6 @@ namespace ChaosDice
             if ((areas & UiRefreshArea.Profile) != 0)
             {
                 RefreshInGameProfileOverlay();
-            }
-
-            if ((areas & UiRefreshArea.RuleFeedback) != 0)
-            {
-                RefreshRuleFeedbackHud();
             }
 
             if ((areas & UiRefreshArea.Debug) != 0)
