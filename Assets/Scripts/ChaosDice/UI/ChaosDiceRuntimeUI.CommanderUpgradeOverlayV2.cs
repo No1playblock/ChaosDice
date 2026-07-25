@@ -64,7 +64,7 @@ namespace ChaosDice
             AddPixelText(card.transform, "TrackTitle", "어빌리티", 0, 204, 760, 66, 44, BrownText(), TextAlignmentOptions.Center);
             AddPixelText(card.transform, "TrackDescription", string.Empty, 0, 134, 830, 74, 29, BrownText(), TextAlignmentOptions.Center);
             var charge = AddPixelPanel(card.transform, "ChargeBadge", 0, 76, 510, 50, new Color(0.34f, 0.19f, 0.10f, 0.96f), skin != null ? skin.CommanderOverlayMasteryBar : null);
-            AddPixelText(charge.transform, "Text", "도박을 12번 정산하면 궁극기가 준비돼요", 0, 0, 470, 40, 24, new Color(1f, 0.86f, 0.46f), TextAlignmentOptions.Center);
+            AddPixelText(charge.transform, "Text", "도박을 8번 정산하면 궁극기가 준비돼요", 0, 0, 470, 40, 24, new Color(1f, 0.86f, 0.46f), TextAlignmentOptions.Center);
 
             for (var i = 0; i < 3; i++)
             {
