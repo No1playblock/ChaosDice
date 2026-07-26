@@ -295,11 +295,12 @@ namespace ChaosDice
         /// 드롭을 처리하지 말 것.
         /// </para>
         /// </summary>
-        public void OnEnemyKilled(int currentWave)
+        /// <returns>은방울이 실제로 드롭됐으면 true (연출 트리거용).</returns>
+        public bool OnEnemyKilled(int currentWave)
         {
             if (_randomProvider() >= MetaConstants.SHARD_DROP_RATE)
             {
-                return;
+                return false;
             }
 
             // 디스크 flush는 FlushPendingSilverBell()에 위임한다 — 세션당 약 75회 발생하므로
@@ -307,6 +308,7 @@ namespace ChaosDice
             SaveManager.SaveSilverBellDeferred(SaveManager.LoadSilverBell() + 1);
             _hasPendingBellWrite = true;
             Changed?.Invoke();
+            return true;
         }
 
         /// <summary>

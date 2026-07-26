@@ -190,6 +190,7 @@ namespace ChaosDice
         private readonly RuleEconomyFrame economyFrame = new RuleEconomyFrame();
         private int deferredFreeTowerCount;
         private bool deliveringFreeTowers;
+        private int sessionSilverBellGained;
 
         public static event Action<GameState> OnStateChanged;
         public static event Action<GameSnapshotChange> OnSnapshotChanged;
@@ -228,6 +229,7 @@ namespace ChaosDice
         public bool IsBootReady => bootReady;
         public bool IsPaused => paused;
         public int GameSpeed => gameSpeed;
+        public int SessionSilverBellGained => sessionSilverBellGained;
 
         private void Awake()
         {
@@ -407,6 +409,7 @@ namespace ChaosDice
             currentWave = 1;
             lastBoundaryRoundIndex = 0;
             deferredFreeTowerCount = 0;
+            sessionSilverBellGained = 0;
 
             economy.ResetRun();
             baseHp.ResetRun();
@@ -823,7 +826,13 @@ namespace ChaosDice
             economy.AddGold(reward);
             score.RegisterKill();
             // 은방울 영구 드롭 (#19 F1, ADR-0011 — GLM 직접 호출 전용)
-            meta?.OnEnemyKilled(currentWave);
+            var bellDropped = meta != null && meta.OnEnemyKilled(currentWave);
+            if (bellDropped)
+            {
+                sessionSilverBellGained++;
+            }
+
+            objectPool?.PlayCurrencyDrop(enemy.Position, reward, bellDropped);
         }
 
         private void HandleEnemyLeaked(EnemyRuntime enemy)

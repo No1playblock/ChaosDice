@@ -32,6 +32,14 @@ namespace ChaosDice
         }
     }
 
+    internal enum CurrencyVfxKind
+    {
+        None,
+        GoldIcon,
+        GoldText,
+        BellIcon
+    }
+
     internal sealed class CombatVfxItem
     {
         public GameObject View;
@@ -40,6 +48,7 @@ namespace ChaosDice
         public TextMeshProUGUI Text;
         public Vector2 Start;
         public Vector2 End;
+        public Vector2 Control;
         public Vector2 StartSize;
         public Vector2 EndSize;
         public Color StartColor;
@@ -49,6 +58,9 @@ namespace ChaosDice
         public bool Move;
         public bool Resize;
         public bool TextItem;
+        public bool Arc;
+        public bool Fade;
+        public CurrencyVfxKind CurrencyKind;
     }
 
     internal sealed class EnemyHealthBarWidget
@@ -206,6 +218,13 @@ namespace ChaosDice
         private const string InactiveRootName = "InactivePooledViews";
         private const float DamageNumberSpawnRadius = 64f;
         private static readonly Vector2 DamageNumberBaseOffset = new Vector2(0f, 46f);
+        internal const float CURRENCY_COALESCE_WINDOW = 0.16f;
+        internal const int CURRENCY_DROP_MAX_ACTIVE = 12;
+        internal const float CURRENCY_FLIGHT_DURATION = 1f;
+        internal const float CURRENCY_ARC_HEIGHT = 150f;
+        internal const float CURRENCY_MIN_FLIGHT = 120f;
+        private const float CurrencyBellArcHeight = 190f;
+        private const float CurrencyBellDurationMultiplier = 1.15f;
 
         [SerializeField] private int initialTowerCapacity = 32;
         [SerializeField] private int initialEnemyCapacity = 48;
@@ -226,9 +245,19 @@ namespace ChaosDice
         private readonly Queue<GameObject> combatImagePool = new Queue<GameObject>();
         private readonly Queue<GameObject> combatTextPool = new Queue<GameObject>();
         private readonly List<CombatVfxItem> activeCombatVfx = new List<CombatVfxItem>();
+        private Sprite currencyGoldIcon;
+        private Sprite currencyBellIcon;
+        private Vector2 currencyGoldHudAnchor;
+        private Vector2 currencyBellHudAnchor;
+        private bool currencyHudAnchorsSet;
+        private int pendingGold;
+        private Vector2 pendingGoldWorldPosition;
+        private float goldFlushAt = -1f;
+        private Func<float> unscaledTimeProvider = () => Time.unscaledTime;
         private readonly List<GameObject> ruleMarkerViews = new List<GameObject>();
         private Transform inactiveRoot;
         private RectTransform activeUiRoot;
+        private RectTransform currencyVfxRoot;
         private RectTransform enemyOverlayRoot;
         private RectTransform dismissSurface;
         private Image dismissSurfaceImage;
@@ -379,6 +408,7 @@ namespace ChaosDice
 
             ClearEnemyHealthBars(true);
             activeUiRoot = uiRoot;
+            currencyHudAnchorsSet = false;
             dismissSurface = null;
             dismissSurfaceImage = null;
             rangeIndicator = null;
@@ -1299,8 +1329,13 @@ namespace ChaosDice
             AddCombatVfx(view, rect, image, null, center, center, rect.sizeDelta, new Vector2(diameter, diameter), color, 0.46f, false, true, false, delay);
         }
 
-        private void AddCombatVfx(GameObject view, RectTransform rect, Graphic graphic, TextMeshProUGUI text, Vector2 start, Vector2 end, Vector2 startSize, Vector2 endSize, Color startColor, float duration, bool move, bool resize, bool textItem, float delay = 0f)
+        private void AddCombatVfx(GameObject view, RectTransform rect, Graphic graphic, TextMeshProUGUI text, Vector2 start, Vector2 end, Vector2 startSize, Vector2 endSize, Color startColor, float duration, bool move, bool resize, bool textItem, float delay = 0f, Vector2? control = null, bool arc = false, bool fade = true, CurrencyVfxKind currencyKind = CurrencyVfxKind.None)
         {
+            if (currencyKind != CurrencyVfxKind.None)
+            {
+                ReserveCurrencyVfxSlot();
+            }
+
             view.transform.SetAsLastSibling();
             delay = Mathf.Max(0f, delay);
             if (delay > 0f && graphic != null)
@@ -1322,6 +1357,7 @@ namespace ChaosDice
                 Text = text,
                 Start = start,
                 End = end,
+                Control = control ?? Vector2.Lerp(start, end, 0.5f),
                 StartSize = startSize,
                 EndSize = endSize,
                 StartColor = startColor,
@@ -1329,7 +1365,10 @@ namespace ChaosDice
                 Delay = delay,
                 Move = move,
                 Resize = resize,
-                TextItem = textItem
+                TextItem = textItem,
+                Arc = arc,
+                Fade = fade,
+                CurrencyKind = currencyKind
             });
         }
 
@@ -1469,6 +1508,7 @@ namespace ChaosDice
 
         private void UpdateCombatVfx(float deltaTime)
         {
+            FlushPendingGoldIfReady();
             for (var i = activeCombatVfx.Count - 1; i >= 0; i--)
             {
                 var item = activeCombatVfx[i];
@@ -1498,7 +1538,9 @@ namespace ChaosDice
 
                 if (item.Move && item.RectTransform != null)
                 {
-                    item.RectTransform.anchoredPosition = Vector2.Lerp(item.Start, item.End, eased);
+                    item.RectTransform.anchoredPosition = item.Arc
+                        ? QuadraticBezier(item.Start, item.Control, item.End, eased)
+                        : Vector2.Lerp(item.Start, item.End, eased);
                 }
 
                 if (item.Resize && item.RectTransform != null)
@@ -1509,7 +1551,9 @@ namespace ChaosDice
                 if (item.Graphic != null)
                 {
                     var color = item.StartColor;
-                    color.a *= 1f - t;
+                    color.a *= item.Fade
+                        ? 1f - t
+                        : 1f - Mathf.InverseLerp(0.85f, 1f, t);
                     item.Graphic.color = color;
                 }
 
@@ -1660,6 +1704,9 @@ namespace ChaosDice
             }
 
             activeCombatVfx.Clear();
+            pendingGold = 0;
+            pendingGoldWorldPosition = Vector2.zero;
+            goldFlushAt = -1f;
         }
 
         private void ClearRuleMarkers()
@@ -1873,6 +1920,284 @@ namespace ChaosDice
             inactiveRoot.gameObject.hideFlags = HideFlags.DontSaveInEditor;
 #endif
             inactiveRoot.gameObject.SetActive(false);
+        }
+
+
+        internal static Vector2 QuadraticBezier(Vector2 start, Vector2 control, Vector2 end, float t)
+        {
+            t = Mathf.Clamp01(t);
+            var oneMinusT = 1f - t;
+            return oneMinusT * oneMinusT * start
+                + 2f * oneMinusT * t * control
+                + t * t * end;
+        }
+
+        internal static Vector2 CurrencyControlPoint(Vector2 start, Vector2 end, float arcHeight)
+        {
+            var minimumHeight = Vector2.Distance(start, end) < CURRENCY_MIN_FLIGHT
+                ? CURRENCY_MIN_FLIGHT
+                : 0f;
+            return start + Vector2.up * Mathf.Max(arcHeight, minimumHeight);
+        }
+
+
+        private void ReserveCurrencyVfxSlot()
+        {
+            var activeCurrencyCount = 0;
+            var oldestCurrencyIndex = -1;
+            for (var i = 0; i < activeCombatVfx.Count; i++)
+            {
+                if (activeCombatVfx[i].CurrencyKind == CurrencyVfxKind.None)
+                {
+                    continue;
+                }
+
+                if (oldestCurrencyIndex < 0)
+                {
+                    oldestCurrencyIndex = i;
+                }
+
+                activeCurrencyCount++;
+            }
+
+            if (activeCurrencyCount < CURRENCY_DROP_MAX_ACTIVE || oldestCurrencyIndex < 0)
+            {
+                return;
+            }
+
+            var oldest = activeCombatVfx[oldestCurrencyIndex];
+            activeCombatVfx.RemoveAt(oldestCurrencyIndex);
+            ReleaseCombatVfx(oldest);
+        }
+
+
+        private void AddCurrencyText(string viewName, string value, Vector2 start, Vector2 control, Vector2 end, float duration)
+        {
+            var view = GetCombatTextView(viewName);
+            if (currencyVfxRoot != null)
+            {
+                view.transform.SetParent(currencyVfxRoot, false);
+            }
+
+            var rect = view.GetComponent<RectTransform>();
+            var text = view.GetComponent<TextMeshProUGUI>();
+            var color = new Color(1f, 0.84f, 0.16f, 1f);
+            text.text = value;
+            text.fontSize = 32f;
+            text.enableAutoSizing = false;
+            text.alignment = TextAlignmentOptions.Center;
+            text.color = color;
+            text.raycastTarget = false;
+            rect.anchoredPosition = start;
+            rect.sizeDelta = new Vector2(132f, 64f);
+            rect.localRotation = Quaternion.identity;
+            AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color, duration, true, false, true,
+                control: control, arc: true, fade: false, currencyKind: CurrencyVfxKind.GoldText);
+        }
+
+
+        private void AddCurrencyImage(string viewName, Sprite sprite, Vector2 start, Vector2 control, Vector2 end, Vector2 size, float duration, CurrencyVfxKind kind)
+        {
+            if (sprite == null)
+            {
+                return;
+            }
+
+            var view = GetCombatImageView(viewName);
+            if (currencyVfxRoot != null)
+            {
+                view.transform.SetParent(currencyVfxRoot, false);
+            }
+
+            var rect = view.GetComponent<RectTransform>();
+            var image = view.GetComponent<Image>();
+            image.sprite = sprite;
+            image.color = Color.white;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            rect.anchoredPosition = start;
+            rect.sizeDelta = size;
+            rect.localRotation = Quaternion.identity;
+            AddCombatVfx(view, rect, image, null, start, end, size, size, Color.white, duration, true, false, false,
+                control: control, arc: true, fade: false, currencyKind: kind);
+        }
+
+
+        private void PlayBellDrop(Vector2 worldPosition)
+        {
+            var start = WorldToUiPosition(worldPosition) + new Vector2(UnityEngine.Random.Range(-40f, 40f), 0f);
+            var end = currencyBellHudAnchor;
+            var control = CurrencyControlPoint(start, end, CurrencyBellArcHeight);
+            AddCurrencyImage("SilverBellDropIcon", currencyBellIcon, start, control, end, new Vector2(44f, 54f),
+                CURRENCY_FLIGHT_DURATION * CurrencyBellDurationMultiplier, CurrencyVfxKind.BellIcon);
+        }
+
+
+        private void PlayGoldDrop(Vector2 worldPosition, int amount)
+        {
+            var start = WorldToUiPosition(worldPosition) + new Vector2(UnityEngine.Random.Range(-40f, 40f), 0f);
+            var end = currencyGoldHudAnchor;
+            var control = CurrencyControlPoint(start, end, CURRENCY_ARC_HEIGHT);
+            AddCurrencyImage("GoldDropIcon", currencyGoldIcon, start, control, end, new Vector2(48f, 50f), CURRENCY_FLIGHT_DURATION, CurrencyVfxKind.GoldIcon);
+            AddCurrencyText("GoldDropAmount", $"+{amount}", start + new Vector2(38f, 0f), control, end, CURRENCY_FLIGHT_DURATION);
+        }
+
+
+
+        private void FlushPendingGold()
+        {
+            if (pendingGold <= 0)
+            {
+                return;
+            }
+
+            var amount = pendingGold;
+            var worldPosition = pendingGoldWorldPosition;
+            pendingGold = 0;
+            pendingGoldWorldPosition = Vector2.zero;
+            goldFlushAt = -1f;
+            PlayGoldDrop(worldPosition, amount);
+        }
+
+
+        private void FlushPendingGoldIfReady()
+        {
+            if (pendingGold > 0 && GetUnscaledTime() >= goldFlushAt)
+            {
+                FlushPendingGold();
+            }
+        }
+
+
+        private float GetUnscaledTime()
+        {
+            return unscaledTimeProvider != null ? unscaledTimeProvider() : Time.unscaledTime;
+        }
+
+
+        public void PlayCurrencyDrop(Vector2 worldPosition, int goldAmount, bool bellDropped)
+        {
+            if (activeUiRoot == null || !currencyHudAnchorsSet)
+            {
+                return;
+            }
+
+            if (bellDropped)
+            {
+                PlayBellDrop(worldPosition);
+            }
+
+            if (goldAmount <= 0)
+            {
+                return;
+            }
+
+            var now = GetUnscaledTime();
+            if (pendingGold > 0 && now >= goldFlushAt)
+            {
+                FlushPendingGold();
+            }
+
+            if (pendingGold == 0)
+            {
+                goldFlushAt = now + CURRENCY_COALESCE_WINDOW;
+            }
+
+            pendingGold += goldAmount;
+            pendingGoldWorldPosition = worldPosition;
+        }
+
+
+        public void SetCurrencyHudAnchors(Vector2 goldAnchor, Vector2 bellAnchor)
+        {
+            currencyGoldHudAnchor = goldAnchor;
+            currencyBellHudAnchor = bellAnchor;
+            currencyHudAnchorsSet = true;
+        }
+
+
+        public void SetCurrencyDropIcons(Sprite goldIcon, Sprite bellIcon)
+        {
+            currencyGoldIcon = goldIcon;
+            currencyBellIcon = bellIcon;
+        }
+
+
+        internal Vector2 EvaluateCurrencyPathForTest(bool bell, Vector2 start, Vector2 control, float t)
+        {
+            return QuadraticBezier(start, control, bell ? currencyBellHudAnchor : currencyGoldHudAnchor, t);
+        }
+
+
+        internal string GoldAmountTextForTest()
+        {
+            for (var i = 0; i < activeCombatVfx.Count; i++)
+            {
+                if (activeCombatVfx[i].CurrencyKind == CurrencyVfxKind.GoldText && activeCombatVfx[i].Text != null)
+                {
+                    return activeCombatVfx[i].Text.text;
+                }
+            }
+
+            return string.Empty;
+        }
+
+
+        internal int ActiveCurrencyVfxCountForTest()
+        {
+            var count = 0;
+            for (var i = 0; i < activeCombatVfx.Count; i++)
+            {
+                if (activeCombatVfx[i].CurrencyKind != CurrencyVfxKind.None)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+
+        internal int CountCurrencyVfxForTest(CurrencyVfxKind kind)
+        {
+            var count = 0;
+            for (var i = 0; i < activeCombatVfx.Count; i++)
+            {
+                if (activeCombatVfx[i].CurrencyKind == kind)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+
+        internal void TickCombatVfxForTest(float deltaTime)
+        {
+            UpdateCombatVfx(deltaTime);
+        }
+
+
+        internal void SetUnscaledTimeProviderForTest(Func<float> provider)
+        {
+            unscaledTimeProvider = provider ?? (() => Time.unscaledTime);
+        }
+
+
+        internal void SetUiRootForTest(RectTransform uiRoot)
+        {
+            ClearCombatVfx();
+            activeUiRoot = uiRoot;
+            currencyVfxRoot = null;
+            currencyHudAnchorsSet = false;
+            EnsureRoots();
+        }
+
+
+        public void SetCurrencyVfxRoot(RectTransform uiRoot)
+        {
+            currencyVfxRoot = uiRoot;
         }
     }
 }

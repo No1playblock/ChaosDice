@@ -69,6 +69,7 @@ namespace ChaosDice
         public Sprite InGameHudTopStatusPanel;
         public Sprite InGameHudScorePanel;
         public Sprite InGameHudGoldIcon;
+        public Sprite InGameHudSilverBellIcon;
         public Sprite InGameHudPauseButton;
         public Sprite InGameHudPortraitPanel;
         public Sprite InGameHudCommanderPortraitRing;
@@ -417,6 +418,7 @@ namespace ChaosDice
             InGameHudTopStatusPanel = Load("Assets/Art/UIAssets/InGameHUD/top_status_panel_blank.png", InGameHudTopStatusPanel);
             InGameHudScorePanel = Load("Assets/Art/UIAssets/InGameHUD/score_panel_blank.png", InGameHudScorePanel);
             InGameHudGoldIcon = Load("Assets/Art/UIAssets/InGameHUD/gold_icon.png", InGameHudGoldIcon);
+            InGameHudSilverBellIcon = Load("Assets/Art/UIAssets/InGameHUD/silver_bell_icon.png", InGameHudSilverBellIcon);
             InGameHudPauseButton = Load("Assets/Art/UIAssets/InGameHUD/pause_button.png", InGameHudPauseButton);
             InGameHudPortraitPanel = Load("Assets/Art/UIAssets/InGameHUD/portrait_panel_blank.png", InGameHudPortraitPanel);
             InGameHudCommanderPortraitRing = InGameHudCommanderPortraitRing != null

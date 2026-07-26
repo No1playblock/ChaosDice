@@ -52,6 +52,7 @@ namespace ChaosDice
         private GameObject commanderPanel;
         private GameObject runPanel;
         private GameObject entityLayerPanel;
+        private GameObject currencyVfxLayerPanel;
         private GameObject placementAreaPanel;
         private Image placementAreaImage;
         private GameObject baseBoundaryPanel;
@@ -79,6 +80,7 @@ namespace ChaosDice
         private TextMeshProUGUI phaseText;
         private TextMeshProUGUI waveText;
         private TextMeshProUGUI goldText;
+        private TextMeshProUGUI bellText;
         private TextMeshProUGUI baseText;
         private Image baseHpFill;
         private TextMeshProUGUI towerText;
@@ -123,6 +125,7 @@ namespace ChaosDice
         private bool bootUiInitialized;
         private int pendingCommanderRunIndex = -1;
         private UiRefreshArea pendingRefreshAreas;
+        private Vector2Int lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
 
         private void Awake()
         {
@@ -224,7 +227,13 @@ namespace ChaosDice
 
         private void LateUpdate()
         {
-            if (!Application.isPlaying || pendingRefreshAreas == UiRefreshArea.None)
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            RefreshCurrencyHudAnchorsIfNeeded();
+            if (pendingRefreshAreas == UiRefreshArea.None)
             {
                 return;
             }
@@ -352,7 +361,9 @@ namespace ChaosDice
             commanderPanel = CreateMainLobbySizedPanel(root.transform);
             runPanel = CreateMainHudSizedPanel(root.transform);
             ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
+            EnsureInGameHudCurrencyBellCard();
             entityLayerPanel = CreateEntityLayerPanel(root.transform);
+            EnsureCurrencyVfxLayer();
             diceOverlayPanel = CreateDiceOverlayPanel(root.transform);
             rulePanel = CreateRuleSizedPanel(root.transform);
             gameOverPanel = CreateGameOverSizedPanel(root.transform);
@@ -420,7 +431,9 @@ namespace ChaosDice
             }
             ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
             EnsureInGameHudActionBar();
+            EnsureInGameHudCurrencyBellCard();
             entityLayerPanel = FindChild(canvas.transform, "EntityLayer");
+            EnsureCurrencyVfxLayer();
             placementAreaPanel = FindChild(canvas.transform, "TowerPlacementArea");
             placementAreaImage = placementAreaPanel != null ? placementAreaPanel.GetComponent<Image>() : null;
             baseBoundaryPanel = FindChild(entityLayerPanel != null ? entityLayerPanel.transform : null, "BaseBoundaryLine");
@@ -470,6 +483,7 @@ namespace ChaosDice
             ultimateReadyGlow = ultimateReadyGlowObject != null ? ultimateReadyGlowObject.GetComponent<Image>() : null;
             waveText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "WaveCard"));
             goldText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "GoldCard"));
+            bellText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "BellCard"));
             baseText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "BaseCard"));
             var baseFill = FindChild(runPanel != null ? runPanel.transform : null, "BaseHpFill");
             baseHpFill = baseFill != null ? baseFill.GetComponent<Image>() : null;
@@ -785,6 +799,7 @@ namespace ChaosDice
                 return;
             }
 
+            EnsureCurrencyVfxLayer();
             var group = entityLayerPanel.GetComponent<CanvasGroup>();
             if (group != null)
             {
@@ -796,6 +811,10 @@ namespace ChaosDice
             EnsureBaseBoundaryLinePanel();
             RefreshPlacementAreaVisual();
             manager.ObjectPool.SetUiRoot(entityLayerPanel.GetComponent<RectTransform>());
+            manager.ObjectPool.SetCurrencyVfxRoot(currencyVfxLayerPanel != null ? currencyVfxLayerPanel.GetComponent<RectTransform>() : null);
+            manager.ObjectPool.SetCurrencyDropIcons(skin != null ? skin.InGameHudGoldIcon : null, skin != null ? skin.InGameHudSilverBellIcon : null);
+            lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
+            RefreshCurrencyHudAnchors(true);
             RefreshPlacementAreaVisual();
         }
 
@@ -968,6 +987,11 @@ namespace ChaosDice
             if (runPanel != null)
             {
                 runPanel.transform.SetAsLastSibling();
+            }
+
+            if (currencyVfxLayerPanel != null)
+            {
+                currencyVfxLayerPanel.transform.SetAsLastSibling();
             }
 
             ConfigureMainHudRaycastPassThrough();
@@ -1380,6 +1404,11 @@ namespace ChaosDice
                 goldText.text = "100";
             }
 
+            if (bellText != null)
+            {
+                bellText.text = "0";
+            }
+
             if (baseText != null)
             {
                 baseText.text = "\uAE30\uC9C0 HP 80/100";
@@ -1682,6 +1711,11 @@ namespace ChaosDice
             if (goldText != null)
             {
                 goldText.text = $"{manager.Economy.Gold:N0}";
+            }
+
+            if (bellText != null)
+            {
+                bellText.text = $"{manager.SessionSilverBellGained:N0}";
             }
 
             if (baseText != null)
@@ -3365,6 +3399,207 @@ namespace ChaosDice
             rect.anchorMax = max;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
+        }
+
+
+        private void RefreshCurrencyHudAnchors(bool force)
+        {
+            if (!Application.isPlaying || manager == null || manager.ObjectPool == null || entityLayerPanel == null || runPanel == null)
+            {
+                return;
+            }
+
+            var currentScreenSize = new Vector2Int(Screen.width, Screen.height);
+            if (!force && currentScreenSize == lastCurrencyAnchorScreenSize)
+            {
+                return;
+            }
+
+            var anchorRoot = currencyVfxLayerPanel != null
+                ? currencyVfxLayerPanel.GetComponent<RectTransform>()
+                : entityLayerPanel.GetComponent<RectTransform>();
+            var goldCard = FindChild(runPanel.transform, "GoldCard");
+            var bellCard = FindChild(runPanel.transform, "BellCard");
+            var goldRect = goldCard != null ? goldCard.GetComponent<RectTransform>() : null;
+            var bellRect = bellCard != null ? bellCard.GetComponent<RectTransform>() : null;
+            if (anchorRoot == null || goldRect == null || bellRect == null)
+            {
+                return;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            var goldWorld = goldRect.TransformPoint(goldRect.rect.center);
+            var bellWorld = bellRect.TransformPoint(bellRect.rect.center);
+            var goldAnchor = (Vector2)anchorRoot.InverseTransformPoint(goldWorld);
+            var bellAnchor = (Vector2)anchorRoot.InverseTransformPoint(bellWorld);
+            manager.ObjectPool.SetCurrencyHudAnchors(goldAnchor, bellAnchor);
+            lastCurrencyAnchorScreenSize = currentScreenSize;
+        }
+
+
+        private void RefreshCurrencyHudAnchorsIfNeeded()
+        {
+            if (lastCurrencyAnchorScreenSize.x != Screen.width || lastCurrencyAnchorScreenSize.y != Screen.height)
+            {
+                RefreshCurrencyHudAnchors(false);
+            }
+        }
+
+
+        private void EnsureInGameHudCurrencyBellCard()
+        {
+            var topBar = FindChild(runPanel != null ? runPanel.transform : null, "TopResourceBar");
+            var goldPanel = FindChild(topBar != null ? topBar.transform : null, "GoldPanel");
+            if (topBar == null || goldPanel == null)
+            {
+                return;
+            }
+
+            var bellPanel = FindChild(topBar.transform, "BellPanel");
+            if (bellPanel == null)
+            {
+                var goldRect = goldPanel.GetComponent<RectTransform>();
+                if (goldRect == null)
+                {
+                    return;
+                }
+
+                var totalWidth = Mathf.Max(150f, goldRect.sizeDelta.x);
+                var gap = 8f;
+                var bellWidth = Mathf.Clamp(totalWidth * 0.37f, 72f, 90f);
+                var goldWidth = totalWidth - gap - bellWidth;
+                var left = goldRect.anchoredPosition.x - totalWidth * 0.5f;
+                var goldCenter = left + goldWidth * 0.5f;
+                var bellCenter = left + goldWidth + gap + bellWidth * 0.5f;
+                Place(goldRect, goldCenter, goldRect.anchoredPosition.y, goldWidth, goldRect.sizeDelta.y);
+
+                var goldIconObject = FindChild(goldPanel.transform, "GoldIcon");
+                var goldIconRect = goldIconObject != null ? goldIconObject.GetComponent<RectTransform>() : null;
+                if (goldIconRect != null)
+                {
+                    var iconSize = Mathf.Min(44f, goldWidth * 0.31f);
+                    Place(goldIconRect, -goldWidth * 0.29f, 0f, iconSize, iconSize);
+                }
+
+                var goldCard = FindChild(goldPanel.transform, "GoldCard");
+                var goldCardRect = goldCard != null ? goldCard.GetComponent<RectTransform>() : null;
+                if (goldCardRect != null)
+                {
+                    Place(goldCardRect, goldWidth * 0.17f, 0f, goldWidth * 0.56f, 52f);
+                }
+
+                bellPanel = AddPixelPanel(topBar.transform, "BellPanel", bellCenter, goldRect.anchoredPosition.y, bellWidth, goldRect.sizeDelta.y,
+                    new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
+                var bellIconSize = Mathf.Min(42f, bellWidth * 0.46f);
+                AddPixelImage(bellPanel.transform, "BellIcon", skin != null ? skin.InGameHudSilverBellIcon : null,
+                    -bellWidth * 0.21f, 0f, bellIconSize, bellIconSize, Color.white, true);
+                bellText = AddPixelText(bellPanel.transform, "BellCard", "0", bellWidth * 0.25f, 0f,
+                    bellWidth * 0.38f, 52f, 27f, CreamText(), TextAlignmentOptions.Center);
+                bellPanel.transform.SetSiblingIndex(goldPanel.transform.GetSiblingIndex() + 1);
+
+#if UNITY_EDITOR
+                if (!Application.isPlaying)
+                {
+                    EditorUtility.SetDirty(this);
+                    UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+                }
+#endif
+            }
+            else
+            {
+                var bellIconObject = FindChild(bellPanel.transform, "BellIcon");
+                var bellIcon = bellIconObject != null ? bellIconObject.GetComponent<Image>() : null;
+                if (bellIcon != null && skin != null && skin.InGameHudSilverBellIcon != null)
+                {
+                    bellIcon.sprite = skin.InGameHudSilverBellIcon;
+                    bellIcon.color = Color.white;
+                    bellIcon.preserveAspect = true;
+                }
+
+                bellText = FindFirstLabel(FindChild(bellPanel.transform, "BellCard"));
+            }
+            var currencyCardLayoutChanged = false;
+            var fittedGoldCard = FindChild(goldPanel.transform, "GoldCard");
+            var fittedGoldCardRect = fittedGoldCard != null ? fittedGoldCard.GetComponent<RectTransform>() : null;
+            var fittedGoldPanelRect = goldPanel.GetComponent<RectTransform>();
+            if (fittedGoldCardRect != null && fittedGoldPanelRect != null)
+            {
+                var desiredWidth = fittedGoldPanelRect.sizeDelta.x * 0.56f;
+                if (!Mathf.Approximately(fittedGoldCardRect.sizeDelta.x, desiredWidth))
+                {
+                    Place(fittedGoldCardRect, fittedGoldPanelRect.sizeDelta.x * 0.17f, fittedGoldCardRect.anchoredPosition.y,
+                        desiredWidth, fittedGoldCardRect.sizeDelta.y);
+                    currencyCardLayoutChanged = true;
+                }
+            }
+
+            goldText = FindFirstLabel(fittedGoldCard);
+            currencyCardLayoutChanged |= ConfigureCurrencyCounterText(goldText);
+            currencyCardLayoutChanged |= ConfigureCurrencyCounterText(bellText);
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying && currencyCardLayoutChanged)
+            {
+                EditorUtility.SetDirty(this);
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            }
+#endif
+        }
+
+
+        private static bool ConfigureCurrencyCounterText(TextMeshProUGUI text)
+        {
+            if (text == null)
+            {
+                return false;
+            }
+
+            var changed = !text.enableAutoSizing
+                || !Mathf.Approximately(text.fontSizeMin, 14f)
+                || !Mathf.Approximately(text.fontSizeMax, 27f);
+            if (!changed)
+            {
+                return false;
+            }
+
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 14f;
+            text.fontSizeMax = 27f;
+            return true;
+        }
+
+
+        private void EnsureCurrencyVfxLayer()
+        {
+            var root = runPanel != null ? runPanel.transform.parent : canvas != null ? canvas.transform : null;
+            if (root == null)
+            {
+                return;
+            }
+
+            if (currencyVfxLayerPanel == null)
+            {
+                currencyVfxLayerPanel = FindChild(root, "CurrencyVfxLayer");
+            }
+
+            if (currencyVfxLayerPanel == null)
+            {
+                currencyVfxLayerPanel = new GameObject("CurrencyVfxLayer", typeof(RectTransform), typeof(CanvasGroup));
+                currencyVfxLayerPanel.transform.SetParent(root, false);
+                Stretch(currencyVfxLayerPanel.GetComponent<RectTransform>());
+#if UNITY_EDITOR
+                if (!Application.isPlaying)
+                {
+                    EditorUtility.SetDirty(this);
+                    UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+                }
+#endif
+            }
+
+            var canvasGroup = currencyVfxLayerPanel.GetComponent<CanvasGroup>();
+            canvasGroup.blocksRaycasts = false;
+            canvasGroup.interactable = false;
+            canvasGroup.ignoreParentGroups = false;
         }
     }
 }
