@@ -19,6 +19,8 @@ namespace ChaosDice
         [SerializeField] private RuleDraftSystem rules;
         [SerializeField] private float towerDropRadius = 0.72f;
         [SerializeField] private int randomPlacementAttempts = 80;
+        [SerializeField, Tooltip("타워 클릭/드래그 사거리 미리보기를 표시합니다.")]
+        private bool showTowerRangePreview;
 
         private readonly List<TowerInstance> towers = new List<TowerInstance>();
         private TowerDefinition[] definitions;
@@ -338,6 +340,12 @@ namespace ChaosDice
 
         private void ShowRangeForTower(TowerInstance tower, Vector2 worldPosition)
         {
+            if (!showTowerRangePreview)
+            {
+                objectPool?.HideTowerRange();
+                return;
+            }
+
             var definition = GetDefinition(tower);
             if (definition != null && objectPool != null)
             {
