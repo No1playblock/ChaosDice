@@ -79,6 +79,7 @@ namespace ChaosDice
 
         private void Start()
         {
+            ApplySavedMixerVolumes();
             var manager = FindFirstObjectByType<GameLoopManager>();
             HandleStateChanged(manager != null ? manager.State : GameState.CommanderSelect);
         }
@@ -115,6 +116,13 @@ namespace ChaosDice
                 false,
                 PitchPoolSize,
                 PitchPoolSize);
+        }
+
+        private void ApplySavedMixerVolumes()
+        {
+            // AudioMixer.SetFloat can behave unexpectedly before Start because the
+            // mixer may not be initialized yet. Apply saved values immediately
+            // before the initial track is requested instead of during Awake.
             SetBgmVolume(SaveManager.LoadBgmVolume());
             SetSfxVolume(SaveManager.LoadSfxVolume());
         }
