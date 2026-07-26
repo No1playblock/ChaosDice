@@ -351,6 +351,7 @@ namespace ChaosDice
 
             commanderPanel = CreateMainLobbySizedPanel(root.transform);
             runPanel = CreateMainHudSizedPanel(root.transform);
+            ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
             entityLayerPanel = CreateEntityLayerPanel(root.transform);
             diceOverlayPanel = CreateDiceOverlayPanel(root.transform);
             rulePanel = CreateRuleSizedPanel(root.transform);
@@ -417,6 +418,7 @@ namespace ChaosDice
             {
                 runPanel = FindChild(canvas.transform, "InGameHUD");
             }
+            ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
             EnsureInGameHudActionBar();
             entityLayerPanel = FindChild(canvas.transform, "EntityLayer");
             placementAreaPanel = FindChild(canvas.transform, "TowerPlacementArea");
