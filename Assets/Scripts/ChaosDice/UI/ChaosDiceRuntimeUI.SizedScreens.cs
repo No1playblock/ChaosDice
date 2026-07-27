@@ -244,15 +244,15 @@ namespace ChaosDice
             var sheet = AddPixelPanel(panel.transform, "DiceOverlaySheet", 0, 35, 920, 1510, new Color(1f, 0.93f, 0.76f, 0.98f), skin != null ? skin.DiceOverlayBase : null);
 
             var header = AddPixelPanel(sheet.transform, "Header", 0, 630, 820, 150, new Color(0f, 0f, 0f, 0f), null);
-            AddPixelText(header.transform, "DiceOverlayTitle", "\uC57C\uCD94 \uD0C0\uC784!", 0, 20, 560, 90, 58, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(header.transform, "DiceOverlayTitle", "\uC57C\uCD94 \uD0C0\uC784!", 0, 20, 560, 90, 58, InkText(), TextAlignmentOptions.Center);
             AddPixelText(header.transform, "TitleSparkLeft", string.Empty, -270, 23, 60, 60, 36, Color.white, TextAlignmentOptions.Center);
             AddPixelText(header.transform, "TitleSparkRight", string.Empty, 270, 23, 60, 60, 36, Color.white, TextAlignmentOptions.Center);
             MakePixelButton(header.transform, "DICE_CLOSE", string.Empty, 358, 20, 96, 96, new Color(1f, 1f, 1f, 0.95f), 1, skin != null ? skin.ButtonClose : null, UiCommand.DiceClose);
 
             var bettingSection = AddPixelPanel(sheet.transform, "BettingSection", 0, 360, 800, 390, new Color(0f, 0f, 0f, 0f), null);
             AddPixelPanel(bettingSection.transform, "BettingTitlePanel", 0, 154, 760, 121, new Color(1f, 0.90f, 0.72f, 0.90f), skin != null ? skin.DiceBettingTitlePanel : null);
-            AddPixelText(bettingSection.transform, "BettingTitle", "1. \uBCA0\uD305\uC561 \uC120\uD0DD", 0, 156, 600, 70, 36, BrownText(), TextAlignmentOptions.Center);
-            diceOverlayGoldText = AddPixelText(bettingSection.transform, "DiceOverlayGold", "\uBCF4\uC720 \uACE8\uB4DC: 100", 25, 95, 420, 46, 28, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(bettingSection.transform, "BettingTitle", "1. \uBCA0\uD305\uC561 \uC120\uD0DD", 0, 156, 600, 70, 36, InkText(), TextAlignmentOptions.Center);
+            diceOverlayGoldText = AddPixelText(bettingSection.transform, "DiceOverlayGold", "\uBCF4\uC720 \uACE8\uB4DC: 100", 25, 95, 420, 46, 28, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(bettingSection.transform, "GoldIcon", skin != null ? skin.IconCurrencyChip : null, -148, 95, 42, 43, Color.white, true);
             MakePixelButton(bettingSection.transform, "DICE_PRESET_0", "\uCD5C\uC18C", -250, 24, 180, 72, CreamButton(), 30, skin != null ? skin.ButtonMin : null, UiCommand.StakePreset, 0);
             MakePixelButton(bettingSection.transform, "DICE_PRESET_1", "1/2", 0, 24, 180, 72, CreamButton(), 32, skin != null ? skin.ButtonMin : null, UiCommand.StakePreset, 1);
@@ -261,15 +261,15 @@ namespace ChaosDice
             MakePixelButton(bettingSection.transform, "DICE_STAKE_PLUS", string.Empty, 350, -82, 70, 74, CreamButton(), 1, skin != null ? skin.ButtonStakePlus : null, UiCommand.StakeAdjust, 10);
             CreateDiceStakeSlider(bettingSection.transform);
             var stakeAmountPanel = AddPixelPanel(bettingSection.transform, "DiceStakeAmountPanel", 0, -172, 290, 78, new Color(1f, 0.93f, 0.78f, 0.92f), skin != null ? skin.DiceExpectedPayoutPanel : null);
-            AddPixelText(stakeAmountPanel.transform, "DiceStakeLabel", "\uBCA0\uD305", -82, 0, 72, 52, 29, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(stakeAmountPanel.transform, "DiceStakeLabel", "\uBCA0\uD305", -82, 0, 72, 52, 29, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(stakeAmountPanel.transform, "StakeGoldIcon", skin != null ? skin.IconCurrencyChip : null, -22, 0, 44, 46, Color.white, true);
-            diceOverlayStakeText = AddPixelText(stakeAmountPanel.transform, "DiceStakeAmount", "10", 58, 0, 112, 56, 34, BrownText(), TextAlignmentOptions.Center);
+            diceOverlayStakeText = AddPixelText(stakeAmountPanel.transform, "DiceStakeAmount", "10", 58, 0, 112, 56, 34, InkText(), TextAlignmentOptions.Center);
 
             AddPixelPanel(sheet.transform, "SectionDivider", 0, 105, 760, 6, new Color(0.76f, 0.49f, 0.18f, 0.35f), null);
 
             var rollSection = AddPixelPanel(sheet.transform, "DiceRollSection", 0, -45, 800, 310, new Color(0f, 0f, 0f, 0f), null);
             AddPixelPanel(rollSection.transform, "RollTitlePanel", 0, 130, 760, 74, new Color(1f, 0.90f, 0.72f, 0.90f), skin != null ? skin.DiceBettingTitlePanel : null);
-            AddPixelText(rollSection.transform, "DiceRollTitle", "2. \uC8FC\uC0AC\uC704 \uAD74\uB9AC\uAE30 (\uBB34\uB8CC 2\uD68C)", 0, 130, 720, 62, 34, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(rollSection.transform, "DiceRollTitle", "2. \uC8FC\uC0AC\uC704 \uAD74\uB9AC\uAE30 (\uBB34\uB8CC 2\uD68C)", 0, 130, 720, 62, 34, InkText(), TextAlignmentOptions.Center);
             var diceRow = AddPixelPanel(rollSection.transform, "DiceOverlayDiceRow", 0, 32, 760, 132, new Color(0f, 0f, 0f, 0f), null);
             for (var i = 0; i < 5; i++)
             {
@@ -290,24 +290,24 @@ namespace ChaosDice
                 border.enabled = false;
             }
 
-            diceOverlayHintText = AddPixelText(rollSection.transform, "DiceHoldHint", "\uACE0\uC815\uD560 \uC8FC\uC0AC\uC704\uB97C \uD074\uB9AD\uD558\uC138\uC694", 0, -72, 620, 44, 25, BrownText(), TextAlignmentOptions.Center);
+            diceOverlayHintText = AddPixelText(rollSection.transform, "DiceHoldHint", "\uACE0\uC815\uD560 \uC8FC\uC0AC\uC704\uB97C \uD074\uB9AD\uD558\uC138\uC694", 0, -72, 620, 44, 25, InkText(), TextAlignmentOptions.Center);
 
             var multiplierSection = AddPixelPanel(sheet.transform, "MultiplierSection", 0, -355, 760, 442, new Color(1f, 0.92f, 0.76f, 0.88f), skin != null ? skin.DiceMultiplierTableOuter : null);
             var rankSummary = AddPixelPanel(multiplierSection.transform, "RankSummary", -230, 0, 260, 330, new Color(0f, 0f, 0f, 0f), null);
             diceOverlayRankText = AddPixelText(rankSummary.transform, "DiceRankLabel", "\uC6D0 \uD398\uC5B4", 0, 52, 240, 96, 52, new Color(0.22f, 0.55f, 0.16f), TextAlignmentOptions.Center);
-            AddPixelText(rankSummary.transform, "MultiplierGuideLabel", "\uBC30\uC728 \uC77C\uB78C", 0, -52, 230, 50, 26, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(rankSummary.transform, "MultiplierGuideLabel", "\uBC30\uC728 \uC77C\uB78C", 0, -52, 230, 50, 26, InkText(), TextAlignmentOptions.Center);
             var rankNames = new[] { "\uC57C\uCD94", "\uD3EC\uCE74\uB4DC", "\uC2A4\uD2B8\uB808\uC774\uD2B8", "\uD480\uD558\uC6B0\uC2A4", "\uD2B8\uB9AC\uD50C", "\uD22C\uD398\uC5B4", "\uC6D0\uD398\uC5B4", "\uAF5D" };
             for (var i = 0; i < rankNames.Length; i++)
             {
                 var y = 169 - i * 47;
                 var row = AddPixelPanel(multiplierSection.transform, $"DICE_PAYOUT_ROW_{i}", 190, y, 430, 44, new Color(1f, 1f, 1f, 0.08f), skin != null ? skin.DiceMultiplierTableRow : null);
-                AddPixelText(row.transform, "Text", rankNames[i], 4, 0, 404, 38, 22, BrownText(), TextAlignmentOptions.Center);
+                AddPixelText(row.transform, "Text", rankNames[i], 4, 0, 404, 38, 22, InkText(), TextAlignmentOptions.Center);
             }
 
             var expectedSection = AddPixelPanel(sheet.transform, "ExpectedPayoutSection", 0, -615, 760, 78, new Color(0.84f, 0.94f, 0.72f, 0.88f), skin != null ? skin.DiceExpectedPayoutPanel : null);
-            AddPixelText(expectedSection.transform, "DicePayoutLabel", "\uC608\uC0C1 \uC815\uC0B0:", -278, 0, 180, 58, 27, BrownText(), TextAlignmentOptions.Left);
-            diceOverlayPayoutFormulaText = AddPixelText(expectedSection.transform, "DicePayoutFormula", "\uBCA0\uD305 10 =", 5, 0, 340, 58, 27, BrownText(), TextAlignmentOptions.Right);
-            diceOverlayPayoutText = AddPixelText(expectedSection.transform, "DicePayoutResult", "10", 274, 0, 210, 58, 29, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(expectedSection.transform, "DicePayoutLabel", "\uC608\uC0C1 \uC815\uC0B0:", -278, 0, 180, 58, 27, InkText(), TextAlignmentOptions.Left);
+            diceOverlayPayoutFormulaText = AddPixelText(expectedSection.transform, "DicePayoutFormula", "\uBCA0\uD305 10 =", 5, 0, 340, 58, 27, InkText(), TextAlignmentOptions.Right);
+            diceOverlayPayoutText = AddPixelText(expectedSection.transform, "DicePayoutResult", "10", 274, 0, 210, 58, 29, InkText(), TextAlignmentOptions.Left);
 
             var actions = AddPixelPanel(sheet.transform, "ActionButtons", 0, -720, 760, 132, new Color(0f, 0f, 0f, 0f), null);
             var rollButton = MakePixelButton(actions.transform, "DICE_ROLL", "\uAD74\uB9AC\uAE30 (2)", -205, 0, 340, 132, new Color(1f, 1f, 1f, 0.92f), 36, skin != null ? skin.ButtonRoll : null, UiCommand.DiceRoll);
@@ -381,24 +381,24 @@ namespace ChaosDice
 
             AddPixelPanel(panel.transform, "NewRecordRibbon", 0, 555, 500, 156, Color.white, skin != null ? skin.GameOverNewRecordRibbon : null);
             AddPixelImage(panel.transform, "NewRecordPaw", skin != null ? skin.IconCurrencyChip : null, -160, 562, 88, 88, Color.white, true);
-            AddPixelText(panel.transform, "NewRecordText", "\uC2E0\uAE30\uB85D!", 68, 558, 300, 82, 44, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(panel.transform, "NewRecordText", "\uC2E0\uAE30\uB85D!", 68, 558, 300, 82, 44, InkText(), TextAlignmentOptions.Center);
 
             var waveCard = AddPixelPanel(panel.transform, "WavePanel", 0, 75, 850, 830, new Color(1f, 0.93f, 0.78f, 0.98f), skin != null ? skin.GameOverWavePanel : null);
-            gameOverText = AddPixelText(waveCard.transform, "WaveResult", "WAVE", -116, 210, 360, 190, 86, BrownText(), TextAlignmentOptions.Right);
-            gameOverWaveCountText = AddPixelText(waveCard.transform, "WaveCount", "24", 148, 210, 240, 190, 118, BrownText(), TextAlignmentOptions.Left);
+            gameOverText = AddPixelText(waveCard.transform, "WaveResult", "WAVE", -116, 210, 360, 190, 86, InkText(), TextAlignmentOptions.Right);
+            gameOverWaveCountText = AddPixelText(waveCard.transform, "WaveCount", "24", 148, 210, 240, 190, 118, InkText(), TextAlignmentOptions.Left);
             gameOverWaveCountText.fontStyle = FontStyles.Bold;
             AddPixelImage(waveCard.transform, "SurvivedFlourishLeft", skin != null ? skin.GameOverSurvivedFlourishLeft : null, -164, 65, 68, 38, new Color(0.68f, 0.51f, 0.30f, 0.90f), true);
-            AddPixelText(waveCard.transform, "Survived", "\uBC84\uD2F4 \uC6E8\uC774\uBE0C", 0, 65, 360, 58, 35, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(waveCard.transform, "Survived", "\uBC84\uD2F4 \uC6E8\uC774\uBE0C", 0, 65, 360, 58, 35, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(waveCard.transform, "SurvivedFlourishRight", skin != null ? skin.GameOverSurvivedFlourishRight : null, 164, 65, 68, 38, new Color(0.68f, 0.51f, 0.30f, 0.90f), true);
 
             var bestWave = AddPixelPanel(waveCard.transform, "BestWavePanel", 0, -45, 520, 96, new Color(1f, 0.90f, 0.72f, 0.96f), skin != null ? skin.GameOverBestWavePanel : null);
             AddPixelImage(bestWave.transform, "CrownIcon", skin != null ? skin.GameOverCrownIcon : null, -150, 0, 52, 42, Color.white, true);
-            AddPixelText(bestWave.transform, "BestWaveLabel", "\uCD5C\uACE0 \uC6E8\uC774\uBE0C", -15, 0, 280, 70, 32, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(bestWave.transform, "BestWaveCount", "22", 190, 0, 96, 70, 40, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(bestWave.transform, "BestWaveLabel", "\uCD5C\uACE0 \uC6E8\uC774\uBE0C", -15, 0, 280, 70, 32, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(bestWave.transform, "BestWaveCount", "22", 190, 0, 96, 70, 40, InkText(), TextAlignmentOptions.Center);
 
             AddPixelPanel(waveCard.transform, "SummaryLineLeft", -260, -175, 210, 5, new Color(0.70f, 0.53f, 0.31f, 0.72f), null);
             AddPixelImage(waveCard.transform, "SummaryPawLeft", skin != null ? skin.GameOverTitlePawIcon : null, -95, -175, 34, 34, new Color(0.73f, 0.58f, 0.38f, 0.90f), true);
-            AddPixelText(waveCard.transform, "SummaryTitle", "\uB7F0 \uC694\uC57D", 0, -175, 230, 62, 39, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(waveCard.transform, "SummaryTitle", "\uB7F0 \uC694\uC57D", 0, -175, 230, 62, 39, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(waveCard.transform, "SummaryPawRight", skin != null ? skin.GameOverTitlePawIcon : null, 95, -175, 34, 34, new Color(0.73f, 0.58f, 0.38f, 0.90f), true);
             AddPixelPanel(waveCard.transform, "SummaryLineRight", 260, -175, 210, 5, new Color(0.70f, 0.53f, 0.31f, 0.72f), null);
 
@@ -407,10 +407,10 @@ namespace ChaosDice
             AddGameOverSummaryStat(summary.transform, "Dice", skin != null ? skin.GameOverDiceIcon : null, "\uC57C\uCD94", "28\uD68C", 0);
             AddGameOverSummaryStat(summary.transform, "Time", skin != null ? skin.GameOverStopwatchIcon : null, string.Empty, "4:12", 250);
 
-            AddGameOverButton(panel.transform, "LEADERBOARD", "\uB9AC\uB354\uBCF4\uB4DC", skin != null ? skin.GameOverSecondaryButton : null, skin != null ? skin.GameOverLeaderboardIcon : null, -235, -610, 420, 130, 34, BrownText(), -135, UiCommand.ShowLeaderboard);
-            AddGameOverButton(panel.transform, "SHARE", "\uACF5\uC720\uD558\uAE30", skin != null ? skin.GameOverSecondaryButton : null, skin != null ? skin.GameOverShareIcon : null, 235, -610, 420, 130, 34, BrownText(), -135, UiCommand.CloseOverlay);
-            AddGameOverButton(panel.transform, "HOME", "\uBA54\uC778\uC73C\uB85C", skin != null ? skin.GameOverMainButton : null, skin != null ? skin.GameOverHomeIcon : null, 0, -760, 880, 130, 38, BrownText(), -150, UiCommand.ReturnToLobby);
-            AddGameOverButton(panel.transform, "RETRY", "\uB2E4\uC2DC \uC2DC\uC791", skin != null ? skin.GameOverRestartButton : null, skin != null ? skin.GameOverRestartIcon : null, 0, -910, 880, 150, 54, BrownText(), -185, UiCommand.Retry);
+            AddGameOverButton(panel.transform, "LEADERBOARD", "\uB9AC\uB354\uBCF4\uB4DC", skin != null ? skin.GameOverSecondaryButton : null, skin != null ? skin.GameOverLeaderboardIcon : null, -235, -610, 420, 130, 34, InkText(), -135, UiCommand.ShowLeaderboard);
+            AddGameOverButton(panel.transform, "SHARE", "\uACF5\uC720\uD558\uAE30", skin != null ? skin.GameOverSecondaryButton : null, skin != null ? skin.GameOverShareIcon : null, 235, -610, 420, 130, 34, InkText(), -135, UiCommand.CloseOverlay);
+            AddGameOverButton(panel.transform, "HOME", "\uBA54\uC778\uC73C\uB85C", skin != null ? skin.GameOverMainButton : null, skin != null ? skin.GameOverHomeIcon : null, 0, -760, 880, 130, 38, InkText(), -150, UiCommand.ReturnToLobby);
+            AddGameOverButton(panel.transform, "RETRY", "\uB2E4\uC2DC \uC2DC\uC791", skin != null ? skin.GameOverRestartButton : null, skin != null ? skin.GameOverRestartIcon : null, 0, -910, 880, 150, 54, InkText(), -185, UiCommand.Retry);
             return panel;
         }
 
@@ -420,12 +420,12 @@ namespace ChaosDice
             AddPixelImage(group.transform, "Icon", icon, -72, 0, 66, 66, new Color(0.43f, 0.30f, 0.18f, 1f), true);
             if (!string.IsNullOrEmpty(label))
             {
-                AddPixelText(group.transform, "Label", label, 28, 28, 120, 48, 28, BrownText(), TextAlignmentOptions.Left);
-                AddPixelText(group.transform, "Value", value, 28, -28, 120, 58, 36, BrownText(), TextAlignmentOptions.Left);
+                AddPixelText(group.transform, "Label", label, 28, 28, 120, 48, 28, InkText(), TextAlignmentOptions.Left);
+                AddPixelText(group.transform, "Value", value, 28, -28, 120, 58, 36, InkText(), TextAlignmentOptions.Left);
                 return;
             }
 
-            AddPixelText(group.transform, "Value", value, 42, 0, 140, 80, 40, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(group.transform, "Value", value, 42, 0, 140, 80, 40, InkText(), TextAlignmentOptions.Left);
         }
 
         private Button AddGameOverButton(Transform parent, string commandName, string display, Sprite buttonSprite, Sprite iconSprite, float x, float y, float width, float height, float fontSize, Color textColor, float iconX, UiCommand command)
@@ -580,12 +580,12 @@ namespace ChaosDice
 
         private static Color RuleTitleColor(string tier)
         {
-            return tier == "Platinum" ? new Color(0.16f, 0.12f, 0.48f, 1f) : BrownText();
+            return tier == "Platinum" ? new Color(0.16f, 0.12f, 0.48f, 1f) : InkText();
         }
 
         private static Color RuleDescriptionColor(string tier)
         {
-            return tier == "Platinum" ? new Color(0.10f, 0.09f, 0.20f, 1f) : BrownText();
+            return tier == "Platinum" ? new Color(0.10f, 0.09f, 0.20f, 1f) : InkText();
         }
 
         private void AddSizedBottomNav(Transform parent, string selected, float bottom)
@@ -654,7 +654,7 @@ namespace ChaosDice
             var button = buttonObject.AddComponent<Button>();
             button.targetGraphic = buttonObject.GetComponent<Image>();
             SetUiCommand(buttonObject, command, param);
-            var label = AddPixelText(buttonObject.transform, "Text", display ?? GetButtonDisplayText(commandName), 0, 0, width - 24, height - 18, fontSize, color == CreamButton() ? BrownText() : Color.white, TextAlignmentOptions.Center);
+            var label = AddPixelText(buttonObject.transform, "Text", display ?? GetButtonDisplayText(commandName), 0, 0, width - 24, height - 18, fontSize, color == CreamButton() ? InkText() : Color.white, TextAlignmentOptions.Center);
             label.raycastTarget = false;
             return button;
         }

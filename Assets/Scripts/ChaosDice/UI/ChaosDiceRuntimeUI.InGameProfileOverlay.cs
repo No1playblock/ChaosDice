@@ -78,7 +78,7 @@ namespace ChaosDice
 
             var sheet = AddPixelPanel(overlay.transform, "RunInfoSheet", 0, -70, 980, 1510, new Color(1f, 0.95f, 0.82f, 1f), skin != null ? skin.InGameProfileRunPanel : null);
             AddPixelImage(sheet.transform, "TitlePawLeft", skin != null ? skin.LeaderboardPawTitleIcon : null, -205, 650, 50, 50, new Color(0.76f, 0.55f, 0.26f), true);
-            AddPixelText(sheet.transform, "Title", "내 런", 0, 650, 380, 92, 62, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(sheet.transform, "Title", "내 런", 0, 650, 380, 92, 62, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(sheet.transform, "TitlePawRight", skin != null ? skin.LeaderboardPawTitleIcon : null, 205, 650, 50, 50, new Color(0.76f, 0.55f, 0.26f), true);
 
             var close = AddPixelPanel(sheet.transform, "RUN INFO CLOSE", 402, 650, 104, 104, OrangeButton(), skin != null ? skin.InGameProfileCloseButton : null);
@@ -122,7 +122,7 @@ namespace ChaosDice
 
         private void BuildInGameAugmentContent(Transform parent)
         {
-            AddPixelText(parent, "SectionTitle", "내 증강", -190, 444, 500, 64, 40, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(parent, "SectionTitle", "내 증강", -190, 444, 500, 64, 40, InkText(), TextAlignmentOptions.Left);
             var badge = AddPixelPanel(parent, "AugmentCountBadge", 330, 444, 178, 62, new Color(0.23f, 0.12f, 0.04f, 0.98f), skin != null ? skin.InGameHudScorePanel : null);
             AddPixelText(badge.transform, "Value", "0/4", 0, 0, 150, 48, 32, new Color(1f, 0.87f, 0.34f), TextAlignmentOptions.Center);
             for (var i = 0; i < 4; i++)
@@ -130,9 +130,9 @@ namespace ChaosDice
                 var slot = AddPixelPanel(parent, "AugmentSlot" + i, 0, 300 - i * 225, 850, 196, new Color(1f, 0.94f, 0.80f, 1f), skin != null ? skin.InGameProfilePassivePanel : null);
                 AddPixelImage(slot.transform, "Icon", skin != null ? skin.RuleTierIconSilver : null, -350, 0, 132, 132, Color.white, true);
                 AddPixelText(slot.transform, "Plus", "+", -350, 0, 120, 120, 64, new Color(0.78f, 0.52f, 0.16f), TextAlignmentOptions.Center);
-                AddPixelText(slot.transform, "Name", "W1에 획득", -145, 48, 430, 56, 36, BrownText(), TextAlignmentOptions.Left);
+                AddPixelText(slot.transform, "Name", "W1에 획득", -145, 48, 430, 56, 36, InkText(), TextAlignmentOptions.Left);
                 AddPixelText(slot.transform, "Meta", "미획득", 258, 49, 230, 48, 25, new Color(0.58f, 0.35f, 0.12f), TextAlignmentOptions.Center);
-                AddPixelText(slot.transform, "Description", string.Empty, -40, -36, 610, 74, 27, BrownText(), TextAlignmentOptions.Left);
+                AddPixelText(slot.transform, "Description", string.Empty, -40, -36, 610, 74, 27, InkText(), TextAlignmentOptions.Left);
             }
             AddPixelText(parent, "Footer", "읽기 전용 - 증강은 드래프트에서 획득", 0, -545, 700, 48, 26, new Color(0.53f, 0.35f, 0.16f), TextAlignmentOptions.Center);
         }
@@ -140,20 +140,20 @@ namespace ChaosDice
         private void BuildInGameCommanderContent(Transform parent)
         {
             AddPixelImage(parent, "CommanderFullBody", null, -225, 235, 420, 545, Color.white, true);
-            AddPixelText(parent, "CommanderName", "대박", 225, 320, 360, 82, 58, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(parent, "CommanderStyle", "큰 베팅 한 방", 225, 235, 380, 60, 34, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, "CommanderName", "대박", 225, 320, 360, 82, 58, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, "CommanderStyle", "큰 베팅 한 방", 225, 235, 380, 60, 34, InkText(), TextAlignmentOptions.Center);
 
             var passive = AddPixelPanel(parent, "PassiveBlock", 0, -80, 850, 218, new Color(1f, 0.94f, 0.80f, 1f), skin != null ? skin.InGameProfilePassivePanel : null);
             AddPixelImage(passive.transform, "Icon", skin != null ? skin.LeaderboardPawTitleIcon : null, -344, 0, 126, 126, new Color(0.95f, 0.63f, 0.08f), true);
-            AddPixelText(passive.transform, "Title", "패시브", -62, 48, 530, 58, 38, BrownText(), TextAlignmentOptions.Left);
-            AddPixelText(passive.transform, "Description", string.Empty, -45, -37, 600, 86, 27, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(passive.transform, "Title", "패시브", -62, 48, 530, 58, 38, InkText(), TextAlignmentOptions.Left);
+            AddPixelText(passive.transform, "Description", string.Empty, -45, -37, 600, 86, 27, InkText(), TextAlignmentOptions.Left);
             AddPixelText(passive.transform, "Rank", "강화 0/9", 312, 48, 180, 48, 26, new Color(0.64f, 0.34f, 0.08f), TextAlignmentOptions.Center);
 
             var ultimate = AddPixelPanel(parent, "UltimateBlock", 0, -365, 850, 302, new Color(1f, 0.94f, 0.80f, 1f), skin != null ? skin.InGameProfilePassivePanel : null);
             AddPixelImage(ultimate.transform, "IconBorder", skin != null ? skin.InGameProfileUltimateIconBorder : null, -340, 42, 150, 150, Color.white, true);
             AddPixelImage(ultimate.transform, "Icon", skin != null ? skin.RuleTierIconPlatinum : null, -340, 42, 112, 112, Color.white, true);
-            AddPixelText(ultimate.transform, "Title", "궁극기", -60, 92, 540, 58, 38, BrownText(), TextAlignmentOptions.Left);
-            AddPixelText(ultimate.transform, "Description", string.Empty, -44, 29, 605, 66, 27, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(ultimate.transform, "Title", "궁극기", -60, 92, 540, 58, 38, InkText(), TextAlignmentOptions.Left);
+            AddPixelText(ultimate.transform, "Description", string.Empty, -44, 29, 605, 66, 27, InkText(), TextAlignmentOptions.Left);
             AddPixelText(ultimate.transform, "ChargeHint", "도박 12회로 충전", 178, 92, 320, 46, 24, new Color(0.48f, 0.29f, 0.10f), TextAlignmentOptions.Center);
             AddPixelImage(ultimate.transform, "ProgressEmpty", skin != null ? skin.InGameProfileUltimateProgressEmpty : null, 5, -82, 520, 58, Color.white, false);
             var fill = AddPixelImage(ultimate.transform, "ProgressFull", skin != null ? skin.InGameProfileUltimateProgressFull : null, 5, -82, 520, 58, Color.white, false);
@@ -168,13 +168,13 @@ namespace ChaosDice
 
         private void BuildInGameHandRecordContent(Transform parent)
         {
-            AddPixelText(parent, "SectionTitle", "이번 런 분포", 0, 438, 660, 64, 41, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, "SectionTitle", "이번 런 분포", 0, 438, 660, 64, 41, InkText(), TextAlignmentOptions.Center);
             for (var i = 0; i < RunHandLog.RankCount; i++)
             {
                 var row = CreatePanel("HandRow" + i, parent, new Color(0f, 0f, 0f, 0f));
                 Place(row.GetComponent<RectTransform>(), 0, 330 - i * HandRecordRowSpacing, 820, 78);
                 AddPixelImage(row.transform, "Icon", HandRecordIcon(i), -350, 0, 62, 62, Color.white, true);
-                AddPixelText(row.transform, "Name", HandRankDisplayName(i), -250, 0, 190, 54, 31, BrownText(), TextAlignmentOptions.Left);
+                AddPixelText(row.transform, "Name", HandRankDisplayName(i), -250, 0, 190, 54, 31, InkText(), TextAlignmentOptions.Left);
                 AddPixelPanel(row.transform, "BarBack", HandRecordBarCenterX, 0, HandRecordBarMaxWidth, HandRecordBarHeight, new Color(0.78f, 0.64f, 0.42f, 0.34f), skin != null ? skin.InGameProfileUltimateProgressEmpty : null);
                 var fill = AddPixelPanel(row.transform, "BarFill", HandRecordBarLeftX, 0, HandRecordBarMinWidth, HandRecordBarHeight, HandBarColor(i), skin != null ? skin.InGameProfileHandRecordBarFill : null);
                 var fillImage = fill.GetComponent<Image>();
@@ -184,7 +184,7 @@ namespace ChaosDice
                 fillImage.raycastTarget = false;
                 fill.GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
                 fill.SetActive(false);
-                AddPixelText(row.transform, "Count", "0회", 350, 0, 100, 50, 30, BrownText(), TextAlignmentOptions.Right);
+                AddPixelText(row.transform, "Count", "0회", 350, 0, 100, 50, 30, InkText(), TextAlignmentOptions.Right);
 
                 if (i < RunHandLog.RankCount - 1)
                 {
@@ -197,9 +197,9 @@ namespace ChaosDice
             }
 
             var summary = AddPixelPanel(parent, "LifetimeSummary", 0, -465, 850, 132, new Color(1f, 0.94f, 0.80f, 1f), skin != null ? skin.InGameProfilePassivePanel : null);
-            AddPixelText(summary.transform, "Yacht", "야추 통산 0회", -270, 28, 270, 48, 27, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(summary.transform, "Highest", "최고 배당 0", 0, 28, 290, 48, 27, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(summary.transform, "Total", "총 도박 0회", 275, 28, 250, 48, 27, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(summary.transform, "Yacht", "야추 통산 0회", -270, 28, 270, 48, 27, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(summary.transform, "Highest", "최고 배당 0", 0, 28, 290, 48, 27, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(summary.transform, "Total", "총 도박 0회", 275, 28, 250, 48, 27, InkText(), TextAlignmentOptions.Center);
             AddPixelText(summary.transform, "RunWave", "현재 런 - 웨이브 1", 0, -35, 430, 42, 24, new Color(0.58f, 0.39f, 0.18f), TextAlignmentOptions.Center);
         }
 
@@ -249,7 +249,7 @@ namespace ChaosDice
             ApplySprite(buttonRoot.GetComponent<Image>(), selected ? (skin != null ? skin.InGameProfileTabSelected : null) : (skin != null ? skin.InGameProfileTabInactive : null), Color.white);
             SetVisible(EnsureInGameProfileSelectedCheck(buttonRoot, name), selected);
             var label = FindFirstLabel(FindChild(buttonRoot.transform, "Label"));
-            if (label != null) label.color = selected ? BrownText() : CreamText();
+            if (label != null) label.color = selected ? InkText() : CreamText();
         }
 
         private static string GetInGameProfileSelectedCheckName(string tabName)

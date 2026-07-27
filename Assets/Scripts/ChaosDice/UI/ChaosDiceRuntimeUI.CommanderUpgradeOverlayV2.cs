@@ -31,15 +31,15 @@ namespace ChaosDice
             SetUiCommand(close, UiCommand.CloseOverlay);
             closeButton.onClick.AddListener(CloseCommanderDetailUpgradeOverlay);
 
-            AddPixelText(card.transform, "CommanderName", commander.DisplayName, 0, 814, 430, 94, 66, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "CommanderName", commander.DisplayName, 0, 814, 430, 94, 66, InkText(), TextAlignmentOptions.Center);
             var currency = AddPixelPanel(card.transform, "SilverBellInfo", 326, 814, 286, 78, CreamButton(), skin != null ? skin.CommanderOverlayMasteryBar : null);
             AddPixelImage(currency.transform, "Icon", skin != null ? skin.IconPermanentBell : null, -92, 0, 54, 58, Color.white, true);
-            AddPixelText(currency.transform, "Value", GetMetaSilverBellCount().ToString("N0"), 34, 0, 164, 58, 40, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(currency.transform, "Value", GetMetaSilverBellCount().ToString("N0"), 34, 0, 164, 58, 40, InkText(), TextAlignmentOptions.Center);
 
             AddPixelImage(card.transform, "CommanderFullBody", CommanderUpgradeFullBody(commander), -236, 575, 430, 500, Color.white, true);
-            AddPixelText(card.transform, "StyleTagline", GetCommanderStyle(commander), 230, 610, 390, 66, 38, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "StyleTagline", GetCommanderStyle(commander), 230, 610, 390, 66, 38, InkText(), TextAlignmentOptions.Center);
             var mastery = AddPixelPanel(card.transform, "MasteryInfo", 230, 515, 354, 92, CreamButton(), skin != null ? skin.CommanderOverlayMasteryBar : null);
-            AddPixelText(mastery.transform, "Label", "숙련", -82, 0, 120, 62, 38, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(mastery.transform, "Label", "숙련", -82, 0, 120, 62, 38, InkText(), TextAlignmentOptions.Center);
             AddPixelText(mastery.transform, "Value", "0/18", 75, 0, 160, 62, 46, new Color(0.56f, 0.19f, 0.04f), TextAlignmentOptions.Center);
 
             var passiveTrackPanel = skin != null && skin.CommanderOverlayV2PassiveTrackPanel != null
@@ -51,7 +51,7 @@ namespace ChaosDice
             passiveButton.targetGraphic = passiveHit.GetComponent<Image>();
             SetUiCommand(passiveHit, UiCommand.TrackPassive);
             passiveButton.onClick.AddListener(() => SetCommanderDetailTrack(false));
-            AddPixelText(passiveHit.transform, "PassiveTabLabel", "패시브", 0, 22, 300, 58, 42, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(passiveHit.transform, "PassiveTabLabel", "패시브", 0, 22, 300, 58, 42, InkText(), TextAlignmentOptions.Center);
             AddPixelText(passiveHit.transform, "PassiveTabProgress", "강화 0/9", 0, -34, 260, 48, 30, new Color(0.52f, 0.18f, 0.06f), TextAlignmentOptions.Center);
             var ultimateHit = AddPixelPanel(tabs.transform, "ULTIMATE TAB", 225, 514, 450, 150, new Color(1f, 1f, 1f, 0f), null);
             var ultimateButton = ultimateHit.AddComponent<Button>();
@@ -61,8 +61,8 @@ namespace ChaosDice
             AddPixelText(ultimateHit.transform, "UltimateTabLabel", "궁극", 0, 14.7f, 300, 58, 42, new Color(1f, 0.88f, 0.60f), TextAlignmentOptions.Center);
             AddPixelText(ultimateHit.transform, "UltimateTabProgress", "강화 0/9", 0, -41.3f, 260, 48, 30, new Color(1f, 0.82f, 0.30f), TextAlignmentOptions.Center);
 
-            AddPixelText(card.transform, "TrackTitle", "어빌리티", 0, 204, 760, 66, 44, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(card.transform, "TrackDescription", string.Empty, 0, 134, 830, 74, 29, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "TrackTitle", "어빌리티", 0, 204, 760, 66, 44, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "TrackDescription", string.Empty, 0, 134, 830, 74, 29, InkText(), TextAlignmentOptions.Center);
             var charge = AddPixelPanel(card.transform, "ChargeBadge", 0, 76, 510, 50, new Color(0.34f, 0.19f, 0.10f, 0.96f), skin != null ? skin.CommanderOverlayMasteryBar : null);
             AddPixelText(charge.transform, "Text", "도박을 8번 정산하면 궁극기가 준비돼요", 0, 0, 470, 40, 24, new Color(1f, 0.86f, 0.46f), TextAlignmentOptions.Center);
 
@@ -92,7 +92,7 @@ namespace ChaosDice
             AddPixelImage(branch.transform, "Icon", null, -349.7f, 0, 137.4f, 137.4f, Color.white, true);
             var badge = AddPixelPanel(branch.transform, "LetterBadge", -228, 76, 48, 48, new Color(0.841f, 0.842f, 0.576f), skin != null ? skin.CommanderOverlayV2BranchLetterBadge : null);
             AddPixelText(badge.transform, "Text", letter, 0, 0, 40, 40, 25.1f, new Color(0.996f, 0.925f, 0.737f), TextAlignmentOptions.Center);
-            AddPixelText(branch.transform, "Title", "갈래", 31, 75, 430, 54, 37, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(branch.transform, "Title", "갈래", 31, 75, 430, 54, 37, InkText(), TextAlignmentOptions.Left);
 
             var pips = new GameObject("Pips", typeof(RectTransform));
             pips.transform.SetParent(branch.transform, false);
@@ -116,7 +116,7 @@ namespace ChaosDice
             // (design/ux/commander-upgrade-menu.md OQ12).
             // 그때까지는 텍스트 폴백(RankPipsV2)만 5칸을 정확히 렌더한다.
 
-            AddPixelText(branch.transform, "Description", string.Empty, -48.0685f, 2.0705f, 407.863f, 75.86f, 27, BrownText(), TextAlignmentOptions.TopLeft);
+            AddPixelText(branch.transform, "Description", string.Empty, -48.0685f, 2.0705f, 407.863f, 75.86f, 27, InkText(), TextAlignmentOptions.TopLeft);
             var next = AddPixelPanel(branch.transform, "NextValue", -117.79f, -70, 268.43f, 56, new Color(0.992f, 0.953f, 0.717f), skin != null ? skin.CommanderOverlayV2BranchNextValuePanel : null);
             AddPixelText(next.transform, "Text", "해금 -> 효과", 0, 0, 268.43f, 44, 27, new Color(0.52f, 0.20f, 0.06f), TextAlignmentOptions.Center);
             var upgrade = AddPixelPanel(branch.transform, "UPGRADE", 293.04f, -57, 247.93f, 82, Color.white, skin != null ? skin.CommanderOverlayV2UpgradeButton : null);
@@ -139,14 +139,14 @@ namespace ChaosDice
         {
             var overlay = AddPixelPanel(parent, "TrackResetConfirmation", 0, 0, 984, 1840, new Color(0.08f, 0.04f, 0.10f, 0.72f), null);
             var panel = AddPixelPanel(overlay.transform, "Panel", 0, 0, 760, 410, new Color(1f, 0.94f, 0.80f, 1f), skin != null ? skin.CommanderOverlayMainPanel : null);
-            AddPixelText(panel.transform, "Title", "트랙 강화를 초기화할까요?", 0, 112, 650, 68, 43, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(panel.transform, "Body", "현재 트랙의 A/B/C 랭크만 0이 되고\n투자 방울에서 수수료 80을 뺀 만큼 돌려받습니다.", 0, 25, 640, 100, 29, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(panel.transform, "Title", "트랙 강화를 초기화할까요?", 0, 112, 650, 68, 43, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(panel.transform, "Body", "현재 트랙의 A/B/C 랭크만 0이 되고\n투자 방울에서 수수료 80을 뺀 만큼 돌려받습니다.", 0, 25, 640, 100, 29, InkText(), TextAlignmentOptions.Center);
             var cancel = AddPixelPanel(panel.transform, "CANCEL", -170, -120, 280, 82, CreamButton(), skin != null ? skin.CommanderOverlayResetButton : null);
             var cancelButton = cancel.AddComponent<Button>();
             cancelButton.targetGraphic = cancel.GetComponent<Image>();
             SetUiCommand(cancel, UiCommand.TrackResetCancel);
             cancelButton.onClick.AddListener(() => SetVisible(overlay, false));
-            AddPixelText(cancel.transform, "Text", "취소", 0, 0, 220, 54, 32, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(cancel.transform, "Text", "취소", 0, 0, 220, 54, 32, InkText(), TextAlignmentOptions.Center);
             var confirm = AddPixelPanel(panel.transform, "CONFIRM", 170, -120, 280, 82, OrangeButton(), skin != null ? skin.CommanderOverlayV2UpgradeButton : null);
             var confirmButton = confirm.AddComponent<Button>();
             confirmButton.targetGraphic = confirm.GetComponent<Image>();
@@ -189,8 +189,8 @@ namespace ChaosDice
 
                 SetChildLabelText(tabs.transform, "PassiveTabProgress", "강화 " + passiveRank + "/" + CommanderUpgradeV2TrackMaxRank);
                 SetChildLabelText(tabs.transform, "UltimateTabProgress", "강화 " + ultimateRank + "/" + CommanderUpgradeV2TrackMaxRank);
-                SetLabelColor(tabs.transform, "PassiveTabLabel", commanderDetailUltimateTab ? new Color(1f, 0.88f, 0.60f) : BrownText());
-                SetLabelColor(tabs.transform, "UltimateTabLabel", commanderDetailUltimateTab ? BrownText() : new Color(1f, 0.88f, 0.60f));
+                SetLabelColor(tabs.transform, "PassiveTabLabel", commanderDetailUltimateTab ? new Color(1f, 0.88f, 0.60f) : InkText());
+                SetLabelColor(tabs.transform, "UltimateTabLabel", commanderDetailUltimateTab ? InkText() : new Color(1f, 0.88f, 0.60f));
                 SetLabelColor(tabs.transform, "PassiveTabProgress", commanderDetailUltimateTab ? new Color(1f, 0.82f, 0.30f) : new Color(0.52f, 0.18f, 0.06f));
                 SetLabelColor(tabs.transform, "UltimateTabProgress", commanderDetailUltimateTab ? new Color(0.52f, 0.18f, 0.06f) : new Color(1f, 0.82f, 0.30f));
             }

@@ -679,16 +679,16 @@ namespace ChaosDice
         {
             var pill = AddPixelPanel(parent, name, x, y, 326, 66, CreamButton(), skin != null ? skin.CommanderOverlayMasteryBar : null);
             AddPixelImage(pill.transform, "Icon", icon, -118, 0, 54, 54, Color.white, true);
-            AddPixelText(pill.transform, "Label", label, -26, 0, 140, 50, 30, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(pill.transform, "Value", value, 110, 0, 108, 50, 34, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(pill.transform, "Label", label, -26, 0, 140, 50, 30, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(pill.transform, "Value", value, 110, 0, 108, 50, 34, InkText(), TextAlignmentOptions.Center);
         }
 
         private void AddCommanderDetailSection(Transform parent, string name, string title, string progress, int rank, int sectionIndex, int cost, string commandName, string[] options, float y)
         {
             var section = AddPixelPanel(parent, name, 0, y, 900, 470, new Color(1f, 0.90f, 0.68f, 0.96f), skin != null ? skin.CommanderOverlayPassiveSection : null);
             AddPixelImage(section.transform, "TitlePaw", skin != null ? skin.LeaderboardPawTitleIcon : null, -395, 190, 38, 38, new Color(0.66f, 0.48f, 0.25f, 0.95f), true);
-            AddPixelText(section.transform, "Title", title, -140, 190, 570, 58, 35, BrownText(), TextAlignmentOptions.Left);
-            AddPixelText(section.transform, "Progress", progress, 360, 190, 130, 58, 38, BrownText(), TextAlignmentOptions.Right);
+            AddPixelText(section.transform, "Title", title, -140, 190, 570, 58, 35, InkText(), TextAlignmentOptions.Left);
+            AddPixelText(section.transform, "Progress", progress, 360, 190, 130, 58, 38, InkText(), TextAlignmentOptions.Right);
 
             for (var i = 0; i < 3; i++)
             {
@@ -736,8 +736,8 @@ namespace ChaosDice
             var badge = AddPixelPanel(option.transform, "RankBadge", -92, 102, 60, 52, new Color(0.52f, 0.50f, 0.48f, 1f), skin != null ? skin.CommanderOverlayRankLetterBadge : null);
             AddPixelText(badge.transform, "Letter", ((char)('A' + optionIndex)).ToString(), 0, 0, 44, 42, 28, Color.white, TextAlignmentOptions.Center);
             AddPixelImage(option.transform, "Icon", CommanderDetailOptionIcon(iconKey), 0, 50, 112, 112, Color.white, true);
-            AddPixelText(option.transform, "Title", title, 0, -54, 210, 54, 28, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(option.transform, "Amount", amount, 0, -98, 170, 52, 34, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(option.transform, "Title", title, 0, -54, 210, 54, 28, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(option.transform, "Amount", amount, 0, -98, 170, 52, 34, InkText(), TextAlignmentOptions.Center);
             AddCommanderProgressStars(option.transform, selected ? 2 : 1, 0, -132, 30, 28, 3);
         }
 
@@ -1091,7 +1091,7 @@ namespace ChaosDice
             var cardButton = card.AddComponent<Button>();
             cardButton.targetGraphic = card.GetComponent<Image>();
             SetUiCommand(card, UiCommand.CommanderCard, commanderIndex);
-            AddPixelText(card.transform, "Name", commander.DisplayName, 0, 205, 230, 68, 42, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "Name", commander.DisplayName, 0, 205, 230, 68, 42, InkText(), TextAlignmentOptions.Center);
 
             var tagPanel = AddPixelPanel(card.transform, "FeatureTag", 0, 158, 136, 42, new Color(0.77f, 0.46f, 0.08f, 1f), skin != null ? skin.CommanderUpgradeFeatureTagPanel : null);
             var tagText = AddPixelText(tagPanel.transform, "Text", GetCommanderStyle(commander), 0, 0, 120, 34, 22, Color.white, TextAlignmentOptions.Center);
@@ -1105,7 +1105,7 @@ namespace ChaosDice
             }
 
             AddCommanderProgressPaws(card.transform, rank, 0, -190);
-            AddPixelText(card.transform, "ProgressText", rank + "/" + CommanderUpgradeMaxRank, 0, -246, 146, 48, 34, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "ProgressText", rank + "/" + CommanderUpgradeMaxRank, 0, -246, 146, 48, 34, InkText(), TextAlignmentOptions.Center);
         }
 
         private Sprite CommanderUpgradeFullBody(CommanderProfile commander)
@@ -1170,9 +1170,9 @@ namespace ChaosDice
             var heroLayout = hero.AddComponent<VerticalLayoutGroup>();
             heroLayout.padding = new RectOffset(32, 32, 18, 14);
             heroLayout.spacing = 4;
-            AddBrownLabel(hero.transform, "대박", 38, TextAlignmentOptions.Center);
+            AddInkLabel(hero.transform, "대박", 38, TextAlignmentOptions.Center);
             AddPurpleBadge(hero.transform, "한방 베팅");
-            AddBrownLabel(hero.transform, "최고 기록: 웨이브 48", 24, TextAlignmentOptions.Center);
+            AddInkLabel(hero.transform, "최고 기록: 웨이브 48", 24, TextAlignmentOptions.Center);
 
             AddUpgradeSection(panel.transform, "패시브: 베팅비율 강화", "2/6", 0.37f, new[]
             {
@@ -1485,11 +1485,11 @@ namespace ChaosDice
             }
             else
             {
-                AddPixelText(row.transform, "Rank", rank.ToString(), -386, 2, 88, 140, 54, BrownText(), TextAlignmentOptions.Center);
+                AddPixelText(row.transform, "Rank", rank.ToString(), -386, 2, 88, 140, 54, InkText(), TextAlignmentOptions.Center);
             }
 
             AddLeaderboardPortrait(row.transform, "Portrait", -250, 0, portraitIndex, 152);
-            AddPixelText(row.transform, "Name", nickname, 0, 0, 300, 92, 35, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(row.transform, "Name", nickname, 0, 0, 300, 92, 35, InkText(), TextAlignmentOptions.Left);
             if (!string.IsNullOrEmpty(action))
             {
                 Sprite actionSprite = null;
@@ -1516,7 +1516,7 @@ namespace ChaosDice
                 var buttonComponent = button.AddComponent<Button>();
                 buttonComponent.targetGraphic = button.GetComponent<Image>();
                 SetUiCommand(button, actionName == "ADD FRIEND" ? UiCommand.OpenFriendAdd : UiCommand.None);
-                AddPixelText(button.transform, "Text", action, 0, 0, 142, 52, 25, action == "요청됨" ? BrownText() : Color.white, TextAlignmentOptions.Center);
+                AddPixelText(button.transform, "Text", action, 0, 0, 142, 52, 25, action == "요청됨" ? InkText() : Color.white, TextAlignmentOptions.Center);
             }
 
             AddLeaderboardWave(row.transform, wave);
@@ -1622,7 +1622,7 @@ namespace ChaosDice
                 var y = sourceRect != null ? sourceRect.anchoredPosition.y : 2f;
                 var width = sourceRect != null ? sourceRect.sizeDelta.x : 88f;
                 var height = sourceRect != null ? sourceRect.sizeDelta.y : 140f;
-                AddPixelText(row.transform, "Rank", rank.ToString(), x, y, width, height, 54, BrownText(), TextAlignmentOptions.Center);
+                AddPixelText(row.transform, "Rank", rank.ToString(), x, y, width, height, 54, InkText(), TextAlignmentOptions.Center);
             }
             else
             {
@@ -1660,7 +1660,7 @@ namespace ChaosDice
                 actionSprite = skin != null ? skin.LeaderboardRequestedButton : null;
                 actionName = "REQUEST SENT";
                 actionColor = new Color(0.68f, 0.68f, 0.68f, 1f);
-                textColor = BrownText();
+                textColor = InkText();
             }
             else
             {
@@ -1697,13 +1697,13 @@ namespace ChaosDice
             layout.spacing = 0f;
             layout.padding = new RectOffset(0, 0, 0, 0);
 
-            var label = AddPixelText(waveGroup.transform, "WaveLabel", "웨이브", 0, 0, 183.15f, 88, 34, BrownText(), TextAlignmentOptions.Right);
+            var label = AddPixelText(waveGroup.transform, "WaveLabel", "웨이브", 0, 0, 183.15f, 88, 34, InkText(), TextAlignmentOptions.Right);
             label.raycastTarget = false;
             var labelLayout = label.gameObject.AddComponent<LayoutElement>();
             labelLayout.preferredWidth = 183.15f;
             labelLayout.preferredHeight = 88f;
 
-            var count = AddPixelText(waveGroup.transform, "WaveCount", wave.ToString(), 0, 0, 94.06f, 88, 54.11f, BrownText(), TextAlignmentOptions.Left);
+            var count = AddPixelText(waveGroup.transform, "WaveCount", wave.ToString(), 0, 0, 94.06f, 88, 54.11f, InkText(), TextAlignmentOptions.Left);
             count.raycastTarget = false;
             var countLayout = count.gameObject.AddComponent<LayoutElement>();
             countLayout.minWidth = 94.06f;
@@ -1713,10 +1713,10 @@ namespace ChaosDice
         private void AddLeaderboardMyRankRow(Transform parent)
         {
             var mine = AddPixelPanel(parent, "MyRankRow", 0, -512, 980, 190, new Color(1f, 0.86f, 0.56f, 0.96f), skin != null ? skin.LeaderboardMyRankPanel : null);
-            AddPixelText(mine.transform, "Rank", "27", -398, 0, 110, 112, 56, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(mine.transform, "Rank", "27", -398, 0, 110, 112, 56, InkText(), TextAlignmentOptions.Center);
             AddLeaderboardPortrait(mine.transform, "Portrait", -235, 0, 5, 124);
-            AddPixelText(mine.transform, "Name", "나(닉네임)", -8, 0, 320, 90, 34, BrownText(), TextAlignmentOptions.Left);
-            AddPixelText(mine.transform, "Wave", "웨이브 12", 330, 0, 260, 90, 34, BrownText(), TextAlignmentOptions.Right);
+            AddPixelText(mine.transform, "Name", "나(닉네임)", -8, 0, 320, 90, 34, InkText(), TextAlignmentOptions.Left);
+            AddPixelText(mine.transform, "Wave", "웨이브 12", 330, 0, 260, 90, 34, InkText(), TextAlignmentOptions.Right);
         }
 
         private void AddLeaderboardPortrait(Transform parent, string name, float x, float y, int commanderIndex, float size)
@@ -1758,7 +1758,7 @@ namespace ChaosDice
             var overlay = CreateDimOverlay("ProfileOverlay", parent);
             var profileCard = AddPixelPanel(overlay.transform, "ProfileCard", 0, 0, 805, 1050, new Color(1f, 0.94f, 0.80f, 0.98f), skin != null ? skin.ProfileBasePanel : null);
             AddPixelImage(profileCard.transform, "TitlePawLeft", skin != null ? skin.ProfilePawIcon : null, -185, 426, 52, 52, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
-            AddPixelText(profileCard.transform, "Title", "\uD504\uB85C\uD544", 0, 426, 380, 104, 58, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(profileCard.transform, "Title", "\uD504\uB85C\uD544", 0, 426, 380, 104, 58, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(profileCard.transform, "TitlePawRight", skin != null ? skin.ProfilePawIcon : null, 185, 426, 52, 52, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
 
             var profileClose = AddPixelPanel(profileCard.transform, "CLOSE", 328, 430, 104, 104, OrangeButton(), skin != null ? skin.ProfileCloseButton : null);
@@ -1768,21 +1768,21 @@ namespace ChaosDice
 
             AddPixelImage(profileCard.transform, "PortraitImage", skin != null ? skin.GetCommanderPortraitSprite(0) : null, -215, 248, 190, 190, Color.white, true);
             AddPixelImage(profileCard.transform, "ProfileImageCirclePanel", skin != null ? skin.ProfileImageCirclePanel : null, -215, 248, 212, 212, Color.white, true);
-            AddPixelText(profileCard.transform, "Name", "\uB0E5\uB0E5\uC2A4\uD0C0", 72, 285, 290, 78, 46, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(profileCard.transform, "Name", "\uB0E5\uB0E5\uC2A4\uD0C0", 72, 285, 290, 78, 46, InkText(), TextAlignmentOptions.Left);
             var profileEdit = AddPixelPanel(profileCard.transform, "EDIT NAME", 245, 286, 78, 78, CreamButton(), skin != null ? skin.ProfileEditPencilButton : null);
             var profileEditButton = profileEdit.AddComponent<Button>();
             profileEditButton.targetGraphic = profileEdit.GetComponent<Image>();
             SetUiCommand(profileEdit, UiCommand.None);
 
             AddPixelImage(profileCard.transform, "IdIcon", skin != null ? skin.ProfileIdIcon : null, -2, 205, 52, 42, Color.white, true);
-            AddPixelText(profileCard.transform, "IdText", "#20240515", 112, 204, 240, 48, 28, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(profileCard.transform, "IdText", "#20240515", 112, 204, 240, 48, 28, InkText(), TextAlignmentOptions.Left);
 
             AddPixelImage(profileCard.transform, "FriendCodePawLeft", skin != null ? skin.ProfilePawIcon : null, -128, 98, 34, 34, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
-            AddPixelText(profileCard.transform, "FriendCodeLabel", "\uCE5C\uAD6C \uCF54\uB4DC", 0, 98, 260, 54, 32, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(profileCard.transform, "FriendCodeLabel", "\uCE5C\uAD6C \uCF54\uB4DC", 0, 98, 260, 54, 32, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(profileCard.transform, "FriendCodePawRight", skin != null ? skin.ProfilePawIcon : null, 128, 98, 34, 34, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
 
             var profileCodePanel = AddPixelPanel(profileCard.transform, "FriendCodePanel", 0, 20, 700, 110, new Color(1f, 0.94f, 0.82f, 0.98f), skin != null ? skin.ProfileFriendCodePanel : null);
-            AddPixelText(profileCodePanel.transform, "CodeText", "K7P9-X2MQ", -125, 0, 420, 82, 46, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(profileCodePanel.transform, "CodeText", "K7P9-X2MQ", -125, 0, 420, 82, 46, InkText(), TextAlignmentOptions.Center);
             AddProfileIconButton(profileCodePanel.transform, "COPY", "\uBCF5\uC0AC", skin != null ? skin.ProfileCopyButton : null, 220, 0, 104, 76, 29, Color.white, UiCommand.CloseOverlay);
             AddProfileIconButton(profileCodePanel.transform, "SHARE", "\uACF5\uC720", skin != null ? skin.ProfileShareButton : null, 330, 0, 104, 76, 29, Color.white, UiCommand.CloseOverlay);
 
@@ -1794,17 +1794,17 @@ namespace ChaosDice
             var profileSettingsButton = profileSettings.AddComponent<Button>();
             profileSettingsButton.targetGraphic = profileSettings.GetComponent<Image>();
             SetUiCommand(profileSettings, UiCommand.SettingsOpen);
-            AddPixelImage(profileSettings.transform, "Icon", skin != null ? skin.ProfileSettingsIcon : null, -115, 0, 58, 58, BrownText(), true);
-            AddPixelText(profileSettings.transform, "Text", "\uC124\uC815", 48, 0, 210, 74, 42, BrownText(), TextAlignmentOptions.Center);
+            AddPixelImage(profileSettings.transform, "Icon", skin != null ? skin.ProfileSettingsIcon : null, -115, 0, 58, 58, InkText(), true);
+            AddPixelText(profileSettings.transform, "Text", "\uC124\uC815", 48, 0, 210, 74, 42, InkText(), TextAlignmentOptions.Center);
             return overlay;
             var card = CreateCreamCard("ProfileCard", overlay.transform, new Vector2(0.13f, 0.18f), new Vector2(0.87f, 0.70f));
-            AddAnchoredLabel(card.transform, "Title", "프로필", new Vector2(0.18f, 0.84f), new Vector2(0.82f, 0.97f), 50, TextAlignmentOptions.Center, BrownText());
+            AddAnchoredLabel(card.transform, "Title", "프로필", new Vector2(0.18f, 0.84f), new Vector2(0.82f, 0.97f), 50, TextAlignmentOptions.Center, InkText());
             MakeMockupButton(card.transform, "CLOSE", "X", new Vector2(0.86f, 0.86f), new Vector2(0.96f, 0.97f), OrangeButton(), UiCommand.CloseOverlay);
             AddIconBox(card.transform, new Vector2(0.08f, 0.60f), new Vector2(0.33f, 0.80f));
-            AddAnchoredLabel(card.transform, "Name", "냥냥스타", new Vector2(0.38f, 0.70f), new Vector2(0.72f, 0.79f), 34, TextAlignmentOptions.Left, BrownText());
+            AddAnchoredLabel(card.transform, "Name", "냥냥스타", new Vector2(0.38f, 0.70f), new Vector2(0.72f, 0.79f), 34, TextAlignmentOptions.Left, InkText());
             MakeMockupButton(card.transform, "PROFILE", string.Empty, new Vector2(0.75f, 0.70f), new Vector2(0.86f, 0.79f), new Color(0.96f, 0.82f, 0.56f, 1f), UiCommand.OpenProfile);
-            AddAnchoredLabel(card.transform, "Id", "ID  #20240515", new Vector2(0.38f, 0.60f), new Vector2(0.82f, 0.68f), 22, TextAlignmentOptions.Left, BrownText());
-            AddAnchoredLabel(card.transform, "FriendCodeLabel", "친구 코드", new Vector2(0.14f, 0.51f), new Vector2(0.86f, 0.57f), 26, TextAlignmentOptions.Center, BrownText());
+            AddAnchoredLabel(card.transform, "Id", "ID  #20240515", new Vector2(0.38f, 0.60f), new Vector2(0.82f, 0.68f), 22, TextAlignmentOptions.Left, InkText());
+            AddAnchoredLabel(card.transform, "FriendCodeLabel", "친구 코드", new Vector2(0.14f, 0.51f), new Vector2(0.86f, 0.57f), 26, TextAlignmentOptions.Center, InkText());
             AddCodeRow(card.transform, new Vector2(0.08f, 0.42f), new Vector2(0.92f, 0.51f));
             AddInfoRow(card.transform, "최고 웨이브", "48", 0.34f);
             AddInfoRow(card.transform, "총 플레이", "137회", 0.25f);
@@ -1817,8 +1817,8 @@ namespace ChaosDice
         {
             var row = AddPixelPanel(parent, name, 0, y, 700, 92, new Color(1f, 0.93f, 0.78f, 0.96f), rowSprite);
             AddPixelImage(row.transform, "Icon", icon, -280, 0, 66, 66, Color.white, true);
-            AddPixelText(row.transform, "Label", label, -105, 0, 310, 60, 34, BrownText(), TextAlignmentOptions.Left);
-            AddPixelText(row.transform, "Value", value, 260, 0, 145, 64, 38, BrownText(), TextAlignmentOptions.Right);
+            AddPixelText(row.transform, "Label", label, -105, 0, 310, 60, 34, InkText(), TextAlignmentOptions.Left);
+            AddPixelText(row.transform, "Value", value, 260, 0, 145, 64, 38, InkText(), TextAlignmentOptions.Right);
         }
 
         private Button AddProfileIconButton(Transform parent, string commandName, string display, Sprite buttonSprite, float x, float y, float width, float height, float fontSize, Color textColor, UiCommand command = UiCommand.None, int param = 0)
@@ -1836,7 +1836,7 @@ namespace ChaosDice
             var overlay = CreateDimOverlay("FriendAddSheet", parent);
             var card = AddPixelPanel(overlay.transform, "FriendAddCard", 0, -430, 1040, 980, new Color(1f, 0.94f, 0.80f, 0.98f), skin != null ? skin.FriendAddBasePanel : null);
             AddPixelImage(card.transform, "TitlePawLeft", skin != null ? skin.LeaderboardPawTitleIcon : null, -260, 388, 52, 52, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
-            AddPixelText(card.transform, "Title", "\uCE5C\uAD6C \uCD94\uAC00", 0, 388, 500, 112, 68, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "Title", "\uCE5C\uAD6C \uCD94\uAC00", 0, 388, 500, 112, 68, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(card.transform, "TitlePawRight", skin != null ? skin.LeaderboardPawTitleIcon : null, 260, 388, 52, 52, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
             var close = AddPixelPanel(card.transform, "CLOSE", 438, 386, 109, 112, OrangeButton(), skin != null ? skin.FriendAddCloseButton : null);
             var closeButton = close.AddComponent<Button>();
@@ -1844,23 +1844,23 @@ namespace ChaosDice
             SetUiCommand(close, UiCommand.CloseOverlay);
 
             var myCode = AddPixelPanel(card.transform, "MyFriendCodeSection", 0, 180, 970, 255, new Color(1f, 0.93f, 0.78f, 0.60f), skin != null ? skin.FriendAddMyCodeOuterPanel : null);
-            AddPixelText(myCode.transform, "Label", "\uB0B4 \uCE5C\uAD6C \uCF54\uB4DC", -300, 74, 320, 64, 36, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(myCode.transform, "Label", "\uB0B4 \uCE5C\uAD6C \uCF54\uB4DC", -300, 74, 320, 64, 36, InkText(), TextAlignmentOptions.Left);
             AddPixelImage(myCode.transform, "LabelPaw", skin != null ? skin.LeaderboardPawTitleIcon : null, -115, 76, 34, 34, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
             var codeDisplay = AddPixelPanel(myCode.transform, "FriendCodeDisplay", -145, -28, 560, 145, new Color(1f, 0.94f, 0.82f, 0.98f), skin != null ? skin.FriendAddCodeDisplayPanel : null);
-            AddPixelText(codeDisplay.transform, "CodeText", "K7P9-X2MQ", 0, 0, 520, 116, 52, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(codeDisplay.transform, "CodeText", "K7P9-X2MQ", 0, 0, 520, 116, 52, InkText(), TextAlignmentOptions.Center);
             AddFriendAddButton(myCode.transform, "COPY", "\uBCF5\uC0AC", skin != null ? skin.FriendAddCopyButton : null, null, 245, -28, 142, 145, 30, Color.white, 0, UiCommand.CloseOverlay);
             AddFriendAddButton(myCode.transform, "SHARE", "\uACF5\uC720", skin != null ? skin.FriendAddShareButton : null, null, 405, -28, 144, 145, 30, Color.white, 0, UiCommand.CloseOverlay);
 
             var inputSection = AddPixelPanel(card.transform, "FriendCodeInputSection", 0, -210, 970, 500, new Color(1f, 0.93f, 0.78f, 0.56f), skin != null ? skin.FriendAddCodeInputOuterPanel : null);
-            AddPixelText(inputSection.transform, "Label", "\uCE5C\uAD6C \uCF54\uB4DC \uC785\uB825", -292, 170, 360, 64, 36, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(inputSection.transform, "Label", "\uCE5C\uAD6C \uCF54\uB4DC \uC785\uB825", -292, 170, 360, 64, 36, InkText(), TextAlignmentOptions.Left);
             AddPixelImage(inputSection.transform, "LabelPaw", skin != null ? skin.LeaderboardPawTitleIcon : null, -83, 172, 34, 34, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
             var input = AddPixelPanel(inputSection.transform, "FriendCodeInput", 0, 72, 900, 110, new Color(1f, 0.96f, 0.86f, 0.98f), skin != null ? skin.FriendAddCodeInputPanel : null);
             AddPixelText(input.transform, "Placeholder", "ABCD-1234", 0, 0, 820, 84, 46, new Color(0.45f, 0.39f, 0.31f, 0.42f), TextAlignmentOptions.Center);
-            AddPixelText(inputSection.transform, "InputHint", "\u3009  8\uC790\uB9AC \uCF54\uB4DC\uB97C \uC785\uB825\uD558\uC138\uC694  \u3008", 0, -22, 640, 54, 28, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(inputSection.transform, "InputHint", "\u3009  8\uC790\uB9AC \uCF54\uB4DC\uB97C \uC785\uB825\uD558\uC138\uC694  \u3008", 0, -22, 640, 54, 28, InkText(), TextAlignmentOptions.Center);
             AddFriendAddButton(inputSection.transform, "SEND REQUEST", "\uC694\uCCAD \uBCF4\uB0B4\uAE30", skin != null ? skin.FriendAddRequestSendButton : null, skin != null ? skin.FriendAddRequestEnvelope : null, 0, -150, 750, 145, 50, Color.white, -190, UiCommand.CloseOverlay);
             var infoIcon = AddPixelPanel(inputSection.transform, "InfoIcon", -275, -238, 38, 38, new Color(0.90f, 0.61f, 0.13f, 0.98f), null);
             AddPixelText(infoIcon.transform, "Text", "i", 0, 0, 26, 30, 24, Color.white, TextAlignmentOptions.Center);
-            AddPixelText(inputSection.transform, "Help", "\uCF54\uB4DC\uB97C \uC785\uB825\uD558\uBA74 \uC694\uCCAD\uC744 \uBCF4\uB0BC \uC218 \uC788\uC5B4\uC694", 48, -238, 620, 52, 29, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(inputSection.transform, "Help", "\uCF54\uB4DC\uB97C \uC785\uB825\uD558\uBA74 \uC694\uCCAD\uC744 \uBCF4\uB0BC \uC218 \uC788\uC5B4\uC694", 48, -238, 620, 52, 29, InkText(), TextAlignmentOptions.Center);
             return overlay;
         }
 
@@ -1889,7 +1889,7 @@ namespace ChaosDice
             var overlay = CreateDimOverlay("FriendRequestInbox", parent);
             var card = AddPixelPanel(overlay.transform, "FriendRequestCard", 0, -270, 1048, 1010, new Color(1f, 0.94f, 0.80f, 0.98f), skin != null ? skin.RequestInboxPanel : null);
             AddPixelImage(card.transform, "EnvelopeIcon", skin != null ? skin.RequestInboxMessageEnvelope : null, -350, 412, 112, 82, Color.white, true);
-            AddPixelText(card.transform, "Title", "친구 요청 (3)", 0, 405, 560, 100, 58, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "Title", "친구 요청 (3)", 0, 405, 560, 100, 58, InkText(), TextAlignmentOptions.Center);
 
             var close = AddPixelPanel(card.transform, "CLOSE", 438, 410, 104, 104, OrangeButton(), skin != null ? skin.RequestInboxCloseButton : null);
             var closeButton = close.AddComponent<Button>();
@@ -2116,7 +2116,7 @@ namespace ChaosDice
             var row = AddPixelPanel(parent, nickname, 0, y, 930, 188, new Color(1f, 0.93f, 0.78f, 0.96f), skin != null ? skin.RequestInboxRowPanel : null);
             AddPixelImage(row.transform, "PortraitImage", skin != null ? skin.GetCommanderPortraitSprite(portraitIndex) : null, -355, 0, 140, 140, Color.white, true);
             AddPixelImage(row.transform, "ProfileImagePanel", skin != null ? skin.RequestInboxProfilePanel : null, -355, 0, 158, 158, Color.white, true);
-            AddPixelText(row.transform, "Name", nickname, -185, 35, 300, 62, 42, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(row.transform, "Name", nickname, -185, 35, 300, 62, 42, InkText(), TextAlignmentOptions.Left);
 
             var codePill = AddPixelPanel(row.transform, "FriendCode", -175, -42, 230, 52, new Color(0.92f, 0.72f, 0.43f, 0.56f), null);
             AddPixelImage(codePill.transform, "KeyIcon", skin != null ? skin.RequestInboxCodeKeyIcon : null, -88, 1, 30, 30, Color.white, true);
@@ -2127,7 +2127,7 @@ namespace ChaosDice
             var rejectText = FindFirstLabel(reject.gameObject);
             if (rejectText != null)
             {
-                rejectText.color = BrownText();
+                rejectText.color = InkText();
             }
 
             MakePixelButton(row.transform, "ACCEPT", "수락", 385, 0, 158, 86, GreenButton(), 37, skin != null ? skin.RequestInboxAcceptButton : null, UiCommand.FriendAccept, requestIndex);
@@ -2179,7 +2179,7 @@ namespace ChaosDice
         {
             var overlay = CreateDimOverlay("FriendRequestInbox", parent);
             var card = CreateCreamCard("FriendRequestCard", overlay.transform, new Vector2(0.02f, 0.14f), new Vector2(0.98f, 0.62f));
-            AddAnchoredLabel(card.transform, "Title", "친구 요청 (3)", new Vector2(0.16f, 0.84f), new Vector2(0.84f, 0.98f), 46, TextAlignmentOptions.Center, BrownText());
+            AddAnchoredLabel(card.transform, "Title", "친구 요청 (3)", new Vector2(0.16f, 0.84f), new Vector2(0.84f, 0.98f), 46, TextAlignmentOptions.Center, InkText());
             MakeMockupButton(card.transform, "CLOSE", "X", new Vector2(0.88f, 0.85f), new Vector2(0.97f, 0.98f), OrangeButton(), UiCommand.CloseOverlay);
             var names = new[] { "밤비냥", "루나캣", "모찌" };
             for (var i = 0; i < names.Length; i++)
@@ -2195,14 +2195,14 @@ namespace ChaosDice
             var overlay = CreateDimOverlay("PauseOverlay", parent);
             var pauseCard = AddPixelPanel(overlay.transform, "PauseCard", 0, 45, 780, 822, new Color(1f, 0.94f, 0.80f, 0.98f), skin != null ? skin.PausePanel : null);
             var titleGroup = AddPixelPanel(pauseCard.transform, "PauseTitle", 0, 310, 560, 112, new Color(0f, 0f, 0f, 0f), null);
-            AddPixelImage(titleGroup.transform, "PauseIcon", skin != null ? skin.PauseIcon : null, -120, 0, 64, 86, BrownText(), true);
-            AddPixelText(titleGroup.transform, "TitleText", "\uC77C\uC2DC\uC815\uC9C0", 50, 0, 300, 100, 54, BrownText(), TextAlignmentOptions.Center);
+            AddPixelImage(titleGroup.transform, "PauseIcon", skin != null ? skin.PauseIcon : null, -120, 0, 64, 86, InkText(), true);
+            AddPixelText(titleGroup.transform, "TitleText", "\uC77C\uC2DC\uC815\uC9C0", 50, 0, 300, 100, 54, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(titleGroup.transform, "PawLeft", skin != null ? skin.PausePawIcon : null, -220, -2, 48, 42, new Color(0.79f, 0.63f, 0.40f, 0.86f), true);
             AddPixelImage(titleGroup.transform, "PawRight", skin != null ? skin.PausePawIcon : null, 220, -2, 48, 42, new Color(0.79f, 0.63f, 0.40f, 0.86f), true);
             AddPauseButton(pauseCard.transform, "RESUME", "\uC7AC\uAC1C", skin != null ? skin.PauseResumeButton : null, skin != null ? skin.PauseResumeIcon : null, 0, 170, 660, 145, 48, Color.white, -112, 0, UiCommand.Resume);
-            AddPauseButton(pauseCard.transform, "RETRY", "\uC7AC\uC2DC\uC791", skin != null ? skin.PauseRestartButton : null, skin != null ? skin.PauseRestartIcon : null, 0, 0, 660, 116, 38, BrownText(), -100, 0, UiCommand.Retry);
-            AddPauseButton(pauseCard.transform, "MAIN", "\uBA54\uC778\uC73C\uB85C \uB3CC\uC544\uAC00\uAE30", skin != null ? skin.PauseRestartButton : null, skin != null ? skin.PauseMainHomeIcon : null, 0, -150, 660, 116, 35, BrownText(), -160, 18, UiCommand.ReturnToLobby);
-            AddPauseButton(pauseCard.transform, "SETTINGS", "\uC124\uC815", skin != null ? skin.PauseRestartButton : null, skin != null ? skin.PauseOptionsIcon : null, 0, -300, 660, 116, 38, BrownText(), -88, 0, UiCommand.SettingsOpen);
+            AddPauseButton(pauseCard.transform, "RETRY", "\uC7AC\uC2DC\uC791", skin != null ? skin.PauseRestartButton : null, skin != null ? skin.PauseRestartIcon : null, 0, 0, 660, 116, 38, InkText(), -100, 0, UiCommand.Retry);
+            AddPauseButton(pauseCard.transform, "MAIN", "\uBA54\uC778\uC73C\uB85C \uB3CC\uC544\uAC00\uAE30", skin != null ? skin.PauseRestartButton : null, skin != null ? skin.PauseMainHomeIcon : null, 0, -150, 660, 116, 35, InkText(), -160, 18, UiCommand.ReturnToLobby);
+            AddPauseButton(pauseCard.transform, "SETTINGS", "\uC124\uC815", skin != null ? skin.PauseRestartButton : null, skin != null ? skin.PauseOptionsIcon : null, 0, -300, 660, 116, 38, InkText(), -88, 0, UiCommand.SettingsOpen);
             return overlay;
         }
 
@@ -2226,15 +2226,15 @@ namespace ChaosDice
         {
             var overlay = CreateDimOverlay("MockupDiceOverlay", parent);
             var card = CreateCreamCard("DiceCard", overlay.transform, new Vector2(0.10f, 0.08f), new Vector2(0.90f, 0.93f));
-            AddAnchoredLabel(card.transform, "Title", "야추 타임!", new Vector2(0.16f, 0.90f), new Vector2(0.84f, 0.99f), 54, TextAlignmentOptions.Center, BrownText());
+            AddAnchoredLabel(card.transform, "Title", "야추 타임!", new Vector2(0.16f, 0.90f), new Vector2(0.84f, 0.99f), 54, TextAlignmentOptions.Center, InkText());
             MakeMockupButton(card.transform, "CLOSE", "X", new Vector2(0.86f, 0.90f), new Vector2(0.96f, 0.99f), OrangeButton(), UiCommand.CloseOverlay);
-            AddAnchoredLabel(card.transform, "StepBet", "1. 베팅액 선택", new Vector2(0.08f, 0.82f), new Vector2(0.92f, 0.88f), 32, TextAlignmentOptions.Center, BrownText());
-            AddAnchoredLabel(card.transform, "Gold", "보유 골드: 100", new Vector2(0.18f, 0.76f), new Vector2(0.82f, 0.82f), 26, TextAlignmentOptions.Center, BrownText());
+            AddAnchoredLabel(card.transform, "StepBet", "1. 베팅액 선택", new Vector2(0.08f, 0.82f), new Vector2(0.92f, 0.88f), 32, TextAlignmentOptions.Center, InkText());
+            AddAnchoredLabel(card.transform, "Gold", "보유 골드: 100", new Vector2(0.18f, 0.76f), new Vector2(0.82f, 0.82f), 26, TextAlignmentOptions.Center, InkText());
             MakeMockupButton(card.transform, "MIN", "최소", new Vector2(0.16f, 0.70f), new Vector2(0.38f, 0.76f), CreamButton(), UiCommand.StakeMin);
             MakeMockupButton(card.transform, "HALF", "1/2", new Vector2(0.40f, 0.70f), new Vector2(0.60f, 0.76f), CreamButton(), UiCommand.StakeHalf);
             MakeMockupButton(card.transform, "ALLIN", "올인", new Vector2(0.62f, 0.70f), new Vector2(0.84f, 0.76f), OrangeButton(), UiCommand.StakeAll);
-            AddAnchoredLabel(card.transform, "BetAmount", "베팅  320", new Vector2(0.28f, 0.62f), new Vector2(0.72f, 0.69f), 34, TextAlignmentOptions.Center, BrownText());
-            AddAnchoredLabel(card.transform, "StepDice", "2. 주사위 굴리기 (무료 2회)", new Vector2(0.08f, 0.56f), new Vector2(0.92f, 0.62f), 32, TextAlignmentOptions.Center, BrownText());
+            AddAnchoredLabel(card.transform, "BetAmount", "베팅  320", new Vector2(0.28f, 0.62f), new Vector2(0.72f, 0.69f), 34, TextAlignmentOptions.Center, InkText());
+            AddAnchoredLabel(card.transform, "StepDice", "2. 주사위 굴리기 (무료 2회)", new Vector2(0.08f, 0.56f), new Vector2(0.92f, 0.62f), 32, TextAlignmentOptions.Center, InkText());
             AddDiceStrip(card.transform);
             AddPayoutTable(card.transform);
             AddAnchoredLabel(card.transform, "Expected", "예상 정산: 320 x 1.0 = 320 (+/-0)", new Vector2(0.10f, 0.14f), new Vector2(0.90f, 0.20f), 27, TextAlignmentOptions.Center, new Color(0.28f, 0.49f, 0.19f));
@@ -2255,8 +2255,8 @@ namespace ChaosDice
         {
             var section = CreatePanel(title, parent, new Color(1f, 0.89f, 0.68f, 0.96f));
             Anchor(section.GetComponent<RectTransform>(), new Vector2(0.055f, y), new Vector2(0.945f, y + 0.27f));
-            AddAnchoredLabel(section.transform, "Title", title, new Vector2(0.05f, 0.82f), new Vector2(0.74f, 0.98f), 30, TextAlignmentOptions.Left, BrownText());
-            AddAnchoredLabel(section.transform, "Progress", progress, new Vector2(0.76f, 0.82f), new Vector2(0.95f, 0.98f), 30, TextAlignmentOptions.Right, BrownText());
+            AddAnchoredLabel(section.transform, "Title", title, new Vector2(0.05f, 0.82f), new Vector2(0.74f, 0.98f), 30, TextAlignmentOptions.Left, InkText());
+            AddAnchoredLabel(section.transform, "Progress", progress, new Vector2(0.76f, 0.82f), new Vector2(0.95f, 0.98f), 30, TextAlignmentOptions.Right, InkText());
             var row = CreatePanel("UpgradeCards", section.transform, new Color(0f, 0f, 0f, 0f));
             Anchor(row.GetComponent<RectTransform>(), new Vector2(0.04f, 0.30f), new Vector2(0.96f, 0.78f));
             var grid = row.AddComponent<GridLayoutGroup>();
@@ -2279,10 +2279,10 @@ namespace ChaosDice
             var layout = card.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(12, 12, 10, 10);
             layout.spacing = 2;
-            AddBrownLabel(card.transform, parts[0], 24, TextAlignmentOptions.Left);
-            AddBrownLabel(card.transform, parts[1], 24, TextAlignmentOptions.Center);
-            AddBrownLabel(card.transform, parts[2], 28, TextAlignmentOptions.Center);
-            AddBrownLabel(card.transform, highlighted ? "**-" : "*--", 24, TextAlignmentOptions.Center).color = new Color(1f, 0.63f, 0.05f);
+            AddInkLabel(card.transform, parts[0], 24, TextAlignmentOptions.Left);
+            AddInkLabel(card.transform, parts[1], 24, TextAlignmentOptions.Center);
+            AddInkLabel(card.transform, parts[2], 28, TextAlignmentOptions.Center);
+            AddInkLabel(card.transform, highlighted ? "**-" : "*--", 24, TextAlignmentOptions.Center).color = new Color(1f, 0.63f, 0.05f);
         }
 
         private void AddBottomNav(Transform parent, string selected)
@@ -2318,15 +2318,15 @@ namespace ChaosDice
         {
             var row = CreatePanel($"Rank{rank}", parent, new Color(1f, 0.94f, 0.82f, 0.96f));
             row.AddComponent<LayoutElement>().preferredHeight = 125;
-            AddAnchoredLabel(row.transform, "Rank", rank.ToString(), new Vector2(0.03f, 0.14f), new Vector2(0.14f, 0.86f), rank <= 3 ? 38 : 32, TextAlignmentOptions.Center, BrownText());
+            AddAnchoredLabel(row.transform, "Rank", rank.ToString(), new Vector2(0.03f, 0.14f), new Vector2(0.14f, 0.86f), rank <= 3 ? 38 : 32, TextAlignmentOptions.Center, InkText());
             AddIconBox(row.transform, new Vector2(0.17f, 0.12f), new Vector2(0.30f, 0.88f));
-            AddAnchoredLabel(row.transform, "Name", nickname, new Vector2(0.34f, 0.16f), new Vector2(0.57f, 0.84f), 30, TextAlignmentOptions.Left, BrownText());
+            AddAnchoredLabel(row.transform, "Name", nickname, new Vector2(0.34f, 0.16f), new Vector2(0.57f, 0.84f), 30, TextAlignmentOptions.Left, InkText());
             if (!string.IsNullOrEmpty(action))
             {
                 MakeMockupButton(row.transform, action == "친구요청" ? "ADD FRIEND" : "REQUEST SENT", action, new Vector2(0.60f, 0.28f), new Vector2(0.76f, 0.72f), action == "친구요청" ? OrangeButton() : new Color(0.72f, 0.72f, 0.72f, 1f), action == "친구요청" ? UiCommand.OpenFriendAdd : UiCommand.None);
             }
 
-            AddAnchoredLabel(row.transform, "Wave", $"웨이브 {wave}", new Vector2(0.78f, 0.16f), new Vector2(0.97f, 0.84f), 30, TextAlignmentOptions.Right, BrownText());
+            AddAnchoredLabel(row.transform, "Wave", $"웨이브 {wave}", new Vector2(0.78f, 0.16f), new Vector2(0.97f, 0.84f), 30, TextAlignmentOptions.Right, InkText());
         }
 
         private void AddRequestRow(Transform parent, string nickname, string code, int requestIndex, float minY)
@@ -2334,7 +2334,7 @@ namespace ChaosDice
             var row = CreatePanel(nickname, parent, new Color(1f, 0.93f, 0.78f, 0.96f));
             Anchor(row.GetComponent<RectTransform>(), new Vector2(0.05f, minY), new Vector2(0.95f, minY + 0.17f));
             AddIconBox(row.transform, new Vector2(0.04f, 0.18f), new Vector2(0.20f, 0.82f));
-            AddAnchoredLabel(row.transform, "Name", nickname, new Vector2(0.25f, 0.48f), new Vector2(0.55f, 0.80f), 30, TextAlignmentOptions.Left, BrownText());
+            AddAnchoredLabel(row.transform, "Name", nickname, new Vector2(0.25f, 0.48f), new Vector2(0.55f, 0.80f), 30, TextAlignmentOptions.Left, InkText());
             AddAnchoredLabel(row.transform, "Code", code, new Vector2(0.25f, 0.20f), new Vector2(0.55f, 0.45f), 20, TextAlignmentOptions.Left, new Color(0.58f, 0.42f, 0.22f));
             MakeMockupButton(row.transform, "REJECT", "거절", new Vector2(0.58f, 0.28f), new Vector2(0.75f, 0.72f), CreamButton(), UiCommand.FriendReject, requestIndex);
             MakeMockupButton(row.transform, "ACCEPT", "수락", new Vector2(0.78f, 0.28f), new Vector2(0.96f, 0.72f), GreenButton(), UiCommand.FriendAccept, requestIndex);
@@ -2344,7 +2344,7 @@ namespace ChaosDice
         {
             var row = CreatePanel("FriendCodeRow", parent, new Color(1f, 0.91f, 0.72f, 1f));
             Anchor(row.GetComponent<RectTransform>(), min, max);
-            AddAnchoredLabel(row.transform, "Code", "K7P9-X2MQ", new Vector2(0.04f, 0.12f), new Vector2(0.62f, 0.88f), 38, TextAlignmentOptions.Center, BrownText());
+            AddAnchoredLabel(row.transform, "Code", "K7P9-X2MQ", new Vector2(0.04f, 0.12f), new Vector2(0.62f, 0.88f), 38, TextAlignmentOptions.Center, InkText());
             MakeMockupButton(row.transform, "COPY", "복사", new Vector2(0.65f, 0.16f), new Vector2(0.80f, 0.84f), GreenButton(), UiCommand.CloseOverlay);
             MakeMockupButton(row.transform, "SHARE", "공유", new Vector2(0.83f, 0.16f), new Vector2(0.98f, 0.84f), OrangeButton(), UiCommand.CloseOverlay);
         }
@@ -2353,8 +2353,8 @@ namespace ChaosDice
         {
             var row = CreatePanel(label, parent, new Color(1f, 0.91f, 0.72f, 0.92f));
             Anchor(row.GetComponent<RectTransform>(), new Vector2(0.08f, minY), new Vector2(0.92f, minY + 0.075f));
-            AddAnchoredLabel(row.transform, "Label", label, new Vector2(0.16f, 0.10f), new Vector2(0.58f, 0.90f), 26, TextAlignmentOptions.Left, BrownText());
-            AddAnchoredLabel(row.transform, "Value", value, new Vector2(0.62f, 0.10f), new Vector2(0.92f, 0.90f), 30, TextAlignmentOptions.Right, BrownText());
+            AddAnchoredLabel(row.transform, "Label", label, new Vector2(0.16f, 0.10f), new Vector2(0.58f, 0.90f), 26, TextAlignmentOptions.Left, InkText());
+            AddAnchoredLabel(row.transform, "Value", value, new Vector2(0.62f, 0.10f), new Vector2(0.92f, 0.90f), 30, TextAlignmentOptions.Right, InkText());
         }
 
         private void AddDiceStrip(Transform parent)
@@ -2387,7 +2387,7 @@ namespace ChaosDice
             var rows = new[] { "야추!     x4.0", "스트레이트 x2.2", "포카인드  x1.5", "풀 하우스 x1.1", "트리플    x0.4", "투 페어   x0.2", "원 페어   x0.1", "꽝        x0" };
             foreach (var row in rows)
             {
-                AddBrownLabel(table.transform, row, 20, TextAlignmentOptions.Center).GetComponent<LayoutElement>().preferredHeight = 35;
+                AddInkLabel(table.transform, row, 20, TextAlignmentOptions.Center).GetComponent<LayoutElement>().preferredHeight = 35;
             }
         }
 
@@ -2412,10 +2412,10 @@ namespace ChaosDice
             AddIcon(box.transform, "PortraitIcon", skin != null ? skin.IconCommanderUpgrade : null, 90);
         }
 
-        private TextMeshProUGUI AddBrownLabel(Transform parent, string text, float size, TextAlignmentOptions alignment)
+        private TextMeshProUGUI AddInkLabel(Transform parent, string text, float size, TextAlignmentOptions alignment)
         {
             var label = AddLabel(parent, text, size, alignment);
-            label.color = BrownText();
+            label.color = InkText();
             return label;
         }
 
@@ -2448,7 +2448,7 @@ namespace ChaosDice
             button.targetGraphic = go.GetComponent<Image>();
             SetUiCommand(go, command, param);
             var label = AddLabel(go.transform, display, 28, TextAlignmentOptions.Center);
-            label.color = color == GreenButton() || color == OrangeButton() ? Color.white : BrownText();
+            label.color = color == GreenButton() || color == OrangeButton() ? Color.white : InkText();
             label.enableAutoSizing = true;
             label.fontSizeMin = 14;
             label.fontSizeMax = 30;
@@ -2464,9 +2464,19 @@ namespace ChaosDice
             }
         }
 
-        private static Color BrownText()
+        private static Color InkText()
         {
-            return new Color(0.24f, 0.13f, 0.05f);
+            return new Color(0.094f, 0.094f, 0.094f);
+        }
+
+        private static Color OnDarkText()
+        {
+            return new Color(0.988f, 0.941f, 0.894f);
+        }
+
+        private static Color DisabledText()
+        {
+            return new Color(0.557f, 0.522f, 0.475f);
         }
 
         private static Color CreamText()

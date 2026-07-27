@@ -68,7 +68,7 @@ namespace ChaosDice
             backButton.targetGraphic = back.GetComponent<Image>();
             SetUiCommand(back, UiCommand.SettingsBack);
             AddPixelImage(header.transform, "TitlePawLeft", skin != null ? skin.ProfilePawIcon : null, -150, 0, 45, 45, new Color(0.78f, 0.56f, 0.25f), true);
-            AddPixelText(header.transform, "Title", "설정", 0, 0, 280, 100, 64, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(header.transform, "Title", "설정", 0, 0, 280, 100, 64, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(header.transform, "TitlePawRight", skin != null ? skin.ProfilePawIcon : null, 150, 0, 45, 45, new Color(0.78f, 0.56f, 0.25f), true);
         }
 
@@ -90,12 +90,12 @@ namespace ChaosDice
             var accountCard = AddPixelPanel(content, "AccountCard", 0, -282 + offset, 960, 210, new Color(1f, 0.96f, 0.86f, 0.76f), skin != null ? skin.SettingsLegalRowPanel : null);
             AddPixelImage(accountCard.transform, "Portrait", skin != null ? skin.GetCommanderPortraitSprite(0) : null, -380, 8, 145, 145, Color.white, true);
             AddPixelImage(accountCard.transform, "PortraitFrame", skin != null ? skin.ProfileImageCirclePanel : null, -380, 8, 160, 160, Color.white, true);
-            settingsAccountStatusText = AddPixelText(accountCard.transform, "AccountStatus", "냥냥이 - 로그인됨", -95, 40, 440, 60, 39, BrownText(), TextAlignmentOptions.Left);
+            settingsAccountStatusText = AddPixelText(accountCard.transform, "AccountStatus", "냥냥이 - 로그인됨", -95, 40, 440, 60, 39, InkText(), TextAlignmentOptions.Left);
             var logout = AddPixelPanel(accountCard.transform, "SETTINGS_LOGOUT", 168, -42, 590, 72, Color.white, skin != null ? skin.SettingsLogoutButton : null);
             settingsLogoutButton = logout.AddComponent<Button>();
             settingsLogoutButton.targetGraphic = logout.GetComponent<Image>();
             SetUiCommand(logout, UiCommand.SettingsLogout);
-            AddPixelText(logout.transform, "Text", "로그아웃", 0, 0, 500, 54, 34, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(logout.transform, "Text", "로그아웃", 0, 0, 500, 54, 34, InkText(), TextAlignmentOptions.Center);
 
             AddSettingsLegalRow(content, "SETTINGS_TERMS", "서비스 이용약관", skin != null ? skin.SettingsTermsIcon : null, -442 + offset);
             AddSettingsLegalRow(content, "SETTINGS_PRIVACY", "개인정보 처리방침", skin != null ? skin.SettingsPrivacyIcon : null, -542 + offset);
@@ -117,7 +117,7 @@ namespace ChaosDice
         private void AddSettingsSectionTitle(Transform parent, string name, string title, float y)
         {
             AddPixelImage(parent, name + "Left", skin != null ? skin.SettingsCategoryOrnamentLeft : null, -300, y, 330, 18, Color.white, false);
-            AddPixelText(parent, name, title, 0, y, 280, 72, 48, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, name, title, 0, y, 280, 72, 48, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(parent, name + "Right", skin != null ? skin.SettingsCategoryOrnamentRight : null, 300, y, 330, 18, Color.white, false);
         }
 
@@ -136,8 +136,8 @@ namespace ChaosDice
                 settingsSfxIcon = icon;
             }
 
-            AddPixelText(parent, name + "Label", label, -275, y + 34, 220, 60, 39, BrownText(), TextAlignmentOptions.Left);
-            var valueText = AddPixelText(parent, bgm ? "SettingsBgmValue" : "SettingsSfxValue", Mathf.RoundToInt(value * 100f) + "%", 370, y + 34, 150, 60, 36, BrownText(), TextAlignmentOptions.Right);
+            AddPixelText(parent, name + "Label", label, -275, y + 34, 220, 60, 39, InkText(), TextAlignmentOptions.Left);
+            var valueText = AddPixelText(parent, bgm ? "SettingsBgmValue" : "SettingsSfxValue", Mathf.RoundToInt(value * 100f) + "%", 370, y + 34, 150, 60, 36, InkText(), TextAlignmentOptions.Right);
             if (bgm)
             {
                 settingsBgmValueText = valueText;
@@ -197,21 +197,21 @@ namespace ChaosDice
         private void BuildSettingsSpeedRow(Transform parent, float y)
         {
             AddPixelImage(parent, "BattleSpeedIcon", skin != null ? skin.SettingsBattleSpeedIcon : null, -405, y, 88, 88, Color.white, true);
-            AddPixelText(parent, "BattleSpeedLabel", "전투 배속", -250, y, 250, 70, 40, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(parent, "BattleSpeedLabel", "전투 배속", -250, y, 250, 70, 40, InkText(), TextAlignmentOptions.Left);
             AddPixelImage(parent, "SpeedTabsBackground", skin != null ? skin.SettingsTabUnselectedDouble : null, 240, y, 430, 80, Color.white, false);
             settingsSpeedSelection = AddPixelImage(parent, "SettingsSpeedSelection", skin != null ? skin.SettingsTabSelected : null, 132, y, 215, 80, Color.white, false);
             MakeTransparentSettingsButton(parent, "SETTINGS_SPEED_1", 132, y, 215, 90);
             MakeTransparentSettingsButton(parent, "SETTINGS_SPEED_2", 348, y, 215, 90);
-            AddPixelText(parent, "Speed1Label", "1x", 132, y, 150, 62, 38, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(parent, "Speed2Label", "2x", 348, y, 150, 62, 38, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, "Speed1Label", "1x", 132, y, 150, 62, 38, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, "Speed2Label", "2x", 348, y, 150, 62, 38, InkText(), TextAlignmentOptions.Center);
         }
 
         private void BuildSettingsMotionRow(Transform parent, float y)
         {
             AddPixelImage(parent, "MotionIcon", skin != null ? skin.SettingsMotionReductionIcon : null, -405, y, 88, 88, Color.white, true);
-            AddPixelText(parent, "MotionLabel", "모션 감소", -250, y + 18, 250, 58, 40, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(parent, "MotionLabel", "모션 감소", -250, y + 18, 250, 58, 40, InkText(), TextAlignmentOptions.Left);
             AddPixelText(parent, "MotionDescription", "강한 연출을 줄입니다", -215, y - 28, 320, 42, 25, new Color(0.52f, 0.37f, 0.20f), TextAlignmentOptions.Left);
-            AddPixelText(parent, "MotionState", "OFF", 190, y, 130, 58, 35, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, "MotionState", "OFF", 190, y, 130, 58, 35, InkText(), TextAlignmentOptions.Center);
             var toggle = AddPixelPanel(parent, "SETTINGS_MOTION_TOGGLE", 350, y, 170, 76, Color.white, skin != null ? skin.SettingsToggleTrackOff : null);
             var toggleButton = toggle.AddComponent<Button>();
             toggleButton.targetGraphic = toggle.GetComponent<Image>();
@@ -228,8 +228,8 @@ namespace ChaosDice
             button.targetGraphic = row.GetComponent<Image>();
             SetUiCommand(row, commandName == "SETTINGS_TERMS" ? UiCommand.SettingsTerms : UiCommand.SettingsPrivacy);
             AddPixelImage(row.transform, "Icon", icon, -408, 0, 62, 62, Color.white, true);
-            AddPixelText(row.transform, "Text", label, -110, 0, 560, 62, 34, BrownText(), TextAlignmentOptions.Left);
-            AddPixelText(row.transform, "Arrow", "›", 415, 0, 60, 70, 58, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(row.transform, "Text", label, -110, 0, 560, 62, 34, InkText(), TextAlignmentOptions.Left);
+            AddPixelText(row.transform, "Arrow", "›", 415, 0, 60, 70, 58, InkText(), TextAlignmentOptions.Center);
         }
 
         private void MakeTransparentSettingsButton(Transform parent, string name, float x, float y, float width, float height)
@@ -245,7 +245,7 @@ namespace ChaosDice
             var dim = AddPixelPanel(parent, "SettingsResetConfirmation", 0, 0, 1080, 1920, new Color(0.08f, 0.04f, 0.02f, 0.78f), null);
             var panel = AddPixelPanel(dim.transform, "Panel", 0, 0, 820, 430, new Color(1f, 0.95f, 0.84f, 1f), skin != null ? skin.SettingsDataResetPanel : null);
             AddPixelText(panel.transform, "Title", "모든 데이터를 삭제할까요?", 0, 112, 700, 70, 44, new Color(0.70f, 0.16f, 0.05f), TextAlignmentOptions.Center);
-            AddPixelText(panel.transform, "Body", "초기화 범위와 서버 연동 정책이 확정되지 않아\n현재 빌드에서는 데이터가 삭제되지 않습니다.", 0, 25, 690, 100, 28, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(panel.transform, "Body", "초기화 범위와 서버 연동 정책이 확정되지 않아\n현재 빌드에서는 데이터가 삭제되지 않습니다.", 0, 25, 690, 100, 28, InkText(), TextAlignmentOptions.Center);
             var cancel = MakePixelButton(panel.transform, "SETTINGS_RESET_CANCEL", "취소", -180, -120, 300, 82, CreamButton(), 32, skin != null ? skin.SettingsLogoutButton : null, UiCommand.SettingsResetClose);
             var confirm = MakePixelButton(panel.transform, "SETTINGS_RESET_CONFIRM", "확인", 180, -120, 300, 82, OrangeButton(), 32, skin != null ? skin.SettingsDeleteAllButton : null, UiCommand.SettingsResetClose);
             cancel.navigation = new Navigation { mode = Navigation.Mode.None };

@@ -23,7 +23,7 @@ namespace ChaosDice
 
             AddPixelImage(profile.transform, "ProfilePortrait", skin != null ? skin.GetCommanderPortraitSprite(0) : null, -230, 0, 92, 92, Color.white, true);
             AddPixelImage(profile.transform, "ProfilePortraitBorder", skin != null ? skin.MainLobbyV4PortraitBorder : null, -230, 0, 112, 113, Color.white, true);
-            var name = AddPixelText(profile.transform, "ProfileName", "\uB0E5\uC774\uB300\uC7A5", 15, 0, 340, 72, 42, BrownText(), TextAlignmentOptions.Left);
+            var name = AddPixelText(profile.transform, "ProfileName", "\uB0E5\uC774\uB300\uC7A5", 15, 0, 340, 72, 42, InkText(), TextAlignmentOptions.Left);
             name.fontStyle = FontStyles.Bold;
             MakePixelButton(profile.transform, "PROFILE", string.Empty, 0, 0, 600, 120, new Color(1f, 1f, 1f, 0f), 1, null, UiCommand.OpenProfile);
         }
@@ -60,7 +60,7 @@ namespace ChaosDice
                 : UiCommand.ReturnToLobby;
             SetUiCommand(tab, command);
             AddPixelImage(tab.transform, commandName + "Icon", icon, 0, 36, 100, 100, Color.white, true);
-            var text = AddPixelText(tab.transform, "Text", display, 0, -62.6f, 300, 58, 32, BrownText(), TextAlignmentOptions.Center);
+            var text = AddPixelText(tab.transform, "Text", display, 0, -62.6f, 300, 58, 32, InkText(), TextAlignmentOptions.Center);
             text.enableAutoSizing = true;
             text.fontSizeMin = 22;
             text.fontSizeMax = 32;
