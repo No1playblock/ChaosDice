@@ -56,21 +56,21 @@ namespace ChaosDice
             PlaceAnchored(hudTop.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, -20, 1040, 120);
 
             var scorePanel = AddPixelPanel(hudTop.transform, "ScorePanel", -410, 0, 170, 76, new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
-            scoreText = AddPixelText(scorePanel.transform, "ScoreCard", "\uC810\uC218 2", 0, 0, 142, 54, 27, CreamText(), TextAlignmentOptions.Center);
+            scoreText = AddPixelText(scorePanel.transform, "ScoreCard", "\uC810\uC218 2", 0, 0, 142, 54, 27, InkText(), TextAlignmentOptions.Center);
 
-            waveText = AddPixelText(hudTop.transform, "WaveCard", "W3", -230, 0, 130, 78, 52, CreamText(), TextAlignmentOptions.Center);
+            waveText = AddPixelText(hudTop.transform, "WaveCard", "W3", -230, 0, 130, 78, 52, InkText(), TextAlignmentOptions.Center);
 
             var nextWavePanel = AddPixelPanel(hudTop.transform, "NextWavePanel", -34, 0, 248, 76, new Color(0.68f, 0.19f, 0.12f, 0.94f), skin != null ? skin.InGameHudScorePanel : null);
-            AddPixelText(nextWavePanel.transform, "NextWaveWarningIcon", "!", -94, 0, 40, 46, 26, new Color(1f, 0.84f, 0.38f, 1f), TextAlignmentOptions.Center);
-            nextWaveText = AddPixelText(nextWavePanel.transform, "NextWaveChip", "\uB2E4\uC74C \uC6E8\uC774\uBE0C!", 26, 0, 172, 52, 27, new Color(1f, 0.64f, 0.42f, 1f), TextAlignmentOptions.Center);
+            AddPixelText(nextWavePanel.transform, "NextWaveWarningIcon", "!", -94, 0, 40, 46, 26, InkText(), TextAlignmentOptions.Center);
+            nextWaveText = AddPixelText(nextWavePanel.transform, "NextWaveChip", "\uB2E4\uC74C \uC6E8\uC774\uBE0C!", 26, 0, 172, 52, 27, InkText(), TextAlignmentOptions.Center);
 
             var goldPanel = AddPixelPanel(hudTop.transform, "GoldPanel", 218, 0, 178, 76, new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
             AddPixelImage(goldPanel.transform, "GoldIcon", skin != null ? skin.InGameHudGoldIcon : null, -56, 0, 50, 50, Color.white, true);
-            goldText = AddPixelText(goldPanel.transform, "GoldCard", "100", 30, 0, 94, 52, 27, CreamText(), TextAlignmentOptions.Center);
+            goldText = AddPixelText(goldPanel.transform, "GoldCard", "100", 30, 0, 94, 52, 27, InkText(), TextAlignmentOptions.Center);
 
             var gapPanel = AddPixelPanel(hudTop.transform, "RequiredGoldPanel", 394, 0, 158, 76, new Color(0.78f, 0.36f, 0.07f, 0.95f), skin != null ? skin.InGameHudScorePanel : null);
-            AddPixelText(gapPanel.transform, "RequiredWarningIcon", "!", -54, 0, 34, 44, 24, new Color(1f, 0.88f, 0.36f, 1f), TextAlignmentOptions.Center);
-            gapText = AddPixelText(gapPanel.transform, "GapChip", "\uD544\uC694~300", 22, 0, 100, 48, 22, new Color(1f, 0.86f, 0.28f, 1f), TextAlignmentOptions.Center);
+            AddPixelText(gapPanel.transform, "RequiredWarningIcon", "!", -54, 0, 34, 44, 24, InkText(), TextAlignmentOptions.Center);
+            gapText = AddPixelText(gapPanel.transform, "GapChip", "\uD544\uC694~300", 22, 0, 100, 48, 22, InkText(), TextAlignmentOptions.Center);
 
             MakePixelButton(hudTop.transform, "PAUSE", string.Empty, 492, 0, 72, 76, new Color(0.16f, 0.15f, 0.23f, 1f), 1, skin != null ? skin.InGameHudPauseButton : null, UiCommand.Pause);
             topText = AddPixelText(hudTop.transform, "HudTopText", "\uC900\uBE44  |  \uBCF4\uB4DC 0/25", 0, -50, 640, 24, 14, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
@@ -90,7 +90,7 @@ namespace ChaosDice
             baseHpFill.fillMethod = Image.FillMethod.Horizontal;
             baseHpFill.fillOrigin = 0;
             baseHpFill.fillAmount = 1f;
-            baseText = AddPixelText(baseGauge.transform, "BaseCard", "25/25", 28, 0, 260, 44, 28, Color.white, TextAlignmentOptions.Center);
+            baseText = AddPixelText(baseGauge.transform, "BaseCard", "25/25", 28, 0, 260, 44, 28, InkText(), TextAlignmentOptions.Center);
 
             var status = AddPixelPanel(panel.transform, "GambleResult", 0, -514, 12, 12, new Color(0f, 0f, 0f, 0f), null);
             gambleText = AddPixelText(status.transform, "GambleText", string.Empty, 0, 0, 12, 12, 12, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
@@ -184,21 +184,21 @@ namespace ChaosDice
             var drawButton = AddHudActionButton(actionBar, "ROLL TOWER", -240, 0, 150, 150,
                 new Color(0.95f, 0.62f, 0.08f, 1f), skin != null ? skin.InGameHudDrawButton : null, UiCommand.RollTower);
             AddPixelImage(drawButton.transform, "DrawIcon", skin != null ? skin.InGameHudDrawIcon : null, 0, 32, 76, 68, Color.white, true);
-            AddPixelText(drawButton.transform, "DrawLabel", "\uD0C0\uC6CC \uC0DD\uC131", 0, -13, 118, 38, 27, Color.white, TextAlignmentOptions.Center);
+            AddPixelText(drawButton.transform, "DrawLabel", "\uD0C0\uC6CC \uC0DD\uC131", 0, -13, 118, 38, 27, OnDarkText(), TextAlignmentOptions.Center);
             AddPixelPanel(drawButton.transform, "DrawCostPanel", 0, -51, 108, 34, new Color(0.36f, 0.20f, 0.05f, 0.72f), skin != null ? skin.InGameHudDrawCostPanel : null);
             AddPixelImage(drawButton.transform, "DrawCostIcon", skin != null ? skin.InGameHudGoldIcon : null, -29, -51, 23, 23, Color.white, true);
-            AddPixelText(drawButton.transform, "DrawCostText", string.Empty, 15, -51, 62, 28, 21, CreamText(), TextAlignmentOptions.Center);
+            AddPixelText(drawButton.transform, "DrawCostText", string.Empty, 15, -51, 62, 28, 21, InkText(), TextAlignmentOptions.Center);
             AddDrawLevelStepper(drawButton.transform);
 
             var gambleButton = AddHudActionButton(actionBar, "GAMBLE 40", -35, 0, 150, 150,
                 new Color(0.42f, 0.16f, 0.70f, 1f), skin != null ? skin.InGameHudGambleButton : null, UiCommand.OpenGamble);
             AddPixelImage(gambleButton.transform, "GambleIcon", skin != null ? skin.InGameHudGambleIcon : null, 0, 27, 78, 63, Color.white, true);
-            AddPixelText(gambleButton.transform, "GambleLabel", "\uB3C4\uBC15", 0, -29, 120, 42, 29, Color.white, TextAlignmentOptions.Center);
+            AddPixelText(gambleButton.transform, "GambleLabel", "\uB3C4\uBC15", 0, -29, 120, 42, 29, OnDarkText(), TextAlignmentOptions.Center);
 
             var startButton = AddHudActionButton(actionBar, "START WAVE", 195, 0, 200, 160,
                 new Color(0.96f, 0.62f, 0.08f, 1f), skin != null ? skin.InGameHudBattleStartButton : null, UiCommand.StartWave);
             AddPixelImage(startButton.transform, "BattleStartIcon", skin != null ? skin.InGameHudBattleStartIcon : null, 0, 32, 76, 72, Color.white, true);
-            AddPixelText(startButton.transform, "BattleStartLabel", "\uC804\uD22C \uC2DC\uC791", 0, -36, 170, 52, 30, CreamText(), TextAlignmentOptions.Center);
+            AddPixelText(startButton.transform, "BattleStartLabel", "\uC804\uD22C \uC2DC\uC791", 0, -36, 170, 52, 30, InkText(), TextAlignmentOptions.Center);
 
             var ultimateButton = AddHudActionButton(actionBar, "ULTIMATE", 430, 0, 160, 160,
                 new Color(1f, 1f, 1f, 0.001f), skin != null ? skin.InGameHudUltimatePanel : null, UiCommand.Ultimate);
@@ -217,7 +217,7 @@ namespace ChaosDice
             ultimateRingFill.fillAmount = 0f;
             AddPixelPanel(ultimateButton.transform, "UltimateChargeBadge", 0, -57, 92, 32,
                 new Color(0.09f, 0.06f, 0.12f, 0.94f), skin != null ? skin.InGameHudPortraitUltimateBackPanel : null);
-            phaseText = AddPixelText(ultimateButton.transform, "UltimateChargeText", "0/12", 0, -57, 84, 28, 20, Color.white, TextAlignmentOptions.Center);
+            phaseText = AddPixelText(ultimateButton.transform, "UltimateChargeText", "0/12", 0, -57, 84, 28, 20, InkText(), TextAlignmentOptions.Center);
 
             actionHintText = AddPixelText(actionBar, "ActionHint", string.Empty, 0, -96, 24, 24, 12,
                 new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);

@@ -50,10 +50,10 @@ namespace ChaosDice
             popoverRect.anchoredPosition = Vector2.zero;
 
             MakePixelButton(drawLevelStepperPopover.transform, "DRAW_STEPPER_TOGGLE", string.Empty, 0f, 36f, 72f, 48f, new Color(1f, 1f, 1f, 0f), 1f, null, UiCommand.DrawStepperToggle);
-            AddPixelText(drawLevelStepperPopover.transform, "DrawLevelLabel", "Lv", -135f, -18f, 48f, 56f, 26f, CreamText(), TextAlignmentOptions.Center);
+            AddPixelText(drawLevelStepperPopover.transform, "DrawLevelLabel", "Lv", -135f, -18f, 48f, 56f, 26f, InkText(), TextAlignmentOptions.Center);
             var minus = MakePixelButton(drawLevelStepperPopover.transform, "DRAW_LEVEL_MINUS", string.Empty, -57f, -18f, 70f, 70f, Color.white, 1f, skin != null ? skin.InGameHudStepperButtonMinus : null, UiCommand.DrawLevelStep, -1);
             drawLevelMinusButton = minus.GetComponent<Button>();
-            drawLevelValueText = AddPixelText(drawLevelStepperPopover.transform, "DrawLevelValue", "1", 21f, -18f, 72f, 72f, 34f, CreamText(), TextAlignmentOptions.Center);
+            drawLevelValueText = AddPixelText(drawLevelStepperPopover.transform, "DrawLevelValue", "1", 21f, -18f, 72f, 72f, 34f, InkText(), TextAlignmentOptions.Center);
             var plus = MakePixelButton(drawLevelStepperPopover.transform, "DRAW_LEVEL_PLUS", string.Empty, 99f, -18f, 70f, 70f, Color.white, 1f, skin != null ? skin.InGameHudStepperButtonPlus : null, UiCommand.DrawLevelStep, 1);
             drawLevelPlusButton = plus.GetComponent<Button>();
 

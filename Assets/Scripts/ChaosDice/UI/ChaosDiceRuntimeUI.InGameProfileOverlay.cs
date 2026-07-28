@@ -160,7 +160,7 @@ namespace ChaosDice
             fill.type = Image.Type.Filled;
             fill.fillMethod = Image.FillMethod.Horizontal;
             fill.fillOrigin = 0;
-            AddPixelText(ultimate.transform, "ProgressText", "0/12", 5, -82, 260, 50, 29, Color.white, TextAlignmentOptions.Center);
+            AddPixelText(ultimate.transform, "ProgressText", "0/12", 5, -82, 260, 50, 29, InkText(), TextAlignmentOptions.Center);
             var ready = AddPixelPanel(ultimate.transform, "ReadyState", 330, -82, 170, 70, Color.white, skin != null ? skin.InGameProfileReadyInactiveButton : null);
             AddPixelText(ready.transform, "Text", "READY 아님", 0, 0, 145, 50, 23, new Color(0.46f, 0.36f, 0.24f), TextAlignmentOptions.Center);
             AddPixelText(parent, "Footer", "읽기 전용 - 인게임에서 발동", 0, -555, 650, 48, 26, new Color(0.53f, 0.35f, 0.16f), TextAlignmentOptions.Center);
@@ -249,7 +249,7 @@ namespace ChaosDice
             ApplySprite(buttonRoot.GetComponent<Image>(), selected ? (skin != null ? skin.InGameProfileTabSelected : null) : (skin != null ? skin.InGameProfileTabInactive : null), Color.white);
             SetVisible(EnsureInGameProfileSelectedCheck(buttonRoot, name), selected);
             var label = FindFirstLabel(FindChild(buttonRoot.transform, "Label"));
-            if (label != null) label.color = selected ? InkText() : CreamText();
+            if (label != null) label.color = selected ? InkText() : DisabledText();
         }
 
         private static string GetInGameProfileSelectedCheckName(string tabName)

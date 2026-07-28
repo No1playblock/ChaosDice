@@ -936,7 +936,7 @@ namespace ChaosDice
                 label.text = "기지 방어선";
                 label.alignment = TextAlignmentOptions.Center;
                 label.fontSize = 20f;
-                label.color = new Color(1f, 0.96f, 0.68f, 0.95f);
+                label.color = InkText();
                 label.raycastTarget = false;
             }
         }
@@ -1660,13 +1660,13 @@ namespace ChaosDice
             if (gapText != null)
             {
                 gapText.text = manager.Economy.Gold >= rollCost ? $"\uD544\uC694 ~{rollCost}" : $"\uBD80\uC871 {rollCost - manager.Economy.Gold}";
-                gapText.color = manager.Economy.Gold >= rollCost ? new Color(1f, 0.88f, 0.38f) : new Color(1f, 0.48f, 0.42f);
+                gapText.color = manager.Economy.Gold >= rollCost ? InkText() : new Color(0.847f, 0.125f, 0f);
             }
 
             if (nextWaveText != null)
             {
                 nextWaveText.text = nextWaveWarning;
-                nextWaveText.color = nextWaveWarning != "\uB2E4\uC74C: \uC77C\uBC18" ? new Color(1f, 0.72f, 0.26f) : new Color(0.86f, 0.93f, 1f);
+                nextWaveText.color = nextWaveWarning != "\uB2E4\uC74C: \uC77C\uBC18" ? new Color(0.847f, 0.125f, 0f) : InkText();
             }
 
             if (scoreText != null)
@@ -3494,7 +3494,7 @@ namespace ChaosDice
                 AddPixelImage(bellPanel.transform, "BellIcon", skin != null ? skin.InGameHudSilverBellIcon : null,
                     -bellWidth * 0.21f, 0f, bellIconSize, bellIconSize, Color.white, true);
                 bellText = AddPixelText(bellPanel.transform, "BellCard", "0", bellWidth * 0.25f, 0f,
-                    bellWidth * 0.38f, 52f, 27f, CreamText(), TextAlignmentOptions.Center);
+                    bellWidth * 0.38f, 52f, 27f, InkText(), TextAlignmentOptions.Center);
                 bellPanel.transform.SetSiblingIndex(goldPanel.transform.GetSiblingIndex() + 1);
 
 #if UNITY_EDITOR

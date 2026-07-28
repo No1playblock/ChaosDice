@@ -412,7 +412,7 @@ namespace ChaosDice
                 ? CommanderOverlayV2ButtonFontMaterial
                 : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/ONE Mobile Title Atlas Material_Outline.mat");
 
-            InGameHudBackground = Load("Assets/Art/UIAssets/InGameHUD/battlefield_background_open_plain_low_rampart_v2_topdown_grass_1080x1920.png", InGameHudBackground);
+            InGameHudBackground = Load("Assets/Art/UIAssets/InGameHUD/battlefield_background_flat_daylight_v8_1080x1920.png", InGameHudBackground);
             InGameHudTopStatusPanel = Load("Assets/Art/UIAssets/InGameHUD/top_status_panel_blank.png", InGameHudTopStatusPanel);
             InGameHudScorePanel = Load("Assets/Art/UIAssets/InGameHUD/score_panel_blank.png", InGameHudScorePanel);
             InGameHudGoldIcon = Load("Assets/Art/UIAssets/InGameHUD/gold_icon.png", InGameHudGoldIcon);
