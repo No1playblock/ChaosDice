@@ -7,6 +7,7 @@ namespace ChaosDice
     public sealed partial class ChaosDiceRuntimeUI
     {
         private const string InGameHudActionBarMarkerName = "_ActionBar5SlotRadial_v1";
+        private const string InGameHudZoneAMarkerName = "_HudZoneA5Elements_v1";
 
         private GameObject CreateMainLobbySizedPanel(Transform parent)
         {
@@ -52,28 +53,10 @@ namespace ChaosDice
             var panel = CreatePanel("MainHUD", parent, new Color(0f, 0f, 0f, 0f));
             Stretch(panel.GetComponent<RectTransform>());
 
-            var hudTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1040, 120, new Color(0.04f, 0.045f, 0.055f, 0.96f), skin != null ? skin.InGameHudTopStatusPanel : null);
-            PlaceAnchored(hudTop.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, -20, 1040, 120);
-
-            var scorePanel = AddPixelPanel(hudTop.transform, "ScorePanel", -410, 0, 170, 76, new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
-            scoreText = AddPixelText(scorePanel.transform, "ScoreCard", "\uC810\uC218 2", 0, 0, 142, 54, 27, InkText(), TextAlignmentOptions.Center);
-
-            waveText = AddPixelText(hudTop.transform, "WaveCard", "W3", -230, 0, 130, 78, 52, InkText(), TextAlignmentOptions.Center);
-
-            var nextWavePanel = AddPixelPanel(hudTop.transform, "NextWavePanel", -34, 0, 248, 76, new Color(0.68f, 0.19f, 0.12f, 0.94f), skin != null ? skin.InGameHudScorePanel : null);
-            AddPixelText(nextWavePanel.transform, "NextWaveWarningIcon", "!", -94, 0, 40, 46, 26, InkText(), TextAlignmentOptions.Center);
-            nextWaveText = AddPixelText(nextWavePanel.transform, "NextWaveChip", "\uB2E4\uC74C \uC6E8\uC774\uBE0C!", 26, 0, 172, 52, 27, InkText(), TextAlignmentOptions.Center);
-
-            var goldPanel = AddPixelPanel(hudTop.transform, "GoldPanel", 218, 0, 178, 76, new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
-            AddPixelImage(goldPanel.transform, "GoldIcon", skin != null ? skin.InGameHudGoldIcon : null, -56, 0, 50, 50, Color.white, true);
-            goldText = AddPixelText(goldPanel.transform, "GoldCard", "100", 30, 0, 94, 52, 27, InkText(), TextAlignmentOptions.Center);
-
-            var gapPanel = AddPixelPanel(hudTop.transform, "RequiredGoldPanel", 394, 0, 158, 76, new Color(0.78f, 0.36f, 0.07f, 0.95f), skin != null ? skin.InGameHudScorePanel : null);
-            AddPixelText(gapPanel.transform, "RequiredWarningIcon", "!", -54, 0, 34, 44, 24, InkText(), TextAlignmentOptions.Center);
-            gapText = AddPixelText(gapPanel.transform, "GapChip", "\uD544\uC694~300", 22, 0, 100, 48, 22, InkText(), TextAlignmentOptions.Center);
-
-            MakePixelButton(hudTop.transform, "PAUSE", string.Empty, 492, 0, 72, 76, new Color(0.16f, 0.15f, 0.23f, 1f), 1, skin != null ? skin.InGameHudPauseButton : null, UiCommand.Pause);
-            topText = AddPixelText(hudTop.transform, "HudTopText", "\uC900\uBE44  |  \uBCF4\uB4DC 0/25", 0, -50, 640, 24, 14, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
+            var hudTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1080, 96, new Color(0.04f, 0.045f, 0.055f, 0.96f), skin != null ? skin.InGameHudTopStatusPanel : null);
+            PlaceAnchored(hudTop.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, 0, 1080, 96);
+            BuildInGameHudZoneA(hudTop.transform);
+            topText = AddPixelText(hudTop.transform, "HudTopText", "\uC900\uBE44  |  \uBCF4\uB4DC 0/25", 0, -34, 640, 24, 14, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
 
             var field = AddPixelPanel(panel.transform, "PlayField", 0, 74, 1080, 1180, new Color(0f, 0f, 0f, 0f), null);
             boardText = AddPixelText(field.transform, "BoardStatus", string.Empty, 0, 360, 24, 24, 12, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
@@ -143,6 +126,105 @@ namespace ChaosDice
             }
 
             BuildInGameHudActionBar(actionBar.transform);
+        }
+
+        private void EnsureInGameHudZoneA()
+        {
+            var strip = FindChild(runPanel != null ? runPanel.transform : null, "TopResourceBar");
+            if (strip == null)
+            {
+                return;
+            }
+
+            var rect = strip.GetComponent<RectTransform>();
+            if (rect != null)
+            {
+                PlaceAnchored(rect, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, 0, 1080, 96);
+            }
+
+            var image = strip.GetComponent<Image>();
+            if (image != null)
+            {
+                ApplySprite(image, skin != null ? skin.InGameHudTopStatusPanel : null, new Color(0.04f, 0.045f, 0.055f, 0.96f));
+            }
+
+            if (strip.transform.Find(InGameHudZoneAMarkerName) != null || Application.isPlaying)
+            {
+                return;
+            }
+
+            var preservedTopText = FindChild(strip.transform, "HudTopText");
+            if (preservedTopText != null)
+            {
+                preservedTopText.transform.SetParent(strip.transform.parent, false);
+            }
+
+            for (var i = strip.transform.childCount - 1; i >= 0; i--)
+            {
+                DestroyImmediate(strip.transform.GetChild(i).gameObject);
+            }
+
+            BuildInGameHudZoneA(strip.transform);
+
+            if (preservedTopText != null)
+            {
+                preservedTopText.transform.SetParent(strip.transform, false);
+                Place(preservedTopText.GetComponent<RectTransform>(), 0, -34, 640, 24);
+                topText = FindFirstLabel(preservedTopText);
+            }
+            else
+            {
+                topText = AddPixelText(strip.transform, "HudTopText", "\uC900\uBE44  |  \uBCF4\uB4DC 0/25", 0, -34, 640, 24, 14,
+                    new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
+            }
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                UnityEditor.EditorUtility.SetDirty(this);
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            }
+#endif
+        }
+
+        private void BuildInGameHudZoneA(Transform strip)
+        {
+            var goldPanel = AddPixelPanel(strip, "GoldPanel", -396, 0, 240, 64,
+                new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
+            AddPixelImage(goldPanel.transform, "GoldIcon", skin != null ? skin.InGameHudGoldIcon : null,
+                -84, 0, 50, 50, Color.white, true);
+            goldText = AddPixelText(goldPanel.transform, "GoldCard", "100", 32, 0, 168, 52, 27,
+                InkText(), TextAlignmentOptions.Center);
+
+            var wavePanel = AddPixelPanel(strip, "WavePanel", 0, 0, 180, 64,
+                new Color(0f, 0f, 0f, 0f), null);
+            waveText = AddPixelText(wavePanel.transform, "WaveCard", "W3", -22, 0, 120, 60, 52,
+                InkText(), TextAlignmentOptions.Center);
+            nextWaveBadge = AddPixelPanel(wavePanel.transform, "NextWaveBadge", 62, 0, 44, 44,
+                new Color(0.68f, 0.19f, 0.12f, 0.94f), skin != null ? skin.InGameHudScorePanel : null);
+            nextWaveText = AddPixelText(nextWaveBadge.transform, "NextWaveChip", "\u25B2", 0, 0, 40, 40, 26,
+                InkText(), TextAlignmentOptions.Center);
+
+            var bellPanel = AddPixelPanel(strip, "BellPanel", 300, 0, 110, 64,
+                new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
+            AddPixelImage(bellPanel.transform, "BellIcon", skin != null ? skin.InGameHudSilverBellIcon : null,
+                -30, 0, 42, 42, Color.white, true);
+            bellText = AddPixelText(bellPanel.transform, "BellCard", "0", 26, 0, 56, 52, 27,
+                InkText(), TextAlignmentOptions.Center);
+
+            MakePixelButton(strip, "HUD_SPEED", "1x", 404, 0, 64, 64,
+                new Color(0.16f, 0.15f, 0.23f, 1f), 26, skin != null ? skin.InGameHudPauseButton : null,
+                UiCommand.HudSpeedToggle);
+            MakePixelButton(strip, "PAUSE", string.Empty, 488, 0, 72, 72,
+                new Color(0.16f, 0.15f, 0.23f, 1f), 1, skin != null ? skin.InGameHudPauseButton : null,
+                UiCommand.Pause);
+
+            ConfigureCurrencyCounterText(goldText);
+            ConfigureCurrencyCounterText(bellText);
+
+            var marker = new GameObject(InGameHudZoneAMarkerName);
+            marker.transform.SetParent(strip, false);
+            marker.SetActive(false);
         }
 
         private void SyncInGameHudUltimateRingSprites(Transform actionBar)

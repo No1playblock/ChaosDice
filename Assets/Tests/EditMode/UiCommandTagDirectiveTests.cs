@@ -22,7 +22,7 @@ namespace ChaosDiceTests
                 .SelectMany(root => root.GetComponentsInChildren<Button>(true))
                 .ToArray();
 
-            Assert.That(buttons.Length, Is.EqualTo(108));
+            Assert.That(buttons.Length, Is.EqualTo(109));
             Assert.That(buttons.Count(button => button.GetComponent<UiCommandTag>() == null), Is.Zero);
 
             AssertCommandParams(buttons, UiCommand.BranchUpgrade, 0, 1, 2);
@@ -32,6 +32,7 @@ namespace ChaosDiceTests
             AssertCommandParams(buttons, UiCommand.FriendReject, -1, 0, 1, 2);
             AssertCommandParams(buttons, UiCommand.CommanderCard, 0, 1, 2, 3, 4, 5);
 
+            Assert.That(buttons.Count(button => button.GetComponent<UiCommandTag>().Command == UiCommand.HudSpeedToggle), Is.EqualTo(1));
             Assert.That(buttons.Count(button => button.GetComponent<UiCommandTag>().Command == UiCommand.Retry), Is.EqualTo(2));
             Assert.That(buttons.Count(button => button.GetComponent<UiCommandTag>().Command == UiCommand.CloseOverlay), Is.EqualTo(10));
             Assert.That(scene.isDirty, Is.False);

@@ -73,9 +73,9 @@ namespace ChaosDice
         private Image ultimateRingFill;
         private Image ultimateReadyGlow;
         private TextMeshProUGUI topText;
-        private TextMeshProUGUI gapText;
         private TextMeshProUGUI nextWaveText;
-        private TextMeshProUGUI scoreText;
+        private GameObject nextWaveBadge;
+        private TextMeshProUGUI hudSpeedLabel;
         private TextMeshProUGUI boardText;
         private TextMeshProUGUI phaseText;
         private TextMeshProUGUI waveText;
@@ -130,6 +130,7 @@ namespace ChaosDice
         private void Awake()
         {
             ResolveDependencies();
+            settingsGameSpeed = SaveManager.LoadGameSpeed();
             EnsureEventSystem();
             EnsureCanvasBuilt();
             if (!Application.isPlaying)
@@ -233,6 +234,7 @@ namespace ChaosDice
             }
 
             RefreshCurrencyHudAnchorsIfNeeded();
+            UpdateNextWaveBadgePulse();
             if (pendingRefreshAreas == UiRefreshArea.None)
             {
                 return;
@@ -361,6 +363,8 @@ namespace ChaosDice
             commanderPanel = CreateMainLobbySizedPanel(root.transform);
             runPanel = CreateMainHudSizedPanel(root.transform);
             ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
+            EnsureInGameHudActionBar();
+            EnsureInGameHudZoneA();
             EnsureInGameHudCurrencyBellCard();
             entityLayerPanel = CreateEntityLayerPanel(root.transform);
             EnsureCurrencyVfxLayer();
@@ -431,8 +435,9 @@ namespace ChaosDice
             }
             ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
             EnsureInGameHudActionBar();
-            EnsureBoardUpgradeUi();
+            EnsureInGameHudZoneA();
             EnsureInGameHudCurrencyBellCard();
+            EnsureBoardUpgradeUi();
             entityLayerPanel = FindChild(canvas.transform, "EntityLayer");
             EnsureCurrencyVfxLayer();
             placementAreaPanel = FindChild(canvas.transform, "TowerPlacementArea");
@@ -470,9 +475,10 @@ namespace ChaosDice
             var ultimateIcon = FindChild(ultimateRoot, "UltimateIcon");
             ultimateIconImage = ultimateIcon != null ? ultimateIcon.GetComponent<Image>() : null;
             topText = FindFirstLabel(FindChild(runRoot, "HudTopText"));
-            gapText = FindFirstLabel(FindChild(runRoot, "GapChip"));
+            nextWaveBadge = FindChild(runRoot, "NextWaveBadge");
             nextWaveText = FindFirstLabel(FindChild(runRoot, "NextWaveChip"));
-            scoreText = FindFirstLabel(FindChild(runRoot, "ScoreCard"));
+            var speedButton = FindChild(runRoot, "HUD_SPEED");
+            hudSpeedLabel = FindFirstLabel(speedButton);
             boardText = FindFirstLabel(FindChild(runRoot, "BoardStatus"));
             phaseText = FindFirstLabel(FindChild(ultimateRoot, "UltimateChargeText"))
                 ?? FindFirstLabel(FindChild(runRoot, "PhaseBadge"));
@@ -1373,19 +1379,9 @@ namespace ChaosDice
                 topText.text = "\uC900\uBE44  |  \uBCF4\uB4DC 0/8";
             }
 
-            if (gapText != null)
-            {
-                gapText.text = "\uD544\uC694 ~20";
-            }
-
             if (nextWaveText != null)
             {
-                nextWaveText.text = "\uB2E4\uC74C: \uC77C\uBC18";
-            }
-
-            if (scoreText != null)
-            {
-                scoreText.text = "\uCC98\uCE58 0";
+                nextWaveText.text = "\u25B2";
             }
 
             if (phaseText != null)
@@ -1613,19 +1609,43 @@ namespace ChaosDice
             return tints[Mathf.Clamp(index, 0, tints.Length - 1)];
         }
 
-        private static string GetNextWaveWarning(int waveNumber)
+        private enum NextWaveBadgeKind
         {
-            if (waveNumber > 0 && waveNumber % 10 == 0)
+            None,
+            Spike,
+            Boss
+        }
+
+        private static NextWaveBadgeKind GetNextWaveBadge(int waveNumber)
+        {
+            if (ChaosDiceDefaults.IsBossWave(waveNumber))
             {
-                return "\uB2E4\uC74C: \uBCF4\uC2A4";
+                return NextWaveBadgeKind.Boss;
             }
 
-            if (waveNumber > 0 && waveNumber % 3 == 0)
+            return ChaosDiceDefaults.IsSpikeWave(waveNumber) ? NextWaveBadgeKind.Spike : NextWaveBadgeKind.None;
+        }
+
+        private static string GetNextWaveBadgeSymbol(NextWaveBadgeKind kind)
+        {
+            return kind == NextWaveBadgeKind.Boss ? "\u2605" : kind == NextWaveBadgeKind.Spike ? "\u25B2" : string.Empty;
+        }
+
+        private void UpdateNextWaveBadgePulse()
+        {
+            if (nextWaveBadge == null)
             {
-                return "\uB2E4\uC74C: \uC2A4\uD30C\uC774\uD06C";
+                return;
             }
 
-            return "\uB2E4\uC74C: \uC77C\uBC18";
+            if (!nextWaveBadge.activeInHierarchy)
+            {
+                nextWaveBadge.transform.localScale = Vector3.one;
+                return;
+            }
+
+            var scale = 1f + Mathf.Sin(Time.unscaledTime * 6f) * 0.06f;
+            nextWaveBadge.transform.localScale = Vector3.one * scale;
         }
 
         private static string fullBodyLabel(CommanderProfile commander)
@@ -1647,29 +1667,35 @@ namespace ChaosDice
             var chargeValue = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateChargeValue : 0f;
             var selectedCommander = manager.SelectedCommander;
             var commander = selectedCommander != null ? selectedCommander.DisplayName : "No Commander";
-            var rollCost = manager.GetTowerRollCost();
             var chargeMax = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateChargeNeeded : CommanderAbilitySystem.UltimateChargeMax;
-            var nextWaveWarning = GetNextWaveWarning(manager.CurrentWave + 1);
+            var badge = GetNextWaveBadge(manager.CurrentWave + 1);
             if (topText != null)
             {
                 topText.text = $"{stateName}  |  \uBCF4\uB4DC {towers}/{capacity}  |  HP {manager.BaseHp.Hp}/{manager.BaseHp.MaxHp}";
             }
 
-            if (gapText != null)
+            if (nextWaveBadge != null)
             {
-                gapText.text = manager.Economy.Gold >= rollCost ? $"\uD544\uC694 ~{rollCost}" : $"\uBD80\uC871 {rollCost - manager.Economy.Gold}";
-                gapText.color = manager.Economy.Gold >= rollCost ? InkText() : new Color(0.847f, 0.125f, 0f);
+                nextWaveBadge.SetActive(badge != NextWaveBadgeKind.None);
+                var badgeImage = nextWaveBadge.GetComponent<Image>();
+                if (badgeImage != null)
+                {
+                    badgeImage.color = badge == NextWaveBadgeKind.Boss
+                        ? new Color(0.55f, 0.10f, 0.42f, 0.94f)
+                        : new Color(0.68f, 0.19f, 0.12f, 0.94f);
+                }
             }
 
             if (nextWaveText != null)
             {
-                nextWaveText.text = nextWaveWarning;
-                nextWaveText.color = nextWaveWarning != "\uB2E4\uC74C: \uC77C\uBC18" ? new Color(0.847f, 0.125f, 0f) : InkText();
+                nextWaveText.text = GetNextWaveBadgeSymbol(badge);
+                nextWaveText.color = InkText();
             }
 
-            if (scoreText != null)
+            settingsGameSpeed = manager.GameSpeed >= 2 ? 2 : 1;
+            if (hudSpeedLabel != null)
             {
-                scoreText.text = $"\uCC98\uCE58 {manager.Score.Kills}";
+                hudSpeedLabel.text = settingsGameSpeed >= 2 ? "2x" : "1x";
             }
 
             if (phaseText != null)
@@ -2211,6 +2237,7 @@ namespace ChaosDice
                     ? $"도박 {gamble.GamblesLeftThisWave}/{gamble.MaxGamblesPerWaveValue}"
                     : "도박");
             SetButtonInteractable(UiCommand.StartWave, inPrep);
+            SetButtonInteractable(UiCommand.HudSpeedToggle, manager.State == GameState.WaveCombat);
             SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
         }
 
@@ -3447,8 +3474,13 @@ namespace ChaosDice
         private void EnsureInGameHudCurrencyBellCard()
         {
             var topBar = FindChild(runPanel != null ? runPanel.transform : null, "TopResourceBar");
-            var goldPanel = FindChild(topBar != null ? topBar.transform : null, "GoldPanel");
-            if (topBar == null || goldPanel == null)
+            if (topBar == null || topBar.transform.Find(InGameHudZoneAMarkerName) != null)
+            {
+                return;
+            }
+
+            var goldPanel = FindChild(topBar.transform, "GoldPanel");
+            if (goldPanel == null)
             {
                 return;
             }
@@ -3553,7 +3585,7 @@ namespace ChaosDice
             }
 
             var changed = !text.enableAutoSizing
-                || !Mathf.Approximately(text.fontSizeMin, 14f)
+                || !Mathf.Approximately(text.fontSizeMin, 24f)
                 || !Mathf.Approximately(text.fontSizeMax, 27f);
             if (!changed)
             {
@@ -3561,7 +3593,7 @@ namespace ChaosDice
             }
 
             text.enableAutoSizing = true;
-            text.fontSizeMin = 14f;
+            text.fontSizeMin = 24f;
             text.fontSizeMax = 27f;
             return true;
         }

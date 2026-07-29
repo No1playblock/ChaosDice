@@ -42,6 +42,7 @@ namespace ChaosDice
         SettingsResetOpen, SettingsResetClose,
 
         CloseOverlay,
+        HudSpeedToggle,
     }
 
     [DisallowMultipleComponent]
