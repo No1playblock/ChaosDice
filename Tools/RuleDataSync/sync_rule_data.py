@@ -67,8 +67,13 @@ def markdown_cells(line: str) -> List[str]:
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
 
+def clean_markdown(value: str) -> str:
+    """Strip harmless inline emphasis used by the GDD changed rows."""
+    return value.replace("**", "").strip()
+
+
 def clean_dash(value: str, default: str = "0") -> str:
-    value = value.strip()
+    value = clean_markdown(value)
     return default if value in {"", "—", "-"} else value
 
 
@@ -93,7 +98,10 @@ def parse_gdd_rules(text: str) -> Dict[int, GddRule]:
     rules: Dict[int, GddRule] = {}
     for line in text.splitlines():
         cells = markdown_cells(line) if line.lstrip().startswith("|") else []
-        if len(cells) != 11 or not cells[0].isdigit():
+        if len(cells) != 11:
+            continue
+        cells = [clean_markdown(cell) for cell in cells]
+        if not cells[0].isdigit():
             continue
         rule_id = int(cells[0])
         if not 1 <= rule_id <= 72:
@@ -110,7 +118,7 @@ def parse_gdd_rules(text: str) -> Dict[int, GddRule]:
 
         rules[rule_id] = GddRule(
             rule_id=rule_id,
-            name=cells[1],
+            name=re.sub(r"\s*🆕\s*$", "", cells[1]),
             tier=cells[2],
             trigger=cells[3],
             condition=condition,
@@ -228,6 +236,7 @@ def parse_synergy_tags(text: str) -> Dict[int, str]:
         cells = markdown_cells(line) if line.lstrip().startswith("|") else []
         if len(cells) != 4:
             continue
+        cells = [clean_markdown(cell) for cell in cells]
         tag_match = re.match(r"^([A-Za-z]+)", cells[1])
         if not tag_match:
             continue

@@ -115,9 +115,7 @@ namespace ChaosDice
         public float FireInterval;
         public float SplashRadius;
         public TowerAttackType AttackType;
-        public float MergeGrowth;
         public int BasePierceCount;
-        public int PierceCountPerLevel;
         public float PierceFalloff;
         public float DotTickDamage;
         public float DotDuration;
@@ -130,9 +128,10 @@ namespace ChaosDice
     {
         public int Id;
         public TowerFaction Faction;
-        public int Level;
-        public BoardPosition Position;
-        public Vector2 WorldPosition;
+        public int Tier;
+        public int Slot;
+        public int TotalInvested;
+        public UpgradeState Upgrade = new UpgradeState();
         public float Cooldown;
         public GameObject View;
     }
@@ -374,13 +373,13 @@ namespace ChaosDice
         }
 
         // GDD #4 Enemy/Wave Data, formulas F1-F4, balance lock 2026-07-20.
-        internal const float HpGrowth = 1.30f;
+        internal const float HpGrowth = 1.171f;
         internal const float BountyGrowth = 1.05f;
         internal const float BudgetBase = 6f;
         internal const float BudgetGrowth = 1.12f;
         internal const int SpikePeriod = 5;
         internal const int BossPeriod = 10;
-        internal const float SpikeMultiplier = 1.8f;
+        internal const float SpikeMultiplier = 1.30f;
         internal const float RequiredPowerSafety = 1.5f;
         internal const int BaseClearReward = 10;
         internal const int ClearRewardGrowth = 3;

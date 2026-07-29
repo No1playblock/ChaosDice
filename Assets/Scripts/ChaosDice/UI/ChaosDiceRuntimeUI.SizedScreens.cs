@@ -81,6 +81,7 @@ namespace ChaosDice
             enemyText = AddPixelText(field.transform, "EnemyCard", string.Empty, 0, 300, 24, 24, 12, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
             emptyBoardText = AddPixelText(field.transform, "EmptyBoardPrompt", string.Empty, 0, 270, 24, 24, 12, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
             boardFullText = AddPixelText(field.transform, "BoardFullBanner", string.Empty, 0, 240, 24, 24, 12, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
+            AddBoardUpgradeUi(panel.transform, field.transform);
 
             var baseGauge = AddPixelPanel(field.transform, "BaseHpGauge", 0, -454, 390, 64, new Color(0.08f, 0.07f, 0.06f, 0.96f), skin != null ? skin.InGameHudUltimatePanel : null);
             AddPixelImage(baseGauge.transform, "BaseHpIcon", skin != null ? skin.InGameHudGoldIcon : null, -162, 0, 44, 44, Color.white, true);
@@ -188,7 +189,6 @@ namespace ChaosDice
             AddPixelPanel(drawButton.transform, "DrawCostPanel", 0, -51, 108, 34, new Color(0.36f, 0.20f, 0.05f, 0.72f), skin != null ? skin.InGameHudDrawCostPanel : null);
             AddPixelImage(drawButton.transform, "DrawCostIcon", skin != null ? skin.InGameHudGoldIcon : null, -29, -51, 23, 23, Color.white, true);
             AddPixelText(drawButton.transform, "DrawCostText", string.Empty, 15, -51, 62, 28, 21, InkText(), TextAlignmentOptions.Center);
-            AddDrawLevelStepper(drawButton.transform);
 
             var gambleButton = AddHudActionButton(actionBar, "GAMBLE 40", -35, 0, 150, 150,
                 new Color(0.42f, 0.16f, 0.70f, 1f), skin != null ? skin.InGameHudGambleButton : null, UiCommand.OpenGamble);

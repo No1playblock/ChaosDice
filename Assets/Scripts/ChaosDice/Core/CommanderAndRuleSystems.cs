@@ -592,8 +592,8 @@ namespace ChaosDice
 
     public enum RuleTier { Silver, Gold, Platinum }
     public enum RuleDomain { Tower, Yacht, Gold, Defense }
-    public enum SynergyTag { None, Rapid, Pierce, Area, Merge, Dice, Hand, Payout, Economy, Risk, Base }
-    public enum RuleTrigger { Always, Passive, OnTowerAttack, OnEnemyKilled, OnTowerRoll, OnMerge, OnWaveStart, OnWaveClear, OnDiceRoll, OnReroll, OnPayout, OnBet, OnBaseHit, OnGoldSpent }
+    public enum SynergyTag { None, Rapid, Pierce, Area, Board, Dice, Hand, Payout, Economy, Risk, Base }
+    public enum RuleTrigger { Always, Passive, OnTowerAttack, OnEnemyKilled, OnTowerRoll, OnTowerUpgraded, OnWaveStart, OnWaveClear, OnDiceRoll, OnReroll, OnPayout, OnBet, OnBaseHit, OnGoldSpent }
     public enum RuleCondition { None, EnemyHpBelow, HandTierAtLeast, HandTierIs, DiceFaceCount, WaveIndexAtLeast, WaveIsBoss, GoldAtLeast, GoldBelow, BaseHpBelow, BaseHpAbove, StakeRatioAtLeast, IsCrit }
     public enum RuleEffect { Scripted, TowerDamageMod, TowerAttackSpeedMod, TowerRangeMod, TowerAreaMod, TowerCritChanceMod, TowerCritMultMod, BonusDamagePerHit, TowerPctCurrentHp, DoubleAttackChance, Execute, SellRefundMod, RollCostMod, ExtraRerollPrep, FaceWeightMod, HandTierBonus, PayoutMultModTier, PayoutMultMod, KillRewardMod, ClearBonusMod, BetRefundOnLoss, InterestRate, BaseMaxHpMod, BaseRepairPct, LeakDamageReduceMod }
     public enum RuleValueKind { Multiplier, Flat }
@@ -972,6 +972,11 @@ namespace ChaosDice
         public bool TryPreventBaseLethal(int incomingDamage, Vector2 worldPosition)
         {
             return Dispatcher.TryPreventBaseLethal(incomingDamage, worldPosition);
+        }
+
+        public bool TrySuppressUpgradeLoss(in UpgradeLossQuery query)
+        {
+            return Dispatcher.TrySuppressUpgradeLoss(in query);
         }
 
         public int GetKillReward(int baseReward, int currentGold)
@@ -1635,13 +1640,13 @@ namespace ChaosDice
                 R(20, "저주", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnTowerAttack, RuleCondition.None, 0f, RuleEffect.Scripted, 1.20f, 0f, RuleValueKind.Multiplier, 0, "Curse", "지속 피해에 걸린 적은 모든 공격을 20% 더 아프게 받는다.", "curse", RuleVisualMarker.Curse, true, TelKind.None),
                 R(21, "지옥불", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.012f, 0f, RuleValueKind.Flat, 0, "Hellfire", "모든 지속 피해에 적 최대 체력의 1.2%가 초당 추가로 얹힌다.", "hellfire", RuleVisualMarker.DotAura, true, TelKind.None),
                 R(22, "대역병", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Area, RuleTrigger.OnEnemyKilled, RuleCondition.None, 0f, RuleEffect.Scripted, 1.40f, 1.30f, RuleValueKind.Multiplier, 5, "Pandemic", "지속 피해의 반경이 40%, 피해가 30% 커지고 지속 피해로 죽은 적은 병을 옮긴다.", "pandemic", RuleVisualMarker.DotAura, true, TelKind.None),
-                R(23, "알뜰상인", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Merge, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Flat, 0, "ThriftyMerchant", "타워를 팔수록 그 웨이브 환급률이 더 올라간다.", "refund", RuleVisualMarker.None, false, TelKind.None),
-                R(24, "행운의손", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.10f, 0f, RuleValueKind.Flat, 0, "LuckyHand", "타워를 뽑을 때 10% 확률로 2레벨 타워가 바로 나온다.", "luckyhand", RuleVisualMarker.None, false, TelKind.None),
-                R(25, "머지달인", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnMerge, RuleCondition.None, 0f, RuleEffect.Scripted, 1.05f, 30f, RuleValueKind.Multiplier, 30, "MergeMastery", "머지할 때마다 그 결과 타워의 피해가 5%씩 영구히 오른다. 최대 30번까지 쌓인다.", "mergemastery", RuleVisualMarker.None, false, TelKind.None),
-                R(26, "양산형", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Merge, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.03f, 0f, RuleValueKind.Multiplier, 0, "MassProduce", "타워를 뽑을수록 다음 뽑기가 싸진다.", "massproduce", RuleVisualMarker.None, false, TelKind.None),
-                R(27, "복제묘", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnMerge, RuleCondition.None, 0f, RuleEffect.Scripted, 0.25f, 0f, RuleValueKind.Flat, 0, "CloneCat", "머지할 때 25% 확률로 재료 타워 한 기가 사라지지 않고 남는다.", "clonecat", RuleVisualMarker.None, false, TelKind.None),
-                R(28, "황금손", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.30f, 0f, RuleValueKind.Flat, 0, "GoldenHand", "타워를 뽑을 때 30% 확률로 한 단계 위 레벨이 나온다.", "goldenhand", RuleVisualMarker.None, false, TelKind.None),
-                R(29, "보드초월", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Merge, RuleTrigger.OnMerge, RuleCondition.None, 0f, RuleEffect.Scripted, 1.02f, 0f, RuleValueKind.Multiplier, 0, "BoardTranscend", "머지할 때마다 모든 타워의 피해가 2%씩 영구히 오르며, 상한이 없다.", "transcend", RuleVisualMarker.None, false, TelKind.None),
+                R(23, "알뜰상인", RuleTier.Silver, RuleDomain.Gold, SynergyTag.Board, RuleTrigger.Always, RuleCondition.None, 0f, RuleEffect.Scripted, 0.50f, 0f, RuleValueKind.Flat, 0, "ThriftyMerchant", "타워를 팔수록 그 웨이브 환급률이 더 올라간다.", "refund", RuleVisualMarker.None, false, TelKind.None),
+                R(24, "되감기", RuleTier.Silver, RuleDomain.Tower, SynergyTag.Board, RuleTrigger.OnTowerUpgraded, RuleCondition.None, 0f, RuleEffect.Scripted, 0.25f, 0f, RuleValueKind.Flat, 0, "UpgradeRewind", "강화 카드의 깎이는 효과가 25% 확률로 적용되지 않는다.", "luckyhand", RuleVisualMarker.None, false, TelKind.None),
+                R(25, "단련", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Board, RuleTrigger.OnTowerUpgraded, RuleCondition.None, 0f, RuleEffect.Scripted, 1.05f, 30f, RuleValueKind.Multiplier, 30, "UpgradeMastery", "타워를 강화할 때마다 그 타워의 피해가 5%씩 영구히 오른다. 최대 30번까지 쌓인다.", "mergemastery", RuleVisualMarker.None, false, TelKind.None),
+                R(26, "양산형", RuleTier.Gold, RuleDomain.Gold, SynergyTag.Board, RuleTrigger.OnTowerRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.03f, 0f, RuleValueKind.Multiplier, 0, "MassProduce", "타워를 뽑을수록 다음 뽑기가 싸진다.", "massproduce", RuleVisualMarker.None, false, TelKind.None),
+                R(27, "한마음", RuleTier.Gold, RuleDomain.Tower, SynergyTag.Board, RuleTrigger.OnTowerUpgraded, RuleCondition.None, 0f, RuleEffect.Scripted, 1.03f, 8f, RuleValueKind.Multiplier, 0, "OneHeart", "처음 강화하는 타워마다 모든 타워의 공격 속도가 3%씩 오른다. 최대 8번까지 쌓인다.", "clonecat", RuleVisualMarker.None, false, TelKind.None),
+                R(28, "양갈래", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Board, RuleTrigger.OnTowerUpgraded, RuleCondition.None, 0f, RuleEffect.Scripted, 1f, 0f, RuleValueKind.Flat, 0, "TwinBranch", "갈래를 고를 때 고르지 않은 쪽도 함께 얻는다.", "goldenhand", RuleVisualMarker.None, false, TelKind.None),
+                R(29, "보드초월", RuleTier.Platinum, RuleDomain.Tower, SynergyTag.Board, RuleTrigger.OnTowerUpgraded, RuleCondition.None, 0f, RuleEffect.Scripted, 1.02f, 0f, RuleValueKind.Multiplier, 0, "BoardTranscend", "타워를 강화할 때마다 모든 타워의 피해가 2%씩 영구히 오르며, 상한이 없다.", "transcend", RuleVisualMarker.None, false, TelKind.None),
                 R(30, "불씨주사위", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.05f, 6f, RuleValueKind.Flat, 0, "EmberDie", "6이 나온 수만큼 다음 웨이브 동안 타워 공격이 적을 불태운다.", "emberdie", RuleVisualMarker.None, false, TelKind.Status),
                 R(31, "연금주사위", RuleTier.Silver, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 1f, 1f, RuleValueKind.Flat, 0, "GoldPip", "1이 나온 주사위는 골드로 바뀐다.", "goldpip", RuleVisualMarker.None, false, TelKind.Gold),
                 R(32, "주사위축복", RuleTier.Gold, RuleDomain.Yacht, SynergyTag.Dice, RuleTrigger.OnDiceRoll, RuleCondition.None, 0f, RuleEffect.Scripted, 0.02f, 0f, RuleValueKind.Flat, 0, "DiceBless", "굴린 눈이 높을수록 다음 웨이브 동안 모든 타워가 세진다.", "dicebless", RuleVisualMarker.None, false, TelKind.Empower),

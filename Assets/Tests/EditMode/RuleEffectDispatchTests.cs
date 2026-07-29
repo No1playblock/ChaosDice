@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -15,7 +15,7 @@ namespace ChaosDice.Tests
             "ClawStack", "HunterInstinct", "ComboRamp", "Frenzy", "LongScope", "CritRamp",
             "HeavyShot", "PierceRamp", "Snipe", "PiercePlus", "FocusFire", "Ember", "WideRadius",
             "DotAmp", "Spread", "Multikill", "Curse", "Hellfire", "Pandemic", "ThriftyMerchant",
-            "LuckyHand", "MergeMastery", "MassProduce", "CloneCat", "GoldenHand", "BoardTranscend",
+            "UpgradeRewind", "UpgradeMastery", "MassProduce", "OneHeart", "TwinBranch", "BoardTranscend",
             "EmberDie", "GoldPip", "DiceBless", "BurstDie", "ColdSnap", "DiceStorm", "Bonanza",
             "JackpotDie", "SixLover", "HandGrade", "TripleScale", "StraightReward", "YachtMania",
             "PerfectHand", "BossBet", "WinStreak", "Interest", "OpeningJackpot", "JackpotRush", "Jackpot",
@@ -418,7 +418,7 @@ namespace ChaosDice.Tests
         {
             var keys = new[]
             {
-                "LuckyHand", "MergeMastery", "MassProduce", "CloneCat", "GoldenHand", "BoardTranscend",
+                "UpgradeRewind", "UpgradeMastery", "MassProduce", "OneHeart", "TwinBranch", "BoardTranscend",
                 "KillStreak", "FireSale", "MidasTouch", "AssetHolder", "GoldShield", "Spender", "RichGuard", "Alchemy"
             };
 
@@ -489,26 +489,28 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void S2T4MergeMasteryCapsAtThirtyWhileBoardTranscendKeepsGrowing()
+        public void S2T4UpgradeMasteryCapsAtThirtyWhileBoardTranscendKeepsGrowing()
         {
             var dispatcher = new RuleEffectDispatcher();
             dispatcher.Reindex(new[]
             {
-                Rule(25, RuleTrigger.OnMerge, "MergeMastery", 1.05f, 0f, 30),
-                Rule(29, RuleTrigger.OnMerge, "BoardTranscend", 1.02f)
+                Rule(25, RuleTrigger.OnTowerUpgraded, "UpgradeMastery", 1.05f, 0f, 30),
+                Rule(29, RuleTrigger.OnTowerUpgraded, "BoardTranscend", 1.02f)
             });
-            var frame = new RuleMergeFrame();
-            var args = new RuleTriggerArgs(targetId: 7, mergeFrame: frame);
+            var frame = new RuleUpgradeFrame();
+            var args = new RuleTriggerArgs(targetId: 7, upgradeFrame: frame);
+            var granted = 0f;
             for (var i = 0; i < 35; i++)
             {
                 frame.Reset();
-                dispatcher.FireTrigger(RuleTrigger.OnMerge, args);
+                dispatcher.FireTrigger(RuleTrigger.OnTowerUpgraded, args);
+                granted += frame.ExtraGainMult;
             }
 
             Assert.That(dispatcher.RuntimeState.Get(RuleRuntimeScope.Tower, 25, 7).StackCount, Is.EqualTo(30));
+            Assert.That(granted, Is.EqualTo(1.5f).Within(0.0001f));
             Assert.That(dispatcher.RuntimeState.Get(29).StackCount, Is.EqualTo(35));
         }
-
         [Test]
         public void S2T5MassProduceAndFireSaleMultiplyAndResetIndependently()
         {
@@ -519,9 +521,7 @@ namespace ChaosDice.Tests
                 Rule(55, RuleTrigger.Passive, "FireSale", 0.40f, 0.20f)
             });
             dispatcher.RuntimeState.EndWave();
-            var frame = new RuleTowerRollFrame();
-            frame.Reset(1);
-            dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, new RuleTriggerArgs(towerRollFrame: frame));
+            dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, new RuleTriggerArgs());
 
             var mods = RuleMods.Identity();
             dispatcher.ContributeMods(ref mods);
@@ -569,20 +569,20 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void S2T6LuckyAndGoldenHandTakeHigherResultWithoutDoublePromotion()
+        public void S2T6UpgradeRewindAndTwinBranchUseNewContracts()
         {
             var dispatcher = new RuleEffectDispatcher();
             dispatcher.Reindex(new[]
             {
-                Rule(24, RuleTrigger.OnTowerRoll, "LuckyHand", 1f),
-                Rule(28, RuleTrigger.OnTowerRoll, "GoldenHand", 1f)
+                Rule(24, RuleTrigger.OnTowerUpgraded, "UpgradeRewind", 1f),
+                Rule(28, RuleTrigger.OnTowerUpgraded, "TwinBranch", 1f)
             });
-            var frame = new RuleTowerRollFrame();
-            frame.Reset(1);
-            dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, new RuleTriggerArgs(towerRollFrame: frame));
-            Assert.That(frame.ResultLevel, Is.EqualTo(2));
-        }
+            Assert.That(dispatcher.TrySuppressUpgradeLoss(new UpgradeLossQuery(7, 2, AxisKind.S)), Is.True);
 
+            var frame = new RuleUpgradeFrame { BranchSelected = true, SelectedBranchId = 0 };
+            dispatcher.FireTrigger(RuleTrigger.OnTowerUpgraded, new RuleTriggerArgs(targetId: 7, upgradeFrame: frame));
+            Assert.That(frame.GrantSiblingBranch, Is.True);
+        }
         [Test]
         public void S2T7SpenderPromotesOnNextWaveAndClearsAtWaveEnd()
         {
@@ -693,34 +693,31 @@ namespace ChaosDice.Tests
             dispatcher.Reindex(new[]
             {
                 Rule(26, RuleTrigger.OnTowerRoll, "MassProduce", 0.03f),
-                Rule(29, RuleTrigger.OnMerge, "BoardTranscend", 1.02f),
+                Rule(29, RuleTrigger.OnTowerUpgraded, "BoardTranscend", 1.02f),
                 Rule(57, RuleTrigger.OnWaveClear, "AssetHolder", 0.10f),
                 Rule(59, RuleTrigger.OnGoldSpent, "Spender", 0.05f, 100f),
                 Rule(61, RuleTrigger.OnPayout, "Alchemy", 0.01f, 100f)
             });
-            var rollFrame = new RuleTowerRollFrame();
-            var mergeFrame = new RuleMergeFrame();
+            var upgradeFrame = new RuleUpgradeFrame();
             var economyFrame = new RuleEconomyFrame();
-            rollFrame.Reset(1);
-            dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, new RuleTriggerArgs(towerRollFrame: rollFrame));
-            dispatcher.FireTrigger(RuleTrigger.OnMerge, new RuleTriggerArgs(targetId: 1, mergeFrame: mergeFrame));
+            dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, new RuleTriggerArgs());
+            dispatcher.FireTrigger(RuleTrigger.OnTowerUpgraded, new RuleTriggerArgs(targetId: 1, upgradeFrame: upgradeFrame));
             dispatcher.FireTrigger(RuleTrigger.OnWaveClear, new RuleTriggerArgs(gold: 100, economyFrame: economyFrame));
             dispatcher.FireTrigger(RuleTrigger.OnGoldSpent, new RuleTriggerArgs(amount: 100));
             dispatcher.FireTrigger(RuleTrigger.OnPayout, new RuleTriggerArgs(amount: -100));
 
-            var rollArgs = new RuleTriggerArgs(towerRollFrame: rollFrame);
-            var mergeArgs = new RuleTriggerArgs(targetId: 1, mergeFrame: mergeFrame);
+            var rollArgs = new RuleTriggerArgs();
+            var upgradeArgs = new RuleTriggerArgs(targetId: 1, upgradeFrame: upgradeFrame);
             var clearArgs = new RuleTriggerArgs(gold: 100, economyFrame: economyFrame);
             var spendArgs = new RuleTriggerArgs(amount: 100);
             var payoutArgs = new RuleTriggerArgs(amount: -100);
             var before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < 1000; i++)
             {
-                rollFrame.Reset(1);
-                mergeFrame.Reset();
+                upgradeFrame.Reset();
                 economyFrame.Reset();
                 dispatcher.FireTrigger(RuleTrigger.OnTowerRoll, rollArgs);
-                dispatcher.FireTrigger(RuleTrigger.OnMerge, mergeArgs);
+                dispatcher.FireTrigger(RuleTrigger.OnTowerUpgraded, upgradeArgs);
                 dispatcher.FireTrigger(RuleTrigger.OnWaveClear, clearArgs);
                 dispatcher.FireTrigger(RuleTrigger.OnGoldSpent, spendArgs);
                 dispatcher.FireTrigger(RuleTrigger.OnPayout, payoutArgs);
@@ -728,7 +725,6 @@ namespace ChaosDice.Tests
             var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             Assert.That(allocated, Is.Zero);
         }
-
         [Test]
         public void S3T1RegistersThirteenHandlersAndKeepsColdSnapBlocked()
         {
@@ -885,13 +881,11 @@ namespace ChaosDice.Tests
         public void S3T7FreeTowerCostsNoGoldAndFullBoardDeliveryIsDeferred()
         {
             var go = new GameObject("S3T7");
-            var board = go.AddComponent<MergeBoard>();
+            var board = go.AddComponent<BoardSystem>();
             var economy = go.AddComponent<EconomySystem>();
             var manager = go.AddComponent<GameLoopManager>();
             try
             {
-                SetPrivate(board, "width", 1);
-                SetPrivate(board, "depth", 1);
                 board.Configure(new[]
                 {
                     new TowerDefinition { Faction = TowerFaction.Alley, Color = Color.white },
@@ -900,9 +894,9 @@ namespace ChaosDice.Tests
                 }, null);
                 economy.ResetRun();
                 var gold = economy.Gold;
-                Assert.That(board.RollRandomTowerAtLevel(1), Is.True);
+                for (var i = 0; i < SlotLayout.Count; i++) Assert.That(board.RollRandomTower(), Is.True);
                 Assert.That(economy.Gold, Is.EqualTo(gold));
-                Assert.That(board.RollRandomTowerAtLevel(1), Is.False);
+                Assert.That(board.RollRandomTower(), Is.False);
 
                 SetPrivate(manager, "board", board);
                 typeof(GameLoopManager).GetMethod("QueueFreeTowers", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(manager, new object[] { 1 });
@@ -913,7 +907,6 @@ namespace ChaosDice.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
-
         [Test]
         public void S3T8GoldFaucetsAndPayoutsUseCsvCoefficientsWithoutCaps()
         {
@@ -1413,17 +1406,13 @@ namespace ChaosDice.Tests
         private static string RunProbabilitySequence(int seed)
         {
             UnityEngine.Random.InitState(seed);
-            var roll = new RuleTowerRollFrame();
-            var merge = new RuleMergeFrame();
             var attack = new RuleAttackFrame();
-            roll.Reset(1);
-            new LuckyHandBehavior().OnTrigger(new RuleContext(Rule(24, RuleTrigger.OnTowerRoll, "LuckyHand", 0.5f), new RuleRuntimeState()), new RuleTriggerArgs(towerRollFrame: roll));
-            new GoldenHandBehavior().OnTrigger(new RuleContext(Rule(28, RuleTrigger.OnTowerRoll, "GoldenHand", 0.5f), new RuleRuntimeState()), new RuleTriggerArgs(towerRollFrame: roll));
-            new CloneCatBehavior().OnTrigger(new RuleContext(Rule(27, RuleTrigger.OnMerge, "CloneCat", 0.5f), new RuleRuntimeState()), new RuleTriggerArgs(mergeFrame: merge));
+            var rewind = new UpgradeRewindBehavior().TrySuppressLoss(
+                new RuleContext(Rule(24, RuleTrigger.OnTowerUpgraded, "UpgradeRewind", 0.5f), new RuleRuntimeState()),
+                new UpgradeLossQuery(1, 1, AxisKind.S));
             new MidasTouchBehavior().OnTrigger(new RuleContext(Rule(56, RuleTrigger.OnTowerAttack, "MidasTouch", 0.5f, 5f), new RuleRuntimeState()), new RuleTriggerArgs(waveIndex: 10, attackFrame: attack));
-            return roll.ResultLevel + ":" + merge.PreserveMaterial + ":" + attack.GoldReward;
+            return rewind + ":" + attack.GoldReward;
         }
-
         private static void ReindexForTest(RuleDraftSystem rules, params RuleDefinition[] definitions)
         {
             var activeRulesField = typeof(RuleDraftSystem).GetField("activeRules", BindingFlags.Instance | BindingFlags.NonPublic);

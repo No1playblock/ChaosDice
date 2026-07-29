@@ -542,34 +542,38 @@ namespace ChaosDice
         }
     }
 
-    public sealed class RuleTowerRollFrame
+    public sealed class RuleUpgradeFrame
     {
-        public int BaseLevel { get; private set; }
-        public int ResultLevel { get; private set; }
-
-        public void Reset(int baseLevel)
-        {
-            BaseLevel = Mathf.Max(1, baseLevel);
-            ResultLevel = BaseLevel;
-        }
-
-        public void PromoteAtLeast(int level)
-        {
-            if (level > ResultLevel)
-            {
-                ResultLevel = level;
-            }
-        }
-    }
-
-    public sealed class RuleMergeFrame
-    {
-        public bool PreserveMaterial { get; set; }
+        public float ExtraGainMult { get; set; }
+        public float GlobalSpeedAdd { get; set; }
+        public int ExtraTier { get; set; }
+        public bool GrantSiblingBranch { get; set; }
+        public bool BranchSelected { get; set; }
+        public int SelectedBranchId { get; set; } = -1;
 
         public void Reset()
         {
-            PreserveMaterial = false;
+            ExtraGainMult = 0f;
+            GlobalSpeedAdd = 0f;
+            ExtraTier = 0;
+            GrantSiblingBranch = false;
+            BranchSelected = false;
+            SelectedBranchId = -1;
         }
+    }
+
+    public readonly struct UpgradeLossQuery
+    {
+        public UpgradeLossQuery(int towerId, int tier, AxisKind lossAxis)
+        {
+            TowerId = towerId;
+            Tier = tier;
+            LossAxis = lossAxis;
+        }
+
+        public int TowerId { get; }
+        public int Tier { get; }
+        public AxisKind LossAxis { get; }
     }
 
     public sealed class RuleEconomyFrame
@@ -729,8 +733,7 @@ namespace ChaosDice
             bool commitState = false,
             RuleAttackFrame attackFrame = null,
             RulePayoutFrame payoutFrame = null,
-            RuleTowerRollFrame towerRollFrame = null,
-            RuleMergeFrame mergeFrame = null,
+            RuleUpgradeFrame upgradeFrame = null,
             RuleEconomyFrame economyFrame = null,
             RuleDiceRollFrame diceRollFrame = null)
         {
@@ -758,8 +761,7 @@ namespace ChaosDice
             CommitState = commitState;
             AttackFrame = attackFrame;
             PayoutFrame = payoutFrame;
-            TowerRollFrame = towerRollFrame;
-            MergeFrame = mergeFrame;
+            UpgradeFrame = upgradeFrame;
             EconomyFrame = economyFrame;
             DiceRollFrame = diceRollFrame;
         }
@@ -788,8 +790,7 @@ namespace ChaosDice
         public bool CommitState { get; }
         public RuleAttackFrame AttackFrame { get; }
         public RulePayoutFrame PayoutFrame { get; }
-        public RuleTowerRollFrame TowerRollFrame { get; }
-        public RuleMergeFrame MergeFrame { get; }
+        public RuleUpgradeFrame UpgradeFrame { get; }
         public RuleEconomyFrame EconomyFrame { get; }
         public RuleDiceRollFrame DiceRollFrame { get; }
 
@@ -799,7 +800,7 @@ namespace ChaosDice
                 SourceId, TargetId, WorldPosition, EnemyHpRatio, handTier, WaveIndex, IsBossWave,
                 Gold, BaseHpRatio, StakeRatio, IsCrit, HitIndex, HitCount, Amount, Dice, Time,
                 NormalizedDistance, TargetHasDot, IsNativePierce, IsDot, DotChainDepth, CommitState, AttackFrame,
-                PayoutFrame, TowerRollFrame, MergeFrame, EconomyFrame, DiceRollFrame);
+                PayoutFrame, UpgradeFrame, EconomyFrame, DiceRollFrame);
         }
 
         public int CountDiceFace(int face)
@@ -852,6 +853,11 @@ namespace ChaosDice
         bool TryPreventLethal(RuleContext context, int incomingDamage, Vector2 worldPosition);
     }
 
+    public interface IRuleUpgradeSuppressBehavior
+    {
+        bool TrySuppressLoss(RuleContext context, in UpgradeLossQuery query);
+    }
+
     public interface IRuleWaveStartBehavior
     {
         void OnWaveStart(RuleContext context, RuleWaveFrame frame);
@@ -897,6 +903,7 @@ namespace ChaosDice
         private readonly List<RuleBinding> payoutResolvedBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> enemyNearBaseBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> baseLethalBindings = new List<RuleBinding>(2);
+        private readonly List<RuleBinding> upgradeSuppressBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> waveStartBindings = new List<RuleBinding>(8);
         private readonly List<RuleBinding> waveProgressBindings = new List<RuleBinding>(2);
         private readonly RuleRuntimeState runtimeState = new RuleRuntimeState();
@@ -931,6 +938,7 @@ namespace ChaosDice
             payoutResolvedBindings.Clear();
             enemyNearBaseBindings.Clear();
             baseLethalBindings.Clear();
+            upgradeSuppressBindings.Clear();
             waveStartBindings.Clear();
             waveProgressBindings.Clear();
 
@@ -969,6 +977,7 @@ namespace ChaosDice
                 if (behavior is IRulePayoutResolvedBehavior) payoutResolvedBindings.Add(binding);
                 if (behavior is IRuleEnemyNearBaseBehavior) enemyNearBaseBindings.Add(binding);
                 if (behavior is IRuleBaseLethalBehavior) baseLethalBindings.Add(binding);
+                if (behavior is IRuleUpgradeSuppressBehavior) upgradeSuppressBindings.Add(binding);
                 if (behavior is IRuleWaveStartBehavior) waveStartBindings.Add(binding);
                 if (behavior is IRuleWaveProgressBehavior) waveProgressBindings.Add(binding);
             }
@@ -1082,6 +1091,21 @@ namespace ChaosDice
             return false;
         }
 
+        public bool TrySuppressUpgradeLoss(in UpgradeLossQuery query)
+        {
+            for (var i = 0; i < upgradeSuppressBindings.Count; i++)
+            {
+                var binding = upgradeSuppressBindings[i];
+                if (((IRuleUpgradeSuppressBehavior)binding.Behavior).TrySuppressLoss(
+                    new RuleContext(binding.Rule, runtimeState), in query))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public void FireWaveStart(RuleWaveFrame frame)
         {
             for (var i = 0; i < waveStartBindings.Count; i++)
@@ -1127,6 +1151,7 @@ namespace ChaosDice
             payoutResolvedBindings.Clear();
             enemyNearBaseBindings.Clear();
             baseLethalBindings.Clear();
+            upgradeSuppressBindings.Clear();
             waveStartBindings.Clear();
             waveProgressBindings.Clear();
             for (var i = 0; i < triggerBuckets.Length; i++)
@@ -1229,11 +1254,11 @@ namespace ChaosDice
                 new HellfireBehavior(),
                 new PandemicBehavior(),
                 new NotImplementedBehavior("ThriftyMerchant"),
-                new LuckyHandBehavior(),
-                new MergeMasteryBehavior(),
+                new UpgradeRewindBehavior(),
+                new UpgradeMasteryBehavior(),
                 new MassProduceBehavior(),
-                new CloneCatBehavior(),
-                new GoldenHandBehavior(),
+                new OneHeartBehavior(),
+                new TwinBranchBehavior(),
                 new BoardTranscendBehavior(),
                 new EmberDieBehavior(),
                 new GoldPipBehavior(),

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace ChaosDice
 {
@@ -6,8 +6,8 @@ namespace ChaosDice
     {
         None = 0,
 
-        StartRun, StartWave, RollTower, Merge, Ultimate, Retry,
-        DrawStepperToggle, DrawLevelStep,
+        StartRun = 1, StartWave = 2, RollTower = 3,
+        UpgradePay = 4, Ultimate = 5, Retry = 6, UpgradeCard = 7, UpgradeClose = 8,
 
         CommanderStep,
 

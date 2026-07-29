@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Linq;
 using TMPro;
@@ -431,6 +431,7 @@ namespace ChaosDice
             }
             ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
             EnsureInGameHudActionBar();
+            EnsureBoardUpgradeUi();
             EnsureInGameHudCurrencyBellCard();
             entityLayerPanel = FindChild(canvas.transform, "EntityLayer");
             EnsureCurrencyVfxLayer();
@@ -492,7 +493,6 @@ namespace ChaosDice
             emptyBoardText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "EmptyBoardPrompt"));
             boardFullText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "BoardFullBanner"));
             actionHintText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "ActionHint"));
-            CacheDrawLevelStepperReferences();
             gambleText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "GambleResult"));
             payoutTableText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "PayoutTable"));
             diceOverlayGoldText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceOverlayGold"));
@@ -709,7 +709,6 @@ namespace ChaosDice
             grid.cellSize = new Vector2(480, 82);
 
             MakeButton(bottom.transform, "ROLL TOWER", GameLoopRequestBus.RequestRollTower, new Color(0.95f, 0.66f, 0.20f), UiCommand.RollTower);
-            MakeButton(bottom.transform, "MERGE", GameLoopRequestBus.RequestMergeTowerPair, new Color(0.30f, 0.66f, 0.96f), UiCommand.Merge);
             MakeButton(bottom.transform, "GAMBLE 40", null, new Color(0.88f, 0.28f, 0.40f), UiCommand.OpenGamble);
             MakeButton(bottom.transform, "START WAVE", GameLoopRequestBus.RequestStartWave, new Color(0.35f, 0.82f, 0.56f), UiCommand.StartWave);
             MakeButton(bottom.transform, "ULTIMATE", GameLoopRequestBus.RequestUltimate, new Color(0.55f, 0.42f, 0.90f), UiCommand.Ultimate);
@@ -883,7 +882,7 @@ namespace ChaosDice
 
             if (manager.ObjectPool != null)
             {
-                manager.ObjectPool.ConfigureRangeDismissArea(rect.anchoredPosition, rect.sizeDelta, manager.Board.ClearSelectedTower);
+                manager.ObjectPool.ConfigureRangeDismissArea(rect.anchoredPosition, rect.sizeDelta, manager.ObjectPool.HideTowerRange);
             }
 
             RefreshBaseBoundaryVisual(bounds);
@@ -1371,7 +1370,7 @@ namespace ChaosDice
 
             if (topText != null)
             {
-                topText.text = "\uC900\uBE44  |  \uBCF4\uB4DC 0/25";
+                topText.text = "\uC900\uBE44  |  \uBCF4\uB4DC 0/8";
             }
 
             if (gapText != null)
@@ -1651,7 +1650,6 @@ namespace ChaosDice
             var rollCost = manager.GetTowerRollCost();
             var chargeMax = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateChargeNeeded : CommanderAbilitySystem.UltimateChargeMax;
             var nextWaveWarning = GetNextWaveWarning(manager.CurrentWave + 1);
-            RefreshDrawLevelStepper();
             if (topText != null)
             {
                 topText.text = $"{stateName}  |  \uBCF4\uB4DC {towers}/{capacity}  |  HP {manager.BaseHp.Hp}/{manager.BaseHp.MaxHp}";
@@ -1790,6 +1788,8 @@ namespace ChaosDice
             SetButtonLabel("ROLL TOWER", "\uD0C0\uC6CC \uC0DD\uC131");
             SetButtonLabel("GAMBLE 40", "\uB3C4\uBC15");
             SetButtonLabel("START WAVE", "\uC804\uD22C \uC2DC\uC791");
+
+            RefreshBoardUpgradeUi();
 
             if (payoutTableText != null)
             {
@@ -2030,8 +2030,8 @@ namespace ChaosDice
                     return "관통";
                 case SynergyTag.Area:
                     return "광역";
-                case SynergyTag.Merge:
-                    return "머지";
+                case SynergyTag.Board:
+                    return "보드";
                 case SynergyTag.Dice:
                     return "주사위";
                 case SynergyTag.Hand:
@@ -2199,10 +2199,9 @@ namespace ChaosDice
 
             var inRun = manager.State == GameState.PrepPhase || manager.State == GameState.WaveCombat;
             var inPrep = manager.State == GameState.PrepPhase;
-            var rollCost = manager.GetTowerRollCostForLevel(drawTargetLevel);
+            var rollCost = manager.GetTowerRollCost();
             var gamble = manager.Gamble;
             SetButtonInteractable(UiCommand.RollTower, inRun && !manager.Board.IsFull && manager.Economy.Gold >= rollCost);
-            SetButtonInteractable(UiCommand.Merge, inRun && manager.Board.Towers.Count >= 2);
             SetButtonInteractable(
                 UiCommand.OpenGamble,
                 inPrep && manager.Economy.Gold >= 10 && gamble != null && gamble.HasGambleChargeLeft);
@@ -2213,7 +2212,6 @@ namespace ChaosDice
                     : "도박");
             SetButtonInteractable(UiCommand.StartWave, inPrep);
             SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
-            RefreshDrawLevelStepper();
         }
 
         private void ChangeCommander(int delta)

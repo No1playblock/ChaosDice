@@ -1,0 +1,515 @@
+﻿using System;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+
+namespace ChaosDice
+{
+    public enum DropResult
+    {
+        Sold,
+        Swapped,
+        Moved,
+        Cancelled
+    }
+
+    public static class SlotLayout
+    {
+        public const int Count = 8;
+        private static Vector2 origin = new Vector2(0f, -3.2f);
+        private static readonly Vector2[] offsets =
+        {
+            new Vector2(-1.875f, 0f), new Vector2(-0.625f, 0f), new Vector2(0.625f, 0f), new Vector2(1.875f, 0f),
+            new Vector2(-1.875f, 1.08f), new Vector2(-0.625f, 1.08f), new Vector2(0.625f, 1.08f), new Vector2(1.875f, 1.08f)
+        };
+
+        public static void Configure(Vector2 boardOrigin, Vector2[] slotOffsets)
+        {
+            origin = boardOrigin;
+            if (slotOffsets == null || slotOffsets.Length != Count)
+            {
+                return;
+            }
+
+            for (var i = 0; i < Count; i++) offsets[i] = slotOffsets[i];
+        }
+
+        public static BoardPosition PositionOf(int slot)
+        {
+            var value = offsets[Mathf.Clamp(slot, 0, Count - 1)];
+            return new BoardPosition(Mathf.RoundToInt(value.x * 1000f), Mathf.RoundToInt(value.y * 1000f));
+        }
+
+        public static int? SlotAt(BoardPosition position)
+        {
+            for (var i = 0; i < Count; i++)
+            {
+                if (PositionOf(i).Equals(position)) return i;
+            }
+
+            return null;
+        }
+
+        public static Vector2 WorldOf(int slot)
+        {
+            return origin + offsets[Mathf.Clamp(slot, 0, Count - 1)];
+        }
+
+        public static int? SlotAtWorld(Vector2 worldPosition, float maxDistance)
+        {
+            var best = -1;
+            var bestSqr = maxDistance * maxDistance;
+            for (var i = 0; i < Count; i++)
+            {
+                var sqr = (WorldOf(i) - worldPosition).sqrMagnitude;
+                if (sqr <= bestSqr)
+                {
+                    best = i;
+                    bestSqr = sqr;
+                }
+            }
+
+            return best >= 0 ? best : (int?)null;
+        }
+    }
+
+    public sealed class BoardSystem : MonoBehaviour
+    {
+        private static readonly Vector2[] DefaultOffsets =
+        {
+            new Vector2(-1.875f, 0f), new Vector2(-0.625f, 0f), new Vector2(0.625f, 0f), new Vector2(1.875f, 0f),
+            new Vector2(-1.875f, 1.08f), new Vector2(-0.625f, 1.08f), new Vector2(0.625f, 1.08f), new Vector2(1.875f, 1.08f)
+        };
+
+        [SerializeField] private Vector2 origin = new Vector2(0f, -3.2f);
+        [SerializeField] private Vector2[] slotOffsets =
+        {
+            new Vector2(-1.875f, 0f), new Vector2(-0.625f, 0f), new Vector2(0.625f, 0f), new Vector2(1.875f, 0f),
+            new Vector2(-1.875f, 1.08f), new Vector2(-0.625f, 1.08f), new Vector2(0.625f, 1.08f), new Vector2(1.875f, 1.08f)
+        };
+        [SerializeField] private Rect removeZoneWorldBounds = new Rect(-1.5f, -5.25f, 3f, 0.75f);
+        [SerializeField] private float slotSnapRadius = 0.9f;
+        [SerializeField] private Sprite alleyTowerSprite;
+        [SerializeField] private Sprite sniperTowerSprite;
+        [SerializeField] private Sprite witchTowerSprite;
+        [SerializeField] private ObjectPoolManager objectPool;
+        [SerializeField] private RuleDraftSystem rules;
+        [SerializeField] private EconomySystem economy;
+        [SerializeField, Tooltip("탭/드래그 중 타워 사거리를 표시합니다.")]
+        private bool showTowerRangePreview;
+
+        private readonly TowerInstance[] slots = new TowerInstance[SlotLayout.Count];
+        private readonly List<TowerInstance> towers = new List<TowerInstance>(SlotLayout.Count);
+        private TowerDefinition[] definitions;
+        private int nextTowerId = 1;
+        private int upgradingSlot = -1;
+        private TowerInstance sellPreviewTower;
+
+        public static event Action Changed;
+        public static event Action<TowerInstance> TowerSpawned;
+        public static event Action<TowerInstance> TowerRemoved;
+        public static event Action<TowerInstance> TowerUpgraded;
+
+        public IReadOnlyList<TowerInstance> Towers => towers;
+        public int Count => towers.Count;
+        public int Capacity => SlotLayout.Count;
+        public bool IsFull => Count == SlotLayout.Count;
+        public int UpgradingSlot => upgradingSlot;
+        public Rect RemoveZoneWorldBounds => removeZoneWorldBounds;
+        public int SellPreviewInvested => sellPreviewTower != null ? sellPreviewTower.TotalInvested : 0;
+        public int SellPreviewRefund => GetSellRefund(sellPreviewTower);
+
+        private void Awake()
+        {
+            EnsureSlotLayout();
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            EnsureSlotLayout();
+        }
+#endif
+
+        public void Configure(TowerDefinition[] towerDefinitions, ObjectPoolManager poolManager)
+        {
+            Configure(towerDefinitions, poolManager, rules, economy);
+        }
+
+        public void Configure(TowerDefinition[] towerDefinitions, ObjectPoolManager poolManager, RuleDraftSystem ruleSystem)
+        {
+            Configure(towerDefinitions, poolManager, ruleSystem, economy);
+        }
+
+        public void Configure(TowerDefinition[] towerDefinitions, ObjectPoolManager poolManager, RuleDraftSystem ruleSystem, EconomySystem economySystem)
+        {
+            definitions = towerDefinitions;
+            objectPool = poolManager;
+            rules = ruleSystem;
+            economy = economySystem;
+            EnsureSlotLayout();
+        }
+
+        public void ResetRun()
+        {
+            upgradingSlot = -1;
+            objectPool?.HideTowerRange();
+            for (var i = 0; i < towers.Count; i++) ReleaseTowerView(towers[i]);
+            towers.Clear();
+            Array.Clear(slots, 0, slots.Length);
+            nextTowerId = 1;
+            Changed?.Invoke();
+        }
+
+        public bool TryFindEmptySlot(out int slot)
+        {
+            for (var i = 0; i < slots.Length; i++)
+            {
+                if (slots[i] == null)
+                {
+                    slot = i;
+                    return true;
+                }
+            }
+
+            slot = -1;
+            return false;
+        }
+
+        public bool RollRandomTower(int actualCost = 0)
+        {
+            if (!TryFindEmptySlot(out var slot)) return false;
+            GameCueBus.Emit(CueKind.GachaRoll, GetPlacementWorldBounds().center, variant: 0);
+            var faction = (TowerFaction)UnityEngine.Random.Range(0, 3);
+            AddTower(faction, slot, Mathf.Max(0, actualCost));
+            return true;
+        }
+
+        public TowerInstance GetTowerAtSlot(int slot)
+        {
+            return slot >= 0 && slot < slots.Length ? slots[slot] : null;
+        }
+
+        public TowerDefinition GetDefinition(TowerInstance tower)
+        {
+            return tower != null ? ChaosDiceDefaults.FindTower(definitions, tower.Faction) : null;
+        }
+
+        public TowerDefinition GetDefinition(TowerFaction faction)
+        {
+            return ChaosDiceDefaults.FindTower(definitions, faction);
+        }
+
+        public Vector2 GetTowerWorldPosition(TowerInstance tower)
+        {
+            return tower != null ? SlotLayout.WorldOf(tower.Slot) : Vector2.zero;
+        }
+
+        public Rect GetPlacementWorldBounds()
+        {
+            var min = SlotLayout.WorldOf(0);
+            var max = min;
+            for (var i = 1; i < SlotLayout.Count; i++)
+            {
+                var point = SlotLayout.WorldOf(i);
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+
+            const float padding = 0.62f;
+            return Rect.MinMaxRect(min.x - padding, min.y - padding, max.x + padding, max.y + padding);
+        }
+
+        public float GetBaseBoundaryY()
+        {
+            return GetPlacementWorldBounds().yMax;
+        }
+
+        public bool IsInsidePlacementArea(Vector2 worldPosition)
+        {
+            return SlotLayout.SlotAtWorld(worldPosition, slotSnapRadius).HasValue;
+        }
+
+        public int GetSellRefund(TowerInstance tower)
+        {
+            if (tower == null) return 0;
+            return Mathf.FloorToInt(UpgradeTuning.SellRefundRate * Mathf.Max(0, tower.TotalInvested));
+        }
+
+        public DropResult ResolveDrop(int towerId, Vector2 dropWorldPosition)
+        {
+            var tower = FindTower(towerId);
+            if (tower == null || upgradingSlot == tower.Slot) return DropResult.Cancelled;
+
+            if (removeZoneWorldBounds.Contains(dropWorldPosition))
+            {
+                return SellTower(tower) ? DropResult.Sold : DropResult.Cancelled;
+            }
+
+            var targetSlot = SlotLayout.SlotAtWorld(dropWorldPosition, slotSnapRadius);
+            if (!targetSlot.HasValue || targetSlot.Value == tower.Slot) return DropResult.Cancelled;
+
+            var from = tower.Slot;
+            var to = targetSlot.Value;
+            var other = slots[to];
+            if (other != null)
+            {
+                slots[from] = other;
+                slots[to] = tower;
+                other.Slot = from;
+                tower.Slot = to;
+                RefreshTowerView(other);
+                RefreshTowerView(tower);
+                Changed?.Invoke();
+                return DropResult.Swapped;
+            }
+
+            slots[from] = null;
+            slots[to] = tower;
+            tower.Slot = to;
+            RefreshTowerView(tower);
+            Changed?.Invoke();
+            return DropResult.Moved;
+        }
+
+        public bool TryBeginUpgrade(int slot)
+        {
+            if (upgradingSlot >= 0 || GetTowerAtSlot(slot) == null) return false;
+            upgradingSlot = slot;
+            objectPool?.SetViewSelected(slots[slot].View, true);
+            Changed?.Invoke();
+            return true;
+        }
+
+        public void EndUpgrade(int slot, bool confirmed, int paidCost)
+        {
+            if (slot != upgradingSlot) return;
+            var tower = GetTowerAtSlot(slot);
+            if (tower != null)
+            {
+                if (confirmed)
+                {
+                    tower.Tier++;
+                    tower.TotalInvested += Mathf.Max(0, paidCost);
+                    RefreshTowerView(tower);
+                    TowerUpgraded?.Invoke(tower);
+                }
+
+                objectPool?.SetViewSelected(tower.View, false);
+            }
+
+            upgradingSlot = -1;
+            Changed?.Invoke();
+        }
+
+        private void EnsureSlotLayout()
+        {
+            if (slotOffsets == null || slotOffsets.Length != SlotLayout.Count)
+            {
+                slotOffsets = (Vector2[])DefaultOffsets.Clone();
+            }
+            SlotLayout.Configure(origin, slotOffsets);
+        }
+
+        private void AddTower(TowerFaction faction, int slot, int actualCost)
+        {
+            var tower = new TowerInstance
+            {
+                Id = nextTowerId++,
+                Faction = faction,
+                Tier = 0,
+                Slot = slot,
+                TotalInvested = actualCost,
+                Upgrade = new UpgradeState(),
+                Cooldown = UnityEngine.Random.value * 0.3f
+            };
+            slots[slot] = tower;
+            towers.Add(tower);
+            var worldPosition = SlotLayout.WorldOf(slot);
+            GameCueBus.Emit(CueKind.TowerSpawn, worldPosition, 1f, (int)faction);
+            CreateTowerView(tower);
+            TowerSpawned?.Invoke(tower);
+            Changed?.Invoke();
+        }
+
+        private bool SellTower(TowerInstance tower)
+        {
+            if (tower == null || tower.Slot < 0 || tower.Slot >= slots.Length || slots[tower.Slot] != tower) return false;
+            var refund = GetSellRefund(tower);
+            slots[tower.Slot] = null;
+            towers.Remove(tower);
+            rules?.RemoveTowerRuntime(tower.Id);
+            ReleaseTowerView(tower);
+            economy?.AddGold(refund);
+            TowerRemoved?.Invoke(tower);
+            Changed?.Invoke();
+            return true;
+        }
+
+        private void CreateTowerView(TowerInstance tower)
+        {
+            var view = objectPool != null
+                ? objectPool.GetTowerView(transform, $"Tower_{tower.Faction}_{tower.Id}")
+                : new GameObject($"Tower_{tower.Faction}_{tower.Id}");
+            if (objectPool == null)
+            {
+                view.transform.SetParent(transform, false);
+                view.AddComponent<SpriteRenderer>();
+            }
+
+            tower.View = view;
+            ApplyTowerView(tower);
+        }
+
+        private void ApplyTowerView(TowerInstance tower)
+        {
+            if (tower == null || tower.View == null) return;
+            var factionSprite = GetTowerSprite(tower.Faction);
+            var sprite = factionSprite != null ? factionSprite : ChaosVisuals.SquareSprite;
+            var definition = GetDefinition(tower);
+            var color = factionSprite != null ? Color.white : definition != null ? definition.Color : Color.white;
+            var height = 1.15f + tower.Tier * 0.13f;
+            var labelText = tower.Tier > 0 ? tower.Tier.ToString() : string.Empty;
+            if (objectPool != null)
+            {
+                objectPool.ApplyView(tower.View, sprite, color, labelText, GetTowerWorldPosition(tower), height, 3.2f, 20);
+                objectPool.ConfigureTowerAnimator(tower.View, tower.Faction);
+                ConfigureTowerInput(tower);
+                objectPool.SetViewSelected(tower.View, tower.Slot == upgradingSlot);
+                return;
+            }
+
+            tower.View.transform.position = GetTowerWorldPosition(tower);
+            var renderer = tower.View.GetComponent<SpriteRenderer>() ?? tower.View.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.color = color;
+            renderer.sortingOrder = 20;
+            FitViewHeight(tower.View.transform, renderer, height);
+            var label = tower.View.GetComponentInChildren<TextMeshPro>();
+            if (label == null)
+            {
+                var labelObject = new GameObject("TierBadge");
+                labelObject.transform.SetParent(tower.View.transform, false);
+                labelObject.transform.localPosition = new Vector3(0f, 0f, -0.1f);
+                label = labelObject.AddComponent<TextMeshPro>();
+            }
+            label.gameObject.SetActive(tower.Tier > 0);
+            label.alignment = TextAlignmentOptions.Center;
+            label.fontSize = 3.2f;
+            label.color = new Color(1f, 0.92f, 0.08f, 1f);
+            label.text = labelText;
+        }
+
+        private void RefreshTowerView(TowerInstance tower)
+        {
+            if (tower.View == null) CreateTowerView(tower); else ApplyTowerView(tower);
+        }
+
+        private void ConfigureTowerInput(TowerInstance tower)
+        {
+            var pooled = tower.View != null ? tower.View.GetComponent<PooledView>() : null;
+            if (pooled == null) return;
+            pooled.ConfigureDrag(HandleTowerDropped, HandleTowerDragStarted, HandleTowerDragged, HandleTowerDragEnded);
+            pooled.ConfigureClick(HandleTowerClicked);
+        }
+
+        private void HandleTowerClicked(PooledView view)
+        {
+            var tower = FindTowerByView(view != null ? view.gameObject : null);
+            if (tower != null) GameLoopRequestBus.RequestUpgrade(tower.Slot);
+        }
+
+        private void HandleTowerDragStarted(PooledView view)
+        {
+            var tower = FindTowerByView(view != null ? view.gameObject : null);
+            if (tower != null && tower.Slot != upgradingSlot)
+            {
+                sellPreviewTower = tower;
+                ShowRangeForTower(tower, GetTowerWorldPosition(tower));
+                Changed?.Invoke();
+            }
+        }
+
+        private void HandleTowerDragged(PooledView view, Vector2 localPosition)
+        {
+            var tower = FindTowerByView(view != null ? view.gameObject : null);
+            if (tower != null && tower.Slot != upgradingSlot) ShowRangeForTower(tower, ObjectPoolManager.UiToWorldPosition(localPosition));
+        }
+
+        private void HandleTowerDragEnded(PooledView view)
+        {
+            objectPool?.HideTowerRange();
+            sellPreviewTower = null;
+            Changed?.Invoke();
+        }
+
+        private bool HandleTowerDropped(PooledView view, Vector2 localPosition)
+        {
+            var tower = FindTowerByView(view != null ? view.gameObject : null);
+            if (tower == null) return false;
+            return ResolveDrop(tower.Id, ObjectPoolManager.UiToWorldPosition(localPosition)) != DropResult.Cancelled;
+        }
+
+        private void ShowRangeForTower(TowerInstance tower, Vector2 worldPosition)
+        {
+            if (!showTowerRangePreview)
+            {
+                objectPool?.HideTowerRange();
+                return;
+            }
+            var definition = GetDefinition(tower);
+            if (definition != null) objectPool?.ShowTowerRange(worldPosition, definition.Range);
+        }
+
+        private TowerInstance FindTower(int towerId)
+        {
+            for (var i = 0; i < towers.Count; i++) if (towers[i].Id == towerId) return towers[i];
+            return null;
+        }
+
+        private TowerInstance FindTowerByView(GameObject view)
+        {
+            if (view == null) return null;
+            for (var i = 0; i < towers.Count; i++) if (towers[i].View == view) return towers[i];
+            return null;
+        }
+
+        private void ReleaseTowerView(TowerInstance tower)
+        {
+            if (tower == null || tower.View == null) return;
+            if (objectPool != null)
+            {
+                objectPool.SetViewSelected(tower.View, false);
+                objectPool.ReleaseView(tower.View);
+            }
+            else
+            {
+                ChaosVisuals.DestroyView(tower.View);
+            }
+            tower.View = null;
+        }
+
+        private Sprite GetTowerSprite(TowerFaction faction)
+        {
+            switch (faction)
+            {
+                case TowerFaction.Alley: return alleyTowerSprite;
+                case TowerFaction.Sniper: return GetTowerIdleSprite(TowerFaction.Sniper) ?? sniperTowerSprite;
+                case TowerFaction.Witch: return GetTowerIdleSprite(TowerFaction.Witch) ?? witchTowerSprite;
+                default: return null;
+            }
+        }
+
+        private Sprite GetTowerIdleSprite(TowerFaction faction)
+        {
+            return objectPool != null ? objectPool.GetTowerIdleSprite(faction) : null;
+        }
+
+        private static void FitViewHeight(Transform target, SpriteRenderer renderer, float desiredHeight)
+        {
+            var spriteHeight = renderer.sprite != null ? renderer.sprite.bounds.size.y : 1f;
+            var scale = spriteHeight > 0.001f ? desiredHeight / spriteHeight : desiredHeight;
+            target.localScale = Vector3.one * scale;
+        }
+    }
+}

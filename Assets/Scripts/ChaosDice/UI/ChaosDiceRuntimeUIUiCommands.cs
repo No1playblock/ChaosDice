@@ -105,22 +105,22 @@ namespace ChaosDice
                     });
                     break;
                 case UiCommand.RollTower:
-                    button.onClick.AddListener(RollTowerAtSelectedLevel);
+                    button.onClick.AddListener(GameLoopRequestBus.RequestRollTower);
                     break;
-                case UiCommand.Merge:
-                    button.onClick.AddListener(GameLoopRequestBus.RequestMergeTowerPair);
+                case UiCommand.UpgradePay:
+                    button.onClick.AddListener(GameLoopRequestBus.RequestUpgradePayment);
+                    break;
+                case UiCommand.UpgradeCard:
+                    button.onClick.AddListener(() => GameLoopRequestBus.RequestUpgradeCard(param));
+                    break;
+                case UiCommand.UpgradeClose:
+                    button.onClick.AddListener(GameLoopRequestBus.RequestUpgradeClose);
                     break;
                 case UiCommand.Ultimate:
                     button.onClick.AddListener(GameLoopRequestBus.RequestUltimate);
                     break;
                 case UiCommand.Retry:
                     button.onClick.AddListener(RestartFromUi);
-                    break;
-                case UiCommand.DrawStepperToggle:
-                    button.onClick.AddListener(ToggleDrawLevelStepper);
-                    break;
-                case UiCommand.DrawLevelStep:
-                    button.onClick.AddListener(() => ChangeDrawTargetLevel(param));
                     break;
                 case UiCommand.CommanderStep:
                     button.onClick.AddListener(() => ChangeCommander(param));

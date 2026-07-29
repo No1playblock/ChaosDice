@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using ChaosDice;
 using UnityEditor;
@@ -104,12 +104,8 @@ namespace ChaosDice.Editor
                 case "START RUN": case "PLAY": return UiCommand.StartRun;
                 case "START WAVE": return UiCommand.StartWave;
                 case "ROLL TOWER": return UiCommand.RollTower;
-                case "MERGE": return UiCommand.Merge;
                 case "ULTIMATE": return UiCommand.Ultimate;
                 case "RETRY": return UiCommand.Retry;
-                case "DRAW_STEPPER_TOGGLE": case "PopOverBtn": return UiCommand.DrawStepperToggle;
-                case "DRAW_LEVEL_MINUS": param = -1; return UiCommand.DrawLevelStep;
-                case "DRAW_LEVEL_PLUS": param = 1; return UiCommand.DrawLevelStep;
                 case "GAMBLE 40": return UiCommand.OpenGamble;
                 case "DICE_ROLL": return UiCommand.DiceRoll;
                 case "DICE_CONFIRM": return UiCommand.DiceConfirm;
@@ -159,7 +155,7 @@ namespace ChaosDice.Editor
                 case "UPGRADE": param = ResolveBranchIndex(button.transform.parent); return UiCommand.BranchUpgrade;
                 case "ACCEPT": param = ResolveFriendRequestIndex(button.transform); return UiCommand.FriendAccept;
                 case "REJECT": param = ResolveFriendRequestIndex(button.transform); return UiCommand.FriendReject;
-                case "Button": return HasAncestor(button.transform, "PopOverImage") ? UiCommand.DrawStepperToggle : UiCommand.None;
+                case "Button": return UiCommand.None;
             }
 
             if (objectName.StartsWith("DICE_PRESET_", StringComparison.Ordinal))

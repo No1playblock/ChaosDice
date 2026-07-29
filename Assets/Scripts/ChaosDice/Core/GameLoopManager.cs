@@ -84,8 +84,10 @@ namespace ChaosDice
         public static event Action<int> GameSpeedRequested;
         public static event Action<CommanderBranchUpgradeRequest> CommanderBranchUpgradeRequested;
         public static event Action RollTowerRequested;
-        public static event Action<int> RollTowerAtLevelRequested;
-        public static event Action MergeTowerPairRequested;
+        public static event Action<int> UpgradeRequested;
+        public static event Action UpgradePaymentRequested;
+        public static event Action<int> UpgradeCardSelected;
+        public static event Action UpgradeCloseRequested;
         public static event Action StartWaveRequested;
         public static event Action<GambleResolutionRequest> GambleRequested;
         public static event Action<GambleStakeRequest> GambleStakeSpendRequested;
@@ -105,8 +107,10 @@ namespace ChaosDice
         public static void RequestResume() => ResumeRequested?.Invoke();
         public static void RequestGameSpeed(int value) => GameSpeedRequested?.Invoke(value);
         public static void RequestRollTower() => RollTowerRequested?.Invoke();
-        public static void RequestRollTowerAtLevel(int level) => RollTowerAtLevelRequested?.Invoke(level);
-        public static void RequestMergeTowerPair() => MergeTowerPairRequested?.Invoke();
+        public static void RequestUpgrade(int slot) => UpgradeRequested?.Invoke(slot);
+        public static void RequestUpgradePayment() => UpgradePaymentRequested?.Invoke();
+        public static void RequestUpgradeCard(int cardIndex) => UpgradeCardSelected?.Invoke(cardIndex);
+        public static void RequestUpgradeClose() => UpgradeCloseRequested?.Invoke();
         public static void RequestStartWave() => StartWaveRequested?.Invoke();
         public static void RequestUltimate() => UltimateRequested?.Invoke();
         public static void RequestRuleChoice(int index) => RuleChoiceRequested?.Invoke(index);
@@ -169,7 +173,8 @@ namespace ChaosDice
         [SerializeField] private EconomySystem economy;
         [SerializeField] private BaseHPSystem baseHp;
         [SerializeField] private ScoreSystem score;
-        [SerializeField] private MergeBoard board;
+        [SerializeField] private BoardSystem board;
+        [SerializeField] private TowerUpgradeSystem upgrades;
         [SerializeField] private WaveSystem wave;
         [SerializeField] private TowerCombat combat;
         [SerializeField] private YahtzeeGambleSystem gamble;
@@ -186,7 +191,6 @@ namespace ChaosDice
         private bool paused;
         private bool bootReady;
         private int gameSpeed = 1;
-        private readonly RuleTowerRollFrame towerRollFrame = new RuleTowerRollFrame();
         private readonly RuleEconomyFrame economyFrame = new RuleEconomyFrame();
         private int deferredFreeTowerCount;
         private bool deliveringFreeTowers;
@@ -219,7 +223,8 @@ namespace ChaosDice
         public EconomySystem Economy => economy;
         public BaseHPSystem BaseHp => baseHp;
         public ScoreSystem Score => score;
-        public MergeBoard Board => board;
+        public BoardSystem Board => board;
+        public TowerUpgradeSystem Upgrades => upgrades;
         public WaveSystem Wave => wave;
         public YahtzeeGambleSystem Gamble => gamble;
         public CommanderAbilitySystem CommanderAbility => commanderAbility;
@@ -247,7 +252,7 @@ namespace ChaosDice
             EconomySystem.Changed += NotifyEconomyChanged;
             BaseHPSystem.Changed += NotifyBaseHpChanged;
             ScoreSystem.Changed += NotifyScoreChanged;
-            MergeBoard.Changed += HandleBoardChanged;
+            BoardSystem.Changed += HandleBoardChanged;
             WaveSystem.Changed += NotifyWaveChanged;
             CommanderAbilitySystem.Changed += NotifyCommanderAbilityChanged;
             RuleDraftSystem.Changed += NotifyRulesChanged;
@@ -261,8 +266,10 @@ namespace ChaosDice
             GameLoopRequestBus.GameSpeedRequested += SetGameSpeed;
             GameLoopRequestBus.CommanderBranchUpgradeRequested += HandleCommanderBranchUpgradeRequested;
             GameLoopRequestBus.RollTowerRequested += HandleRollTowerRequested;
-            GameLoopRequestBus.RollTowerAtLevelRequested += HandleRollTowerAtLevelRequested;
-            GameLoopRequestBus.MergeTowerPairRequested += HandleMergeTowerPairRequested;
+            GameLoopRequestBus.UpgradeRequested += HandleUpgradeRequested;
+            GameLoopRequestBus.UpgradePaymentRequested += HandleUpgradePaymentRequested;
+            GameLoopRequestBus.UpgradeCardSelected += HandleUpgradeCardSelected;
+            GameLoopRequestBus.UpgradeCloseRequested += HandleUpgradeCloseRequested;
             GameLoopRequestBus.StartWaveRequested += StartWave;
             GameLoopRequestBus.GambleRequested += HandleGambleRequested;
             GameLoopRequestBus.GambleStakeSpendRequested += HandleGambleStakeSpendRequested;
@@ -286,7 +293,7 @@ namespace ChaosDice
             EconomySystem.Changed -= NotifyEconomyChanged;
             BaseHPSystem.Changed -= NotifyBaseHpChanged;
             ScoreSystem.Changed -= NotifyScoreChanged;
-            MergeBoard.Changed -= HandleBoardChanged;
+            BoardSystem.Changed -= HandleBoardChanged;
             WaveSystem.Changed -= NotifyWaveChanged;
             CommanderAbilitySystem.Changed -= NotifyCommanderAbilityChanged;
             RuleDraftSystem.Changed -= NotifyRulesChanged;
@@ -300,8 +307,10 @@ namespace ChaosDice
             GameLoopRequestBus.GameSpeedRequested -= SetGameSpeed;
             GameLoopRequestBus.CommanderBranchUpgradeRequested -= HandleCommanderBranchUpgradeRequested;
             GameLoopRequestBus.RollTowerRequested -= HandleRollTowerRequested;
-            GameLoopRequestBus.RollTowerAtLevelRequested -= HandleRollTowerAtLevelRequested;
-            GameLoopRequestBus.MergeTowerPairRequested -= HandleMergeTowerPairRequested;
+            GameLoopRequestBus.UpgradeRequested -= HandleUpgradeRequested;
+            GameLoopRequestBus.UpgradePaymentRequested -= HandleUpgradePaymentRequested;
+            GameLoopRequestBus.UpgradeCardSelected -= HandleUpgradeCardSelected;
+            GameLoopRequestBus.UpgradeCloseRequested -= HandleUpgradeCloseRequested;
             GameLoopRequestBus.StartWaveRequested -= StartWave;
             GameLoopRequestBus.GambleRequested -= HandleGambleRequested;
             GameLoopRequestBus.GambleStakeSpendRequested -= HandleGambleStakeSpendRequested;
@@ -321,8 +330,10 @@ namespace ChaosDice
         }
 
         private void HandleRollTowerRequested() => RollTower();
-        private void HandleRollTowerAtLevelRequested(int level) => RollTowerAtLevel(level);
-        private void HandleMergeTowerPairRequested() => MergeTowerPair();
+        private void HandleUpgradeRequested(int slot) => upgrades?.BeginUpgrade(slot);
+        private void HandleUpgradePaymentRequested() => upgrades?.ConfirmPayment();
+        private void HandleUpgradeCardSelected(int index) => upgrades?.SelectOption(index);
+        private void HandleUpgradeCloseRequested() => upgrades?.CancelQuote();
         private void HandleGambleRequested(GambleResolutionRequest request) => request.Result = GambleGold(request.Stake);
         private void HandleGambleStakeSpendRequested(GambleStakeRequest request) => request.Succeeded = TrySpendGambleStake(request.Stake);
         private void HandleGambleChargeRequested(GambleChargeRequest request)
@@ -415,6 +426,7 @@ namespace ChaosDice
             baseHp.ResetRun();
             score.ResetRun();
             board.ResetRun();
+            upgrades.ResetRun();
             wave.ResetRun();
             gamble.ResetRun();
 
@@ -492,29 +504,17 @@ namespace ChaosDice
 
         public bool RollTower()
         {
-            return RollTowerAtLevel(1);
-        }
-
-        public bool RollTowerAtLevel(int targetLevel)
-        {
             if (State != GameState.PrepPhase && State != GameState.WaveCombat)
             {
                 return false;
             }
 
-            targetLevel = Mathf.Max(1, targetLevel);
-            if (targetLevel > GetMaxAffordableTowerRollLevel())
+            var cost = GetTowerRollCost();
+            if (board == null || board.IsFull || !economy.TrySpendGold(cost))
             {
                 return false;
             }
 
-            var cost = GetTowerRollCostForLevel(targetLevel);
-            if (!economy.TrySpendGold(cost))
-            {
-                return false;
-            }
-
-            towerRollFrame.Reset(targetLevel);
             if (rules != null)
             {
                 rules.FireTrigger(
@@ -522,12 +522,11 @@ namespace ChaosDice
                     new RuleTriggerArgs(
                         waveIndex: currentWave,
                         gold: economy.Gold,
-                        amount: cost,
-                        towerRollFrame: towerRollFrame));
+                        amount: cost));
                 rules.NotifyTowerRolled();
             }
 
-            if (!board.RollRandomTowerAtLevel(towerRollFrame.ResultLevel))
+            if (!board.RollRandomTower(cost))
             {
                 economy.AddGold(cost);
                 return false;
@@ -535,17 +534,6 @@ namespace ChaosDice
 
             NotifySnapshot(GameSnapshotChange.Economy | GameSnapshotChange.Board);
             return true;
-        }
-
-        public bool MergeTowerPair()
-        {
-            var merged = board.MergeFirstAvailable();
-            if (merged)
-            {
-                NotifySnapshot(GameSnapshotChange.Board);
-            }
-
-            return merged;
         }
 
         public void StartWave()
@@ -625,48 +613,6 @@ namespace ChaosDice
             return rules != null ? rules.GetTowerRollCost(baseCost) : baseCost;
         }
 
-        public int GetTowerRollCostForLevel(int targetLevel)
-        {
-            targetLevel = Mathf.Max(1, targetLevel);
-            var cost = GetTowerRollCost();
-            if (cost <= 0)
-            {
-                return 0;
-            }
-
-            for (var level = 1; level < targetLevel; level++)
-            {
-                if (cost > int.MaxValue / 2)
-                {
-                    return int.MaxValue;
-                }
-
-                cost *= 2;
-            }
-
-            return cost;
-        }
-
-        public int GetMaxAffordableTowerRollLevel(int maxLevel = int.MaxValue)
-        {
-            maxLevel = Mathf.Max(1, maxLevel);
-            var singleRollCost = GetTowerRollCost();
-            if (economy == null || singleRollCost <= 0)
-            {
-                return 1;
-            }
-
-            var level = 1;
-            var levelCost = (long)singleRollCost;
-            while (level < maxLevel && levelCost * 2L <= economy.Gold)
-            {
-                levelCost *= 2L;
-                level++;
-            }
-
-            return level;
-        }
-
         public GambleResult ResolveOpenGamble(int stake)
         {
             if (State != GameState.PrepPhase)
@@ -720,7 +666,7 @@ namespace ChaosDice
             {
                 while (deferredFreeTowerCount > 0)
                 {
-                    if (!board.RollRandomTowerAtLevel(1))
+                    if (!board.RollRandomTower())
                     {
                         Debug.LogWarning("[S3] Free tower delivery deferred until a board slot opens.");
                         return;
@@ -993,7 +939,8 @@ namespace ChaosDice
             economy = economy != null ? economy : GetOrAdd<EconomySystem>();
             baseHp = baseHp != null ? baseHp : GetOrAdd<BaseHPSystem>();
             score = score != null ? score : GetOrAdd<ScoreSystem>();
-            board = board != null ? board : GetOrAdd<MergeBoard>();
+            board = board != null ? board : GetOrAdd<BoardSystem>();
+            upgrades = upgrades != null ? upgrades : GetOrAdd<TowerUpgradeSystem>();
             wave = wave != null ? wave : GetOrAdd<WaveSystem>();
             combat = combat != null ? combat : GetOrAdd<TowerCombat>();
             gamble = gamble != null ? gamble : GetOrAdd<YahtzeeGambleSystem>();
@@ -1020,7 +967,8 @@ namespace ChaosDice
             }
 
             economy.Configure(rules);
-            board.Configure(towers, objectPool, rules);
+            board.Configure(towers, objectPool, rules, economy);
+            upgrades.Configure(board, economy, rules);
             wave.Configure(objectPool, board, rules);
             combat.Configure(board, wave, score, rules, economy, objectPool);
         }

@@ -22,7 +22,7 @@ namespace ChaosDiceTests
                 .SelectMany(root => root.GetComponentsInChildren<Button>(true))
                 .ToArray();
 
-            Assert.That(buttons.Length, Is.EqualTo(107));
+            Assert.That(buttons.Length, Is.EqualTo(108));
             Assert.That(buttons.Count(button => button.GetComponent<UiCommandTag>() == null), Is.Zero);
 
             AssertCommandParams(buttons, UiCommand.BranchUpgrade, 0, 1, 2);

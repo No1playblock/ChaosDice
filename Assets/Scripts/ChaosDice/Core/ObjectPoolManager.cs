@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System;
 using TMPro;
 using UnityEngine;
@@ -71,7 +71,7 @@ namespace ChaosDice
         public Image Fill;
     }
 
-    public sealed class PooledView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
+    public sealed class PooledView : MonoBehaviour, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
     {
         public PooledViewKind Kind;
         public Transform VisualRoot;
@@ -93,6 +93,7 @@ namespace ChaosDice
         private Vector2 dragOrigin;
         private Vector2 dragOffset;
         private bool isDragging;
+        private bool dragPickedUp;
         private bool suppressNextClick;
 
         public bool UsesUi => UiImage != null;
@@ -140,6 +141,11 @@ namespace ChaosDice
             dragOffset = Vector2.zero;
         }
 
+        public void OnInitializePotentialDrag(PointerEventData eventData)
+        {
+            eventData.useDragThreshold = false;
+        }
+
         public void OnBeginDrag(PointerEventData eventData)
         {
             if (!CanDrag(eventData, out var localPoint))
@@ -148,11 +154,9 @@ namespace ChaosDice
             }
 
             isDragging = true;
-            suppressNextClick = true;
+            dragPickedUp = false;
             dragOrigin = RectTransform.anchoredPosition;
             dragOffset = RectTransform.anchoredPosition - localPoint;
-            transform.SetAsLastSibling();
-            handleBeginDrag?.Invoke(this);
         }
 
         public void OnDrag(PointerEventData eventData)
@@ -160,6 +164,19 @@ namespace ChaosDice
             if (!isDragging || RectTransform == null || RectTransform.parent == null)
             {
                 return;
+            }
+
+            if (!dragPickedUp)
+            {
+                if ((eventData.position - eventData.pressPosition).sqrMagnitude < UpgradeTuning.DragPickupThreshold * UpgradeTuning.DragPickupThreshold)
+                {
+                    return;
+                }
+
+                dragPickedUp = true;
+                suppressNextClick = true;
+                transform.SetAsLastSibling();
+                handleBeginDrag?.Invoke(this);
             }
 
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)RectTransform.parent, eventData.position, eventData.pressEventCamera, out var localPoint))
@@ -177,6 +194,12 @@ namespace ChaosDice
             }
 
             isDragging = false;
+            if (!dragPickedUp)
+            {
+                return;
+            }
+
+            dragPickedUp = false;
             var accepted = handleDrop != null && handleDrop(this, RectTransform != null ? RectTransform.anchoredPosition : dragOrigin);
             if (!accepted && RectTransform != null)
             {
@@ -185,7 +208,6 @@ namespace ChaosDice
 
             handleEndDrag?.Invoke(this);
         }
-
         public void OnPointerClick(PointerEventData eventData)
         {
             if (suppressNextClick)
@@ -664,7 +686,7 @@ namespace ChaosDice
             }
         }
 
-        public void RefreshRuleBoardMarkers(RuleDraftSystem rules, MergeBoard board, WaveSystem wave)
+        public void RefreshRuleBoardMarkers(RuleDraftSystem rules, BoardSystem board, WaveSystem wave)
         {
             if (activeUiRoot == null || rules == null || !rules.HasAnyActiveBoardMarker)
             {

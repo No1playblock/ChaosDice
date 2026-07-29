@@ -151,13 +151,21 @@ MonoBehaviour:
     PitchMax: 1.03
   - Kind: 13
     Variant: -1
+    Clip: {fileID: 8300000, guid: a03c53bb7f6917d4a957e78ec573d56a, type: 3}
+    ThrottleGroup: 0
+    Priority: 3
+    Volume: 0.9
+    PitchMin: 1.02
+    PitchMax: 1.08
+  - Kind: 14
+    Variant: -1
     Clip: {fileID: 8300000, guid: 0566ae68b8ea6724e8b46720e6ae044c, type: 3}
     ThrottleGroup: 0
     Priority: 2
     Volume: 0.9
     PitchMin: 0.95
     PitchMax: 1.05
-  - Kind: 14
+  - Kind: 15
     Variant: -1
     Clip: {fileID: 0}
     ThrottleGroup: 0
@@ -165,7 +173,7 @@ MonoBehaviour:
     Volume: 0.6
     PitchMin: 1
     PitchMax: 1
-  - Kind: 15
+  - Kind: 16
     Variant: -1
     Clip: {fileID: 8300000, guid: 815712ebe87efb8489baea3a05b2cd4a, type: 3}
     ThrottleGroup: 0
@@ -173,14 +181,6 @@ MonoBehaviour:
     Volume: 0.75
     PitchMin: 0.94
     PitchMax: 1.06
-  - Kind: 16
-    Variant: -1
-    Clip: {fileID: 0}
-    ThrottleGroup: 0
-    Priority: 1
-    Volume: 1
-    PitchMin: 1
-    PitchMax: 1
   - Kind: 17
     Variant: -1
     Clip: {fileID: 0}
@@ -193,8 +193,8 @@ MonoBehaviour:
     Variant: -1
     Clip: {fileID: 0}
     ThrottleGroup: 0
-    Priority: 3
-    Volume: 0.8
+    Priority: 1
+    Volume: 1
     PitchMin: 1
     PitchMax: 1
   - Kind: 19
@@ -206,6 +206,14 @@ MonoBehaviour:
     PitchMin: 1
     PitchMax: 1
   - Kind: 20
+    Variant: -1
+    Clip: {fileID: 0}
+    ThrottleGroup: 0
+    Priority: 3
+    Volume: 0.8
+    PitchMin: 1
+    PitchMax: 1
+  - Kind: 21
     Variant: -1
     Clip: {fileID: 8300000, guid: 372ba6983528347418a95fcf2208c173, type: 3}
     ThrottleGroup: 8

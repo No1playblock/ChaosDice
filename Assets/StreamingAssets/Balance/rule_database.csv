@@ -21,13 +21,13 @@ RuleId,RuleName,IconId,Tier,Domain,SynergyTag,Trigger,Condition,ConditionParam,E
 20,저주,curse,Platinum,Tower,Area,OnTowerAttack,None,0,Scripted,1.20,0,Multiplier,0,Curse,지속 피해에 걸린 적은 모든 공격을 20% 더 아프게 받는다.,true,Curse,None
 21,지옥불,hellfire,Platinum,Tower,Area,Always,None,0,Scripted,0.012,0,Flat,0,Hellfire,모든 지속 피해에 적 최대 체력의 1.2%가 초당 추가로 얹힌다.,true,DotAura,None
 22,대역병,pandemic,Platinum,Tower,Area,OnEnemyKilled,None,0,Scripted,1.40,1.30,Multiplier,5,Pandemic,"지속 피해의 반경이 40%, 피해가 30% 커지고 지속 피해로 죽은 적은 병을 옮긴다.",true,DotAura,None
-23,알뜰상인,refund,Silver,Gold,Merge,Always,None,0,Scripted,0.50,0,Flat,0,ThriftyMerchant,타워를 팔수록 그 웨이브 환급률이 더 올라간다.,false,None,None
-24,행운의손,luckyhand,Silver,Tower,Merge,OnTowerRoll,None,0,Scripted,0.10,0,Flat,0,LuckyHand,타워를 뽑을 때 10% 확률로 2레벨 타워가 바로 나온다.,false,None,None
-25,머지달인,mergemastery,Gold,Tower,Merge,OnMerge,None,0,Scripted,1.05,30,Multiplier,30,MergeMastery,머지할 때마다 그 결과 타워의 피해가 5%씩 영구히 오른다. 최대 30번까지 쌓인다.,false,None,None
-26,양산형,massproduce,Gold,Gold,Merge,OnTowerRoll,None,0,Scripted,0.03,0,Multiplier,0,MassProduce,타워를 뽑을수록 다음 뽑기가 싸진다.,false,None,None
-27,복제묘,clonecat,Gold,Tower,Merge,OnMerge,None,0,Scripted,0.25,0,Flat,0,CloneCat,머지할 때 25% 확률로 재료 타워 한 기가 사라지지 않고 남는다.,false,None,None
-28,황금손,goldenhand,Platinum,Tower,Merge,OnTowerRoll,None,0,Scripted,0.30,0,Flat,0,GoldenHand,타워를 뽑을 때 30% 확률로 한 단계 위 레벨이 나온다.,false,None,None
-29,보드초월,transcend,Platinum,Tower,Merge,OnMerge,None,0,Scripted,1.02,0,Multiplier,0,BoardTranscend,"머지할 때마다 모든 타워의 피해가 2%씩 영구히 오르며, 상한이 없다.",false,None,None
+23,알뜰상인,refund,Silver,Gold,Board,Always,None,0,Scripted,0.50,0,Flat,0,ThriftyMerchant,타워를 팔수록 그 웨이브 환급률이 더 올라간다.,false,None,None
+24,되감기,luckyhand,Silver,Tower,Board,OnTowerUpgraded,None,0,Scripted,0.25,0,Flat,0,UpgradeRewind,강화 카드의 깎이는 효과가 25% 확률로 적용되지 않는다.,false,None,None
+25,단련,mergemastery,Gold,Tower,Board,OnTowerUpgraded,None,0,Scripted,1.05,30,Multiplier,30,UpgradeMastery,타워를 강화할 때마다 그 타워의 피해가 5%씩 영구히 오른다. 최대 30번까지 쌓인다.,false,None,None
+26,양산형,massproduce,Gold,Gold,Board,OnTowerRoll,None,0,Scripted,0.03,0,Multiplier,0,MassProduce,타워를 뽑을수록 다음 뽑기가 싸진다.,false,None,None
+27,한마음,clonecat,Gold,Tower,Board,OnTowerUpgraded,None,0,Scripted,1.03,8,Multiplier,0,OneHeart,처음 강화하는 타워마다 모든 타워의 공격 속도가 3%씩 오른다. 최대 8번까지 쌓인다.,false,None,None
+28,양갈래,goldenhand,Platinum,Tower,Board,OnTowerUpgraded,None,0,Scripted,1,0,Flat,0,TwinBranch,갈래를 고를 때 고르지 않은 쪽도 함께 얻는다.,false,None,None
+29,보드초월,transcend,Platinum,Tower,Board,OnTowerUpgraded,None,0,Scripted,1.02,0,Multiplier,0,BoardTranscend,"타워를 강화할 때마다 모든 타워의 피해가 2%씩 영구히 오르며, 상한이 없다.",false,None,None
 30,불씨주사위,emberdie,Silver,Yacht,Dice,OnDiceRoll,None,0,Scripted,0.05,6,Flat,0,EmberDie,6이 나온 수만큼 다음 웨이브 동안 타워 공격이 적을 불태운다.,false,None,Status
 31,연금주사위,goldpip,Silver,Yacht,Dice,OnDiceRoll,None,0,Scripted,1,1,Flat,0,GoldPip,1이 나온 주사위는 골드로 바뀐다.,false,None,Gold
 32,주사위축복,dicebless,Gold,Yacht,Dice,OnDiceRoll,None,0,Scripted,0.02,0,Flat,0,DiceBless,굴린 눈이 높을수록 다음 웨이브 동안 모든 타워가 세진다.,false,None,Empower

@@ -1,41 +1,43 @@
-using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace ChaosDice
 {
-    public sealed class LuckyHandBehavior : RuleBehaviorBase
+    public sealed class UpgradeRewindBehavior : RuleBehaviorBase, IRuleUpgradeSuppressBehavior
     {
-        public override string Key => "LuckyHand";
+        public override string Key => "UpgradeRewind";
 
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
+        // Keep the established trigger handler seam intact; loss suppression uses the capability interface below.
+        public override void OnTrigger(RuleContext context, RuleTriggerArgs args) { }
+
+        public bool TrySuppressLoss(RuleContext context, in UpgradeLossQuery query)
         {
-            if (context.Rule == null || args.TowerRollFrame == null || UnityEngine.Random.value >= context.Rule.EffectValue)
+            var rule = context.Rule;
+            if (rule == null || query.LossAxis == AxisKind.None || UnityEngine.Random.value >= rule.EffectValue)
             {
-                return;
+                return false;
             }
 
-            args.TowerRollFrame.PromoteAtLeast(2);
-            context.EmitConfiguredTel(args.WorldPosition, args.TowerRollFrame.ResultLevel);
+            context.EmitConfiguredTel(Vector2.zero, rule.EffectValue);
+            return true;
         }
     }
 
-    public sealed class MergeMasteryBehavior : RuleBehaviorBase
+    public sealed class UpgradeMasteryBehavior : RuleBehaviorBase
     {
-        public override string Key => "MergeMastery";
+        public override string Key => "UpgradeMastery";
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             var rule = context.Rule;
-            if (rule == null || args.MergeFrame == null || args.TargetId == 0 || rule.EffectValue <= 0f || rule.MaxStacks <= 0)
+            if (rule == null || args.UpgradeFrame == null || args.TargetId == 0 || rule.EffectValue <= 1f)
             {
                 return;
             }
 
-            var stack = context.RuntimeState.AddStack(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId, 1, rule.MaxStacks);
-            var entry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId);
-            entry.DamageMultiplier = Mathf.Pow(rule.EffectValue, stack);
-            context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId, entry);
+            var maxStacks = rule.MaxStacks > 0 ? rule.MaxStacks : 30;
+            var before = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId).StackCount;
+            var stack = context.RuntimeState.AddStack(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId, 1, maxStacks);
+            if (stack > before) args.UpgradeFrame.ExtraGainMult += rule.EffectValue - 1f;
             context.EmitConfiguredTel(args.WorldPosition, stack);
         }
     }
@@ -52,13 +54,13 @@ namespace ChaosDice
                 return;
             }
 
-            mods.TowerRollCostMultiplier *= 1f - rule.EffectValue * context.RuntimeState.Get(rule.RuleId).StackCount;
+            mods.TowerRollCostMultiplier *= Mathf.Max(0.05f, 1f - rule.EffectValue * context.RuntimeState.Get(rule.RuleId).StackCount);
         }
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             var rule = context.Rule;
-            if (rule == null || args.TowerRollFrame == null)
+            if (rule == null)
             {
                 return;
             }
@@ -71,35 +73,58 @@ namespace ChaosDice
         }
     }
 
-    public sealed class CloneCatBehavior : RuleBehaviorBase
+    public sealed class OneHeartBehavior : RuleBehaviorBase
     {
-        public override string Key => "CloneCat";
+        public override string Key => "OneHeart";
 
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
+        public override void ContributeMods(RuleContext context, ref RuleMods mods)
         {
-            if (context.Rule == null || args.MergeFrame == null || UnityEngine.Random.value >= context.Rule.EffectValue)
+            var rule = context.Rule;
+            if (rule == null || rule.EffectValue <= 1f)
             {
                 return;
             }
 
-            args.MergeFrame.PreserveMaterial = true;
-            context.EmitConfiguredTel(args.WorldPosition, context.Rule.EffectValue);
+            mods.TowerAttackSpeedMultiplier *= Mathf.Pow(rule.EffectValue, context.RuntimeState.Get(rule.RuleId).StackCount);
+        }
+
+        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
+        {
+            var rule = context.Rule;
+            if (rule == null || args.UpgradeFrame == null || args.TargetId == 0)
+            {
+                return;
+            }
+
+            var towerEntry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId);
+            if (towerEntry.StackCount > 0)
+            {
+                return;
+            }
+
+            towerEntry.StackCount = 1;
+            context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId, towerEntry);
+            var global = context.RuntimeState.Get(rule.RuleId);
+            global.StackCount = Mathf.Min(rule.MaxStacks > 0 ? rule.MaxStacks : SlotLayout.Count, global.StackCount + 1);
+            context.RuntimeState.Set(rule.RuleId, global);
+            args.UpgradeFrame.GlobalSpeedAdd += rule.EffectValue - 1f;
+            context.EmitConfiguredTel(args.WorldPosition, global.StackCount);
         }
     }
 
-    public sealed class GoldenHandBehavior : RuleBehaviorBase
+    public sealed class TwinBranchBehavior : RuleBehaviorBase
     {
-        public override string Key => "GoldenHand";
+        public override string Key => "TwinBranch";
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (context.Rule == null || args.TowerRollFrame == null || UnityEngine.Random.value >= context.Rule.EffectValue)
+            if (context.Rule == null || args.UpgradeFrame == null || !args.UpgradeFrame.BranchSelected)
             {
                 return;
             }
 
-            args.TowerRollFrame.PromoteAtLeast(args.TowerRollFrame.BaseLevel + Math.Sign(args.TowerRollFrame.BaseLevel));
-            context.EmitConfiguredTel(args.WorldPosition, args.TowerRollFrame.ResultLevel);
+            args.UpgradeFrame.GrantSiblingBranch = true;
+            context.EmitConfiguredTel(args.WorldPosition, args.UpgradeFrame.SelectedBranchId);
         }
     }
 
@@ -119,7 +144,7 @@ namespace ChaosDice
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             var rule = context.Rule;
-            if (rule == null || args.MergeFrame == null)
+            if (rule == null || args.UpgradeFrame == null)
             {
                 return;
             }
@@ -130,5 +155,4 @@ namespace ChaosDice
             context.EmitConfiguredTel(args.WorldPosition, entry.StackCount);
         }
     }
-
 }

@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 using UnityEngine;
 
 namespace ChaosDice.EditorTools
@@ -40,7 +40,8 @@ namespace ChaosDice.EditorTools
             new CueDefinition(CueKind.TowerSpawn, 0, "SFX_Tower_Spawn_v01.wav", ThrottleGroup.None, 3, 0.80f, 0.95f, 0.95f),
             new CueDefinition(CueKind.TowerSpawn, 1, "SFX_Tower_Spawn_v01.wav", ThrottleGroup.None, 3, 0.80f, 1.05f, 1.05f),
             new CueDefinition(CueKind.TowerSpawn, 2, "SFX_Tower_Spawn_v01.wav", ThrottleGroup.None, 3, 0.80f, 0.90f, 0.90f),
-            new CueDefinition(CueKind.TowerMerge, -1, "SFX_Tower_Merge_v04.wav", ThrottleGroup.None, 3, 0.85f, 0.97f, 1.03f),
+            new CueDefinition(CueKind.TowerUpgrade, -1, "SFX_Tower_Merge_v04.wav", ThrottleGroup.None, 3, 0.85f, 0.97f, 1.03f),
+            new CueDefinition(CueKind.BranchPick, -1, "SFX_Tower_Merge_v04.wav", ThrottleGroup.None, 3, 0.90f, 1.02f, 1.08f),
             new CueDefinition(CueKind.DiceRoll, -1, "SFX_Dice_Roll_v01.wav", ThrottleGroup.None, 2, 0.90f, 0.95f, 1.05f),
             new CueDefinition(CueKind.DiceHold, -1, null, ThrottleGroup.None, 4, 0.60f, 1.00f, 1.00f),
             new CueDefinition(CueKind.DiceLand, -1, "SFX_Dice_Land_v03.wav", ThrottleGroup.None, 2, 0.75f, 0.94f, 1.06f),
