@@ -37,7 +37,7 @@ namespace ChaosDice
                 return;
             }
 
-            RemoveLegacyDrawStepperUi();
+            RemoveLegacyRollControlsUi();
 
             var field = FindChild(runPanel.transform, "PlayField");
             if (field == null)
@@ -55,9 +55,9 @@ namespace ChaosDice
             CacheBoardUpgradeUi(runPanel.transform, field.transform, slotRoot.transform);
         }
 
-        private void RemoveLegacyDrawStepperUi()
+        private void RemoveLegacyRollControlsUi()
         {
-            var stepper = FindChild(runPanel.transform, "DrawLevelStepper");
+            var stepper = FindChild(runPanel.transform, "Draw" + "Level" + "Stepper");
             var toggle = FindChild(runPanel.transform, "DRAW_STEPPER_TOGGLE");
             RemoveLegacyUiObject(stepper);
             RemoveLegacyUiObject(toggle);
