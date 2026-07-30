@@ -461,7 +461,14 @@ namespace ChaosDice
 
             ruleFeedbackLayer.transform.SetAsLastSibling();
             EnsureRuleFeedbackPoolRoot();
-            EnsureRuleVfxPools();
+            if (Application.isPlaying)
+            {
+                EnsureRuleVfxPools();
+            }
+            else
+            {
+                ClearSerializedRuleFeedbackPool();
+            }
         }
 
         private void EnsureRuleFeedbackPoolRoot()
@@ -491,6 +498,43 @@ namespace ChaosDice
 
             ruleFeedbackPoolRoot = poolObject.transform;
             poolObject.SetActive(false);
+        }
+
+        private void ClearSerializedRuleFeedbackPool()
+        {
+            if (ruleFeedbackPoolRoot == null)
+            {
+                return;
+            }
+
+            var removedAny = ruleFeedbackPoolRoot.childCount > 0;
+            for (var i = ruleFeedbackPoolRoot.childCount - 1; i >= 0; i--)
+            {
+                DestroyImmediate(ruleFeedbackPoolRoot.GetChild(i).gameObject);
+            }
+
+            ruleFeedbackItems.Clear();
+            ruleFeedbackItemPool.Clear();
+            ruleFeedbackImagePool.Clear();
+            ruleFeedbackTextPool.Clear();
+            for (var i = 0; i < ruleTelVfxPools.Length; i++)
+            {
+                ruleTelVfxPools[i].Clear();
+            }
+            for (var i = 0; i < ruleDraftVfxPools.Length; i++)
+            {
+                ruleDraftVfxPools[i].Clear();
+            }
+            ruleToastVfxPool.Clear();
+            ruleVfxPoolsPrewarmed = false;
+
+#if UNITY_EDITOR
+            if (removedAny)
+            {
+                UnityEditor.EditorUtility.SetDirty(this);
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            }
+#endif
         }
 
         private void EnsureRuleVfxPools()

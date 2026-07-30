@@ -55,7 +55,8 @@ namespace ChaosDice
 
         private void EnsureCommanderRosterVisualV2()
         {
-            if (commanderUpgradePanel == null)
+            if (commanderUpgradePanel == null
+                || Application.isPlaying && !BalanceDatabaseBootstrap.IsLoaded)
             {
                 return;
             }
@@ -154,7 +155,8 @@ namespace ChaosDice
 
         private void EnsureCommanderDetailVisualV2()
         {
-            if (commanderDetailUpgradeOverlayPanel == null)
+            if (commanderDetailUpgradeOverlayPanel == null
+                || Application.isPlaying && !BalanceDatabaseBootstrap.IsLoaded)
             {
                 return;
             }

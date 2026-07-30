@@ -219,7 +219,9 @@ namespace ChaosDice
 
             balanceUiInitialized = true;
             EnsureCommanderUpgradeRoster(true);
+            EnsureCommanderRosterVisualV2();
             EnsureCommanderDetailUpgradeOverlay();
+            EnsureCommanderDetailVisualV2();
             BindButtonActions();
             RefreshRuntimeVisibility();
             RefreshCommander();
