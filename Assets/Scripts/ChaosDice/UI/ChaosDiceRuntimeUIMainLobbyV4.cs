@@ -1,3 +1,4 @@
+using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,6 +27,7 @@ namespace ChaosDice
             var name = AddPixelText(profile.transform, "ProfileName", "\uB0E5\uC774\uB300\uC7A5", 15, 0, 340, 72, 42, InkText(), TextAlignmentOptions.Left);
             name.fontStyle = FontStyles.Bold;
             MakePixelButton(profile.transform, "PROFILE", string.Empty, 0, 0, 600, 120, new Color(1f, 1f, 1f, 0f), 1, null, UiCommand.OpenProfile);
+            EnsureLobbyNotificationBadgeVisualV2(lobby);
         }
 
         private void AddMainLobbyV4BottomNav(Transform parent, string selected, float bottom)
@@ -36,7 +38,9 @@ namespace ChaosDice
             const float leftTabX = -338.26f;
             const float rightTabX = 339.05f;
             var selectedX = selected == LobbyScreenCommanderUpgrade ? leftTabX : selected == LobbyScreenLeaderboard ? rightTabX : 0f;
-            AddPixelPanel(nav.transform, "SelectedTab", selectedX, 0, 338, 230, Color.white, skin != null ? skin.MainLobbyV4NavSelectedTab : null);
+            var selectedTab = AddPixelPanel(nav.transform, "SelectedTab", selectedX, 0, 338, 230, Color.white, skin != null ? skin.MainLobbyV4NavSelectedTab : null);
+            AddPixelText(selectedTab.transform, LobbySelectedPointerName, "▲", 0, 126, 56, 42, 38,
+                ChaosDiceUiPalette.HighlightSelect, TextAlignmentOptions.Center).raycastTarget = false;
             AddMainLobbyV4NavTab(nav.transform, "COMMANDERS", "\uCEE4\uB9E8\uB354 \uAC15\uD654", skin != null ? skin.MainLobbyV4CommanderIcon : null, leftTabX, selected == LobbyScreenCommanderUpgrade);
             AddMainLobbyV4NavTab(nav.transform, "LOBBY", "\uBA54\uC778 \uB85C\uBE44", skin != null ? skin.MainLobbyV4LobbyIcon : null, 0f, selected == LobbyScreenMain);
             AddMainLobbyV4NavTab(nav.transform, "RANK", "\uC21C\uC704", skin != null ? skin.MainLobbyV4LeaderboardIcon : null, rightTabX, selected == LobbyScreenLeaderboard);

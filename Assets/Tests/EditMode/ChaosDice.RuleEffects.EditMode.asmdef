@@ -2,7 +2,8 @@
   "name": "ChaosDice.RuleEffects.EditModeTests",
   "references": [
     "ChaosDice.Core",
-    "ChaosDice.UI"
+    "ChaosDice.UI",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [
     "Editor"

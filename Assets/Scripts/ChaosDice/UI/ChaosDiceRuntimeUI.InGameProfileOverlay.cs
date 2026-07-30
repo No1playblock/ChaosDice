@@ -147,7 +147,7 @@ namespace ChaosDice
             AddPixelImage(passive.transform, "Icon", skin != null ? skin.LeaderboardPawTitleIcon : null, -344, 0, 126, 126, new Color(0.95f, 0.63f, 0.08f), true);
             AddPixelText(passive.transform, "Title", "패시브", -62, 48, 530, 58, 38, InkText(), TextAlignmentOptions.Left);
             AddPixelText(passive.transform, "Description", string.Empty, -45, -37, 600, 86, 27, InkText(), TextAlignmentOptions.Left);
-            AddPixelText(passive.transform, "Rank", "강화 0/9", 312, 48, 180, 48, 26, new Color(0.64f, 0.34f, 0.08f), TextAlignmentOptions.Center);
+            AddPixelText(passive.transform, "Rank", "강화 0/" + (MetaConstants.MAX_RANK * 3), 312, 48, 180, 48, 26, new Color(0.64f, 0.34f, 0.08f), TextAlignmentOptions.Center);
 
             var ultimate = AddPixelPanel(parent, "UltimateBlock", 0, -365, 850, 302, new Color(1f, 0.94f, 0.80f, 1f), skin != null ? skin.InGameProfilePassivePanel : null);
             AddPixelImage(ultimate.transform, "IconBorder", skin != null ? skin.InGameProfileUltimateIconBorder : null, -340, 42, 150, 150, Color.white, true);
@@ -387,7 +387,7 @@ namespace ChaosDice
             {
                 SetChildLabelText(passive.transform, "Title", "패시브 - " + GetCommanderAbilityNameV2(commander, false));
                 SetChildLabelText(passive.transform, "Description", GetCommanderAbilityDescriptionV2(commander, false));
-                SetChildLabelText(passive.transform, "Rank", "강화 " + GetCommanderTrackRankV2(commander, false) + "/9");
+                SetChildLabelText(passive.transform, "Rank", "강화 " + GetCommanderTrackRankV2(commander, false) + "/" + (MetaConstants.MAX_RANK * 3));
             }
             if (ultimate != null)
             {

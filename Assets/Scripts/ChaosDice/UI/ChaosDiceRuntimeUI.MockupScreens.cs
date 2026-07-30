@@ -1,3 +1,4 @@
+using ChaosDice.UI;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -93,6 +94,10 @@ namespace ChaosDice
                 EnsureCommanderUpgradeRoster(false);
                 EnsureCommanderDetailUpgradeOverlay();
             }
+
+            EnsureMainLobbyVisualV2();
+            EnsureCommanderRosterVisualV2();
+            EnsureCommanderDetailVisualV2();
         }
 
         private void ApplyMockupScreenEditPreview()
@@ -340,6 +345,7 @@ namespace ChaosDice
         private void UpdateFriendRequestCountViews()
         {
             socialRequestCount = incomingFriendRequests.Count;
+            RefreshMainLobbyNotificationBadgeVisualV2();
 
             if (friendRequestPanel != null)
             {
@@ -462,17 +468,17 @@ namespace ChaosDice
         {
             var panel = CreatePanel("CommanderUpgrade", parent, new Color(0f, 0f, 0f, 0f));
             Stretch(panel.GetComponent<RectTransform>());
-            ApplySprite(panel.GetComponent<Image>(), skin != null ? skin.MainBackground : null, new Color(0.05f, 0.04f, 0.10f, 1f));
+            ApplySprite(panel.GetComponent<Image>(), skin != null ? skin.MainBackground : null, ChaosDiceUiPalette.BgYard);
 
             if (!TryCloneMainLobbyTopResourceBar(panel.transform))
             {
-                var lobbyTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1008, 152, new Color(0.05f, 0.06f, 0.13f, 0.92f), skin != null ? skin.TopResourceBar : null);
+                var lobbyTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1008, 152, ChaosDiceUiPalette.PanelCream, skin != null ? skin.TopResourceBar : null);
+                lobbyTop.GetComponent<Image>().color = ChaosDiceUiPalette.PanelCream;
                 PlaceAnchored(lobbyTop.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, -28, 1008, 152);
-                var goldSlot = AddPixelPanel(lobbyTop.transform, "SilverBellResourceSlot", 0, 0, 452, 86, new Color(0.03f, 0.035f, 0.08f, 0.70f), null);
+                var goldSlot = AddPixelPanel(lobbyTop.transform, "SilverBellResourceSlot", 0, 0, 452, 86, ChaosDiceUiPalette.PanelCream, null);
                 PlaceAnchored(goldSlot.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), -260, 0, 452, 86);
                 AddPixelImage(goldSlot.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, -154, 0, 70, 72, Color.white, true);
-                AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, CreamText(), TextAlignmentOptions.Center);
-                MakePixelButton(goldSlot.transform, "CurrencyPlus", "+", 185, 0, 68, 72, new Color(0.14f, 0.13f, 0.24f, 1f), 42, skin != null ? skin.ButtonPlus : null);
+                AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             }
 
             AddPixelImage(panel.transform, "CommanderUpgradeTitleArt", skin != null ? skin.CommanderUpgradeTitle : null, 0, 595, 620, 158, Color.white, true);
@@ -524,7 +530,7 @@ namespace ChaosDice
 
         private GameObject CreateCommanderDetailUpgradeOverlay(Transform parent)
         {
-            var overlay = AddPixelPanel(parent, "CommanderDetailUpgradeOverlay", 0, 0, 1080, 1920, new Color(0f, 0f, 0f, 0.42f), null);
+            var overlay = AddPixelPanel(parent, "CommanderDetailUpgradeOverlay", 0, 0, 1080, 1920, ChaosDiceUiPalette.Scrim, null);
             Stretch(overlay.GetComponent<RectTransform>());
             var overlayImage = overlay.GetComponent<Image>();
             if (overlayImage != null)
@@ -1085,27 +1091,29 @@ namespace ChaosDice
 
         private void AddCommanderRosterCard(Transform parent, CommanderProfile commander, int commanderIndex)
         {
-            var rank = GetCommanderUpgradeRank(commander);
-            var canUpgrade = CanUpgradeCommander(commander, rank);
-            var card = AddPixelPanel(parent, CommanderUpgradeCardName(commander, commanderIndex), 0, 0, 310, 540, new Color(1f, 0.92f, 0.72f, 0.98f), skin != null ? skin.CommanderUpgradeCardPanel : null);
+            var masteryRank = GetCommanderUpgradeRank(commander);
+            var canUpgrade = CanUpgradeCommander(commander);
+            var card = AddPixelPanel(parent, CommanderUpgradeCardName(commander, commanderIndex), 0, 0, 310, 540, ChaosDiceUiPalette.PanelCream, skin != null ? skin.CommanderUpgradeCardPanel : null);
+            card.GetComponent<Image>().color = ChaosDiceUiPalette.PanelCream;
             var cardButton = card.AddComponent<Button>();
             cardButton.targetGraphic = card.GetComponent<Image>();
             SetUiCommand(card, UiCommand.CommanderCard, commanderIndex);
-            AddPixelText(card.transform, "Name", commander.DisplayName, 0, 205, 230, 68, 42, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "Name", commander.DisplayName, 0, 205, 230, 68, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
 
-            var tagPanel = AddPixelPanel(card.transform, "FeatureTag", 0, 158, 136, 42, new Color(0.77f, 0.46f, 0.08f, 1f), skin != null ? skin.CommanderUpgradeFeatureTagPanel : null);
-            var tagText = AddPixelText(tagPanel.transform, "Text", GetCommanderStyle(commander), 0, 0, 120, 34, 22, Color.white, TextAlignmentOptions.Center);
-            tagText.fontStyle = FontStyles.Bold;
+            var tagPanel = AddPixelPanel(card.transform, "FeatureTag", 0, 158, 136, 42, Color.clear, null);
+            AddPixelText(tagPanel.transform, "Text", GetCommanderStyle(commander), 0, 0, 120, 34, 28, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
 
             AddPixelImage(card.transform, "CharacterFullBody", CommanderUpgradeFullBody(commander), 0, -18, 246, 300, Color.white, true);
 
             if (canUpgrade)
             {
-                AddPixelImage(card.transform, "UpgradeBadge", skin != null ? skin.CommanderUpgradeArrowBadge : null, 119, 219, 70, 70, Color.white, true);
+                var badge = AddPixelImage(card.transform, "UpgradeBadge", skin != null ? skin.CommanderUpgradeArrowBadge : null, 119, 219, 70, 70, ChaosDiceUiPalette.BtnPrimaryCta, true);
+                badge.color = ChaosDiceUiPalette.BtnPrimaryCta;
+                AddPixelText(badge.transform, "Text", "↑강화", 0, 0, 64, 36, 20, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             }
 
-            AddCommanderProgressPaws(card.transform, rank, 0, -190);
-            AddPixelText(card.transform, "ProgressText", rank + "/" + CommanderUpgradeMaxRank, 0, -246, 146, 48, 34, InkText(), TextAlignmentOptions.Center);
+            AddCommanderProgressPaws(card.transform, GetCommanderInvestedBranchCountV2(commander), 0, -190);
+            AddPixelText(card.transform, "ProgressText", masteryRank + "/" + CommanderUpgradeV2MasteryMaxRank, 0, -246, 146, 48, 36, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
         }
 
         private Sprite CommanderUpgradeFullBody(CommanderProfile commander)
@@ -1126,18 +1134,50 @@ namespace ChaosDice
             }
 
             var meta = manager.GetComponent<MetaProgressionManager>();
-            return meta != null ? meta.GetCommanderBranchRank(commander.Id, CommanderUpgradeBranchId) : 0;
+            return meta != null ? GetCommanderMasteryRankV2(commander) : 0;
         }
 
-        private bool CanUpgradeCommander(CommanderProfile commander, int rank)
+        private bool CanUpgradeCommander(CommanderProfile commander)
         {
-            if (commander == null || rank >= CommanderUpgradeMaxRank || manager == null)
+            if (commander == null || manager == null)
             {
                 return false;
             }
 
             var meta = manager.GetComponent<MetaProgressionManager>();
-            return meta != null && meta.SilverBell >= CommanderUpgradeSilverBellCost;
+            if (meta == null)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
+            {
+                var passiveRank = meta.GetCommanderBranchRank(commander.Id, CommanderBranchIdV2(false, i));
+                var ultimateRank = meta.GetCommanderBranchRank(commander.Id, CommanderBranchIdV2(true, i));
+                if (CanAffordCommanderBranchV2(meta, passiveRank) || CanAffordCommanderBranchV2(meta, ultimateRank))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool CanAffordCommanderBranchV2(MetaProgressionManager meta, int rank)
+        {
+            return rank < CommanderUpgradeV2BranchMaxRank && meta.SilverBell >= MetaConstants.RankCost(rank + 1);
+        }
+
+        private int GetCommanderInvestedBranchCountV2(CommanderProfile commander)
+        {
+            var count = 0;
+            for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
+            {
+                if (GetCommanderBranchRank(commander, CommanderBranchIdV2(false, i)) > 0) count++;
+                if (GetCommanderBranchRank(commander, CommanderBranchIdV2(true, i)) > 0) count++;
+            }
+
+            return count;
         }
 
         private static string CommanderUpgradeCardName(CommanderProfile commander, int index)
@@ -1148,7 +1188,7 @@ namespace ChaosDice
 
         private void AddCommanderProgressPaws(Transform parent, int filled, float x, float y)
         {
-            const int total = 6;
+            var total = CommanderUpgradeV2MasteryBranchCount;
             var startX = x - 72f;
             for (var i = 0; i < total; i++)
             {

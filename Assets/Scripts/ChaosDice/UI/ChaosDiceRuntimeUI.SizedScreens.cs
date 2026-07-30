@@ -1,3 +1,5 @@
+using ChaosDice.UI;
+
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,28 +16,29 @@ namespace ChaosDice
             var panel = CreatePanel("MainLobby", parent, new Color(0f, 0f, 0f, 0f));
             Stretch(panel.GetComponent<RectTransform>());
 
-            var lobbyTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1008, 152, new Color(0.05f, 0.06f, 0.13f, 0.92f), skin != null ? skin.TopResourceBar : null);
+            // TODO(asset): TopResourceBar keeps its authored outline/grain; tint is the palette bridge until repaint is final.
+            var lobbyTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1008, 152, ChaosDiceUiPalette.PanelCream, skin != null ? skin.TopResourceBar : null);
+            lobbyTop.GetComponent<Image>().color = ChaosDiceUiPalette.PanelCream;
             PlaceAnchored(lobbyTop.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, -28, 1008, 152);
-            var goldSlot = AddPixelPanel(lobbyTop.transform, "SilverBellResourceSlot", 0, 0, 452, 86, new Color(0.03f, 0.035f, 0.08f, 0.70f), null);
+            var goldSlot = AddPixelPanel(lobbyTop.transform, "SilverBellResourceSlot", 0, 0, 452, 86, ChaosDiceUiPalette.PanelCream, null);
             PlaceAnchored(goldSlot.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), -260, 0, 452, 86);
             AddPixelImage(goldSlot.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, -154, 0, 70, 72, Color.white, true);
-            lobbySilverBellText = AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, CreamText(), TextAlignmentOptions.Center);
-            MakePixelButton(goldSlot.transform, "CurrencyPlus", "+", 185, 0, 68, 72, new Color(0.14f, 0.13f, 0.24f, 1f), 42, skin != null ? skin.ButtonPlus : null);
+            lobbySilverBellText = AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             AddMainLobbyV4Profile(panel.transform);
 
             var selector = AddPixelPanel(panel.transform, "CharacterSelector", 0, 0, 1080, 1260, new Color(0f, 0f, 0f, 0f), null);
             PlaceAnchored(selector.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 0, 40, 1080, 1260);
             var info = AddPixelPanel(selector.transform, "CharacterInfo", 0, 495, 700, 260, new Color(0f, 0f, 0f, 0f), null);
-            commanderName = AddPixelText(info.transform, "CharacterName", "\uB300\uBC15", 0, 80, 460, 100, 64, CreamText(), TextAlignmentOptions.Center);
-            AddPixelPanel(info.transform, "CharacterStyleBadge", 0, -5, 300, 77, Color.white, skin != null ? skin.MainLobbyV4StyleBadge : null);
-            commanderStyleText = AddPixelText(info.transform, "CharacterStyle", "\uD55C\uBC29 \uBCA0\uD305", 0, -5, 276, 66, 30, Color.white, TextAlignmentOptions.Center);
-            commanderBestRecordText = AddPixelText(info.transform, "CharacterBestRecord", "\uCD5C\uACE0 \uAE30\uB85D: \uC6E8\uC774\uBE0C 48", 0, -85, 520, 58, 30, CreamText(), TextAlignmentOptions.Center);
+            commanderName = AddPixelText(info.transform, "CharacterName", "\uB300\uBC15", 0, 80, 460, 100, 64, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            var styleBadge = AddPixelPanel(info.transform, "CharacterStyleBadge", 0, -5, 300, 77, ChaosDiceUiPalette.BtnPrimaryCta, skin != null ? skin.MainLobbyV4StyleBadge : null);
+            styleBadge.GetComponent<Image>().color = ChaosDiceUiPalette.BtnPrimaryCta;
+            commanderStyleText = AddPixelText(info.transform, "CharacterStyle", "\uD55C\uBC29 \uBCA0\uD305", 0, -5, 276, 66, 30, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            commanderBestRecordText = AddPixelText(info.transform, "CharacterBestRecord", "\uCD5C\uACE0 \uAE30\uB85D: \uC6E8\uC774\uBE0C 48", 0, -85, 520, 58, 30, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             commanderDetails = commanderStyleText;
 
             var imageStage = AddPixelPanel(selector.transform, "CharacterImageStage", 0, -105, 820, 910, new Color(0f, 0f, 0f, 0f), null);
-            AddPixelPanel(imageStage.transform, "CharacterGlow", 0, 55, 500, 128, new Color(0.23f, 0.13f, 0.32f, 0.54f), skin != null ? skin.PersonalityBadge : null);
             commanderFullBodyImage = AddPixelImage(imageStage.transform, "CharacterFullBody", skin != null ? skin.IconCommanderUpgrade : null, 0, -30, 640, 900, Color.white, true);
-            commanderFullBodyFallbackText = AddPixelText(imageStage.transform, "CharacterImageFallback", "\uB300\uBC15", 0, -290, 420, 70, 32, CreamText(), TextAlignmentOptions.Center);
+            commanderFullBodyFallbackText = AddPixelText(imageStage.transform, "CharacterImageFallback", "\uB300\uBC15", 0, -290, 420, 70, 32, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
 
             var controls = AddPixelPanel(selector.transform, "CharacterControls", 0, 40, 980, 720, new Color(0f, 0f, 0f, 0f), null);
             MakePixelButton(controls.transform, "<", string.Empty, -340, 250, 120, 131, Color.white, 1, skin != null ? skin.MainLobbyV4PreviousButton : null, UiCommand.CommanderStep, -1);
