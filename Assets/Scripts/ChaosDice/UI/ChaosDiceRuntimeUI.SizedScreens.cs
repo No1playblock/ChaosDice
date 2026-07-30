@@ -302,7 +302,8 @@ namespace ChaosDice
             ultimateRingFill.fillAmount = 0f;
             AddPixelPanel(ultimateButton.transform, "UltimateChargeBadge", 0, -57, 92, 32,
                 new Color(0.09f, 0.06f, 0.12f, 0.94f), skin != null ? skin.InGameHudPortraitUltimateBackPanel : null);
-            phaseText = AddPixelText(ultimateButton.transform, "UltimateChargeText", "0/12", 0, -57, 84, 28, 20, InkText(), TextAlignmentOptions.Center);
+            phaseText = AddPixelText(ultimateButton.transform, "UltimateChargeText",
+                "0/" + CommanderAbilitySystem.UltimateChargeMax, 0, -57, 84, 28, 20, InkText(), TextAlignmentOptions.Center);
 
             actionHintText = AddPixelText(actionBar, "ActionHint", string.Empty, 0, -96, 24, 24, 12,
                 new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
