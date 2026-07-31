@@ -19,12 +19,24 @@ namespace ChaosDice
         private const float HandRecordRowDividerWidth = 850f;
         private const float HandRecordRowDividerHeight = 3f;
         private const float InGameProfileTabWidth = 292f;
-        private const float InGameProfileTabY = 480f;
+        private const float InGameProfileSelectedTabY = 480f;
+        private const float InGameProfileSelectedTabHeight = 124f;
+        private const float InGameProfileInactiveTabY = 489.4319f;
+        private const float InGameProfileInactiveTabHeight = 105.1361f;
+        private const float InGameProfileSelectedLabelY = 11.1384f;
+        private const float InGameProfileSelectedLabelHeight = 90.3108f;
+        private const float InGameProfileInactiveLabelY = 3f;
+        private const float InGameProfileInactiveLabelHeight = 62f;
+        private const float InGameProfileSelectedCheckWidth = 255.5991f;
         private const float InGameProfileSelectedCheckHeight = 8f;
-        private const float InGameProfileSelectedCheckY = 422f;
+        private const float InGameProfileSelectedCheckXOffset = -2f;
+        private const float InGameProfileSelectedCheckY = 456.4f;
         private const float InGameProfileSelectedPointerY = 400f;
         private const float InGameProfileContentY = -185f;
         private const float InGameProfileContentHeight = 1090f;
+        private const float InGameProfileAugmentSlotTopY = 383.91052f;
+        private const float InGameProfileAugmentSlotBottomY = -355.01367f;
+        private const float InGameProfileAugmentSlotHeight = 214.5617f;
         private const string RunInfoLayoutV2Marker = "_RunInfoLayoutV2";
 
         private void EnsureInGameProfileOverlay()
@@ -44,10 +56,9 @@ namespace ChaosDice
                 var root = FindChild(canvas.transform, "Root");
                 inGameProfileOverlayPanel = CreateInGameProfileOverlay(root != null ? root.transform : canvas.transform);
                 SetVisible(inGameProfileOverlayPanel, false);
+                RetrofitRunInfoVisuals();
+                ApplyInGameProfileTypography();
             }
-
-            RetrofitRunInfoVisuals();
-            ApplyInGameProfileTypography();
         }
 
         private void ApplyInGameProfileTypography()
@@ -118,16 +129,24 @@ namespace ChaosDice
 
         private void AddInGameProfileTabButton(Transform parent, string name, string label, float x)
         {
-            var tab = AddPixelPanel(parent, name, x, InGameProfileTabY, 292, 124, new Color(0.24f, 0.14f, 0.06f, 1f), skin != null ? skin.InGameProfileTabInactive : null);
+            var selected = name == "RUN INFO AUGMENT";
+            var tab = AddPixelPanel(parent, name, x,
+                selected ? InGameProfileSelectedTabY : InGameProfileInactiveTabY,
+                InGameProfileTabWidth, selected ? InGameProfileSelectedTabHeight : InGameProfileInactiveTabHeight,
+                selected ? Color.white : new Color(0.9411765f, 0.89411765f, 0.84705883f, 1f),
+                selected && skin != null ? skin.InGameProfileTabSelected : skin != null ? skin.InGameProfileTabInactive : null);
             var button = tab.AddComponent<Button>();
             button.targetGraphic = tab.GetComponent<Image>();
             SetUiCommand(tab, UiCommand.ProfileTab, name == "RUN INFO COMMANDER" ? 1 : name == "RUN INFO HANDS" ? 2 : 0);
             if (name == "RUN INFO AUGMENT") button.onClick.AddListener(() => SetInGameProfileTab(0));
             else if (name == "RUN INFO COMMANDER") button.onClick.AddListener(() => SetInGameProfileTab(1));
             else button.onClick.AddListener(() => SetInGameProfileTab(2));
-            AddPixelText(tab.transform, "Label", label, 0, 3, 240, 62, 39, CreamText(), TextAlignmentOptions.Center);
-            AddPixelPanel(parent, GetInGameProfileSelectedCheckName(name), x, InGameProfileSelectedCheckY,
-                InGameProfileTabWidth, InGameProfileSelectedCheckHeight, ChaosDiceUiPalette.Ink, null);
+            AddPixelText(tab.transform, "Label", label, 0,
+                selected ? InGameProfileSelectedLabelY : InGameProfileInactiveLabelY, 240,
+                selected ? InGameProfileSelectedLabelHeight : InGameProfileInactiveLabelHeight,
+                39, CreamText(), TextAlignmentOptions.Center);
+            AddPixelPanel(parent, GetInGameProfileSelectedCheckName(name), x + InGameProfileSelectedCheckXOffset,
+                InGameProfileSelectedCheckY, InGameProfileSelectedCheckWidth, InGameProfileSelectedCheckHeight, ChaosDiceUiPalette.Ink, null);
             AddPixelText(parent, GetInGameProfileSelectedPointerName(name), "▼", x, InGameProfileSelectedPointerY,
                 40f, 24f, 24f, ChaosDiceUiPalette.Ink, TextAlignmentOptions.Center);
         }
@@ -138,16 +157,16 @@ namespace ChaosDice
             var badge = AddPixelPanel(parent, "AugmentCountBadge", 330, 505, 178, 62, new Color(0.23f, 0.12f, 0.04f, 0.98f), skin != null ? skin.InGameHudScorePanel : null);
             AddPixelText(badge.transform, "Value", "0/" + WaveSystem.RuleDraftWaves.Count, 0, 0, 150, 48, 32, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
             var slotCount = WaveSystem.RuleDraftWaves.Count;
-            var slotSpacing = slotCount == 4 ? 225f : slotCount > 1
-                ? (971f - slotCount * 196f) / (slotCount - 1) + 196f : 0f;
+            var slotSpacing = GetInGameProfileAugmentSlotSpacing(slotCount);
             for (var i = 0; i < slotCount; i++)
             {
-                var slot = AddPixelPanel(parent, "AugmentSlot" + i, 0, 365 - i * slotSpacing, 850, 196, new Color(1f, 0.94f, 0.80f, 1f), skin != null ? skin.InGameProfilePassivePanel : null);
-                AddPixelImage(slot.transform, "Icon", skin != null ? skin.RuleTierIconSilver : null, -350, 0, 132, 132, Color.white, true);
+                var slot = AddPixelPanel(parent, "AugmentSlot" + i, 0, InGameProfileAugmentSlotTopY - i * slotSpacing,
+                    850, InGameProfileAugmentSlotHeight, new Color(1f, 0.94f, 0.80f, 1f), skin != null ? skin.InGameProfilePassivePanel : null);
+                AddPixelImage(slot.transform, "Icon", skin != null ? skin.RuleTierIconSilver : null, -315, 0, 132, 132, Color.white, true);
                 AddPixelText(slot.transform, "Plus", "+", -350, 0, 120, 120, 64, new Color(0.78f, 0.52f, 0.16f), TextAlignmentOptions.Center);
-                AddPixelText(slot.transform, "Name", "W" + WaveSystem.RuleDraftWaves[i] + "에 획득", -145, 48, 430, 56, 36, InkText(), TextAlignmentOptions.Left);
+                AddPixelText(slot.transform, "Name", "W" + WaveSystem.RuleDraftWaves[i] + "에 획득", -17, 49, 430, 56, 36, InkText(), TextAlignmentOptions.Left);
                 AddPixelText(slot.transform, "Meta", string.Empty, 258, 49, 230, 48, 25, Color.clear, TextAlignmentOptions.Center);
-                AddPixelText(slot.transform, "Description", string.Empty, -40, -36, 610, 74, 27, InkText(), TextAlignmentOptions.Left);
+                AddPixelText(slot.transform, "Description", string.Empty, 16.5f, -36, 497, 74, 27, InkText(), TextAlignmentOptions.Left);
             }
             AddPixelText(parent, "Footer", "읽기 전용 - 증강은 드래프트에서 획득", 0, -520, 700, 48, 26, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
         }
@@ -244,7 +263,14 @@ namespace ChaosDice
                 return;
             }
 
-            if (FindChild(sheet.transform, RunInfoLayoutV2Marker) == null)
+            var layoutMarker = FindChild(sheet.transform, RunInfoLayoutV2Marker);
+            if (layoutMarker != null)
+            {
+                ApplyRunInfoAuthoredTabAndAugmentLayout(sheet.transform);
+                return;
+            }
+
+            if (layoutMarker == null)
             {
                 var marker = new GameObject(RunInfoLayoutV2Marker, typeof(RectTransform));
                 marker.transform.SetParent(sheet.transform, false);
@@ -275,39 +301,15 @@ namespace ChaosDice
             PlaceNamed(sheet.transform, "RUN INFO CLOSE", 402f, 600f, 104f, 104f);
             EnsureSizedPanel(sheet.transform, "ContentDivider", 0f, 380f, 900f, 4f, ChaosDiceUiPalette.PanelSunken);
 
-            var tabNames = new[] { "RUN INFO AUGMENT", "RUN INFO COMMANDER", "RUN INFO HANDS" };
-            var tabX = new[] { -302f, 0f, 302f };
-            for (var i = 0; i < tabNames.Length; i++)
-            {
-                var tab = FindChild(sheet.transform, tabNames[i]);
-                if (tab == null) continue;
-                Place(tab.GetComponent<RectTransform>(), tabX[i], InGameProfileTabY, InGameProfileTabWidth, 124f);
-                PlaceNamed(tab.transform, "Label", 0f, 3f, 240f, 62f);
-                EnsureInGameProfileSelectedCheck(tab, tabNames[i]);
-            }
-
             var augment = FindChild(sheet.transform, "AugmentContent");
             if (augment != null)
             {
                 Place(augment.GetComponent<RectTransform>(), 0f, InGameProfileContentY, 900f, InGameProfileContentHeight);
                 PlaceNamed(augment.transform, "SectionTitle", -190f, 505f, 500f, 64f);
                 PlaceNamed(augment.transform, "AugmentCountBadge", 330f, 505f, 178f, 62f);
-                var slotCount = WaveSystem.RuleDraftWaves.Count;
-                var slotSpacing = slotCount == 4 ? 225f : slotCount > 1
-                    ? (971f - slotCount * 196f) / (slotCount - 1) + 196f : 0f;
-                for (var i = 0; i < slotCount; i++)
-                {
-                    var slot = FindChild(augment.transform, "AugmentSlot" + i);
-                    if (slot == null) continue;
-                    Place(slot.GetComponent<RectTransform>(), 0f, 365f - i * slotSpacing, 850f, 196f);
-                    PlaceNamed(slot.transform, "Icon", -350f, 0f, 132f, 132f);
-                    PlaceNamed(slot.transform, "Plus", -350f, 0f, 120f, 120f);
-                    PlaceNamed(slot.transform, "Name", -145f, 48f, 430f, 56f);
-                    PlaceNamed(slot.transform, "Description", -40f, -36f, 610f, 74f);
-                    SetVisible(FindChild(slot.transform, "Meta"), false);
-                }
                 PlaceNamed(augment.transform, "Footer", 0f, -520f, 700f, 48f);
             }
+            ApplyRunInfoAuthoredTabAndAugmentLayout(sheet.transform);
 
             var commander = FindChild(sheet.transform, "CommanderContent");
             if (commander != null)
@@ -554,6 +556,72 @@ namespace ChaosDice
             PlaceNamed(card.transform, valueName, 0f, -22f, 240f, 62f);
         }
 
+        private void ApplyRunInfoAuthoredTabAndAugmentLayout(Transform sheet)
+        {
+            var tabNames = new[] { "RUN INFO AUGMENT", "RUN INFO COMMANDER", "RUN INFO HANDS" };
+            var tabX = new[] { -302f, 0f, 302f };
+            for (var i = 0; i < tabNames.Length; i++)
+            {
+                var tab = FindChild(sheet, tabNames[i]);
+                if (tab == null) continue;
+                ApplyInGameProfileTabGeometry(tab, tabNames[i], i == inGameProfileTab, tabX[i]);
+            }
+
+            var augment = FindChild(sheet, "AugmentContent");
+            if (augment == null) return;
+
+            var slotCount = WaveSystem.RuleDraftWaves.Count;
+            var slotSpacing = GetInGameProfileAugmentSlotSpacing(slotCount);
+            for (var i = 0; i < slotCount; i++)
+            {
+                var slot = FindChild(augment.transform, "AugmentSlot" + i);
+                if (slot == null) continue;
+                Place(slot.GetComponent<RectTransform>(), 0f,
+                    InGameProfileAugmentSlotTopY - i * slotSpacing, 850f, InGameProfileAugmentSlotHeight);
+                PlaceNamed(slot.transform, "Icon", -315f, 0f, 132f, 132f);
+                PlaceNamed(slot.transform, "Plus", -350f, 0f, 120f, 120f);
+                PlaceNamed(slot.transform, "Name", -17f, 49f, 430f, 56f);
+                PlaceNamed(slot.transform, "Meta", 258f, 49f, 230f, 48f);
+                PlaceNamed(slot.transform, "Description", 16.5f, -36f, 497f, 74f);
+            }
+        }
+
+        private void ApplyInGameProfileTabGeometry(GameObject buttonRoot, string name, bool selected, float x)
+        {
+            var tabRect = buttonRoot != null ? buttonRoot.GetComponent<RectTransform>() : null;
+            if (tabRect == null) return;
+
+            Place(tabRect, x,
+                selected ? InGameProfileSelectedTabY : InGameProfileInactiveTabY,
+                InGameProfileTabWidth,
+                selected ? InGameProfileSelectedTabHeight : InGameProfileInactiveTabHeight);
+            PlaceNamed(buttonRoot.transform, "Label", 0f,
+                selected ? InGameProfileSelectedLabelY : InGameProfileInactiveLabelY,
+                240f,
+                selected ? InGameProfileSelectedLabelHeight : InGameProfileInactiveLabelHeight);
+
+            var selectedCheck = EnsureInGameProfileSelectedCheck(buttonRoot, name);
+            if (selectedCheck != null)
+            {
+                Place(selectedCheck.GetComponent<RectTransform>(),
+                    x + InGameProfileSelectedCheckXOffset, InGameProfileSelectedCheckY,
+                    InGameProfileSelectedCheckWidth, InGameProfileSelectedCheckHeight);
+            }
+
+            var pointer = FindChild(buttonRoot.transform.parent, GetInGameProfileSelectedPointerName(name));
+            if (pointer != null)
+            {
+                Place(pointer.GetComponent<RectTransform>(), x, InGameProfileSelectedPointerY, 40f, 24f);
+            }
+        }
+
+        private static float GetInGameProfileAugmentSlotSpacing(int slotCount)
+        {
+            return slotCount > 1
+                ? (InGameProfileAugmentSlotTopY - InGameProfileAugmentSlotBottomY) / (slotCount - 1)
+                : 0f;
+        }
+
         private void OpenInGameProfileOverlay()
         {
             if (manager == null || (manager.State != GameState.PrepPhase && manager.State != GameState.WaveCombat))
@@ -597,13 +665,16 @@ namespace ChaosDice
             var buttonRoot = FindChild(inGameProfileOverlayPanel.transform, name);
             if (buttonRoot == null) return;
             var selected = inGameProfileTab == tab;
+            ApplyInGameProfileTabGeometry(buttonRoot, name, selected, buttonRoot.GetComponent<RectTransform>().anchoredPosition.x);
             var image = buttonRoot.GetComponent<Image>();
             if (image != null)
             {
                 image.sprite = selected
                     ? (skin != null ? skin.InGameProfileTabSelected : null)
                     : (skin != null ? skin.InGameProfileTabInactive : null);
-                image.color = selected ? ChaosDiceUiPalette.HighlightSelect : ChaosDiceUiPalette.PanelSunken;
+                image.color = selected
+                    ? Color.white
+                    : new Color(0.9411765f, 0.89411765f, 0.84705883f, 1f);
             }
 
             SetVisible(EnsureInGameProfileSelectedCheck(buttonRoot, name), selected);
@@ -650,7 +721,7 @@ namespace ChaosDice
             if (selectedCheck == null)
             {
                 selectedCheck = AddPixelPanel(sheet, checkName, buttonRoot.GetComponent<RectTransform>().anchoredPosition.x,
-                    InGameProfileSelectedCheckY, InGameProfileTabWidth, InGameProfileSelectedCheckHeight,
+                    InGameProfileSelectedCheckY, InGameProfileSelectedCheckWidth, InGameProfileSelectedCheckHeight,
                     ChaosDiceUiPalette.Ink, null);
             }
 
@@ -658,8 +729,8 @@ namespace ChaosDice
             var checkRect = selectedCheck.GetComponent<RectTransform>();
             if (tabRect != null && checkRect != null)
             {
-                Place(checkRect, tabRect.anchoredPosition.x, InGameProfileSelectedCheckY,
-                    InGameProfileTabWidth, InGameProfileSelectedCheckHeight);
+                Place(checkRect, tabRect.anchoredPosition.x + InGameProfileSelectedCheckXOffset, InGameProfileSelectedCheckY,
+                    InGameProfileSelectedCheckWidth, InGameProfileSelectedCheckHeight);
             }
 
             var image = selectedCheck.GetComponent<Image>();

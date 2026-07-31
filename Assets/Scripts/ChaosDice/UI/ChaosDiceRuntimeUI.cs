@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Linq;
+using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -130,13 +131,17 @@ namespace ChaosDice
         private void Awake()
         {
             ResolveDependencies();
+            if (!Application.isPlaying)
+            {
+#if UNITY_EDITOR
+                EnsureEditModeCanvas();
+#endif
+                return;
+            }
+
             settingsGameSpeed = SaveManager.LoadGameSpeed();
             EnsureEventSystem();
             EnsureCanvasBuilt();
-            if (!Application.isPlaying)
-            {
-                ApplyEditModePreview();
-            }
         }
 
         private void OnEnable()
@@ -236,6 +241,7 @@ namespace ChaosDice
             }
 
             RefreshCurrencyHudAnchorsIfNeeded();
+            UpdateUltimateReadyPulse();
             UpdateNextWaveBadgePulse();
             if (pendingRefreshAreas == UiRefreshArea.None)
             {
@@ -328,6 +334,13 @@ namespace ChaosDice
             }
 
             ResolveDependencies();
+            canvas = canvas != null ? canvas : GetComponentInChildren<Canvas>(true);
+            if (canvas != null)
+            {
+                // Existing scene UGUI is user-authored state. Cache/build passes must not rewrite it in edit mode.
+                return;
+            }
+
             EnsureEventSystem();
             EnsureCanvasBuilt();
             ApplyEditModePreview();
@@ -374,6 +387,8 @@ namespace ChaosDice
             rulePanel = CreateRuleSizedPanel(root.transform);
             gameOverPanel = CreateGameOverSizedPanel(root.transform);
             BuildMockupScreens(root.transform);
+            RetrofitIngameVisuals();
+            RetrofitSocialVisuals();
             CreateDebugStateOverlay(root.transform);
             ApplyEntityLayerOrder();
             ConfigureEntityLayer();
@@ -436,9 +451,6 @@ namespace ChaosDice
                 runPanel = FindChild(canvas.transform, "InGameHUD");
             }
             ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
-            EnsureInGameHudActionBar();
-            EnsureInGameHudZoneA();
-            EnsureInGameHudCurrencyBellCard();
             EnsureBoardUpgradeUi();
             entityLayerPanel = FindChild(canvas.transform, "EntityLayer");
             EnsureCurrencyVfxLayer();
@@ -574,6 +586,11 @@ namespace ChaosDice
                     continue;
                 }
 
+                if (Application.isPlaying)
+                {
+                    EnsureBottomNavHitTarget(tag, button);
+                }
+
                 button.onClick.RemoveAllListeners();
                 button.onClick.AddListener(EmitUiTap);
                 BindCommand(button, tag.Command, tag.Param);
@@ -586,6 +603,37 @@ namespace ChaosDice
                 diceStakeSlider.onValueChanged.AddListener(value => SetDiceStake(Mathf.RoundToInt(value), -1));
             }
         }
+
+        private static void EnsureBottomNavHitTarget(UiCommandTag tag, Button button)
+        {
+            if (tag == null ||
+                button == null ||
+                button.targetGraphic != null ||
+                button.transform.parent == null ||
+                button.transform.parent.name != "NavBottomBar")
+            {
+                return;
+            }
+
+            var command = tag.Command;
+            if (command != UiCommand.ReturnToLobby &&
+                command != UiCommand.ShowCommanderUpgrade &&
+                command != UiCommand.ShowLeaderboard)
+            {
+                return;
+            }
+
+            var hitTarget = button.GetComponent<Image>();
+            if (hitTarget == null)
+            {
+                hitTarget = button.gameObject.AddComponent<Image>();
+            }
+
+            hitTarget.color = Color.clear;
+            hitTarget.raycastTarget = true;
+            button.targetGraphic = hitTarget;
+        }
+
 
         private GameObject CreateMainLobbyPanel(Transform parent)
         {
@@ -799,7 +847,7 @@ namespace ChaosDice
             placementAreaPanel.transform.SetAsFirstSibling();
         }
 
-        private void ConfigureEntityLayer()
+private void ConfigureEntityLayer()
         {
             if (manager == null || manager.ObjectPool == null || entityLayerPanel == null)
             {
@@ -816,6 +864,7 @@ namespace ChaosDice
 
             EnsurePlacementAreaPanel();
             EnsureBaseBoundaryLinePanel();
+            EnsureGameplayEntityVisibilityLayer();
             RefreshPlacementAreaVisual();
             manager.ObjectPool.SetUiRoot(entityLayerPanel.GetComponent<RectTransform>());
             manager.ObjectPool.SetCurrencyVfxRoot(currencyVfxLayerPanel != null ? currencyVfxLayerPanel.GetComponent<RectTransform>() : null);
@@ -943,7 +992,7 @@ namespace ChaosDice
                 label.text = "기지 방어선";
                 label.alignment = TextAlignmentOptions.Center;
                 label.fontSize = 20f;
-                label.color = InkText();
+                label.color = new Color(1f, 0.96f, 0.68f, 0.95f);
                 label.raycastTarget = false;
             }
         }
@@ -1710,24 +1759,9 @@ namespace ChaosDice
             if (ultimateRingFill != null)
             {
                 ultimateRingFill.fillAmount = chargeMax > 0 ? Mathf.Clamp01(chargeValue / chargeMax) : 0f;
-                ultimateRingFill.color = manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady
-                    ? new Color(1f, 0.90f, 0.38f, 1f)
-                    : Color.white;
             }
 
-            if (ultimateRingBackground != null)
-            {
-                ultimateRingBackground.color = manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady
-                    ? new Color(0.42f, 0.25f, 0.08f, 0.72f)
-                    : new Color(0.22f, 0.14f, 0.28f, 0.55f);
-            }
-
-            if (ultimateReadyGlow != null)
-            {
-                ultimateReadyGlow.color = manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady
-                    ? new Color(1f, 0.72f, 0.16f, 0.78f)
-                    : new Color(1f, 0.72f, 0.16f, 0f);
-            }
+            RefreshUltimateRingVisuals(manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady);
 
             if (waveText != null)
             {
@@ -2084,17 +2118,17 @@ namespace ChaosDice
                 return;
             }
 
-            ApplySprite(card.GetComponent<Image>(), RuleCardSprite(tierName), Color.white);
+            ApplySlicedSprite(card.GetComponent<Image>(), RuleCardSprite(tierName), Color.white);
             var tierBadge = FindChild(card.transform, "TierBadge");
             if (tierBadge != null)
             {
-                ApplySprite(tierBadge.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
+                ApplyAspectSprite(tierBadge.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
             }
 
             var tierIcon = FindChild(card.transform, "TierIcon");
             if (tierIcon != null)
             {
-                ApplySprite(tierIcon.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
+                ApplyAspectSprite(tierIcon.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
             }
 
             var tierPill = FindChild(card.transform, "TierPill");
@@ -2287,12 +2321,20 @@ namespace ChaosDice
         {
             if (result == null)
             {
-                gambleText.text = "Not enough gold or wrong phase.";
+                if (gambleText != null)
+                {
+                    gambleText.text = "Not enough gold or wrong phase.";
+                }
+
                 return;
             }
 
             var dice = string.Join(" ", result.Dice.Select(value => value.ToString()));
-            gambleText.text = $"{dice}  {result.Pattern}  x{result.Multiplier:0.00}  Return {result.ReturnAmount}  Profit {result.Profit}";
+            if (gambleText != null)
+            {
+                gambleText.text = $"{dice}  {result.Pattern}  x{result.Multiplier:0.00}  Return {result.ReturnAmount}  Profit {result.Profit}";
+            }
+
             for (var i = 0; i < gambleDiceImages.Length; i++)
             {
                 if (gambleDiceImages[i] == null)
@@ -2417,10 +2459,7 @@ namespace ChaosDice
             var availableGold = Mathf.Max(10, manager.Economy.Gold);
             var max = availableGold;
             overlayStake = Mathf.Clamp(stake, 10, max);
-            if (preset >= 0)
-            {
-                overlaySelectedPreset = preset;
-            }
+            overlaySelectedPreset = preset >= 0 ? preset : -1;
 
             if (diceStakeSlider != null)
             {
@@ -2723,7 +2762,7 @@ namespace ChaosDice
                 diceStakeSliderFill.fillAmount = Mathf.Clamp01((overlayStake - diceStakeSlider.minValue) / range);
             }
 
-            RefreshOverlayPresetSprites();
+            RefreshDiceStakePresets(overlaySelectedPreset);
             var diceValues = GetOverlayDiceValues();
             var rank = overlayRollStarted ? YahtzeeGambleSystem.EvaluateRank(diceValues) : YahtzeeRank.None;
             RefreshOverlayDiceSprites(diceValues, rank);
@@ -2770,8 +2809,10 @@ namespace ChaosDice
             }
 
             var canRoll = !overlayRollStarted || !AreAllOverlayDiceHeld() && overlayPrepRerolls > 0;
+            var canConfirm = overlayRollStarted || manager.Economy.Gold >= overlayStake;
             SetButtonInteractable(UiCommand.DiceRoll, canRoll);
-            SetButtonInteractable(UiCommand.DiceConfirm, overlayRollStarted || manager.Economy.Gold >= overlayStake);
+            SetButtonInteractable(UiCommand.DiceConfirm, canConfirm);
+            RefreshOverlayActionButtonVisuals(canRoll, canConfirm);
             SetButtonInteractable(UiCommand.DiceClose, !overlayRollStarted);
             SetButtonInteractable(UiCommand.StakePreset, !overlayRollStarted);
             SetButtonInteractable(UiCommand.StakeAdjust, !overlayRollStarted);
@@ -2793,19 +2834,6 @@ namespace ChaosDice
             return values;
         }
 
-        private void RefreshOverlayPresetSprites()
-        {
-            for (var i = 0; i < overlayPresetImages.Length; i++)
-            {
-                if (overlayPresetImages[i] == null || skin == null)
-                {
-                    continue;
-                }
-
-                overlayPresetImages[i].sprite = i == overlaySelectedPreset ? skin.ButtonAllIn : skin.ButtonMin;
-                overlayPresetImages[i].color = Color.white;
-            }
-        }
 
         private void RefreshOverlayDiceSprites(int[] diceValues, YahtzeeRank rank)
         {
@@ -2826,6 +2854,11 @@ namespace ChaosDice
                     }
 
                     overlayDiceBorders[i].enabled = overlayRollStarted && overlayHeldDice[i];
+                }
+
+                if (overlayHoldLabels[i] != null)
+                {
+                    overlayHoldLabels[i].SetActive(overlayRollStarted && overlayHeldDice[i]);
                 }
             }
         }
@@ -2867,17 +2900,12 @@ namespace ChaosDice
         private void RefreshOverlayPayoutTable(YahtzeeRank currentRank)
         {
             var previewDice = overlayRollStarted ? GetOverlayDiceValues() : null;
-            var ranks = new[]
+            var ranks = OverlayPayoutRankOrder;
+
+            if (diceRankMedal != null)
             {
-                YahtzeeRank.Yahtzee,
-                YahtzeeRank.Straight,
-                YahtzeeRank.FourOfAKind,
-                YahtzeeRank.FullHouse,
-                YahtzeeRank.Triple,
-                YahtzeeRank.TwoPair,
-                YahtzeeRank.OnePair,
-                YahtzeeRank.None
-            };
+                diceRankMedal.color = RankColor(currentRank);
+            }
 
             for (var i = 0; i < ranks.Length; i++)
             {
@@ -2890,12 +2918,27 @@ namespace ChaosDice
                     var rankLabel = preview.Rank != rank
                         ? $"{GetRankDisplayName(rank)}->{GetRankDisplayName(preview.Rank)}"
                         : GetRankDisplayName(rank);
-                    overlayPayoutTexts[i].text = $"{rankLabel}  x{rowMultiplier:0.##}  -> {rowPayout:N0}";
+                    var symbol = PayoutTrendSymbol(rowMultiplier);
+                    overlayPayoutTexts[i].text = $"{symbol} {rankLabel}  x{rowMultiplier:0.##}  ??{rowPayout:N0}";
+                    overlayPayoutTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
                 }
 
+                var isCurrent = overlayRollStarted && rank == currentRank;
                 if (overlayPayoutRows[i] != null)
                 {
-                    ApplySprite(overlayPayoutRows[i], overlayRollStarted && rank == currentRank && skin != null ? skin.DiceMultiplierTableRowGreen : skin != null ? skin.DiceMultiplierTableRow : null, new Color(1f, 1f, 1f, 0.08f));
+                    overlayPayoutRows[i].color = overlayPayoutRows[i].sprite != null
+                        ? Color.white
+                        : ChaosDiceUiPalette.PanelCream;
+                }
+
+                if (overlayPayoutOutlines[i] != null)
+                {
+                    overlayPayoutOutlines[i].enabled = isCurrent;
+                }
+
+                if (overlayPayoutOutlineMarkers[i] != null)
+                {
+                    overlayPayoutOutlineMarkers[i].SetActive(isCurrent);
                 }
             }
         }
@@ -3399,6 +3442,25 @@ namespace ChaosDice
             }
         }
 
+
+
+        private static void ApplySlicedSprite(Image image, Sprite sprite, Color fallbackColor)
+        {
+            ApplySprite(image, sprite, fallbackColor);
+            if (image != null && sprite != null)
+            {
+                image.type = Image.Type.Sliced;
+            }
+        }
+
+        private static void ApplyAspectSprite(Image image, Sprite sprite, Color fallbackColor)
+        {
+            ApplySprite(image, sprite, fallbackColor);
+            if (image != null)
+            {
+                image.preserveAspect = true;
+            }
+        }
         private static void ApplySprite(Image image, Sprite sprite, Color fallbackColor)
         {
             if (image == null)
@@ -3526,7 +3588,7 @@ namespace ChaosDice
                 AddPixelImage(bellPanel.transform, "BellIcon", skin != null ? skin.InGameHudSilverBellIcon : null,
                     -bellWidth * 0.21f, 0f, bellIconSize, bellIconSize, Color.white, true);
                 bellText = AddPixelText(bellPanel.transform, "BellCard", "0", bellWidth * 0.25f, 0f,
-                    bellWidth * 0.38f, 52f, 27f, InkText(), TextAlignmentOptions.Center);
+                    bellWidth * 0.38f, 52f, 27f, CreamText(), TextAlignmentOptions.Center);
                 bellPanel.transform.SetSiblingIndex(goldPanel.transform.GetSiblingIndex() + 1);
 
 #if UNITY_EDITOR

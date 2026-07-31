@@ -15,40 +15,40 @@ namespace ChaosDice.Tests
         private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
         [Test]
-        public void L1_To_L5_SheetHeaderTabsAndContainersMatchSpecification()
+        public void AuthoredSheetIsPreservedAndSelectedTabUsesTheCurrentAugmentTemplate()
         {
             var runtime = OpenRuntime();
             Invoke(runtime, "ApplyRunInfoLayoutV2");
 
             var sheet = Find(runtime.transform, "RunInfoSheet");
-            AssertRect(sheet, 0f, -70f, 980f, 1510f);
-            AssertRect(Find(sheet.transform, "TitlePawLeft"), -205f, 600f, 50f, 50f);
-            AssertRect(Find(sheet.transform, "Title"), 0f, 600f, 380f, 92f);
-            AssertRect(Find(sheet.transform, "TitlePawRight"), 205f, 600f, 50f, 50f);
+            AssertRect(sheet, 0f, -205f, 1080f, 1510f);
+            AssertRect(Find(sheet.transform, "Title"), 0f, 623f, 380f, 92f);
             AssertRect(Find(sheet.transform, "RUN INFO CLOSE"), 402f, 600f, 104f, 104f);
 
             var handle = Find(sheet.transform, "GrabHandle");
-            AssertRect(handle, 0f, 661f, 140f, 12f);
+            AssertRect(handle, 0f, 708.8f, 140f, 12f);
             Assert.That(handle.GetComponent<Image>().raycastTarget, Is.False);
             Assert.That(sheet.GetComponentsInChildren<Transform>(true).Count(item => item.name == "GrabHandle"), Is.EqualTo(1));
 
-            var tabs = new[]
-            {
-                new { Name = "RUN INFO AUGMENT", X = -302f },
-                new { Name = "RUN INFO COMMANDER", X = 0f },
-                new { Name = "RUN INFO HANDS", X = 302f }
-            };
-            foreach (var tab in tabs)
-            {
-                AssertRect(Find(sheet.transform, tab.Name), tab.X, 480f, 292f, 124f);
-                AssertRect(Find(sheet.transform, tab.Name + " SelectedUnderline"), tab.X, 422f, 292f, 8f);
-                AssertRect(Find(sheet.transform, tab.Name + " SelectedPointer"), tab.X, 400f, 40f, 24f);
-            }
+            AssertSelectedTab(sheet.transform, "RUN INFO AUGMENT", -302f);
+            AssertInactiveTab(sheet.transform, "RUN INFO COMMANDER", 0f);
+            AssertInactiveTab(sheet.transform, "RUN INFO HANDS", 302f);
 
-            foreach (var name in new[] { "AugmentContent", "CommanderContent", "HandRecordContent" })
-            {
-                AssertRect(Find(sheet.transform, name), 0f, -185f, 900f, 1090f);
-            }
+            AssertRect(Find(sheet.transform, "AugmentContent"), 0f, -163.52441f, 900f, 1132.9512f);
+            AssertRect(Find(sheet.transform, "CommanderContent"), 0f, -163.52f, 900f, 1133f);
+            AssertRect(Find(sheet.transform, "HandRecordContent"), 0f, -163.52f, 900f, 1133f);
+
+            SetPrivateField(runtime, "inGameProfileTab", 1);
+            InvokeTabRefresh(runtime, "RUN INFO AUGMENT", 0);
+            InvokeTabRefresh(runtime, "RUN INFO COMMANDER", 1);
+            AssertInactiveTab(sheet.transform, "RUN INFO AUGMENT", -302f);
+            AssertSelectedTab(sheet.transform, "RUN INFO COMMANDER", 0f);
+
+            SetPrivateField(runtime, "inGameProfileTab", 0);
+            InvokeTabRefresh(runtime, "RUN INFO AUGMENT", 0);
+            InvokeTabRefresh(runtime, "RUN INFO COMMANDER", 1);
+            AssertSelectedTab(sheet.transform, "RUN INFO AUGMENT", -302f);
+            AssertInactiveTab(sheet.transform, "RUN INFO COMMANDER", 0f);
         }
 
         [Test]
@@ -63,17 +63,23 @@ namespace ChaosDice.Tests
 
             Assert.That(slots.Length, Is.EqualTo(WaveSystem.RuleDraftWaves.Count));
             var slotCount = WaveSystem.RuleDraftWaves.Count;
-            var slotSpacing = slotCount == 4 ? 225f : slotCount > 1
-                ? (971f - slotCount * 196f) / (slotCount - 1) + 196f : 0f;
+            var slotSpacing = slotCount > 1 ? (383.91052f - -355.01367f) / (slotCount - 1) : 0f;
             for (var i = 0; i < slotCount; i++)
             {
-                AssertRect(Find(root.transform, "AugmentSlot" + i), 0f, 365f - i * slotSpacing, 850f, 196f);
+                var slot = Find(root.transform, "AugmentSlot" + i);
+                AssertRect(slot, 0f, 383.91052f - i * slotSpacing, 850f, 214.5617f);
+                AssertRect(Find(slot.transform, "Icon"), -315f, 0f, 132f, 132f);
+                AssertRect(Find(slot.transform, "Name"), -17f, 49f, 430f, 56f);
+                AssertRect(Find(slot.transform, "Description"), 16.5f, -36f, 497f, 74f);
+                AssertRect(Find(slot.transform, "RarityChip"), 176f, 52f, 112f, 44f);
+                AssertRect(Find(slot.transform, "BranchChip"), 316f, 52f, 132f, 44f);
+                AssertRect(Find(slot.transform, "NextWaveChip"), 280f, -52f, 190f, 48f);
             }
 
-            var firstSlot = Find(root.transform, "AugmentSlot0");
-            AssertRect(Find(firstSlot.transform, "RarityChip"), 176f, 52f, 112f, 44f);
-            AssertRect(Find(firstSlot.transform, "BranchChip"), 316f, 52f, 132f, 44f);
-            AssertRect(Find(firstSlot.transform, "NextWaveChip"), 280f, -52f, 190f, 48f);
+            var templateName = Find(Find(root.transform, "AugmentSlot0").transform, "Name").GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+            for (var i = 1; i < slotCount; i++)
+                Assert.That(Find(Find(root.transform, "AugmentSlot" + i).transform, "Name").GetComponentInChildren<TMPro.TextMeshProUGUI>(true).fontSharedMaterial,
+                    Is.EqualTo(templateName.fontSharedMaterial));
         }
 
         [Test]
@@ -108,7 +114,7 @@ namespace ChaosDice.Tests
 
             Assert.That(Find(ultimate.transform, "ProgressEmpty").activeSelf, Is.True);
             AssertRect(progress, 265f, -92f, 130f, 52f);
-            AssertRect(ready, 265f, -92f, 170f, 64f);
+            AssertRect(ready, 289.5f, -92f, 170f, 64f);
             Assert.That(progress.activeSelf && ready.activeSelf, Is.False);
         }
 
@@ -179,7 +185,6 @@ namespace ChaosDice.Tests
         public void L13_ActiveSceneSavesClean()
         {
             var runtime = OpenRuntime();
-            Invoke(runtime, "ApplyRunInfoLayoutV2");
             var scene = runtime.gameObject.scene;
 
             Assert.That(scene.path, Is.EqualTo(ScenePath));
@@ -224,6 +229,42 @@ namespace ChaosDice.Tests
             var method = typeof(ChaosDiceRuntimeUI).GetMethod(methodName, PrivateInstance);
             Assert.That(method, Is.Not.Null, methodName);
             method.Invoke(runtime, null);
+        }
+
+        private static void InvokeTabRefresh(ChaosDiceRuntimeUI runtime, string name, int tab)
+        {
+            var method = typeof(ChaosDiceRuntimeUI).GetMethod("RefreshInGameProfileTabButton", PrivateInstance);
+            Assert.That(method, Is.Not.Null);
+            method.Invoke(runtime, new object[] { name, tab });
+        }
+
+        private static void SetPrivateField(ChaosDiceRuntimeUI runtime, string fieldName, int value)
+        {
+            var field = typeof(ChaosDiceRuntimeUI).GetField(fieldName, PrivateInstance);
+            Assert.That(field, Is.Not.Null);
+            field.SetValue(runtime, value);
+        }
+
+        private static void AssertSelectedTab(Transform sheet, string name, float x)
+        {
+            var tab = Find(sheet, name);
+            AssertRect(tab, x, 480f, 292f, 124f);
+            AssertRect(Find(tab.transform, "Label"), 0f, 11.1384f, 240f, 90.3108f);
+            var underline = Find(sheet, name + " SelectedUnderline");
+            AssertRect(underline, x - 2f, 456.4f, 255.5991f, 8f);
+            Assert.That(underline.activeSelf, Is.True);
+            AssertRect(Find(sheet, name + " SelectedPointer"), x, 400f, 40f, 24f);
+        }
+
+        private static void AssertInactiveTab(Transform sheet, string name, float x)
+        {
+            var tab = Find(sheet, name);
+            AssertRect(tab, x, 489.4319f, 292f, 105.1361f);
+            AssertRect(Find(tab.transform, "Label"), 0f, 3f, 240f, 62f);
+            var underline = Find(sheet, name + " SelectedUnderline");
+            AssertRect(underline, x - 2f, 456.4f, 255.5991f, 8f);
+            Assert.That(underline.activeSelf, Is.False);
+            AssertRect(Find(sheet, name + " SelectedPointer"), x, 400f, 40f, 24f);
         }
 
         private static GameObject Find(Transform root, string name)

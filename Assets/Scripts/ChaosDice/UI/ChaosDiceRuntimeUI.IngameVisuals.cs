@@ -281,8 +281,8 @@ namespace ChaosDice
                 if (image != null)
                 {
                     image.color = i == inGameProfileTab
-                        ? ChaosDiceUiPalette.HighlightSelect
-                        : ChaosDiceUiPalette.PanelSunken;
+                        ? Color.white
+                        : new Color(0.9411765f, 0.89411765f, 0.84705883f, 1f);
                 }
                 SetFirstLabelColor(tab, ChaosDiceUiPalette.TextBody);
                 SetButtonTransitionNone(tab);
@@ -663,7 +663,8 @@ namespace ChaosDice
             var chip = FindChild(slot, name);
             if (chip == null)
             {
-                chip = AddPixelPanel(slot, name, x, y, width, height, color, null);
+                chip = AddPixelPanel(slot, name, x, y, width, height, color,
+                    skin != null ? skin.InGameProfilePassivePanel : null);
                 AddPixelText(chip.transform, "Text", label, 0f, 0f, width - 12f, height - 8f, 20f,
                     name == "RarityChip" ? ChaosDiceUiPalette.TextBody : ChaosDiceUiPalette.TextOnDark,
                     TextAlignmentOptions.Center);
@@ -672,8 +673,15 @@ namespace ChaosDice
             else
             {
                 Place(chip.GetComponent<RectTransform>(), x, y, width, height);
-                SetImageColor(chip, color);
                 PlaceNamed(chip.transform, "Text", 0f, 0f, width - 12f, height - 8f);
+            }
+
+            var image = chip.GetComponent<Image>();
+            if (image != null)
+            {
+                if (skin != null && skin.InGameProfilePassivePanel != null)
+                    image.sprite = skin.InGameProfilePassivePanel;
+                image.color = color;
             }
         }
 

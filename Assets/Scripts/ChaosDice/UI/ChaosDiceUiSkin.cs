@@ -137,6 +137,8 @@ namespace ChaosDice
         public Sprite LeaderboardBottomTabInactive;
         public Sprite LeaderboardBottomTabMainLobbyInactive;
         public Sprite LeaderboardBottomTabRankingActive;
+        public Sprite LeaderboardAddFriendIcon;
+
         public Sprite LeaderboardFriendAddButton;
         public Sprite LeaderboardFriendRequestButton;
         public Sprite LeaderboardFriendStatusButton;
@@ -149,6 +151,8 @@ namespace ChaosDice
         public Sprite LeaderboardRank3Icon;
         public Sprite LeaderboardPanelBackground;
         public Sprite LeaderboardMyRankPanel;
+        public Sprite LeaderboardPlayerPortrait;
+
         public Sprite LeaderboardPortraitCircle;
         public Sprite LeaderboardRankRowPanel;
         public Sprite LeaderboardRequestInboxPanel;
@@ -372,17 +376,15 @@ namespace ChaosDice
                 CommanderFullBodies[i] = LoadCommanderSprite(commander.FullBodySpritePath) ?? CommanderFullBodies[i];
                 CommanderPortraits[i] = LoadCommanderSprite(commander.PortraitSpritePath) ?? CommanderPortraits[i];
             }
-            CommanderFullBodies[0] = Load("Assets/Art/UIAssets/Main/commander_preview_daebak.png", CommanderFullBodies[0]);
 
             CommanderUpgradeCardPanel = Load("Assets/Art/UIAssets/CommanderUpgrade/panel_commander_card_9slice.png", CommanderUpgradeCardPanel);
             CommanderUpgradeFeatureTagPanel = Load("Assets/Art/UIAssets/CommanderUpgrade/badge_upgrade_available_9slice.png", CommanderUpgradeFeatureTagPanel);
             CommanderUpgradeTitle = Load("Assets/Art/UIAssets/CommanderUpgrade/commander_upgrade_title.png", CommanderUpgradeTitle);
             CommanderUpgradeArrowBadge = Load("Assets/Art/UIAssets/CommanderUpgrade/icon_upgrade_arrow.png", CommanderUpgradeArrowBadge);
-            var commanderUpgradePaths = new[] { "commander_daebak.png", "commander_oddugi.png", "commander_lucky.png", "commander_nojang.png", "commander_janggo.png", "commander_beongae.png" };
             EnsureSpriteArray(ref CommanderUpgradeFullBodies, commanders.Length);
             for (var i = 0; i < commanders.Length; i++)
             {
-                CommanderUpgradeFullBodies[i] = Load("Assets/Art/UIAssets/CommanderUpgrade/" + commanderUpgradePaths[i], CommanderUpgradeFullBodies[i]);
+                CommanderUpgradeFullBodies[i] = LoadCommanderSprite(commanders[i].FullBodySpritePath) ?? CommanderUpgradeFullBodies[i];
             }
 
             CommanderOverlayMainPanel = Load("Assets/Art/UIAssets/CommanderOverlayV2/panel_screen_9slice.png", CommanderOverlayMainPanel);
@@ -410,7 +412,7 @@ namespace ChaosDice
             CommanderOverlayV2ResetButton = Load("Assets/Art/UIAssets/CommanderOverlayV2/button_reset_9slice.png", CommanderOverlayV2ResetButton);
             CommanderOverlayV2ButtonFontMaterial = CommanderOverlayV2ButtonFontMaterial != null
                 ? CommanderOverlayV2ButtonFontMaterial
-                : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/ONE Mobile Title Atlas Material_Outline.mat");
+                : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/BMJUA_ttf Atlas Material_Outline.mat");
 
             InGameHudBackground = Load("Assets/Art/UIAssets/InGameHUD/battlefield_background_flat_daylight_v8_1080x1920.png", InGameHudBackground);
             InGameHudTopStatusPanel = Load("Assets/Art/UIAssets/InGameHUD/top_status_panel_blank.png", InGameHudTopStatusPanel);
@@ -487,6 +489,8 @@ namespace ChaosDice
             LeaderboardBottomTabInactive = Load("Assets/Art/UIAssets/LeaderBoards/bottom_nav_button_inactive_9slice.png", LeaderboardBottomTabInactive);
             LeaderboardBottomTabMainLobbyInactive = Load("Assets/Art/UIAssets/LeaderBoards/bottom_nav_button_inactive_9slice.png", LeaderboardBottomTabMainLobbyInactive);
             LeaderboardBottomTabRankingActive = Load("Assets/Art/UIAssets/LeaderBoards/bottom_nav_button_selected_9slice.png", LeaderboardBottomTabRankingActive);
+            LeaderboardAddFriendIcon = Load("Assets/Art/UIAssets/LeaderBoards/icon_add_friend.png", LeaderboardAddFriendIcon);
+
             LeaderboardFriendAddButton = Load("Assets/Art/UIAssets/LeaderBoards/header_button_9slice.png", LeaderboardFriendAddButton);
             LeaderboardFriendRequestButton = Load("Assets/Art/UIAssets/LeaderBoards/chip_friend_request_9slice.png", LeaderboardFriendRequestButton);
             LeaderboardFriendStatusButton = Load("Assets/Art/UIAssets/LeaderBoards/chip_friend_9slice.png", LeaderboardFriendStatusButton);
@@ -499,6 +503,8 @@ namespace ChaosDice
             LeaderboardRank3Icon = Load("Assets/Art/UIAssets/LeaderBoards/rank_medal_3.png", LeaderboardRank3Icon);
             LeaderboardPanelBackground = Load("Assets/Art/UIAssets/LeaderBoards/leaderboard_list_panel.png", LeaderboardPanelBackground);
             LeaderboardMyRankPanel = Load("Assets/Art/UIAssets/LeaderBoards/row_self_sticky_9slice.png", LeaderboardMyRankPanel);
+            LeaderboardPlayerPortrait = Load("Assets/Art/UIAssets/LeaderBoards/portrait_cat_player.png", LeaderboardPlayerPortrait);
+
             LeaderboardPortraitCircle = Load("Assets/Art/UIAssets/LeaderBoards/avatar_frame_border_only.png", LeaderboardPortraitCircle);
             LeaderboardRankRowPanel = Load("Assets/Art/UIAssets/LeaderBoards/Final/panel_rank_row.png", LeaderboardRankRowPanel);
             LeaderboardRequestInboxPanel = Load("Assets/Art/UIAssets/LeaderBoards/header_button_9slice.png", LeaderboardRequestInboxPanel);
@@ -513,18 +519,18 @@ namespace ChaosDice
             RequestInboxRejectButton = Load("Assets/Art/UIAssets/FriendRequestInbox/button_decline_9slice.png", RequestInboxRejectButton);
             RequestInboxRowPanel = Load("Assets/Art/UIAssets/FriendRequestInbox/card_request_9slice.png", RequestInboxRowPanel);
             RuleTitleAugmentSelect = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/title_augment_select.png", RuleTitleAugmentSelect);
-            RuleCardGold = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/panel_card_gold.png", RuleCardGold);
-            RuleCardSilver = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/panel_card_silver.png", RuleCardSilver);
-            RuleCardPlatinum = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/panel_card_platinum.png", RuleCardPlatinum);
-            RuleRefreshGold = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/button_refresh_gold.png", RuleRefreshGold);
-            RuleRefreshSilver = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/button_refresh_silver.png", RuleRefreshSilver);
-            RuleRefreshPlatinum = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/button_refresh_platinum.png", RuleRefreshPlatinum);
+            RuleCardGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_gold_9slice.png", RuleCardGold);
+            RuleCardSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_silver_9slice.png", RuleCardSilver);
+            RuleCardPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_platinum_9slice.png", RuleCardPlatinum);
+            RuleRefreshGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_gold_9slice.png", RuleRefreshGold);
+            RuleRefreshSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_silver_9slice.png", RuleRefreshSilver);
+            RuleRefreshPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_platinum_9slice.png", RuleRefreshPlatinum);
             RuleBadgeGold = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/badge_gold.png", RuleBadgeGold);
             RuleBadgeSilver = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/badge_silver.png", RuleBadgeSilver);
             RuleBadgePlatinum = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/badge_platinum.png", RuleBadgePlatinum);
-            RuleTierIconGold = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/icon_tier_gold.png", RuleTierIconGold);
-            RuleTierIconSilver = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/icon_tier_silver.png", RuleTierIconSilver);
-            RuleTierIconPlatinum = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/icon_tier_platinum.png", RuleTierIconPlatinum);
+            RuleTierIconGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/tier_badge_gold.png", RuleTierIconGold);
+            RuleTierIconSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/tier_badge_silver.png", RuleTierIconSilver);
+            RuleTierIconPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/tier_badge_platinum.png", RuleTierIconPlatinum);
             PausePanel = Load("Assets/Art/UIAssets/PauseOverlay/PausePanel.png", PausePanel);
             PauseResumeButton = Load("Assets/Art/UIAssets/PauseOverlay/ResumeButton.png", PauseResumeButton);
             PauseRestartButton = Load("Assets/Art/UIAssets/PauseOverlay/RestartButton.png", PauseRestartButton);
@@ -590,7 +596,7 @@ namespace ChaosDice
             InGameProfileHandRecordBarFill = Load("Assets/Art/UIAssets/InGameProfileOverlay/HandHistory/chart_bar_fill_tintable_9slice.png", InGameProfileHandRecordBarFill);
             InGameProfileFontMaterial = InGameProfileFontMaterial != null
                 ? InGameProfileFontMaterial
-                : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/ONE Mobile Title Atlas Material_UIOutline.mat");
+                : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/BMJUA_ttf Atlas Material_UIOutline.mat");
             FriendAddBasePanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_bottom_sheet_9slice.png", FriendAddBasePanel);
             FriendAddCloseButton = Load("Assets/Art/UIAssets/friendaddSheet/icon_close.png", FriendAddCloseButton);
             FriendAddCopyButton = Load("Assets/Art/UIAssets/friendaddSheet/button_secondary_square_9slice.png", FriendAddCopyButton);
@@ -640,6 +646,12 @@ namespace ChaosDice
             }
         }
 
+
+
+        private static Sprite LoadReplacement(string path, Sprite current)
+        {
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path) ?? current;
+        }
         private static Sprite Load(string path, Sprite current)
         {
             return current != null ? current : AssetDatabase.LoadAssetAtPath<Sprite>(path);
@@ -647,11 +659,6 @@ namespace ChaosDice
 
         private static Sprite LoadCommanderSprite(string path)
         {
-            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-            if (sprite != null)
-            {
-                return sprite;
-            }
 
             var expectedName = GetAssetNameWithoutExtension(path);
             var assets = AssetDatabase.LoadAllAssetsAtPath(path);
@@ -664,16 +671,25 @@ namespace ChaosDice
                 }
             }
 
+            Sprite largestSprite = null;
+            var largestArea = 0f;
             for (var i = 0; i < assets.Length; i++)
             {
                 var candidate = assets[i] as Sprite;
-                if (candidate != null)
+                if (candidate == null)
                 {
-                    return candidate;
+                    continue;
+                }
+
+                var area = candidate.rect.width * candidate.rect.height;
+                if (largestSprite == null || area > largestArea)
+                {
+                    largestSprite = candidate;
+                    largestArea = area;
                 }
             }
 
-            return null;
+            return largestSprite != null ? largestSprite : AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
         private static string GetAssetNameWithoutExtension(string path)

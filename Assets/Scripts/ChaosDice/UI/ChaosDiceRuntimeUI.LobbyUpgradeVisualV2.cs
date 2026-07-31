@@ -23,7 +23,7 @@ namespace ChaosDice
             var changed = EnsureVisualMarkerV2(commanderPanel.transform, MainLobbyVisualV2MarkerName);
             var topBar = FindChild(commanderPanel.transform, "TopResourceBar");
             var bellSlot = FindChild(topBar != null ? topBar.transform : null, "SilverBellResourceSlot");
-            changed |= SetVisualImageColorV2(topBar, ChaosDiceUiPalette.PanelCream, true);
+            changed |= RemoveTopResourceBarChromeV2(topBar);
             changed |= SetVisualImageColorV2(bellSlot, ChaosDiceUiPalette.PanelCream, true);
             changed |= SetVisualTextColorV2(FindChild(bellSlot != null ? bellSlot.transform : null, "LobbySilverBellAmount"), ChaosDiceUiPalette.TextBody);
 
@@ -72,7 +72,7 @@ namespace ChaosDice
 
             var topBar = FindChild(commanderUpgradePanel.transform, "TopResourceBar");
             var bellSlot = FindChild(topBar != null ? topBar.transform : null, "SilverBellResourceSlot");
-            changed |= SetVisualImageColorV2(topBar, ChaosDiceUiPalette.PanelCream, true);
+            changed |= RemoveTopResourceBarChromeV2(topBar);
             changed |= SetVisualImageColorV2(bellSlot, ChaosDiceUiPalette.PanelCream, true);
             changed |= SetVisualTextColorV2(FindChild(bellSlot != null ? bellSlot.transform : null, "LobbySilverBellAmount"), ChaosDiceUiPalette.TextBody);
             var currencyPlus = FindChild(bellSlot != null ? bellSlot.transform : null, "CurrencyPlus");
@@ -102,7 +102,7 @@ namespace ChaosDice
                     changed |= SetVisualImageColorV2(card, ChaosDiceUiPalette.PanelCream, true);
                     var name = FindChild(card.transform, "Name");
                     changed |= SetVisualTextColorV2(name, ChaosDiceUiPalette.TextBody);
-                    changed |= SetVisualFontSizeV2(name, 44f);
+                    changed |= SetVisualFontSizeV2(name, 68f);
 
                     var subtitle = FindChild(card.transform, "FeatureTag");
                     var subtitleImage = subtitle != null ? subtitle.GetComponent<Image>() : null;
@@ -117,7 +117,7 @@ namespace ChaosDice
                         changed |= SetVisualColorV2(subtitleImage, Color.clear);
                     }
                     changed |= SetVisualTextColorV2(subtitle, ChaosDiceUiPalette.TextSecondary);
-                    changed |= SetVisualFontSizeV2(subtitle, 28f);
+                    changed |= SetVisualFontSizeV2(subtitle, 22f);
 
                     var mastery = GetCommanderMasteryRankV2(commander);
                     var progress = FindFirstLabel(FindChild(card.transform, "ProgressText"));
@@ -128,7 +128,7 @@ namespace ChaosDice
                         changed = true;
                     }
                     changed |= SetVisualTextColorV2(FindChild(card.transform, "ProgressText"), ChaosDiceUiPalette.TextBody);
-                    changed |= SetVisualFontSizeV2(FindChild(card.transform, "ProgressText"), 36f);
+                    changed |= SetVisualFontSizeV2(FindChild(card.transform, "ProgressText"), 34f);
 
                     var badge = FindChild(card.transform, "UpgradeBadge");
                     if (badge != null)
@@ -228,6 +228,7 @@ namespace ChaosDice
 
                 changed |= SetVisualImageColorV2(branch, ChaosDiceUiPalette.PanelCream, true);
                 changed |= SetVisualTextColorV2(FindChild(branch.transform, "Title"), ChaosDiceUiPalette.TextBody);
+                changed |= SetVisualTextColorV2(FindChild(branch.transform, "LetterBadge"), ChaosDiceUiPalette.TextBody);
                 var description = FindChild(branch.transform, "Description");
                 changed |= SetVisualTextColorV2(description, ChaosDiceUiPalette.TextDisabled);
                 var next = FindChild(branch.transform, "NextValue");
@@ -507,6 +508,32 @@ namespace ChaosDice
             }
 
             label.text = value;
+            return true;
+        }
+
+        private bool RemoveTopResourceBarChromeV2(GameObject target)
+        {
+            if (target == null)
+            {
+                return false;
+            }
+
+            var changed = RemoveVisualOutlineV2(target);
+            var image = target.GetComponent<Image>();
+            if (image == null)
+            {
+                return changed;
+            }
+
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(image);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(image);
+            }
+
             return true;
         }
 

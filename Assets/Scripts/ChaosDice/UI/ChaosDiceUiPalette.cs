@@ -46,6 +46,12 @@ namespace ChaosDice.UI
         public static readonly Color HighlightSelect = Hex("#FCC00C");
         public static readonly Color BgYard = Hex("#D8CFC2");
         public static readonly Color Brown = Hex("#9C6024");
+        public static readonly Color FrameWood = Hex("#B58A60");
+        public static readonly Color MedalGold = Hex("#FAC93D");
+        public static readonly Color MedalSilver = Hex("#C5C7C6");
+        public static readonly Color MedalBronze = Hex("#DE9152");
+        public static readonly Color RelFriend = Hex("#DCDDBF");
+        public static readonly Color RelPending = Hex("#D9DFE2");
         public static readonly Color Scrim = new Color(0.094f, 0.094f, 0.094f, 0.55f);
 
         private static Color Hex(string value)

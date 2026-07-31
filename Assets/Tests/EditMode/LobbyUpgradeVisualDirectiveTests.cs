@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Reflection;
+using ChaosDice.UI;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor.SceneManagement;
@@ -39,14 +40,39 @@ namespace ChaosDice.Tests
                 .ToArray();
 
             Assert.That(cards.Length, Is.EqualTo(6));
+            var template = cards.Single(card => card.name == "CommanderCard_bet_size");
+            var templateChildren = template.transform.Cast<Transform>().Select(child => child.name).ToArray();
+            var templateNameSize = Label(Find(template.transform, "Name")).fontSize;
+            var templateFeatureSize = Label(Find(template.transform, "FeatureTag")).fontSize;
+            var templateProgressSize = Label(Find(template.transform, "ProgressText")).fontSize;
             foreach (var card in cards)
             {
-                Assert.That(Label(Find(card.transform, "Name")).fontSize, Is.EqualTo(44f));
-                Assert.That(Label(Find(card.transform, "FeatureTag")).fontSize, Is.EqualTo(28f));
+                Assert.That(card.transform.Cast<Transform>().Select(child => child.name), Is.EqualTo(templateChildren));
+                foreach (var childName in templateChildren)
+                {
+                    var expected = Find(template.transform, childName).GetComponent<RectTransform>();
+                    var actual = Find(card.transform, childName).GetComponent<RectTransform>();
+                    Assert.That(actual.anchoredPosition, Is.EqualTo(expected.anchoredPosition));
+                    Assert.That(actual.sizeDelta, Is.EqualTo(expected.sizeDelta));
+                }
+
+                Assert.That(Label(Find(card.transform, "Name")).fontSize, Is.EqualTo(templateNameSize));
+                Assert.That(Label(Find(card.transform, "FeatureTag")).fontSize, Is.EqualTo(templateFeatureSize));
                 var progress = Label(Find(card.transform, "ProgressText"));
-                Assert.That(progress.fontSize, Is.EqualTo(36f));
+                Assert.That(progress.fontSize, Is.EqualTo(templateProgressSize));
                 Assert.That(progress.text, Does.EndWith("/" + MetaConstants.MAX_RANK * 6));
             }
+
+            var beforeRefreshIds = cards.Select(card => card.GetInstanceID()).ToArray();
+            var refresh = typeof(ChaosDiceRuntimeUI).GetMethod("EnsureCommanderUpgradeRoster", PrivateInstance);
+            Assert.That(refresh, Is.Not.Null);
+            refresh.Invoke(runtime, new object[] { true });
+            var afterRefreshIds = roster.GetComponentsInChildren<UiCommandTag>(true)
+                .Where(tag => tag.Command == UiCommand.CommanderCard)
+                .Select(tag => tag.gameObject.GetInstanceID())
+                .ToArray();
+            Assert.That(afterRefreshIds, Is.EqualTo(beforeRefreshIds),
+                "Refreshing mastery data must preserve the user-authored card GameObjects.");
         }
 
         [Test]
@@ -66,6 +92,7 @@ namespace ChaosDice.Tests
             foreach (var suffix in new[] { "A", "B", "C" })
             {
                 var branch = Find(overlay.transform, "BranchCard" + suffix);
+                Assert.That(Label(Find(branch.transform, "LetterBadge")).color, Is.EqualTo(ChaosDiceUiPalette.TextBody));
                 Assert.That(Find(branch.transform, "Pips").transform.childCount,
                     Is.EqualTo(MetaConstants.MAX_RANK));
                 Assert.That(Label(Find(branch.transform, "NextValue")).text, Does.Not.Contain("->"));
