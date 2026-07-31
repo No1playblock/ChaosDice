@@ -69,6 +69,49 @@ namespace ChaosDice.Tests
             }
         }
 
+[UnityTest]
+        public IEnumerator ClipPlaybackRepairsMissingPitchedSourcePool()
+        {
+            var settings = FindLoadedSettings();
+            Assert.That(settings, Is.Not.Null);
+
+            var audioObject = new GameObject("AudioSystemPoolRecoveryPlayModeTest");
+            audioObject.SetActive(false);
+            var clip = AudioClip.Create("AudioSystemPoolRecoveryClip", 64, 1, 44100, false);
+
+            try
+            {
+                var audioSystem = audioObject.AddComponent<AudioSystem>();
+                audioSystem.Configure(settings);
+
+                var audioType = typeof(AudioSystem);
+                var poolField = audioType.GetField(
+                    "pitchedSourcePool",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                var playClip = audioType.GetMethod(
+                    "PlayClip",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Assert.That(poolField, Is.Not.Null);
+                Assert.That(playClip, Is.Not.Null);
+                Assert.That(poolField.GetValue(audioSystem), Is.Not.Null);
+
+                poolField.SetValue(audioSystem, null);
+                audioObject.SetActive(true);
+                Assert.DoesNotThrow(() => playClip.Invoke(
+                    audioSystem,
+                    new object[] { clip, ThrottleGroup.UI, 1f, 1f, 128 }));
+
+                Assert.That(poolField.GetValue(audioSystem), Is.Not.Null);
+                yield return null;
+            }
+            finally
+            {
+                Object.Destroy(audioObject);
+                Object.Destroy(clip);
+            }
+        }
+
+
         private static AudioSystemSettings FindLoadedSettings()
         {
 #if UNITY_EDITOR

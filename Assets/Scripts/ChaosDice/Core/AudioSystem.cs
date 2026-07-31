@@ -90,9 +90,14 @@ namespace ChaosDice
             Initialize();
         }
 
-        private void Initialize()
+private void Initialize()
         {
-            if (bgmSourceA != null)
+            if (bgmSourceA != null &&
+                bgmSourceB != null &&
+                bossLayerSource != null &&
+                fieldLoopSource != null &&
+                dangerLoopSource != null &&
+                pitchedSourcePool != null)
             {
                 return;
             }
@@ -102,20 +107,43 @@ namespace ChaosDice
                 lastPlayTimes[i] = float.NegativeInfinity;
             }
 
-            bgmSourceA = CreateSource("BGM_A", true, settings != null ? settings.BgmOutput : null, 0);
-            bgmSourceB = CreateSource("BGM_B", true, settings != null ? settings.BgmOutput : null, 0);
-            bossLayerSource = CreateSource("BGM_BossLayer", true, settings != null ? settings.BgmOutput : null, 0);
+            if (bgmSourceA == null)
+            {
+                bgmSourceA = CreateSource("BGM_A", true, settings != null ? settings.BgmOutput : null, 0);
+            }
+
+            if (bgmSourceB == null)
+            {
+                bgmSourceB = CreateSource("BGM_B", true, settings != null ? settings.BgmOutput : null, 0);
+            }
+
+            if (bossLayerSource == null)
+            {
+                bossLayerSource = CreateSource("BGM_BossLayer", true, settings != null ? settings.BgmOutput : null, 0);
+            }
+
             // TODO(#24 R6): 클립 확보 시 볼륨 스케일(F5)·맥동 연결
-            fieldLoopSource = CreateSource("SFX_FieldLoop", true, settings != null ? settings.SfxOutput : null, 128);
-            dangerLoopSource = CreateSource("SFX_DangerLoop", true, settings != null ? settings.SfxOutput : null, 0);
-            pitchedSourcePool = new ObjectPool<AudioSource>(
-                CreatePitchedSource,
-                source => source.gameObject.SetActive(true),
-                ReleasePitchedSource,
-                source => Destroy(source.gameObject),
-                false,
-                PitchPoolSize,
-                PitchPoolSize);
+            if (fieldLoopSource == null)
+            {
+                fieldLoopSource = CreateSource("SFX_FieldLoop", true, settings != null ? settings.SfxOutput : null, 128);
+            }
+
+            if (dangerLoopSource == null)
+            {
+                dangerLoopSource = CreateSource("SFX_DangerLoop", true, settings != null ? settings.SfxOutput : null, 0);
+            }
+
+            if (pitchedSourcePool == null)
+            {
+                pitchedSourcePool = new ObjectPool<AudioSource>(
+                    CreatePitchedSource,
+                    source => source.gameObject.SetActive(true),
+                    ReleasePitchedSource,
+                    source => Destroy(source.gameObject),
+                    false,
+                    PitchPoolSize,
+                    PitchPoolSize);
+            }
         }
 
         private void ApplySavedMixerVolumes()
@@ -329,9 +357,15 @@ namespace ChaosDice
             PlayClip(entry.Clip, entry.ThrottleGroup, volume, pitch, PriorityToUnity(entry.Priority));
         }
 
-        private void PlayClip(AudioClip clip, ThrottleGroup group, float volume, float pitch, int priority)
+private void PlayClip(AudioClip clip, ThrottleGroup group, float volume, float pitch, int priority)
         {
-            if (clip == null || !PassThrottle(group, Time.unscaledTime))
+            if (clip == null)
+            {
+                return;
+            }
+
+            Initialize();
+            if (pitchedSourcePool == null || !PassThrottle(group, Time.unscaledTime))
             {
                 return;
             }
