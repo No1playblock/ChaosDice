@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System;
 using TMPro;
 using UnityEngine;
@@ -293,7 +293,7 @@ namespace ChaosDice
         private static readonly int AttackTriggerHash = Animator.StringToHash("Attack");
         private static readonly Color TowerLevelLabelColor = new Color(1f, 0.92f, 0.08f, 1f);
 #if UNITY_EDITOR
-        private const string TowerLevelFontMaterialPath = "Assets/Fonts/ONE Mobile Title Atlas Material_Outline.mat";
+        private const string TowerLevelFontMaterialPath = "Assets/Fonts/BMJUA_ttf Atlas Material_Outline.mat";
         private const string EnemyHpBarEmptySpritePath = "Assets/Art/UIAssets/InGameHUD/HpBar/monster_hp_bar_empty.png";
         private const string EnemyHpBarFullSpritePath = "Assets/Art/UIAssets/InGameHUD/HpBar/monster_hp_bar_full.png";
         private const string AlleyAttackFramesFolder = "Assets/Resources/Towers/Alley_Anim2";
