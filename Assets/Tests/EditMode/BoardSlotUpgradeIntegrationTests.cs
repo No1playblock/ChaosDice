@@ -209,6 +209,16 @@ namespace ChaosDice.Tests
             Assert.That(UpgradeTuning.BranchPowerRatio, Is.InRange(1.8f, 2.2f));
         }
 
+        [Test]
+        public void BranchTiersStayWithinReachableRange()
+        {
+            // #29 R8a — 목표 도달권(W10~15) 타워당 평균 강화 2.10회.
+            // 문턱이 이보다 높으면 갈래 18종이 도달 불가 구간으로 넘어간다 (2026-08-02 P0-2).
+            Assert.That(UpgradeTuning.BranchTier1, Is.EqualTo(2));
+            Assert.That(UpgradeTuning.BranchTier2, Is.EqualTo(4));
+            Assert.That(UpgradeTuning.BranchTier2, Is.GreaterThan(UpgradeTuning.BranchTier1));
+        }
+
         private (BoardSystem Board, EconomySystem Economy) CreateBoard()
         {
             var root = new GameObject("BoardSlotUpgradeTests");

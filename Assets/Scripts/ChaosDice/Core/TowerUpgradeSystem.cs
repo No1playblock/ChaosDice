@@ -109,8 +109,10 @@ namespace ChaosDice
         public const float BaseUpgradeEffect = 0.50f;
         public const float TradeoffGain = 1.4f;
         public const float TradeoffCut = 0.85f;
-        public const int BranchTier1 = 3;
-        public const int BranchTier2 = 6;
+        // #29 R8a (2026-08-02 /balance-check P0-2). 구 3·6은 목표 도달권에서 미달.
+        public const int BranchTier1 = 2;
+        public const int BranchTier2 = 4;
+        public const int CueIntensityTierSpan = 6; // 연출 정규화 전용. 문턱과 무관 — 우연히 같았을 뿐.
         public const float BranchPowerRatio = 2f;
         public const float SellRefundRate = 0.50f;
         public const float PierceFalloffMax = 0.80f;
@@ -412,7 +414,7 @@ namespace ChaosDice
 
             board.EndUpgrade(selectedSlot, true, paidCost);
             var world = board.GetTowerWorldPosition(tower);
-            GameCueBus.Emit(CueKind.TowerUpgrade, world, appliedTier / (float)UpgradeTuning.BranchTier2, (int)tower.Faction);
+            GameCueBus.Emit(CueKind.TowerUpgrade, world, Mathf.Clamp01(appliedTier / (float)UpgradeTuning.CueIntensityTierSpan), (int)tower.Faction);
             if (option.Kind == UpgradeCardKind.Branch)
             {
                 GameCueBus.Emit(CueKind.BranchPick, world, appliedTier == UpgradeTuning.BranchTier1 ? 1f : 2f, option.BranchId);

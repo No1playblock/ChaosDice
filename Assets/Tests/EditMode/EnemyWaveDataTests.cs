@@ -10,7 +10,7 @@ namespace ChaosDice.Tests
             Enemy(EnemyArchetype.Grunt, 40f, 1.0f, 4, 1, 1.0f),
             Enemy(EnemyArchetype.Runner, 18f, 1.8f, 2, 1, 0.6f),
             Enemy(EnemyArchetype.Brute, 140f, 0.55f, 10, 2, 4.0f),
-            Enemy(EnemyArchetype.Boss, 1200f, 0.40f, 60, 5, 0f)
+            Enemy(EnemyArchetype.Boss, 500f, 0.40f, 60, 5, 0f)
         };
 
         [Test]
@@ -100,9 +100,9 @@ namespace ChaosDice.Tests
 
         [TestCase(1, WaveKind.Normal, 6.0f, 7, 0.80f, 64f)]
         [TestCase(5, WaveKind.Spike, 12.2735f, 17, 0.615385f, 107f)]
-        [TestCase(10, WaveKind.Boss, 16.6385f, 23, 0.80f, 458f)]
+        [TestCase(10, WaveKind.Boss, 16.6385f, 23, 0.80f, 310f)]
         [TestCase(15, WaveKind.Spike, 38.1195f, 53, 0.615385f, 519f)]
-        [TestCase(20, WaveKind.Boss, 51.6766f, 70, 0.80f, 2216f)]
+        [TestCase(20, WaveKind.Boss, 51.6766f, 70, 0.80f, 1499f)]
         public void WorkedExamplesStayWithinDocumentedTolerance(
             int waveNumber,
             WaveKind expectedKind,

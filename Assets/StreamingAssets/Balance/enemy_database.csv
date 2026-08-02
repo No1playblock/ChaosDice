@@ -2,4 +2,4 @@ Archetype,BaseHp,MoveSpeed,BaseBounty,LeakDamage,SpawnCost
 Grunt,40,1.0,4,1,1.0
 Runner,18,1.8,2,1,0.6
 Brute,140,0.55,10,2,4.0
-Boss,1200,0.40,60,5,
+Boss,500,0.40,60,5,
