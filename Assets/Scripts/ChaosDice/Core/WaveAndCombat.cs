@@ -46,8 +46,11 @@ namespace ChaosDice
             return (Mathf.Max(1, waveNumber) - 1) % RoundLength == 0;
         }
 
-        [SerializeField] private float laneX = 0f;
-        [SerializeField] private float spawnY = 4.55f;
+        public const float DefaultSpawnY = 4.55f;
+        public const float DefaultLaneHalfWidth = 2.75f;
+
+        [SerializeField] private float laneHalfWidth = DefaultLaneHalfWidth;
+        [SerializeField] private float spawnY = DefaultSpawnY;
         [SerializeField] private float baseY = 0f;
         [SerializeField, Range(0f, 1f)] private float baseProximityStart = 0.8f;
         [SerializeField] private Sprite enemySprite;
@@ -239,13 +242,7 @@ namespace ChaosDice
 
         private Vector2 CreateSpawnPosition()
         {
-            if (board == null)
-            {
-                return new Vector2(laneX, spawnY);
-            }
-
-            var bounds = board.GetPlacementWorldBounds();
-            return new Vector2(UnityEngine.Random.Range(bounds.xMin, bounds.xMax), spawnY);
+            return new Vector2(UnityEngine.Random.Range(-laneHalfWidth, laneHalfWidth), spawnY);
         }
 
         private bool HasEnteredBase(EnemyRuntime enemy)
@@ -504,6 +501,7 @@ namespace ChaosDice
         [SerializeField] private RuleDraftSystem rules;
         [SerializeField] private EconomySystem economy;
         [SerializeField] private ObjectPoolManager objectPool;
+        [SerializeField] private float baseY;
 
         private struct AttackHit
         {
@@ -639,9 +637,7 @@ namespace ChaosDice
 
         private EnemyRuntime FindTarget(TowerInstance tower, TowerDefinition definition, IReadOnlyList<EnemyRuntime> enemies)
         {
-            var towerPosition = board.GetTowerWorldPosition(tower);
-            var range = definition.Range * (rules != null ? rules.TowerRangeMultiplier : 1f);
-            var rangeSq = range * range;
+            var range = GetTowerRange(tower, definition);
             EnemyRuntime best = null;
             var targetFarthest = rules != null && rules.TargetFarthestEnemy;
             var bestMetric = targetFarthest ? float.NegativeInfinity : float.PositiveInfinity;
@@ -649,9 +645,9 @@ namespace ChaosDice
             for (var i = 0; i < enemies.Count; i++)
             {
                 var enemy = enemies[i];
-                var sqr = ((Vector2)enemy.Position - towerPosition).sqrMagnitude;
-                var metric = targetFarthest ? sqr : enemy.Position.y;
-                if (sqr <= rangeSq && (targetFarthest ? metric > bestMetric : metric < bestMetric))
+                var metric = enemy.Position.y;
+                if (IsWithinReach(enemy.Position.y, range)
+                    && (targetFarthest ? metric > bestMetric : metric < bestMetric))
                 {
                     best = enemy;
                     bestMetric = metric;
@@ -659,6 +655,18 @@ namespace ChaosDice
             }
 
             return best;
+        }
+
+        private float GetTowerRange(TowerInstance tower, TowerDefinition definition)
+        {
+            var upgradedRange = UpgradeTuning.TowerRange(definition != null ? definition.Range : 0f, tower != null ? tower.Upgrade : null);
+            return upgradedRange * (rules != null ? rules.TowerRangeMultiplier : 1f);
+        }
+
+        private bool IsWithinReach(float enemyY, float range)
+        {
+            var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
+            return enemyY <= boundaryY + Mathf.Max(0f, range);
         }
 
         private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime target)
@@ -683,13 +691,12 @@ namespace ChaosDice
             {
                 var enemies = wave.Enemies;
                 var candidates = new List<EnemyRuntime>();
-                var range = definition.Range * (rules != null ? rules.TowerRangeMultiplier : 1f);
-                var rangeSq = range * range;
+                var range = GetTowerRange(tower, definition);
                 for (var i = 0; i < enemies.Count; i++)
                 {
                     var enemy = enemies[i];
                     if (Mathf.Abs(enemy.Position.x - targetPosition.x) < 0.62f
-                        && (enemy.Position - towerPosition).sqrMagnitude <= rangeSq)
+                        && IsWithinReach(enemy.Position.y, range))
                     {
                         candidates.Add(enemy);
                     }
@@ -705,36 +712,39 @@ namespace ChaosDice
                     pierceCount++;
                 }
 
-                var hitCount = Mathf.Min(20, Mathf.Min(pierceCount, candidates.Count));
-                for (var i = 0; i < hitCount; i++)
+                var hitsPerSegment = Mathf.Min(pierceCount, candidates.Count);
+                var segmentCount = nativePierce
+                    ? UpgradeTuning.BeamSegmentCount(definition.BeamPathMult, tower.Upgrade)
+                    : 1;
+                var totalHitCount = hitsPerSegment * segmentCount;
+                for (var segment = 0; segment < segmentCount; segment++)
                 {
-                    var enemy = candidates[i];
-                    var pierceFalloff = tower.Upgrade.HasBranch(7) ? UpgradeTuning.PierceFalloffMax
-                        : tower.Upgrade.HasBranch(6) ? 0.78f
-                        : UpgradeTuning.SniperFalloff(definition.PierceFalloff, tower.Upgrade);
-                    var falloff = nativePierce ? Mathf.Pow(pierceFalloff, i) : 1f;
-                    var damage = CalculateDamage(tower, definition, enemy, i + 1, hitCount, nativePierce, false, out var emberRatio, out var emberDuration);
-                    if (nativePierce && rules != null)
+                    for (var i = 0; i < hitsPerSegment; i++)
                     {
-                        damage *= rules.PierceDamageMultiplier;
-                    }
-                    AddAttackHit(hits, tower.Id, enemy, damage * falloff, emberRatio, emberDuration, attackFrame.EmberRuleId);
-                    // Audio clip is currently unowned; reassess moving this cue to ApplyAttackHits when one is added.
-                    if (nativePierce)
-                    {
-                        GameCueBus.Emit(CueKind.PierceHit, enemy.Position, variant: i);
+                        // Each segment retraces the current line and may hit the same enemy again.
+                        var enemy = candidates[i];
+                        var hitIndex = segment * hitsPerSegment + i + 1;
+                        var damage = CalculateDamage(tower, definition, enemy, hitIndex, totalHitCount, nativePierce, false, out var emberRatio, out var emberDuration);
+                        if (nativePierce && rules != null)
+                        {
+                            damage *= rules.PierceDamageMultiplier;
+                        }
+
+                        AddAttackHit(hits, tower.Id, enemy, damage, emberRatio, emberDuration, attackFrame.EmberRuleId);
+                        if (nativePierce)
+                        {
+                            GameCueBus.Emit(CueKind.PierceHit, enemy.Position, variant: i);
+                        }
                     }
                 }
 
                 AppendSniperExplosionHits(hits, tower);
-                AppendSpreadHits(hits, hitCount);
+                AppendSpreadHits(hits, totalHitCount);
                 resolveAttack = () => ApplyAttackHits(hits);
             }
             else
             {
-                var expectedShots = tower.Faction == TowerFaction.Alley ? Mathf.Max(1f, tower.Upgrade.MMult) : 1f;
-                var shotCount = Mathf.FloorToInt(expectedShots);
-                if (UnityEngine.Random.value < expectedShots - shotCount) shotCount++;
+                var shotCount = UpgradeTuning.AlleyProjectileCount(tower.Upgrade);
                 var shotDamageScale = 1f;
                 if (tower.Upgrade.HasBranch(1))
                 {
@@ -788,6 +798,30 @@ namespace ChaosDice
             damage *= UpgradeTuning.BranchDamageMultiplier(tower);
             emberRatio = 0f;
             emberDuration = 0f;
+
+            var runtimeMods = RuleMods.Identity();
+            if (rules != null)
+            {
+                rules.ContributeTowerRuntimeMods(tower.Id, Time.time, ref runtimeMods);
+            }
+
+            var critChance = tower.Faction == TowerFaction.Alley
+                ? UpgradeTuning.AlleyCritChance(definition.CritChance, tower.Upgrade)
+                : 0f;
+            critChance += rules != null ? rules.TowerCritChanceAdd + runtimeMods.TowerCritChanceAdd : 0f;
+            var critMultiplier = definition.CritMult > 0f ? definition.CritMult : 2f;
+            if (rules != null)
+            {
+                critMultiplier += Mathf.Max(0f, rules.TowerCritMultiplierAdd + runtimeMods.TowerCritMultiplierAdd);
+            }
+
+            var critStacks = UpgradeTuning.CriticalStackCount(critChance, UnityEngine.Random.value);
+            var isCrit = critStacks > 0;
+            if (isCrit)
+            {
+                damage *= Mathf.Pow(Mathf.Max(1f, critMultiplier), critStacks);
+            }
+
             if (rules == null)
             {
                 return damage;
@@ -804,16 +838,8 @@ namespace ChaosDice
                 }
             }
 
-            var runtimeMods = RuleMods.Identity();
-            rules.ContributeTowerRuntimeMods(tower.Id, Time.time, ref runtimeMods);
             damage *= runtimeMods.TowerDamageMultiplier;
-            var critChance = rules.TowerCritChanceAdd + runtimeMods.TowerCritChanceAdd;
-            var isCrit = critChance > 0f && UnityEngine.Random.value < critChance;
-            if (isCrit)
-            {
-                damage *= 2f + Mathf.Max(0f, rules.TowerCritMultiplierAdd + runtimeMods.TowerCritMultiplierAdd);
-            }
-            else
+            if (!isCrit)
             {
                 rules.ResetTowerRuntime(tower.Id, RuleRuntimeReset.OnNonCrit);
             }
@@ -830,8 +856,11 @@ namespace ChaosDice
             }
 
             var towerPosition = board.GetTowerWorldPosition(tower);
-            var range = Mathf.Max(float.Epsilon, definition.Range * rules.TowerRangeMultiplier);
-            var normalizedDistance = enemy != null ? Vector2.Distance(towerPosition, enemy.Position) / range : 0f;
+            var range = Mathf.Max(float.Epsilon, GetTowerRange(tower, definition));
+            var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
+            var normalizedDistance = enemy != null
+                ? Mathf.Clamp01(Mathf.Max(0f, enemy.Position.y - boundaryY) / range)
+                : 0f;
             attackFrame.Reset();
             var args = new RuleTriggerArgs(
                 sourceId: tower.Id,

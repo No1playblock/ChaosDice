@@ -507,7 +507,7 @@ namespace ChaosDice
                 if (rect != null)
                 {
                     rect.anchoredPosition = WorldToUiPosition(worldPosition);
-                    var pixelHeight = Mathf.Max(48f, visualHeight * 126f);
+                    var pixelHeight = Mathf.Max(48f, visualHeight * PixelsPerWorldUnit);
                     rect.sizeDelta = new Vector2(pixelHeight, pixelHeight);
 
                     if (pooled.Kind == PooledViewKind.Tower)
@@ -638,7 +638,7 @@ namespace ChaosDice
                 activeEnemyHealthBars.Add(enemyView, widget);
             }
 
-            var enemyPixelHeight = Mathf.Max(48f, visualHeight * 126f);
+            var enemyPixelHeight = Mathf.Max(48f, visualHeight * PixelsPerWorldUnit);
             widget.RectTransform.anchoredPosition = WorldToUiPosition(worldPosition)
                 + new Vector2(0f, enemyPixelHeight * 0.5f + EnemyHealthBarHeadOffset + EnemyHealthBarHeight * 0.5f);
             widget.RectTransform.sizeDelta = new Vector2(Mathf.Max(48f, width), EnemyHealthBarHeight);
@@ -662,18 +662,17 @@ namespace ChaosDice
             enemyHealthBarPool.Enqueue(widget);
         }
 
-        public void ShowTowerRange(Vector2 worldPosition, float radius)
+        public void ShowTowerRangeBand(float boundaryY, float range, float laneHalfWidth)
         {
-            if (activeUiRoot == null || radius <= 0f)
+            if (activeUiRoot == null || range <= 0f || laneHalfWidth <= 0f)
             {
                 return;
             }
 
             EnsureRangeIndicator();
             rangeIndicator.gameObject.SetActive(true);
-            rangeIndicator.anchoredPosition = WorldToUiPosition(worldPosition);
-            var diameter = radius * 2f * RangeUiPixelsPerWorldUnit;
-            rangeIndicator.sizeDelta = new Vector2(diameter, diameter);
+            rangeIndicator.anchoredPosition = WorldToUiPosition(new Vector2(0f, boundaryY + range * 0.5f));
+            rangeIndicator.sizeDelta = WorldToUiPosition(new Vector2(laneHalfWidth * 2f, range));
             var desiredIndex = dismissSurface != null ? Mathf.Min(2, activeUiRoot.childCount - 1) : Mathf.Min(1, activeUiRoot.childCount - 1);
             rangeIndicator.SetSiblingIndex(desiredIndex);
         }
@@ -705,7 +704,7 @@ namespace ChaosDice
                     var baseRadius = definition != null && definition.SplashRadius > 0f ? definition.SplashRadius : 0.72f;
                     var radius = Mathf.Max(0.58f, baseRadius * Mathf.Max(1f, rules.TowerAreaMultiplier));
                     var marker = GetRuleMarkerView(used++, "RuleAreaRing");
-                    ApplyRuleImageMarker(marker, WorldToUiPosition(board.GetTowerWorldPosition(tower)), radius * 2f * RangeUiPixelsPerWorldUnit, new Color(0.45f, 0.92f, 1f, 0.18f), ChaosVisuals.CircleSprite);
+                    ApplyRuleImageMarker(marker, WorldToUiPosition(board.GetTowerWorldPosition(tower)), radius * 2f * PixelsPerWorldUnit, new Color(0.45f, 0.92f, 1f, 0.18f), ChaosVisuals.CircleSprite);
                 }
             }
 
@@ -1220,7 +1219,7 @@ namespace ChaosDice
             go.transform.SetParent(activeUiRoot, false);
             rangeIndicator = go.GetComponent<RectTransform>();
             rangeIndicatorImage = go.GetComponent<Image>();
-            rangeIndicatorImage.sprite = ChaosVisuals.CircleSprite;
+            rangeIndicatorImage.sprite = ChaosVisuals.SquareSprite;
             rangeIndicatorImage.color = new Color(0.2f, 0.75f, 1f, 0.22f);
             rangeIndicatorImage.raycastTarget = false;
             rangeIndicatorImage.preserveAspect = false;
@@ -1339,7 +1338,7 @@ namespace ChaosDice
             var rect = view.GetComponent<RectTransform>();
             var image = view.GetComponent<Image>();
             var center = WorldToUiPosition(worldPosition);
-            var diameter = radius * 2f * RangeUiPixelsPerWorldUnit;
+            var diameter = radius * 2f * PixelsPerWorldUnit;
             var color = new Color(0.92f, 0.22f, 1f, 0.38f);
 
             image.sprite = ChaosVisuals.CircleSprite;
@@ -1906,15 +1905,16 @@ namespace ChaosDice
 
         public static Vector2 WorldToUiPosition(Vector2 worldPosition)
         {
-            return new Vector2(worldPosition.x * 120f, worldPosition.y * 150f);
+            return worldPosition * PixelsPerWorldUnit;
         }
 
         public static Vector2 UiToWorldPosition(Vector2 uiPosition)
         {
-            return new Vector2(uiPosition.x / 120f, uiPosition.y / 150f);
+            return uiPosition / PixelsPerWorldUnit;
         }
 
-        private const float RangeUiPixelsPerWorldUnit = 120f;
+        /// <summary>논리 월드 유닛을 캔버스 픽셀로 환산하는 등방 계수. SampleScene 카메라 ortho 5.4 기준이며 x·y 공통이다.</summary>
+        public const float PixelsPerWorldUnit = 177.78f;
 
         private static void FitViewHeight(Transform target, SpriteRenderer renderer, float desiredHeight)
         {

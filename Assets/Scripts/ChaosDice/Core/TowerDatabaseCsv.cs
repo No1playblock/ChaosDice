@@ -164,6 +164,9 @@ namespace ChaosDice
             float towerRange;
             float splashRadius;
             float pierceFalloff;
+            float critChance;
+            float critMult;
+            float beamPathMult;
             float dotTickDamage;
             float dotDuration;
             float redeployInterval;
@@ -179,6 +182,9 @@ namespace ChaosDice
                 || !TryFloat(cells, header, "SplashRadius", out splashRadius)
                 || !TryInt(cells, header, "BasePierceCount", out basePierceCount)
                 || !TryFloat(cells, header, "PierceFalloff", out pierceFalloff)
+                || !TryFloat(cells, header, "CritChance", out critChance)
+                || !TryFloat(cells, header, "CritMult", out critMult)
+                || !TryFloat(cells, header, "BeamPathMult", out beamPathMult)
                 || !TryFloat(cells, header, "DotTickDamage", out dotTickDamage)
                 || !TryFloat(cells, header, "DotDuration", out dotDuration)
                 || !TryFloat(cells, header, "RedeployInterval", out redeployInterval)
@@ -191,6 +197,7 @@ namespace ChaosDice
             if (baseDamage < 0f || attackInterval < 0f || towerRange <= 0f || splashRadius < 0f
                 || basePierceCount < 1
                 || pierceFalloff <= 0f || pierceFalloff > 1f
+                || critChance < 0f || critMult < 0f || beamPathMult <= 0f
                 || dotTickDamage < 0f || dotDuration < 0f || redeployInterval < 0f || dotTickInterval < 0f)
             {
                 Debug.LogError("[TowerDatabaseCsv] Line " + line + " contains an out-of-range combat value.");
@@ -224,6 +231,9 @@ namespace ChaosDice
                 AttackType = attackType,
                 BasePierceCount = basePierceCount,
                 PierceFalloff = pierceFalloff,
+                CritChance = critChance,
+                CritMult = critMult,
+                BeamPathMult = beamPathMult,
                 DotTickDamage = dotTickDamage,
                 DotDuration = dotDuration,
                 RedeployInterval = redeployInterval,

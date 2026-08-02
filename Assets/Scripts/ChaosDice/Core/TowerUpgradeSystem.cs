@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ChaosDice
@@ -8,7 +9,8 @@ namespace ChaosDice
         None = -1,
         D = 0,
         S = 1,
-        M = 2
+        M = 2,
+        R = 3
     }
 
     public enum UpgradeCardKind
@@ -33,9 +35,11 @@ namespace ChaosDice
         public float DGain;
         public float SGain;
         public float MGain;
+        public float RGain;
         public int DCut;
         public int SCut;
         public int MCut;
+        public int RCut;
         public int Branch1 = -1;
         public int Branch2 = -1;
         [SerializeField] private int branchBits;
@@ -43,6 +47,7 @@ namespace ChaosDice
         public float DMult => (1f + Mathf.Max(0f, DGain)) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, DCut));
         public float SMult => (1f + Mathf.Max(0f, SGain)) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, SCut));
         public float MMult => (1f + Mathf.Max(0f, MGain)) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, MCut));
+        public float RMult => (1f + Mathf.Max(0f, RGain)) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, RCut));
 
         public void AddGain(AxisKind axis, float value)
         {
@@ -52,6 +57,7 @@ namespace ChaosDice
                 case AxisKind.D: DGain += value; break;
                 case AxisKind.S: SGain += value; break;
                 case AxisKind.M: MGain += value; break;
+                case AxisKind.R: RGain += value; break;
             }
         }
 
@@ -62,6 +68,7 @@ namespace ChaosDice
                 case AxisKind.D: DCut++; break;
                 case AxisKind.S: SCut++; break;
                 case AxisKind.M: MCut++; break;
+                case AxisKind.R: RCut++; break;
             }
         }
 
@@ -118,6 +125,10 @@ namespace ChaosDice
         public const float PierceFalloffMax = 0.80f;
         public const int BranchCount = 18;
         public const float DragPickupThreshold = 8f;
+        public const int AxisCount = 4;
+        public const int PureCardCount = AxisCount;
+        public const int TradeoffCardCount = AxisCount * (AxisCount - 1);
+        public const int CardCount = PureCardCount + TradeoffCardCount;
 
         // TODO(balance): OQ2 - 갈래별 시작값은 모두 출력 x2.0 기준이며 balance-check에서 재조정한다.
         public const float PursuitDamagePerKill = 1f;
@@ -145,23 +156,83 @@ namespace ChaosDice
             return Mathf.Max(float.Epsilon, Mathf.Max(float.Epsilon, baseInterval) / Mathf.Max(float.Epsilon, state != null ? state.SMult : 1f));
         }
 
+        public static float TowerRange(float baseRange, UpgradeState state)
+        {
+            return Mathf.Max(0f, baseRange) * (state != null ? state.RMult : 1f);
+        }
+
+        public static bool IsRangeSaturated(TowerInstance tower, float baseRange, float laneLength)
+        {
+            return tower != null && TowerRange(baseRange, tower.Upgrade) >= Mathf.Max(0f, laneLength);
+        }
+
+        public static AxisKind CardGainAxis(int cardId)
+        {
+            if (cardId < 0 || cardId >= CardCount) return AxisKind.None;
+            return cardId < PureCardCount
+                ? (AxisKind)cardId
+                : (AxisKind)((cardId - PureCardCount) / (AxisCount - 1));
+        }
+
+        public static AxisKind CardLossAxis(int cardId)
+        {
+            if (cardId < PureCardCount || cardId >= CardCount) return AxisKind.None;
+            var pair = cardId - PureCardCount;
+            var gain = pair / (AxisCount - 1);
+            var loss = pair % (AxisCount - 1);
+            if (loss >= gain) loss++;
+            return (AxisKind)loss;
+        }
+
+        public static bool IsCardEligible(int cardId, bool rangeSaturated)
+        {
+            return cardId >= 0 && cardId < CardCount
+                   && (!rangeSaturated || CardGainAxis(cardId) != AxisKind.R);
+        }
+
         // TODO(balance): OQ1 - 세 진영의 M 해석은 같은 기대 출력 배수를 목표로 한다.
         public static float ExpectedMultiOutput(UpgradeState state)
         {
             return state != null ? Mathf.Max(float.Epsilon, state.MMult) : 1f;
         }
 
-        // TODO(balance): OQ1 - 저격 감쇠 완화는 0.80 상한 안에서 같은 기대 출력을 맞춘다.
-        public static float SniperFalloff(float baseFalloff, UpgradeState state)
+        public static int AlleyProjectileCount(UpgradeState state)
         {
-            var multiplier = ExpectedMultiOutput(state);
-            var eased = 1f - (1f - Mathf.Clamp01(baseFalloff)) / multiplier;
-            return Mathf.Min(PierceFalloffMax, eased);
+            return 1;
+        }
+
+        
+public static float AlleyCritChance(float baseCritChance, UpgradeState state)
+        {
+            return Mathf.Max(0f, baseCritChance) * ExpectedMultiOutput(state);
+        }
+
+        public static int BeamSegmentCount(float baseBeamPathMultiplier, UpgradeState state)
+        {
+            return Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(float.Epsilon, baseBeamPathMultiplier) * ExpectedMultiOutput(state)));
+        }
+
+        public static int CriticalStackCount(float critChance, float randomValue)
+        {
+            var chance = Mathf.Max(0f, critChance);
+            var guaranteed = Mathf.FloorToInt(chance);
+            return guaranteed + (Mathf.Clamp01(randomValue) < chance - guaranteed ? 1 : 0);
+        }
+
+        public static float CriticalDamageMultiplier(float critChance, float critMultiplier, float randomValue)
+        {
+            var stacks = CriticalStackCount(critChance, randomValue);
+            return stacks > 0 ? Mathf.Pow(Mathf.Max(1f, critMultiplier), stacks) : 1f;
         }
 
         public static float WitchDuration(float baseDuration, UpgradeState state)
         {
             return Mathf.Max(0f, baseDuration) * ExpectedMultiOutput(state);
+        }
+
+        public static int WitchConcurrentFieldCount(float baseDuration, float redeployInterval, UpgradeState state)
+        {
+            return Mathf.CeilToInt(WitchDuration(baseDuration, state) / Mathf.Max(float.Epsilon, redeployInterval));
         }
 
         public static float BranchDamageMultiplier(TowerInstance tower)
@@ -204,8 +275,11 @@ namespace ChaosDice
         }
 
         public static float SniperExplosionDamageScale => PierceSeries(2, 0.70f) / 0.70f;
+        // TODO(design): PierceFalloff 폐기(#3 F3)로 근거 소멸 — 갈래 재정의 대기
         private static float HighPierceDamageScale => BranchPowerRatio * PierceSeries(2, 0.70f) / PierceSeries(2, 0.78f);
+        // TODO(design): PierceFalloff 폐기(#3 F3)로 근거 소멸 — 갈래 재정의 대기
         private static float UltraPierceDamageScale => BranchPowerRatio * PierceSeries(2, 0.78f) / PierceSeries(2, PierceFalloffMax);
+        // TODO(design): PierceFalloff 폐기(#3 F3)로 근거 소멸 — 갈래 재정의 대기
         private static float BroadPierceDamageScale => BranchPowerRatio * PierceSeries(2, 0.78f) / PierceSeries(4, 0.78f);
 
         private static float PierceSeries(int count, float falloff)
@@ -351,7 +425,7 @@ namespace ChaosDice
             }
             else
             {
-                DrawCards(nextTier);
+                DrawCards(tower, nextTier);
                 Phase = UpgradePhase.Presenting;
             }
 
@@ -429,18 +503,27 @@ namespace ChaosDice
             return true;
         }
 
-        private void DrawCards(int tier)
+        private void DrawCards(TowerInstance tower, int tier)
         {
             ClearOptions();
-            var pure = UnityEngine.Random.Range(0, 3);
-            options[0] = CreateCard(pure, tier);
-            var firstTradeoff = UnityEngine.Random.Range(3, 9);
-            var secondTradeoff = UnityEngine.Random.Range(3, 8);
-            if (secondTradeoff >= firstTradeoff)
+            var definition = board != null ? board.GetDefinition(tower) : null;
+            var saturated = board != null && definition != null
+                            && UpgradeTuning.IsRangeSaturated(tower, definition.Range, board.GetLaneLength());
+            var pureCandidates = new List<int>(UpgradeTuning.PureCardCount);
+            var tradeoffCandidates = new List<int>(UpgradeTuning.TradeoffCardCount);
+            for (var id = 0; id < UpgradeTuning.CardCount; id++)
             {
-                secondTradeoff++;
+                if (!UpgradeTuning.IsCardEligible(id, saturated)) continue;
+                if (id < UpgradeTuning.PureCardCount) pureCandidates.Add(id);
+                else tradeoffCandidates.Add(id);
             }
 
+            var pureIndex = UnityEngine.Random.Range(0, pureCandidates.Count);
+            options[0] = CreateCard(pureCandidates[pureIndex], tier);
+            var firstIndex = UnityEngine.Random.Range(0, tradeoffCandidates.Count);
+            var firstTradeoff = tradeoffCandidates[firstIndex];
+            tradeoffCandidates.RemoveAt(firstIndex);
+            var secondTradeoff = tradeoffCandidates[UnityEngine.Random.Range(0, tradeoffCandidates.Count)];
             options[1] = CreateCard(firstTradeoff, tier);
             options[2] = CreateCard(secondTradeoff, tier);
         }
@@ -448,28 +531,14 @@ namespace ChaosDice
         private static UpgradeOption CreateCard(int id, int tier)
         {
             var effect = UpgradeTuning.UpgradeEffect(tier);
-            if (id < 3)
-            {
-                return new UpgradeOption
-                {
-                    Id = id,
-                    Kind = UpgradeCardKind.Pure,
-                    GainAxis = (AxisKind)id,
-                    LossAxis = AxisKind.None,
-                    GainAmount = effect
-                };
-            }
-
-            var pair = id - 3;
-            var gain = pair / 2;
-            var loss = pair % 2 >= gain ? pair % 2 + 1 : pair % 2;
+            var isPure = id < UpgradeTuning.PureCardCount;
             return new UpgradeOption
             {
                 Id = id,
-                Kind = UpgradeCardKind.Tradeoff,
-                GainAxis = (AxisKind)gain,
-                LossAxis = (AxisKind)loss,
-                GainAmount = effect * UpgradeTuning.TradeoffGain
+                Kind = isPure ? UpgradeCardKind.Pure : UpgradeCardKind.Tradeoff,
+                GainAxis = UpgradeTuning.CardGainAxis(id),
+                LossAxis = UpgradeTuning.CardLossAxis(id),
+                GainAmount = effect * (isPure ? 1f : UpgradeTuning.TradeoffGain)
             };
         }
 

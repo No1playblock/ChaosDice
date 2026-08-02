@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -117,6 +117,9 @@ namespace ChaosDice
         public TowerAttackType AttackType;
         public int BasePierceCount;
         public float PierceFalloff;
+        public float CritChance;
+        public float CritMult;
+        public float BeamPathMult;
         public float DotTickDamage;
         public float DotDuration;
         public float RedeployInterval;

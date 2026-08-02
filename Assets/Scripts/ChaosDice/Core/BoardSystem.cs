@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -15,12 +15,12 @@ namespace ChaosDice
 
     public static class SlotLayout
     {
-        public const int Count = 8;
+        public const int Count = 6;
         private static Vector2 origin = new Vector2(0f, -3.2f);
         private static readonly Vector2[] offsets =
         {
-            new Vector2(-1.875f, 0f), new Vector2(-0.625f, 0f), new Vector2(0.625f, 0f), new Vector2(1.875f, 0f),
-            new Vector2(-1.875f, 1.08f), new Vector2(-0.625f, 1.08f), new Vector2(0.625f, 1.08f), new Vector2(1.875f, 1.08f)
+            new Vector2(-2.531f, 0f), new Vector2(-1.519f, 0f), new Vector2(-0.506f, 0f),
+            new Vector2(0.506f, 0f), new Vector2(1.519f, 0f), new Vector2(2.531f, 0f)
         };
 
         public static void Configure(Vector2 boardOrigin, Vector2[] slotOffsets)
@@ -77,18 +77,18 @@ namespace ChaosDice
     {
         private static readonly Vector2[] DefaultOffsets =
         {
-            new Vector2(-1.875f, 0f), new Vector2(-0.625f, 0f), new Vector2(0.625f, 0f), new Vector2(1.875f, 0f),
-            new Vector2(-1.875f, 1.08f), new Vector2(-0.625f, 1.08f), new Vector2(0.625f, 1.08f), new Vector2(1.875f, 1.08f)
+            new Vector2(-2.531f, 0f), new Vector2(-1.519f, 0f), new Vector2(-0.506f, 0f),
+            new Vector2(0.506f, 0f), new Vector2(1.519f, 0f), new Vector2(2.531f, 0f)
         };
 
         [SerializeField] private Vector2 origin = new Vector2(0f, -3.2f);
         [SerializeField] private Vector2[] slotOffsets =
         {
-            new Vector2(-1.875f, 0f), new Vector2(-0.625f, 0f), new Vector2(0.625f, 0f), new Vector2(1.875f, 0f),
-            new Vector2(-1.875f, 1.08f), new Vector2(-0.625f, 1.08f), new Vector2(0.625f, 1.08f), new Vector2(1.875f, 1.08f)
+            new Vector2(-2.531f, 0f), new Vector2(-1.519f, 0f), new Vector2(-0.506f, 0f),
+            new Vector2(0.506f, 0f), new Vector2(1.519f, 0f), new Vector2(2.531f, 0f)
         };
         [SerializeField] private Rect removeZoneWorldBounds = new Rect(-1.5f, -5.25f, 3f, 0.75f);
-        [SerializeField] private float slotSnapRadius = 0.9f;
+        [SerializeField] private float slotSnapRadius = 0.5f;
         [SerializeField] private Sprite alleyTowerSprite;
         [SerializeField] private Sprite sniperTowerSprite;
         [SerializeField] private Sprite witchTowerSprite;
@@ -223,6 +223,11 @@ namespace ChaosDice
         public float GetBaseBoundaryY()
         {
             return GetPlacementWorldBounds().yMax;
+        }
+
+        public float GetLaneLength(float spawnY = WaveSystem.DefaultSpawnY)
+        {
+            return Mathf.Max(0f, spawnY - GetBaseBoundaryY());
         }
 
         public bool IsInsidePlacementArea(Vector2 worldPosition)
@@ -368,7 +373,7 @@ namespace ChaosDice
             var sprite = factionSprite != null ? factionSprite : ChaosVisuals.SquareSprite;
             var definition = GetDefinition(tower);
             var color = factionSprite != null ? Color.white : definition != null ? definition.Color : Color.white;
-            var height = 1.15f + tower.Tier * 0.13f;
+            var height = 0.90f;
             var labelText = tower.Tier > 0 ? tower.Tier.ToString() : string.Empty;
             if (objectPool != null)
             {
@@ -425,7 +430,7 @@ namespace ChaosDice
             if (tower != null && tower.Slot != upgradingSlot)
             {
                 sellPreviewTower = tower;
-                ShowRangeForTower(tower, GetTowerWorldPosition(tower));
+                ShowRangeForTower(tower);
                 Changed?.Invoke();
             }
         }
@@ -433,7 +438,7 @@ namespace ChaosDice
         private void HandleTowerDragged(PooledView view, Vector2 localPosition)
         {
             var tower = FindTowerByView(view != null ? view.gameObject : null);
-            if (tower != null && tower.Slot != upgradingSlot) ShowRangeForTower(tower, ObjectPoolManager.UiToWorldPosition(localPosition));
+            if (tower != null && tower.Slot != upgradingSlot) ShowRangeForTower(tower);
         }
 
         private void HandleTowerDragEnded(PooledView view)
@@ -450,7 +455,7 @@ namespace ChaosDice
             return ResolveDrop(tower.Id, ObjectPoolManager.UiToWorldPosition(localPosition)) != DropResult.Cancelled;
         }
 
-        private void ShowRangeForTower(TowerInstance tower, Vector2 worldPosition)
+        private void ShowRangeForTower(TowerInstance tower)
         {
             if (!showTowerRangePreview)
             {
@@ -458,7 +463,14 @@ namespace ChaosDice
                 return;
             }
             var definition = GetDefinition(tower);
-            if (definition != null) objectPool?.ShowTowerRange(worldPosition, definition.Range);
+            if (definition == null)
+            {
+                return;
+            }
+
+            var range = UpgradeTuning.TowerRange(definition.Range, tower.Upgrade)
+                        * (rules != null ? rules.TowerRangeMultiplier : 1f);
+            objectPool?.ShowTowerRangeBand(GetBaseBoundaryY(), Mathf.Min(range, GetLaneLength()), WaveSystem.DefaultLaneHalfWidth);
         }
 
         private TowerInstance FindTower(int towerId)
