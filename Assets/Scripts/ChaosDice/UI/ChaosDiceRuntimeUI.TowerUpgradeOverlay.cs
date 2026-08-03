@@ -79,6 +79,33 @@ namespace ChaosDice
             CacheBoardUpgradeUi(runPanel.transform, field.transform, slotRoot.transform);
         }
 
+        private void CacheBoardUpgradeUiOnly()
+        {
+            if (runPanel == null) return;
+            var field = FindChild(runPanel.transform, "PlayField");
+            if (field == null) return;
+
+            var slotRoot = FindChild(field.transform, "BoardSlotGrid");
+            for (var i = 0; i < boardSlotBackplates.Length; i++)
+            {
+                boardSlotBackplates[i] = slotRoot != null
+                    ? FindChild(slotRoot.transform, "BoardSlot_" + i)
+                    : null;
+            }
+
+            boardFullIndicator = FindChild(field.transform, "BoardFullIndicator");
+            var removeZone = FindChild(field.transform, "REMOVE_ZONE");
+            removeZoneText = removeZone != null
+                ? FindChild(removeZone.transform, "RemoveZoneText")?.GetComponentInChildren<TextMeshProUGUI>(true)
+                : null;
+
+            towerUpgradeOverlay = FindChild(runPanel.transform, "TowerUpgradeOverlay");
+            if (towerUpgradeOverlay != null)
+            {
+                CacheTowerUpgradeOverlayReferences();
+            }
+        }
+
         private void RemoveLegacyRollControlsUi()
         {
             RemoveLegacyUiObject(FindChild(runPanel.transform, "Draw" + "Level" + "Stepper"));
@@ -129,8 +156,8 @@ namespace ChaosDice
                 if (number != null) DestroyUiObject(number);
             }
 
-            boardFullIndicator = FindChild(field, "BoardFullIndicator");
-            var removeZone = FindChild(field, "REMOVE_ZONE");
+            boardFullIndicator = FindChild(field.transform, "BoardFullIndicator");
+            var removeZone = FindChild(field.transform, "REMOVE_ZONE");
             removeZoneText = removeZone != null
                 ? FindChild(removeZone.transform, "RemoveZoneText")?.GetComponentInChildren<TextMeshProUGUI>(true)
                 : null;

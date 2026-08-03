@@ -34,7 +34,11 @@ namespace ChaosDice
         public Sprite MainLobbyV4LeaderboardIcon;
         public Sprite MainLobbyV4PortraitBorder;
         public Sprite IconPermanentBell;
+        public Sprite IconChuru;
+
         public Sprite[] CommanderFullBodies = new Sprite[6];
+        public Sprite[] CommanderNapBodies = new Sprite[6];
+
         public Sprite[] CommanderPortraits = new Sprite[6];
         public Sprite CommanderUpgradeCardPanel;
         public Sprite CommanderUpgradeFeatureTagPanel;
@@ -285,6 +289,17 @@ namespace ChaosDice
             return CommanderFullBodies[index];
         }
 
+public Sprite GetCommanderNapSprite(int index)
+        {
+            if (CommanderNapBodies == null || index < 0 || index >= CommanderNapBodies.Length)
+            {
+                return null;
+            }
+
+            return CommanderNapBodies[index];
+        }
+
+
         public Sprite GetCommanderFullBodySprite(CommanderProfile commander)
         {
             if (commander == null)
@@ -300,7 +315,10 @@ namespace ChaosDice
             }
 #endif
 
-            return GetCommanderFullBodySprite(commander.CommanderId);
+            
+
+
+return GetCommanderFullBodySprite(commander.CommanderId);
         }
 
         public Sprite GetCommanderPortraitSprite(int index)
@@ -370,8 +388,12 @@ namespace ChaosDice
             MainLobbyV4LeaderboardIcon = Load("Assets/Art/UIAssets/Main/icon_nav_ranking.png", MainLobbyV4LeaderboardIcon);
             MainLobbyV4PortraitBorder = Load("Assets/Art/UIAssets/Main/profile_avatar_border.png", MainLobbyV4PortraitBorder);
             IconPermanentBell = Load("Assets/Art/UIAssets/Main/icon_currency_bell.png", IconPermanentBell);
+            IconChuru = Load("Assets/Art/UIAssets/Main/icon_currency_churu_open_70.png", IconChuru);
+
             var commanders = ChaosDiceDefaults.CreateCommanders();
             EnsureSpriteArray(ref CommanderFullBodies, commanders.Length);
+            EnsureSpriteArray(ref CommanderNapBodies, commanders.Length);
+
             EnsureSpriteArray(ref CommanderPortraits, commanders.Length);
             for (var i = 0; i < commanders.Length; i++)
             {
