@@ -64,3 +64,6 @@ Assets/_Recovery.meta
 
 # === Local Unity verification screenshots ===
 /Assets/Screenshots/
+
+# === Local Unity test files ===
+/Assets/Tests/
