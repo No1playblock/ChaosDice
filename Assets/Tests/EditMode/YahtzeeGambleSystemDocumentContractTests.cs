@@ -53,36 +53,46 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void G1_FirstTwoEntriesSucceedAndThirdIsBlocked()
+        public void G1_FirstTwoConfirmedEntriesSucceedAndThirdIsBlocked()
         {
             WithHarness((manager, gamble, economy) =>
             {
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
-                Assert.That(manager.TrySpendGambleStake(10), Is.True, "first stake");
+                Assert.That(GameLoopRequestBus.RequestOpenGambleEntry(), Is.True);
+                Assert.That(gamble.GamblesThisWave, Is.Zero, "opening must not consume");
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True, "first confirm");
                 gamble.CancelOpenGambleEntry();
 
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
-                Assert.That(manager.TrySpendGambleStake(10), Is.True, "second stake");
+                Assert.That(GameLoopRequestBus.RequestOpenGambleEntry(), Is.True);
+                Assert.That(gamble.GamblesThisWave, Is.EqualTo(1), "second opening must not consume");
+                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True, "second confirm");
                 gamble.CancelOpenGambleEntry();
 
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.False);
+                Assert.That(GameLoopRequestBus.RequestOpenGambleEntry(), Is.False);
                 Assert.That(gamble.GamblesThisWave, Is.EqualTo(2));
                 Assert.That(gamble.GamblesLeftThisWave, Is.Zero);
-                Assert.That(economy.Gold, Is.EqualTo(80));
+                Assert.That(economy.Gold, Is.EqualTo(100));
             });
         }
 
         [Test]
-        public void G2_CancelBeforeRollingConsumesChargeButNoGold()
+        public void G2_CancelBeforeConfirmationConsumesNeitherChargeNorGold()
         {
             WithHarness((manager, gamble, economy) =>
             {
                 var goldBefore = economy.Gold;
-                Assert.That(GameLoopRequestBus.RequestGambleCharge(), Is.True);
+                Assert.That(GameLoopRequestBus.RequestOpenGambleEntry(), Is.True);
+                Assert.That(gamble.HasOpenGambleEntry, Is.True);
+                Assert.That(gamble.GamblesThisWave, Is.Zero);
+
                 gamble.CancelOpenGambleEntry();
 
                 Assert.That(economy.Gold, Is.EqualTo(goldBefore));
-                Assert.That(gamble.GamblesThisWave, Is.EqualTo(1));
+                Assert.That(gamble.GamblesThisWave, Is.Zero);
+                Assert.That(gamble.GamblesLeftThisWave, Is.EqualTo(2));
+                Assert.That(gamble.HasOpenGambleEntry, Is.False);
+                Assert.That(GameLoopRequestBus.RequestOpenGambleEntry(), Is.True,
+                    "closing with X must allow reopening without losing a charge");
+                gamble.CancelOpenGambleEntry();
             });
         }
 
@@ -179,7 +189,7 @@ namespace ChaosDice.Tests
         }
 
         [UnityTest]
-        public IEnumerator G7_OpenSettlementStillResolvesAfterLastChargeWasConsumed()
+        public IEnumerator G7_OpenSettlementCommitsTheLastChargeOnConfirmation()
         {
             yield return BalanceDatabaseBootstrap.PreloadAsync();
             Assert.That(BalanceDatabaseBootstrap.IsLoaded, Is.True, BalanceDatabaseBootstrap.LoadFailure);
@@ -195,10 +205,12 @@ namespace ChaosDice.Tests
                 SetState(manager, GameState.PrepPhase);
                 economy.ResetRun();
 
-                Assert.That(gamble.TryConsumeGambleCharge(), Is.True);
+                Assert.That(gamble.TryConsumeGambleCharge(), Is.True, "first confirmed gamble");
                 gamble.CancelOpenGambleEntry();
-                Assert.That(gamble.TryConsumeGambleCharge(), Is.True);
-                Assert.That(economy.TrySpendGold(10), Is.True);
+                Assert.That(gamble.TryOpenGambleEntry(), Is.True, "reserve final gamble");
+                Assert.That(gamble.GamblesThisWave, Is.EqualTo(1), "reservation must not consume final charge");
+                Assert.That(manager.TrySpendGambleStake(10), Is.True);
+                gamble.BeginManualRoll();
                 Assert.That(gamble.DebugForceDiceFaces(1, 2, 3, 4, 5), Is.True);
 
                 var result = manager.ResolveOpenGamble(10);

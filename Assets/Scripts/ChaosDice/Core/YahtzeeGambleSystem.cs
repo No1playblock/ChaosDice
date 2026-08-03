@@ -39,6 +39,8 @@ namespace ChaosDice
         private System.Random deterministicRandom;
         private int biasedFace;
         private float biasedFaceProbability;
+
+        private bool openGambleEntryCommitted;
         private bool hasOpenGambleEntry;
 
 
@@ -57,7 +59,7 @@ namespace ChaosDice
         public bool HasGambleChargeLeft => GamblesThisWave < MaxGamblesPerWave;
         public bool HasOpenGambleEntry => hasOpenGambleEntry;
 
-        /// <summary>Consumes one charge when a gamble entry succeeds.</summary>
+        /// <summary>Consumes one charge immediately for an atomic gamble flow.</summary>
         public bool TryConsumeGambleCharge()
         {
             if (!HasGambleChargeLeft)
@@ -67,22 +69,29 @@ namespace ChaosDice
 
             GamblesThisWave++;
             hasOpenGambleEntry = true;
+            openGambleEntryCommitted = true;
             return true;
         }
 
-        /// <summary>Clears the active entry reservation without refunding its consumed charge.</summary>
-        public void CancelOpenGambleEntry() => hasOpenGambleEntry = false;
+        /// <summary>Clears an active entry reservation. Uncommitted reservations consume no charge.</summary>
+        public void CancelOpenGambleEntry()
+        {
+            hasOpenGambleEntry = false;
+            openGambleEntryCommitted = false;
+        }
 
         public void ResetWave()
         {
             GamblesThisWave = 0;
             hasOpenGambleEntry = false;
+            openGambleEntryCommitted = false;
         }
 
         public void ResetRun()
         {
             GamblesThisWave = 0;
             hasOpenGambleEntry = false;
+            openGambleEntryCommitted = false;
             ResetSessionFlags();
             State = GambleState.Idle;
         }
@@ -629,5 +638,32 @@ namespace ChaosDice
 
             result.Refund = Mathf.Max(result.Refund, Mathf.RoundToInt(loss * Mathf.Clamp01(refundRate)));
         }
-    }
+
+
+        /// <summary>Reserves an entry without consuming the wave charge.</summary>
+        public bool TryOpenGambleEntry()
+        {
+            if (hasOpenGambleEntry || !HasGambleChargeLeft)
+            {
+                return false;
+            }
+
+            hasOpenGambleEntry = true;
+            openGambleEntryCommitted = false;
+            return true;
+        }
+
+        /// <summary>Consumes the reserved entry when the player confirms the result.</summary>
+        public bool TryCommitOpenGambleEntry()
+        {
+            if (!hasOpenGambleEntry || openGambleEntryCommitted || !HasGambleChargeLeft)
+            {
+                return false;
+            }
+
+            GamblesThisWave++;
+            openGambleEntryCommitted = true;
+            return true;
+        }
+}
 }
