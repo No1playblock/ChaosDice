@@ -64,7 +64,13 @@ namespace ChaosDice.Tests
             Assert.That(sheet.sizeDelta, Is.EqualTo(new UnityEngine.Vector2(1080f, 834f)));
             Assert.That(FindSceneObject("DragHandle").GetComponent<UnityEngine.RectTransform>().anchoredPosition.y, Is.EqualTo(377f));
             Assert.That(FindSceneObject("UPGRADE_CLOSE").GetComponent<UnityEngine.RectTransform>().anchoredPosition, Is.EqualTo(new UnityEngine.Vector2(464f, 331f)));
-            Assert.That(FindSceneObject("UPGRADE_PAY").GetComponent<UnityEngine.RectTransform>().anchoredPosition.y, Is.EqualTo(-119f));
+            var payY = FindSceneObject("UPGRADE_PAY").GetComponent<UnityEngine.RectTransform>().anchoredPosition.y;
+            var captionY = FindSceneObject("RailCaption").GetComponent<UnityEngine.RectTransform>().anchoredPosition.y;
+            var railY = FindSceneObject("RailCell_0").GetComponent<UnityEngine.RectTransform>().anchoredPosition.y;
+            Assert.That(payY, Is.EqualTo(-247f));
+            Assert.That(captionY, Is.EqualTo(-51f));
+            Assert.That(railY, Is.EqualTo(-107f));
+            Assert.That(railY, Is.GreaterThan(payY), "강화 가격 레일은 강화하기 CTA 위에 있어야 한다.");
         }
 
         [Test]

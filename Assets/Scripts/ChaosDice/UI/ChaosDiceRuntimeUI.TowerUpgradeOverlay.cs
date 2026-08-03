@@ -344,15 +344,15 @@ namespace ChaosDice
             divider.GetComponent<Image>().raycastTarget = false;
             towerUpgradePriceAfter = AddPixelText(priceBox.transform, "PriceAfter", string.Empty, 0, -77, 288, 26, 22, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
 
-            towerUpgradePayButton = MakePixelButton(towerUpgradeQuoteRoot.transform, "UPGRADE_PAY", "강화하기", 0, -119, 1000, 160, ChaosDiceUiPalette.BtnBuild, 44, null, UiCommand.UpgradePay).gameObject;
+            towerUpgradePayButton = MakePixelButton(towerUpgradeQuoteRoot.transform, "UPGRADE_PAY", "강화하기", 0, -247, 1000, 160, ChaosDiceUiPalette.BtnBuild, 44, null, UiCommand.UpgradePay).gameObject;
             towerUpgradePayText = FindFirstLabel(towerUpgradePayButton);
             if (towerUpgradePayText != null) towerUpgradePayText.color = ChaosDiceUiPalette.TextOnDark;
-            AddPixelText(towerUpgradeQuoteRoot.transform, "RailCaption", "다음 강화 가격", 0, -235, 1000, 24, 22, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+            AddPixelText(towerUpgradeQuoteRoot.transform, "RailCaption", "다음 강화 가격", 0, -51, 1000, 24, 22, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
 
             var railX = new[] { -420f, -252f, -84f, 84f, 252f, 420f };
             for (var i = 0; i < SlotLayout.Count; i++)
             {
-                var cell = AddPixelPanel(towerUpgradeQuoteRoot.transform, "RailCell_" + i, railX[i], -291, 160, 72, ChaosDiceUiPalette.PanelSunken, null);
+                var cell = AddPixelPanel(towerUpgradeQuoteRoot.transform, "RailCell_" + i, railX[i], -107, 160, 72, ChaosDiceUiPalette.PanelSunken, null);
                 cell.GetComponent<Image>().raycastTarget = false;
                 AddBorder(cell, ChaosDiceUiPalette.Ink, 3f);
                 towerUpgradeRailSlotLabels[i] = AddPixelText(cell.transform, "SlotLabel", (i + 1).ToString(), 0, 18, 140, 28, 28, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
