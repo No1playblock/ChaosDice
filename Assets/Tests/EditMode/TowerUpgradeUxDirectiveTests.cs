@@ -55,7 +55,7 @@ namespace ChaosDice.Tests
             Assert.That(state.RMult, Is.EqualTo(50f));
         }
 
-[Test]
+        [Test]
         public void T7_QuotingLayoutMatchesAuthoritativeCoordinates()
         {
             UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
@@ -63,8 +63,8 @@ namespace ChaosDice.Tests
             Assert.That(sheet.anchoredPosition, Is.EqualTo(new UnityEngine.Vector2(0f, -543f)));
             Assert.That(sheet.sizeDelta, Is.EqualTo(new UnityEngine.Vector2(1080f, 834f)));
             Assert.That(FindSceneObject("DragHandle").GetComponent<UnityEngine.RectTransform>().anchoredPosition.y, Is.EqualTo(377f));
-            Assert.That(FindSceneObject("UPGRADE_CLOSE").GetComponent<UnityEngine.RectTransform>().anchoredPosition, Is.EqualTo(new UnityEngine.Vector2(464f, 337f)));
-            Assert.That(FindSceneObject("UPGRADE_PAY").GetComponent<UnityEngine.RectTransform>().anchoredPosition.y, Is.EqualTo(-295f));
+            Assert.That(FindSceneObject("UPGRADE_CLOSE").GetComponent<UnityEngine.RectTransform>().anchoredPosition, Is.EqualTo(new UnityEngine.Vector2(464f, 331f)));
+            Assert.That(FindSceneObject("UPGRADE_PAY").GetComponent<UnityEngine.RectTransform>().anchoredPosition.y, Is.EqualTo(-119f));
         }
 
         [Test]
@@ -101,13 +101,13 @@ namespace ChaosDice.Tests
         public void T10_BakedSceneUsesVersionedNewHierarchyOnly()
         {
             UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
-            Assert.That(FindSceneObject("TowerUpgradeUx_2026_08_03"), Is.Not.Null);
+            Assert.That(FindSceneObject("TowerUpgradeUx_2026_08_03_v2"), Is.Not.Null);
             Assert.That(FindSceneObjects("ChoiceCard_").Length, Is.EqualTo(3));
             Assert.That(FindSceneObjects("BranchCard_").Length, Is.EqualTo(2));
             Assert.That(FindSceneObjects("UpgradeCard_").Length, Is.EqualTo(0));
         }
 
-[Test]
+        [Test]
         public void T11_QuotingRailUsesSlotNumberAndNextUpgradePrice()
         {
             var formatter = typeof(ChaosDiceRuntimeUI).GetMethod(
@@ -127,8 +127,65 @@ namespace ChaosDice.Tests
                 Assert.That(cell.GetComponent<UnityEngine.UI.Button>(), Is.Null);
                 Assert.That(cell.GetComponent<UnityEngine.UI.Image>().raycastTarget, Is.False);
                 Assert.That(cell.transform.Find("SlotLabel"), Is.Not.Null);
+                Assert.That(cell.transform.Find("PriceCoin"), Is.Not.Null);
                 Assert.That(cell.transform.Find("PriceLabel"), Is.Not.Null);
+                Assert.That(
+                    cell.transform.Find("SlotLabel").GetComponentInChildren<TMPro.TextMeshProUGUI>(true).text,
+                    Is.EqualTo((i + 1).ToString()));
             }
+        }
+
+        [Test]
+        public void T12_AxisNamesContainNoInternalAxisLetters()
+        {
+            var formatter = typeof(ChaosDiceRuntimeUI).GetMethod(
+                "AxisName",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(formatter, Is.Not.Null);
+            foreach (TowerFaction faction in Enum.GetValues(typeof(TowerFaction)))
+            {
+                foreach (var axis in new[] { AxisKind.D, AxisKind.S, AxisKind.R, AxisKind.M })
+                {
+                    var text = (string)formatter.Invoke(null, new object[] { axis, faction });
+                    Assert.That(text, Does.Not.Contain("D "));
+                    Assert.That(text, Does.Not.Contain("S "));
+                    Assert.That(text, Does.Not.Contain("X "));
+                    Assert.That(text, Does.Not.Contain("R "));
+                    Assert.That(text, Does.Not.Contain("⤢"));
+                }
+            }
+        }
+
+        [Test]
+        public void T13_AxisValueFormatsHaveNoLegacyUnits()
+        {
+            var formatter = typeof(ChaosDiceRuntimeUI).GetMethod(
+                "FormatAxisValue",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(formatter, Is.Not.Null);
+            Assert.That(formatter.Invoke(null, new object[] { AxisKind.D, TowerFaction.Alley, 28.6f }), Is.EqualTo("29"));
+            Assert.That(formatter.Invoke(null, new object[] { AxisKind.S, TowerFaction.Alley, 0.4f }), Is.EqualTo("0.40"));
+            Assert.That(formatter.Invoke(null, new object[] { AxisKind.R, TowerFaction.Alley, 3f }), Is.EqualTo("3.0"));
+            Assert.That(formatter.Invoke(null, new object[] { AxisKind.M, TowerFaction.Alley, 0.1f }), Is.EqualTo("10.0%"));
+            Assert.That(formatter.Invoke(null, new object[] { AxisKind.M, TowerFaction.Sniper, 1f }), Is.EqualTo("1.0회"));
+            Assert.That(formatter.Invoke(null, new object[] { AxisKind.M, TowerFaction.Witch, 3f }), Is.EqualTo("3.0초"));
+            foreach (var text in new[] { "29", "0.40", "3.0", "10.0%", "1.0회", "3.0초" })
+            {
+                Assert.That(text, Does.Not.Contain("/초"));
+                Assert.That(text, Does.Not.Contain("m"));
+                Assert.That(text, Does.Not.Contain("×"));
+            }
+        }
+
+        [Test]
+        public void T14_QuotingHeaderAndAxisRowsDoNotOverlap()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+            var status = FindSceneObject("TowerStatus").GetComponent<UnityEngine.RectTransform>();
+            var firstAxis = FindSceneObject("AxisLabel_0").GetComponent<UnityEngine.RectTransform>();
+            var statusBottom = status.anchoredPosition.y - status.rect.height * 0.5f;
+            var axisTop = firstAxis.anchoredPosition.y + firstAxis.rect.height * 0.5f;
+            Assert.That(statusBottom, Is.GreaterThanOrEqualTo(axisTop));
         }
 
 

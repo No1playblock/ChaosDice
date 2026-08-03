@@ -7,8 +7,12 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
-        internal const string TowerUpgradeUxVersionMarker = "TowerUpgradeUx_2026_08_03";
+        internal const string TowerUpgradeUxVersionMarker = "TowerUpgradeUx_2026_08_03_v2";
         private const float UpgradeSheetCenterY = -543f;
+        private static readonly AxisKind[] QuotingAxisOrder =
+        {
+            AxisKind.D, AxisKind.S, AxisKind.R, AxisKind.M
+        };
 
         private readonly GameObject[] boardSlotBackplates = new GameObject[SlotLayout.Count];
         private readonly GameObject[] towerUpgradeCards = new GameObject[3];
@@ -17,10 +21,12 @@ namespace ChaosDice
         private readonly TextMeshProUGUI[] towerUpgradeBranchTexts = new TextMeshProUGUI[2];
         private readonly TextMeshProUGUI[] towerUpgradeAxisLabels = new TextMeshProUGUI[4];
         private readonly TextMeshProUGUI[] towerUpgradeAxisValues = new TextMeshProUGUI[4];
+        private readonly Image[] towerUpgradeAxisIcons = new Image[4];
         private readonly RectTransform[] towerUpgradeAxisFills = new RectTransform[4];
         private readonly GameObject[] towerUpgradeRailCells = new GameObject[SlotLayout.Count];
         private readonly TextMeshProUGUI[] towerUpgradeRailSlotLabels = new TextMeshProUGUI[SlotLayout.Count];
         private readonly TextMeshProUGUI[] towerUpgradeRailPriceLabels = new TextMeshProUGUI[SlotLayout.Count];
+        private readonly Image[] towerUpgradeRailCoins = new Image[SlotLayout.Count];
 
         private GameObject towerUpgradeOverlay;
         private GameObject towerUpgradeQuoteRoot;
@@ -32,7 +38,14 @@ namespace ChaosDice
         private TextMeshProUGUI towerUpgradeStatus;
         private TextMeshProUGUI towerUpgradeTier;
         private TextMeshProUGUI towerUpgradePath;
-        private TextMeshProUGUI towerUpgradePrice;
+        private Image towerUpgradePortraitBackground;
+        private Image towerUpgradePortrait;
+        private TextMeshProUGUI towerUpgradePriceTitle;
+        private GameObject towerUpgradeBranchChip;
+        private Image towerUpgradePriceCoin;
+        private TextMeshProUGUI towerUpgradePriceValue;
+        private TextMeshProUGUI towerUpgradePriceAfter;
+        private TextMeshProUGUI towerUpgradeAxisNote;
         private TextMeshProUGUI towerUpgradeWarning;
         private TextMeshProUGUI towerUpgradePaidCaption;
         private GameObject towerUpgradePayButton;
@@ -132,12 +145,20 @@ namespace ChaosDice
             ConfigureTowerUpgradeOverlayBlocker();
 
             var bakedSheet = FindChild(towerUpgradeOverlay.transform, "TowerUpgradeSheet");
-            var bakedQuote = bakedSheet != null ? FindChild(bakedSheet.transform, "Quoting") : null;
-            var bakedRailCell = bakedQuote != null ? FindChild(bakedQuote.transform, "RailCell_0") : null;
-            var hasPriceRail = bakedRailCell != null && FindChild(bakedRailCell.transform, "PriceLabel") != null;
-            if (FindChild(towerUpgradeOverlay.transform, TowerUpgradeUxVersionMarker) == null || !hasPriceRail)
+            if (bakedSheet == null)
             {
                 RebuildTowerUpgradeOverlayChildren();
+                return;
+            }
+
+            var bakedQuote = FindChild(bakedSheet.transform, "Quoting");
+            var hasQuotingV2 = bakedQuote != null
+                && FindChild(bakedQuote.transform, "PriceTitle") != null
+                && FindChild(bakedQuote.transform, "AxisIcon_0") != null
+                && FindChild(bakedQuote.transform, "PriceCoin") != null;
+            if (FindChild(towerUpgradeOverlay.transform, TowerUpgradeUxVersionMarker) == null || !hasQuotingV2)
+            {
+                RebuildTowerUpgradeQuoting(bakedSheet.transform);
             }
             else
             {
@@ -203,6 +224,41 @@ namespace ChaosDice
             BuildTowerUpgradeOverlayChildren();
         }
 
+        private void RebuildTowerUpgradeQuoting(Transform sheet)
+        {
+            if (towerUpgradeOverlay == null || sheet == null) return;
+
+            for (var i = towerUpgradeOverlay.transform.childCount - 1; i >= 0; i--)
+            {
+                var child = towerUpgradeOverlay.transform.GetChild(i);
+                if (child.name.StartsWith("TowerUpgradeUx_", System.StringComparison.Ordinal))
+                {
+                    DestroyUiObject(child.gameObject);
+                }
+            }
+
+            var marker = new GameObject(TowerUpgradeUxVersionMarker, typeof(RectTransform));
+            marker.transform.SetParent(towerUpgradeOverlay.transform, false);
+
+            var legacyHeaderNames = new[]
+            {
+                "DragHandle", "UPGRADE_CLOSE", "TowerPortraitFallback", "TowerPortrait",
+                "FactionName", "TowerStatus", "TierBadge", "PathChip"
+            };
+            for (var i = 0; i < legacyHeaderNames.Length; i++)
+            {
+                var legacy = FindChild(sheet, legacyHeaderNames[i]);
+                if (legacy != null && legacy.transform.parent == sheet)
+                {
+                    DestroyUiObject(legacy);
+                }
+            }
+
+            var existingQuote = FindChild(sheet, "Quoting");
+            if (existingQuote != null) DestroyUiObject(existingQuote);
+            BuildQuotingRoot(sheet);
+            CacheTowerUpgradeOverlayReferences();
+        }
         internal void RetrofitTowerUpgradeOverlayForEditor()
         {
             EnsureBoardUpgradeUi();
@@ -214,16 +270,6 @@ namespace ChaosDice
             marker.transform.SetParent(towerUpgradeOverlay.transform, false);
             var sheet = AddPixelPanel(towerUpgradeOverlay.transform, "TowerUpgradeSheet", 0, UpgradeSheetCenterY, 1080, 834, ChaosDiceUiPalette.PanelCream, null);
             AddBorder(sheet, ChaosDiceUiPalette.Ink, 4f);
-            AddPixelPanel(sheet.transform, "DragHandle", 0, 377, 140, 12, ChaosDiceUiPalette.Ink, null);
-            towerUpgradeCloseButton = MakePixelButton(sheet.transform, "UPGRADE_CLOSE", "×", 464, 337, 88, 88, ChaosDiceUiPalette.BtnBuild, 48, null, UiCommand.UpgradeClose).gameObject;
-
-            var avatar = AddPixelPanel(sheet.transform, "TowerPortraitFallback", -452, 265, 96, 96, ChaosDiceUiPalette.PanelSunken, null);
-            AddBorder(avatar, ChaosDiceUiPalette.Ink, 3f);
-            towerUpgradeTitle = AddPixelText(sheet.transform, "FactionName", "개체 강화", -80, 281, 470, 48, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
-            towerUpgradeStatus = AddPixelText(sheet.transform, "TowerStatus", string.Empty, -80, 239, 470, 38, 24, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
-            towerUpgradeTier = AddPixelText(sheet.transform, "TierBadge", string.Empty, 412, 281, 116, 48, 25, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            towerUpgradePath = AddPixelText(sheet.transform, "PathChip", string.Empty, 390, 231, 170, 38, 21, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
-
             BuildQuotingRoot(sheet.transform);
             BuildBranchRoot(sheet.transform);
             BuildChoiceRoot(sheet.transform);
@@ -234,42 +280,87 @@ namespace ChaosDice
         {
             towerUpgradeQuoteRoot = AddPixelPanel(sheet, "Quoting", 0, 0, 1080, 834, Color.clear, null);
             towerUpgradeQuoteRoot.GetComponent<Image>().raycastTarget = false;
-            AddPixelText(towerUpgradeQuoteRoot.transform, "SectionTitle", "강화 견적", 0, 309, 500, 46, 30, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            var axisY = new[] { 231f, 187f, 143f, 99f };
-            for (var i = 0; i < 4; i++)
+
+            var handle = AddPixelPanel(towerUpgradeQuoteRoot.transform, "DragHandle", 0, 377, 140, 12, ChaosDiceUiPalette.BtnSecondary, ChaosVisuals.CircleSprite);
+            handle.GetComponent<Image>().raycastTarget = false;
+            towerUpgradeCloseButton = MakePixelButton(towerUpgradeQuoteRoot.transform, "UPGRADE_CLOSE", "×", 464, 331, 88, 88, Color.clear, 48, null, UiCommand.UpgradeClose).gameObject;
+            var closeLabel = FindFirstLabel(towerUpgradeCloseButton);
+            if (closeLabel != null) closeLabel.color = ChaosDiceUiPalette.Ink;
+
+            var portraitRoot = AddPixelPanel(towerUpgradeQuoteRoot.transform, "TowerPortrait", -452, 303, 96, 96, ChaosDiceUiPalette.PanelSunken, ChaosVisuals.CircleSprite);
+            portraitRoot.GetComponent<Image>().raycastTarget = false;
+            AddBorder(portraitRoot, ChaosDiceUiPalette.Ink, 6f);
+            towerUpgradePortraitBackground = portraitRoot.GetComponent<Image>();
+            towerUpgradePortrait = AddPixelImage(portraitRoot.transform, "PortraitImage", null, 0, 0, 78, 78, Color.white, true);
+            towerUpgradePortrait.gameObject.SetActive(false);
+
+            towerUpgradeTitle = AddPixelText(towerUpgradeQuoteRoot.transform, "FactionName", "개체 강화", -80, 325, 560, 52, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
+            towerUpgradeStatus = AddPixelText(towerUpgradeQuoteRoot.transform, "TowerStatus", string.Empty, -80, 281, 560, 30, 28, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
+            var tierChip = AddPixelPanel(towerUpgradeQuoteRoot.transform, "TierBadge", -292, 231, 176, 48, ChaosDiceUiPalette.HighlightSelect, null);
+            tierChip.GetComponent<Image>().raycastTarget = false;
+            towerUpgradeTier = AddPixelText(tierChip.transform, "Text", string.Empty, 0, 0, 160, 40, 28, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            var pathChip = AddPixelPanel(towerUpgradeQuoteRoot.transform, "PathChip", -80, 231, 200, 48, ChaosDiceUiPalette.BtnDisabled, null);
+            pathChip.GetComponent<Image>().raycastTarget = false;
+            towerUpgradePath = AddPixelText(pathChip.transform, "Text", string.Empty, 0, 0, 184, 40, 28, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+
+            var axisY = new[] { 167f, 123f, 79f, 35f };
+            for (var i = 0; i < QuotingAxisOrder.Length; i++)
             {
-                towerUpgradeAxisLabels[i] = AddPixelText(towerUpgradeQuoteRoot.transform, "AxisLabel_" + i, string.Empty, -395, axisY[i], 210, 38, 22, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
-                var track = AddPixelPanel(towerUpgradeQuoteRoot.transform, "AxisTrack_" + i, 30, axisY[i], 608, 18, ChaosDiceUiPalette.PanelSunken, null);
-                var fill = AddPixelPanel(track.transform, "Fill", 0, 0, 608, 18, ChaosDiceUiPalette.BtnPrimaryCta, null);
+                var iconSprite = skin != null && skin.TowerUpgradeAxisIcons != null && skin.TowerUpgradeAxisIcons.Length > i
+                    ? skin.TowerUpgradeAxisIcons[i]
+                    : null;
+                towerUpgradeAxisIcons[i] = AddPixelImage(towerUpgradeQuoteRoot.transform, "AxisIcon_" + i, iconSprite, -474, axisY[i], 32, 32, Color.white, true);
+                towerUpgradeAxisIcons[i].gameObject.SetActive(iconSprite != null);
+                towerUpgradeAxisLabels[i] = AddPixelText(towerUpgradeQuoteRoot.transform, "AxisLabel_" + i, string.Empty, -372, axisY[i], 156, 32, 28, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
+                var track = AddPixelPanel(towerUpgradeQuoteRoot.transform, "AxisTrack_" + i, -112, axisY[i], 332, 32, ChaosDiceUiPalette.BgWallSlot, ChaosVisuals.CircleSprite);
+                track.GetComponent<Image>().raycastTarget = false;
+                AddBorder(track, ChaosDiceUiPalette.Ink, 4f);
+                var fill = AddPixelPanel(track.transform, "Fill", 0, 0, 332, 32, ChaosDiceUiPalette.HighlightSelect, ChaosVisuals.CircleSprite);
+                fill.GetComponent<Image>().raycastTarget = false;
                 var fillRect = fill.GetComponent<RectTransform>();
                 fillRect.anchorMin = new Vector2(0f, 0f);
                 fillRect.anchorMax = new Vector2(0f, 1f);
                 fillRect.pivot = new Vector2(0f, 0.5f);
                 fillRect.anchoredPosition = Vector2.zero;
                 towerUpgradeAxisFills[i] = fillRect;
-                towerUpgradeAxisValues[i] = AddPixelText(towerUpgradeQuoteRoot.transform, "AxisValue_" + i, string.Empty, 425, axisY[i], 150, 38, 22, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Right);
+                towerUpgradeAxisValues[i] = AddPixelText(towerUpgradeQuoteRoot.transform, "AxisValue_" + i, string.Empty, 112, axisY[i], 96, 32, 28, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Right);
             }
+            towerUpgradeAxisNote = AddPixelText(towerUpgradeQuoteRoot.transform, "AxisNote", string.Empty, -170, 1, 660, 24, 22, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
 
-            AddPixelText(towerUpgradeQuoteRoot.transform, "RangeGlyphTodo", "⤢ 사거리 표식은 임시 문자입니다", 0, 65, 760, 30, 18, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
-            var priceBox = AddPixelPanel(towerUpgradeQuoteRoot.transform, "PriceBox", 0, -26, 1000, 130, ChaosDiceUiPalette.PanelSunken, null);
-            AddBorder(priceBox, ChaosDiceUiPalette.Ink, 2f);
-            towerUpgradePrice = AddPixelText(priceBox.transform, "PriceText", string.Empty, 0, 0, 940, 104, 25, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            AddPixelText(towerUpgradeQuoteRoot.transform, "RailCaption", "다음 강화 가격", 0, -117, 1000, 34, 21, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
+            var priceBox = AddPixelPanel(towerUpgradeQuoteRoot.transform, "PriceBox", 340, 86, 320, 194, ChaosDiceUiPalette.PanelSunken, null);
+            priceBox.GetComponent<Image>().raycastTarget = false;
+            AddBorder(priceBox, ChaosDiceUiPalette.Ink, 4f);
+            towerUpgradePriceTitle = AddPixelText(priceBox.transform, "PriceTitle", string.Empty, 0, 69, 288, 30, 28, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+            towerUpgradeBranchChip = AddPixelPanel(priceBox.transform, "BranchChip", 0, 25, 288, 48, ChaosDiceUiPalette.HighlightSelect, null);
+            towerUpgradeBranchChip.GetComponent<Image>().raycastTarget = false;
+            AddBorder(towerUpgradeBranchChip, ChaosDiceUiPalette.Ink, 3f);
+            AddPixelText(towerUpgradeBranchChip.transform, "Text", "갈래 갈림길", 0, 0, 272, 40, 28, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            var priceValue = AddPixelPanel(priceBox.transform, "PriceValue", 0, -29, 288, 52, Color.clear, null);
+            priceValue.GetComponent<Image>().raycastTarget = false;
+            towerUpgradePriceCoin = AddPixelImage(priceValue.transform, "PriceCoin", skin != null ? skin.InGameHudGoldIcon : null, -90, 0, 40, 40, Color.white, true);
+            towerUpgradePriceCoin.gameObject.SetActive(towerUpgradePriceCoin.sprite != null);
+            towerUpgradePriceValue = AddPixelText(priceValue.transform, "Value", string.Empty, 28, 0, 190, 52, 56, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            var divider = AddPixelPanel(priceBox.transform, "PriceDivider", 0, -59, 288, 3, ChaosDiceUiPalette.BgWallSlot, null);
+            divider.GetComponent<Image>().raycastTarget = false;
+            towerUpgradePriceAfter = AddPixelText(priceBox.transform, "PriceAfter", string.Empty, 0, -77, 288, 26, 22, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+
+            towerUpgradePayButton = MakePixelButton(towerUpgradeQuoteRoot.transform, "UPGRADE_PAY", "강화하기", 0, -119, 1000, 160, ChaosDiceUiPalette.BtnBuild, 44, null, UiCommand.UpgradePay).gameObject;
+            towerUpgradePayText = FindFirstLabel(towerUpgradePayButton);
+            if (towerUpgradePayText != null) towerUpgradePayText.color = ChaosDiceUiPalette.TextOnDark;
+            AddPixelText(towerUpgradeQuoteRoot.transform, "RailCaption", "다음 강화 가격", 0, -235, 1000, 24, 22, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+
             var railX = new[] { -420f, -252f, -84f, 84f, 252f, 420f };
             for (var i = 0; i < SlotLayout.Count; i++)
             {
-                var cell = AddPixelPanel(towerUpgradeQuoteRoot.transform, "RailCell_" + i, railX[i], -165, 160, 72, ChaosDiceUiPalette.PanelSunken, null);
+                var cell = AddPixelPanel(towerUpgradeQuoteRoot.transform, "RailCell_" + i, railX[i], -291, 160, 72, ChaosDiceUiPalette.PanelSunken, null);
                 cell.GetComponent<Image>().raycastTarget = false;
-                AddBorder(cell, ChaosDiceUiPalette.Ink, 2f);
-                towerUpgradeRailSlotLabels[i] = AddPixelText(
-                    cell.transform, "SlotLabel", $"슬롯 {i + 1}", 0, 18, 144, 28, 18, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
-                towerUpgradeRailPriceLabels[i] = AddPixelText(
-                    cell.transform, "PriceLabel", "빈칸", 0, -16, 144, 36, 24, ChaosDiceUiPalette.TextDisabled, TextAlignmentOptions.Center);
+                AddBorder(cell, ChaosDiceUiPalette.Ink, 3f);
+                towerUpgradeRailSlotLabels[i] = AddPixelText(cell.transform, "SlotLabel", (i + 1).ToString(), 0, 18, 140, 28, 28, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+                towerUpgradeRailCoins[i] = AddPixelImage(cell.transform, "PriceCoin", skin != null ? skin.InGameHudGoldIcon : null, -32, -16, 26, 26, Color.white, true);
+                towerUpgradeRailCoins[i].gameObject.SetActive(false);
+                towerUpgradeRailPriceLabels[i] = AddPixelText(cell.transform, "PriceLabel", "빈칸", 0, -16, 140, 30, 28, ChaosDiceUiPalette.TextDisabled, TextAlignmentOptions.Center);
                 towerUpgradeRailCells[i] = cell;
             }
-
-            towerUpgradePayButton = MakePixelButton(towerUpgradeQuoteRoot.transform, "UPGRADE_PAY", "강화 시작", 0, -295, 1000, 160, ChaosDiceUiPalette.BtnPrimaryCta, 38, null, UiCommand.UpgradePay).gameObject;
-            towerUpgradePayText = FindFirstLabel(towerUpgradePayButton);
         }
 
         private void BuildBranchRoot(Transform sheet)
@@ -318,21 +409,32 @@ namespace ChaosDice
             if (towerUpgradeOverlay == null) return;
             var sheet = FindChild(towerUpgradeOverlay.transform, "TowerUpgradeSheet");
             if (sheet == null) return;
-            towerUpgradeTitle = FindFirstLabel(FindChild(sheet.transform, "FactionName"));
-            towerUpgradeStatus = FindFirstLabel(FindChild(sheet.transform, "TowerStatus"));
-            towerUpgradeTier = FindFirstLabel(FindChild(sheet.transform, "TierBadge"));
-            towerUpgradePath = FindFirstLabel(FindChild(sheet.transform, "PathChip"));
-            towerUpgradeCloseButton = FindChild(sheet.transform, "UPGRADE_CLOSE");
             towerUpgradeQuoteRoot = FindChild(sheet.transform, "Quoting");
             towerUpgradeBranchRoot = FindChild(sheet.transform, "BranchSelecting");
             towerUpgradeChoiceRoot = FindChild(sheet.transform, "Presenting");
             if (towerUpgradeQuoteRoot != null)
             {
-                towerUpgradePrice = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "PriceText"));
+                towerUpgradeTitle = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "FactionName"));
+                towerUpgradeStatus = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "TowerStatus"));
+                towerUpgradeTier = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "TierBadge"));
+                towerUpgradePath = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "PathChip"));
+                towerUpgradeCloseButton = FindChild(towerUpgradeQuoteRoot.transform, "UPGRADE_CLOSE");
+                var portraitRoot = FindChild(towerUpgradeQuoteRoot.transform, "TowerPortrait");
+                towerUpgradePortraitBackground = portraitRoot != null ? portraitRoot.GetComponent<Image>() : null;
+                towerUpgradePortrait = portraitRoot != null ? FindChild(portraitRoot.transform, "PortraitImage")?.GetComponent<Image>() : null;
+                towerUpgradePriceTitle = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "PriceTitle"));
+                towerUpgradeBranchChip = FindChild(towerUpgradeQuoteRoot.transform, "BranchChip");
+                towerUpgradePriceCoin = FindChild(towerUpgradeQuoteRoot.transform, "PriceValue") != null
+                    ? FindChild(FindChild(towerUpgradeQuoteRoot.transform, "PriceValue").transform, "PriceCoin")?.GetComponent<Image>()
+                    : null;
+                towerUpgradePriceValue = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "PriceValue"));
+                towerUpgradePriceAfter = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "PriceAfter"));
+                towerUpgradeAxisNote = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "AxisNote"));
                 towerUpgradePayButton = FindChild(towerUpgradeQuoteRoot.transform, "UPGRADE_PAY");
                 towerUpgradePayText = towerUpgradePayButton != null ? FindFirstLabel(towerUpgradePayButton) : null;
-                for (var i = 0; i < 4; i++)
+                for (var i = 0; i < QuotingAxisOrder.Length; i++)
                 {
+                    towerUpgradeAxisIcons[i] = FindChild(towerUpgradeQuoteRoot.transform, "AxisIcon_" + i)?.GetComponent<Image>();
                     towerUpgradeAxisLabels[i] = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "AxisLabel_" + i));
                     towerUpgradeAxisValues[i] = FindFirstLabel(FindChild(towerUpgradeQuoteRoot.transform, "AxisValue_" + i));
                     var track = FindChild(towerUpgradeQuoteRoot.transform, "AxisTrack_" + i);
@@ -342,6 +444,7 @@ namespace ChaosDice
                 {
                     towerUpgradeRailCells[i] = FindChild(towerUpgradeQuoteRoot.transform, "RailCell_" + i);
                     towerUpgradeRailSlotLabels[i] = towerUpgradeRailCells[i] != null ? FindFirstLabel(FindChild(towerUpgradeRailCells[i].transform, "SlotLabel")) : null;
+                    towerUpgradeRailCoins[i] = towerUpgradeRailCells[i] != null ? FindChild(towerUpgradeRailCells[i].transform, "PriceCoin")?.GetComponent<Image>() : null;
                     towerUpgradeRailPriceLabels[i] = towerUpgradeRailCells[i] != null ? FindFirstLabel(FindChild(towerUpgradeRailCells[i].transform, "PriceLabel")) : null;
                 }
             }
@@ -423,47 +526,104 @@ namespace ChaosDice
         private void RefreshUpgradeHeader(TowerInstance tower, TowerDefinition definition)
         {
             towerUpgradeTitle.text = FactionName(tower.Faction);
-            towerUpgradeStatus.text = $"슬롯 {tower.Slot + 1} · {AttackTypeName(definition.AttackType)}";
-            towerUpgradeTier.text = $"TIER {tower.Tier}";
-            towerUpgradePath.text = tower.Upgrade.Branch1 >= 0 || tower.Upgrade.Branch2 >= 0 ? "갈래 진행 중" : "기본 경로";
+            towerUpgradeStatus.text = $"슬롯 {tower.Slot + 1} · {AttackTypeShort(definition.AttackType)}";
+            towerUpgradeTier.text = tower.Tier <= 0 ? "기본" : $"{tower.Tier}등급";
+            var branchCount = (tower.Upgrade.Branch1 >= 0 ? 1 : 0) + (tower.Upgrade.Branch2 >= 0 ? 1 : 0);
+            towerUpgradePath.text = branchCount == 0 ? "갈래 없음" : branchCount == 1 ? "갈래 1/2" : "갈래 2/2";
+            var pathChip = towerUpgradePath.transform.parent.GetComponent<Image>();
+            if (pathChip != null)
+            {
+                pathChip.color = branchCount == 0 ? ChaosDiceUiPalette.BtnDisabled : ChaosDiceUiPalette.BgWallSlot;
+            }
+
+            if (towerUpgradePortraitBackground != null)
+            {
+                towerUpgradePortraitBackground.color = new Color(definition.Color.r, definition.Color.g, definition.Color.b, 1f);
+            }
+            if (towerUpgradePortrait != null)
+            {
+                var portraitSprite = manager != null && manager.ObjectPool != null
+                    ? manager.ObjectPool.GetTowerIdleSprite(tower.Faction)
+                    : null;
+                towerUpgradePortrait.sprite = portraitSprite;
+                towerUpgradePortrait.color = Color.white;
+                towerUpgradePortrait.gameObject.SetActive(portraitSprite != null);
+            }
         }
 
         private void RefreshUpgradeQuote(TowerInstance tower, TowerDefinition definition, TowerUpgradeSystem upgrades)
         {
             var values = AxisValues(tower, definition, tower.Upgrade);
-            for (var i = 0; i < 4; i++)
+            for (var i = 0; i < QuotingAxisOrder.Length; i++)
             {
-                var axis = (AxisKind)i;
+                var axis = QuotingAxisOrder[i];
                 towerUpgradeAxisLabels[i].text = AxisName(axis, tower.Faction);
-                towerUpgradeAxisValues[i].text = FormatAxisValue(axis, tower.Faction, values[i]);
+                towerUpgradeAxisValues[i].text = FormatAxisValue(axis, tower.Faction, values[(int)axis]);
                 SetAxisFill(towerUpgradeAxisFills[i], AxisMultiplier(tower.Upgrade, axis) / 10f);
+                var iconSprite = skin != null && skin.TowerUpgradeAxisIcons != null && skin.TowerUpgradeAxisIcons.Length > i
+                    ? skin.TowerUpgradeAxisIcons[i]
+                    : null;
+                if (towerUpgradeAxisIcons[i] != null)
+                {
+                    towerUpgradeAxisIcons[i].sprite = iconSprite;
+                    towerUpgradeAxisIcons[i].color = Color.white;
+                    towerUpgradeAxisIcons[i].gameObject.SetActive(iconSprite != null);
+                }
             }
+            towerUpgradeAxisNote.text = AxisNote(tower.Faction);
+
             var cost = upgrades.GetQuotedCost();
             var nextTier = tower.Tier + 1;
-            var branchPreview = nextTier == UpgradeTuning.BranchTier1 || nextTier == UpgradeTuning.BranchTier2
-                ? "\n이번 결제 후 갈래 선택"
-                : string.Empty;
-            towerUpgradePrice.text = $"{nextTier}번째 강화{branchPreview}\n가격 {cost:N0} 골드 · 결제 후 {manager.Economy.Gold - cost:N0} 골드";
-            towerUpgradePayText.text = $"강화 시작 · {cost:N0}";
+            towerUpgradePriceTitle.text = $"{nextTier}번째 강화";
+            towerUpgradeBranchChip.SetActive(nextTier == UpgradeTuning.BranchTier1 || nextTier == UpgradeTuning.BranchTier2);
+            towerUpgradePriceValue.text = $"{cost:N0}";
+            towerUpgradePriceAfter.text = $"지불 후 {manager.Economy.Gold - cost:N0}";
+            if (towerUpgradePriceCoin != null)
+            {
+                towerUpgradePriceCoin.sprite = skin != null ? skin.InGameHudGoldIcon : null;
+                towerUpgradePriceCoin.color = Color.white;
+                towerUpgradePriceCoin.gameObject.SetActive(towerUpgradePriceCoin.sprite != null);
+            }
+
+            towerUpgradePayText.text = "강화하기";
             var payButton = towerUpgradePayButton.GetComponent<Button>();
-            payButton.interactable = manager.Economy.Gold >= cost;
+            var canPay = manager.Economy.Gold >= cost;
+            payButton.interactable = canPay;
+            towerUpgradePayButton.GetComponent<Image>().color = canPay ? ChaosDiceUiPalette.BtnBuild : ChaosDiceUiPalette.BtnDisabled;
+
             for (var i = 0; i < SlotLayout.Count; i++)
             {
                 var occupant = manager.Board.GetTowerAtSlot(i);
-                var nextPrice = occupant != null ? UpgradeTuning.UpgradeCost(occupant.Tier + 1) : -1;
-                towerUpgradeRailSlotLabels[i].text = $"슬롯 {i + 1}";
-                towerUpgradeRailPriceLabels[i].text = FormatRailPrice(occupant);
-                towerUpgradeRailPriceLabels[i].color = nextPrice >= 0 && manager.Economy.Gold >= nextPrice
-                    ? ChaosDiceUiPalette.TextBody
-                    : ChaosDiceUiPalette.TextDisabled;
-                var image = towerUpgradeRailCells[i].GetComponent<Image>();
+                var hasTower = occupant != null;
+                var nextPrice = hasTower ? UpgradeTuning.UpgradeCost(occupant.Tier + 1) : -1;
+                var affordable = hasTower && manager.Economy.Gold >= nextPrice;
                 var selected = i == upgrades.SelectedSlot;
-                image.color = selected ? ChaosDiceUiPalette.PanelCream : ChaosDiceUiPalette.PanelSunken;
+                var textColor = selected || affordable ? ChaosDiceUiPalette.TextBody : ChaosDiceUiPalette.TextDisabled;
+
+                towerUpgradeRailSlotLabels[i].text = (i + 1).ToString();
+                towerUpgradeRailSlotLabels[i].color = textColor;
+                towerUpgradeRailPriceLabels[i].text = FormatRailPrice(occupant);
+                towerUpgradeRailPriceLabels[i].color = textColor;
+                var priceRect = towerUpgradeRailPriceLabels[i].transform.parent.GetComponent<RectTransform>();
+                Place(priceRect, hasTower ? 20f : 0f, -16f, hasTower ? 100f : 140f, 30f);
+                towerUpgradeRailPriceLabels[i].alignment = hasTower ? TextAlignmentOptions.Left : TextAlignmentOptions.Center;
+
+                if (towerUpgradeRailCoins[i] != null)
+                {
+                    towerUpgradeRailCoins[i].sprite = skin != null ? skin.InGameHudGoldIcon : null;
+                    towerUpgradeRailCoins[i].color = affordable || selected ? Color.white : ChaosDiceUiPalette.TextDisabled;
+                    towerUpgradeRailCoins[i].gameObject.SetActive(hasTower && towerUpgradeRailCoins[i].sprite != null);
+                }
+
+                var image = towerUpgradeRailCells[i].GetComponent<Image>();
+                image.color = selected
+                    ? ChaosDiceUiPalette.PanelCream
+                    : affordable ? ChaosDiceUiPalette.PanelSunken : ChaosDiceUiPalette.BgWallSlot;
                 var outline = towerUpgradeRailCells[i].GetComponent<Outline>();
                 if (outline != null)
                 {
                     outline.effectColor = selected ? ChaosDiceUiPalette.HighlightSelect : ChaosDiceUiPalette.Ink;
-                    var width = selected ? 8f : 2f;
+                    var width = selected ? 8f : 3f;
                     outline.effectDistance = new Vector2(width, -width);
                 }
             }
@@ -565,33 +725,40 @@ namespace ChaosDice
             }
         }
 
+        private static string AxisNote(TowerFaction faction)
+        {
+            if (faction == TowerFaction.Alley) return "크리가 자주 터진다.";
+            if (faction == TowerFaction.Sniper) return "빔이 벽을 튕긴다.";
+            return "장판이 오래 남는다.";
+        }
         private static void SetAxisFill(RectTransform fill, float normalized)
         {
             if (fill == null) return;
-            fill.sizeDelta = new Vector2(608f * Mathf.Clamp01(normalized), 0f);
+            fill.sizeDelta = new Vector2(332f * Mathf.Clamp01(normalized), 0f);
         }
 
         private static string FormatAxisValue(AxisKind axis, TowerFaction faction, float value)
         {
-            if (axis == AxisKind.M && faction == TowerFaction.Alley) return $"{value * 100f:0.#}%";
-            if (axis == AxisKind.M && faction == TowerFaction.Sniper) return $"×{value:0.##}";
-            if (axis == AxisKind.M && faction == TowerFaction.Witch) return $"{value:0.##}초";
-            if (axis == AxisKind.S) return $"{value:0.##}/초";
-            if (axis == AxisKind.R) return $"{value:0.##}m";
-            return $"{value:0.##}";
+            if (axis == AxisKind.D) return Mathf.RoundToInt(value).ToString();
+            if (axis == AxisKind.S) return $"{value:0.00}";
+            if (axis == AxisKind.R) return $"{value:0.0}";
+            if (axis == AxisKind.M && faction == TowerFaction.Alley) return $"{value * 100f:0.0}%";
+            if (axis == AxisKind.M && faction == TowerFaction.Sniper) return $"{value:0.0}회";
+            if (axis == AxisKind.M && faction == TowerFaction.Witch) return $"{value:0.0}초";
+            return $"{value:0.0}";
         }
 
         private static string AxisName(AxisKind axis, TowerFaction faction)
         {
             switch (axis)
             {
-                case AxisKind.D: return "D 피해";
-                case AxisKind.S: return "S 공속";
-                case AxisKind.R: return "R 사거리 ⤢"; // TODO(ux): replace temporary range glyph with owned icon asset.
+                case AxisKind.D: return "공격력";
+                case AxisKind.S: return "공격속도";
+                case AxisKind.R: return "사거리";
                 case AxisKind.M:
-                    if (faction == TowerFaction.Alley) return "X 치명타 확률";
-                    if (faction == TowerFaction.Sniper) return "X 빔 경로";
-                    return "X 장판 지속";
+                    if (faction == TowerFaction.Alley) return "치명타";
+                    if (faction == TowerFaction.Sniper) return "반사";
+                    return "지속시간";
                 default: return "-";
             }
         }
@@ -600,20 +767,21 @@ namespace ChaosDice
         {
             switch (faction)
             {
-                case TowerFaction.Alley: return "골목파 개체 강화";
-                case TowerFaction.Sniper: return "옥상파 개체 강화";
-                default: return "마녀파 개체 강화";
+                case TowerFaction.Alley: return "골목 길냥이";
+                case TowerFaction.Sniper: return "품종묘 저격수";
+                default: return "흑묘 주술단";
             }
         }
 
         private static string FactionShortName(TowerFaction faction)
         {
-            return faction == TowerFaction.Alley ? "골목" : faction == TowerFaction.Sniper ? "옥상" : "마녀";
+            return faction == TowerFaction.Alley ? "길냥이" : faction == TowerFaction.Sniper ? "저격수" : "흑묘";
         }
 
-        private static string AttackTypeName(TowerAttackType attackType)
+        private static string AttackTypeShort(TowerAttackType attackType)
         {
-            return attackType == TowerAttackType.Single ? "단일 사격" : attackType == TowerAttackType.PierceLine ? "관통 빔" : "지속 장판";
+            return attackType == TowerAttackType.Single ? "단일" : attackType == TowerAttackType.PierceLine ? "관통" : "장판";
         }
+
     }
 }

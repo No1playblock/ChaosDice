@@ -69,6 +69,7 @@ namespace ChaosDice
         public Sprite InGameHudTopStatusPanel;
         public Sprite InGameHudScorePanel;
         public Sprite InGameHudGoldIcon;
+        public Sprite[] TowerUpgradeAxisIcons = new Sprite[4];
         public Sprite InGameHudSilverBellIcon;
         public Sprite InGameHudPauseButton;
         public Sprite InGameHudPortraitPanel;
