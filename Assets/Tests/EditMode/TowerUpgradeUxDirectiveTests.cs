@@ -107,6 +107,31 @@ namespace ChaosDice.Tests
             Assert.That(FindSceneObjects("UpgradeCard_").Length, Is.EqualTo(0));
         }
 
+[Test]
+        public void T11_QuotingRailUsesSlotNumberAndNextUpgradePrice()
+        {
+            var formatter = typeof(ChaosDiceRuntimeUI).GetMethod(
+                "FormatRailPrice",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(formatter, Is.Not.Null);
+            Assert.That(formatter.Invoke(null, new object[] { null }), Is.EqualTo("빈칸"));
+            Assert.That(formatter.Invoke(null, new object[] { new TowerInstance { Tier = 0 } }), Is.EqualTo(UpgradeTuning.UpgradeCost(1).ToString("N0")));
+            Assert.That(formatter.Invoke(null, new object[] { new TowerInstance { Tier = 3 } }), Is.EqualTo(UpgradeTuning.UpgradeCost(4).ToString("N0")));
+
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+            var caption = FindSceneObject("RailCaption").GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+            Assert.That(caption.text, Is.EqualTo("다음 강화 가격"));
+            for (var i = 0; i < SlotLayout.Count; i++)
+            {
+                var cell = FindSceneObject("RailCell_" + i);
+                Assert.That(cell.GetComponent<UnityEngine.UI.Button>(), Is.Null);
+                Assert.That(cell.GetComponent<UnityEngine.UI.Image>().raycastTarget, Is.False);
+                Assert.That(cell.transform.Find("SlotLabel"), Is.Not.Null);
+                Assert.That(cell.transform.Find("PriceLabel"), Is.Not.Null);
+            }
+        }
+
+
         private static UnityEngine.GameObject FindSceneObject(string name)
         {
             return UnityEngine.Resources.FindObjectsOfTypeAll<UnityEngine.GameObject>()

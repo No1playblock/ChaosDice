@@ -19,7 +19,8 @@ namespace ChaosDice
         private readonly TextMeshProUGUI[] towerUpgradeAxisValues = new TextMeshProUGUI[4];
         private readonly RectTransform[] towerUpgradeAxisFills = new RectTransform[4];
         private readonly GameObject[] towerUpgradeRailCells = new GameObject[SlotLayout.Count];
-        private readonly TextMeshProUGUI[] towerUpgradeRailLabels = new TextMeshProUGUI[SlotLayout.Count];
+        private readonly TextMeshProUGUI[] towerUpgradeRailSlotLabels = new TextMeshProUGUI[SlotLayout.Count];
+        private readonly TextMeshProUGUI[] towerUpgradeRailPriceLabels = new TextMeshProUGUI[SlotLayout.Count];
 
         private GameObject towerUpgradeOverlay;
         private GameObject towerUpgradeQuoteRoot;
@@ -130,7 +131,11 @@ namespace ChaosDice
 
             ConfigureTowerUpgradeOverlayBlocker();
 
-            if (FindChild(towerUpgradeOverlay.transform, TowerUpgradeUxVersionMarker) == null)
+            var bakedSheet = FindChild(towerUpgradeOverlay.transform, "TowerUpgradeSheet");
+            var bakedQuote = bakedSheet != null ? FindChild(bakedSheet.transform, "Quoting") : null;
+            var bakedRailCell = bakedQuote != null ? FindChild(bakedQuote.transform, "RailCell_0") : null;
+            var hasPriceRail = bakedRailCell != null && FindChild(bakedRailCell.transform, "PriceLabel") != null;
+            if (FindChild(towerUpgradeOverlay.transform, TowerUpgradeUxVersionMarker) == null || !hasPriceRail)
             {
                 RebuildTowerUpgradeOverlayChildren();
             }
@@ -249,13 +254,17 @@ namespace ChaosDice
             var priceBox = AddPixelPanel(towerUpgradeQuoteRoot.transform, "PriceBox", 0, -26, 1000, 130, ChaosDiceUiPalette.PanelSunken, null);
             AddBorder(priceBox, ChaosDiceUiPalette.Ink, 2f);
             towerUpgradePrice = AddPixelText(priceBox.transform, "PriceText", string.Empty, 0, 0, 940, 104, 25, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            AddPixelText(towerUpgradeQuoteRoot.transform, "RailCaption", "강화할 슬롯", 0, -117, 1000, 34, 21, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
+            AddPixelText(towerUpgradeQuoteRoot.transform, "RailCaption", "다음 강화 가격", 0, -117, 1000, 34, 21, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
             var railX = new[] { -420f, -252f, -84f, 84f, 252f, 420f };
             for (var i = 0; i < SlotLayout.Count; i++)
             {
                 var cell = AddPixelPanel(towerUpgradeQuoteRoot.transform, "RailCell_" + i, railX[i], -165, 160, 72, ChaosDiceUiPalette.PanelSunken, null);
+                cell.GetComponent<Image>().raycastTarget = false;
                 AddBorder(cell, ChaosDiceUiPalette.Ink, 2f);
-                towerUpgradeRailLabels[i] = AddPixelText(cell.transform, "Label", "빈칸", 0, 0, 144, 56, 20, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+                towerUpgradeRailSlotLabels[i] = AddPixelText(
+                    cell.transform, "SlotLabel", $"슬롯 {i + 1}", 0, 18, 144, 28, 18, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+                towerUpgradeRailPriceLabels[i] = AddPixelText(
+                    cell.transform, "PriceLabel", "빈칸", 0, -16, 144, 36, 24, ChaosDiceUiPalette.TextDisabled, TextAlignmentOptions.Center);
                 towerUpgradeRailCells[i] = cell;
             }
 
@@ -332,7 +341,8 @@ namespace ChaosDice
                 for (var i = 0; i < SlotLayout.Count; i++)
                 {
                     towerUpgradeRailCells[i] = FindChild(towerUpgradeQuoteRoot.transform, "RailCell_" + i);
-                    towerUpgradeRailLabels[i] = towerUpgradeRailCells[i] != null ? FindFirstLabel(FindChild(towerUpgradeRailCells[i].transform, "Label")) : null;
+                    towerUpgradeRailSlotLabels[i] = towerUpgradeRailCells[i] != null ? FindFirstLabel(FindChild(towerUpgradeRailCells[i].transform, "SlotLabel")) : null;
+                    towerUpgradeRailPriceLabels[i] = towerUpgradeRailCells[i] != null ? FindFirstLabel(FindChild(towerUpgradeRailCells[i].transform, "PriceLabel")) : null;
                 }
             }
             if (towerUpgradeBranchRoot != null)
@@ -440,13 +450,28 @@ namespace ChaosDice
             for (var i = 0; i < SlotLayout.Count; i++)
             {
                 var occupant = manager.Board.GetTowerAtSlot(i);
-                towerUpgradeRailLabels[i].text = occupant == null ? "빈칸" : $"{FactionShortName(occupant.Faction)} T{occupant.Tier}";
+                var nextPrice = occupant != null ? UpgradeTuning.UpgradeCost(occupant.Tier + 1) : -1;
+                towerUpgradeRailSlotLabels[i].text = $"슬롯 {i + 1}";
+                towerUpgradeRailPriceLabels[i].text = FormatRailPrice(occupant);
+                towerUpgradeRailPriceLabels[i].color = nextPrice >= 0 && manager.Economy.Gold >= nextPrice
+                    ? ChaosDiceUiPalette.TextBody
+                    : ChaosDiceUiPalette.TextDisabled;
                 var image = towerUpgradeRailCells[i].GetComponent<Image>();
-                image.color = i == upgrades.SelectedSlot
-                    ? ChaosDiceUiPalette.HighlightSelect
-                    : occupant == null ? ChaosDiceUiPalette.PanelSunken : ChaosDiceUiPalette.PanelCream;
-                towerUpgradeRailLabels[i].color = occupant == null ? ChaosDiceUiPalette.TextDisabled : ChaosDiceUiPalette.TextBody;
+                var selected = i == upgrades.SelectedSlot;
+                image.color = selected ? ChaosDiceUiPalette.PanelCream : ChaosDiceUiPalette.PanelSunken;
+                var outline = towerUpgradeRailCells[i].GetComponent<Outline>();
+                if (outline != null)
+                {
+                    outline.effectColor = selected ? ChaosDiceUiPalette.HighlightSelect : ChaosDiceUiPalette.Ink;
+                    var width = selected ? 8f : 2f;
+                    outline.effectDistance = new Vector2(width, -width);
+                }
             }
+        }
+
+        private static string FormatRailPrice(TowerInstance tower)
+        {
+            return tower != null ? $"{UpgradeTuning.UpgradeCost(tower.Tier + 1):N0}" : "빈칸";
         }
 
         private void RefreshUpgradeBranches(TowerInstance tower, TowerDefinition definition, TowerUpgradeSystem upgrades)
