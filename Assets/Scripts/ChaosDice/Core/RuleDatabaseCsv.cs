@@ -254,7 +254,7 @@ namespace ChaosDice
             row.ValueKind = EnumValue(cells, header, "ValueKind", fallback != null ? fallback.ValueKind : RuleValueKind.Flat, line);
             row.MaxStacks = IntValue(cells, header, "MaxStacks", fallback != null ? fallback.MaxStacks : 0, line);
             row.BehaviorKey = TextValue(cells, header, "BehaviorKey", fallback != null ? fallback.BehaviorKey : string.Empty);
-            row.Description = TextValue(cells, header, "Description", fallback != null ? fallback.Description : string.Empty);
+            row.Description = SingleLineTextValue(cells, header, "Description", fallback != null ? fallback.Description : string.Empty);
             var inferredMarker = RuleDraftSystem.InferVisualMarker(row.RuleId, row.Effect, row.Condition, row.BehaviorKey);
             row.VisualMarker = EnumValue(cells, header, "VisualMarker", fallback != null ? fallback.VisualMarker : inferredMarker, line);
             row.HasBoardMarker = BoolValue(cells, header, "HasBoardMarker", fallback != null ? fallback.HasBoardMarker : RuleDraftSystem.IsBoardMarkerVisual(row.VisualMarker), line);
@@ -271,6 +271,16 @@ namespace ChaosDice
 
             var value = GetCell(cells, header, column);
             return NormalizeLineBreaks(value);
+        }
+
+        private static string SingleLineTextValue(List<string> cells, Dictionary<string, int> header, string column, string fallback)
+        {
+            if (!header.ContainsKey(column))
+            {
+                return RuleDefinition.NormalizeDescriptionForDisplay(fallback);
+            }
+
+            return RuleDefinition.NormalizeDescriptionForDisplay(GetCell(cells, header, column));
         }
 
         private static int IntValue(List<string> cells, Dictionary<string, int> header, string column, int fallback, int line)

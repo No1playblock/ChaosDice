@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -68,8 +68,8 @@ namespace ChaosDice
         TwoPair = 2,
         Triple = 3,
         FullHouse = 4,
-        Straight = 5,
-        FourOfAKind = 6,
+        FourOfAKind = 5,
+        Straight = 6,
         Yahtzee = 7
     }
 
@@ -115,10 +115,11 @@ namespace ChaosDice
         public float FireInterval;
         public float SplashRadius;
         public TowerAttackType AttackType;
-        public float MergeGrowth;
         public int BasePierceCount;
-        public int PierceCountPerLevel;
         public float PierceFalloff;
+        public float CritChance;
+        public float CritMult;
+        public float BeamPathMult;
         public float DotTickDamage;
         public float DotDuration;
         public float RedeployInterval;
@@ -130,9 +131,10 @@ namespace ChaosDice
     {
         public int Id;
         public TowerFaction Faction;
-        public int Level;
-        public BoardPosition Position;
-        public Vector2 WorldPosition;
+        public int Tier;
+        public int Slot;
+        public int TotalInvested;
+        public UpgradeState Upgrade = new UpgradeState();
         public float Cooldown;
         public GameObject View;
     }
@@ -226,6 +228,7 @@ namespace ChaosDice
         public int RuleGoldReward;
         public int RuleFreeTowerCount;
         public int RuleBossBounty;
+        public int RuleWaveIndex;
 
         public int ReturnAmount => Payout + Refund;
         public int Profit => ReturnAmount - Stake;
@@ -340,12 +343,12 @@ namespace ChaosDice
         {
             return new[]
             {
-                CreateCommander(0, "bet_size", "\uB300\uBC15", CommanderArchetype.BetSize, "\uD55C\uBC29 \uBCA0\uD305", "\uBCA0\uD305\uC561\uC774 \uD074\uC218\uB85D \uC2B9\uB9AC \uC871\uBCF4 \uBC30\uC728\uC774 \uC99D\uAC00\uD569\uB2C8\uB2E4.", "\uB2E4\uC74C \uBCA0\uD305 \uBC30\uB2F9\uC744 \uD06C\uAC8C \uD0A4\uC6C1\uB2C8\uB2E4.", "daebak_passive_bet_size", "daebak_ultimate_all_in_jackpot", "commander-daebak-kakao-doodle.png", "commander_portrait_daebak_circle_alpha-soft.png"),
-                CreateCommander(1, "extra_roll", "\uC624\uB69D\uC774", CommanderArchetype.ExtraRoll, "\uCD94\uAC00 \uAD74\uB9BC", "\uAF5D \uC871\uBCF4\uB97C \uD55C \uBC88 \uB354 \uBCF5\uAD6C\uD560 \uAE30\uD68C\uB97C \uC90D\uB2C8\uB2E4.", "\uC774\uBC88 \uB3C4\uBC15\uC5D0 \uBB34\uB8CC \uB9AC\uB864\uC744 \uB300\uB7C9\uC73C\uB85C \uC90D\uB2C8\uB2E4.", "ottugi_passive_extra_roll", "ottugi_ultimate_free_rerolls", "commander-ottugi-kakao-doodle.png", "commander_portrait_ottugi_circle_alpha-soft.png"),
-                CreateCommander(2, "jackpot", "\uB7ED\uD0A4", CommanderArchetype.Jackpot, "\uC7AD\uD31F", "\uC57C\uCD94\uC640 \uD3EC\uCE74\uC778\uB4DC \uBC30\uC728\uC774 \uC99D\uAC00\uD569\uB2C8\uB2E4.", "\uB2E4\uC74C \uC815\uC0B0\uC758 \uC871\uBCF4\uB97C \uD55C \uB2E8\uACC4 \uC62C\uB9BD\uB2C8\uB2E4.", "lucky_passive_jackpot_multiplier", "lucky_ultimate_rank_ladder", "commander-lucky-kakao-doodle.png", "commander_portrait_lucky_circle_facefix_alpha-soft.png"),
-                CreateCommander(3, "downside", "\uB178\uC7A5", CommanderArchetype.Downside, "\uD558\uBC29 \uBCF4\uD638", "\uC190\uC2E4 \uC815\uC0B0 \uC2DC \uC190\uC2E4\uBD84\uC758 \uC77C\uBD80\uB97C \uD658\uAE09\uD569\uB2C8\uB2E4.", "\uC774\uBC88 \uBCA0\uD305\uC758 \uC190\uC2E4\uC744 \uD06C\uAC8C \uBCF4\uD638\uD569\uB2C8\uB2E4.", "nojang_passive_loss_refund", "nojang_ultimate_loss_guard", "commander-nojang-kakao-doodle.png", "commander_portrait_nojang_circle_alpha-soft.png"),
-                CreateCommander(4, "dice_craft", "\uC7A5\uACE0", CommanderArchetype.DiceCraft, "\uB0A9\uC8FC\uC0AC\uC704", "\uBAA8\uB4E0 \uC8FC\uC0AC\uC704\uC5D0 6\uC774 \uC798 \uB098\uC635\uB2C8\uB2E4.", "\uC774\uBC88 \uB3C4\uBC15 6 \uD655\uB960\uC744 \uD06C\uAC8C \uC62C\uB9BD\uB2C8\uB2E4.", "jango_passive_loaded_six", "jango_ultimate_lucky_six", "commander-jango-kakao-doodle-handfix-clothesfix.png", "commander_portrait_jango_circle_alpha-soft.png"),
-                CreateCommander(5, "combo", "\uBC88\uAC1C", CommanderArchetype.Combo, "\uC5F0\uC1C4 \uCF64\uBCF4", "\uC900\uBE44 \uB2E8\uACC4\uC5D0\uC11C \uB3C4\uBC15\uC744 \uC5F0\uB2EC\uC544 \uD560\uC218\uB85D \uC774\uAE34 \uBC30\uB2F9\uC774 \uCEE4\uC9D1\uB2C8\uB2E4.", "\uC774\uBC88 \uC900\uBE44 \uB2E8\uACC4 \uB05D\uAE4C\uC9C0 \uCF64\uBCF4\uB97C \uCD5C\uB300\uB85C \uD3ED\uC8FC\uC2DC\uD0B5\uB2C8\uB2E4.", "beongae_passive_combo", "beongae_ultimate_overdrive", "commander-beongae-kakao-doodle.png", "commander_portrait_beongae_circle_alpha-soft.png")
+                CreateCommander(0, "bet_size", "\uB300\uBC15", CommanderArchetype.BetSize, "\uD55C\uBC29 \uBCA0\uD305", "\uBCA0\uD305\uC561\uC774 \uD074\uC218\uB85D \uC2B9\uB9AC \uC871\uBCF4 \uBC30\uC728\uC774 \uC99D\uAC00\uD569\uB2C8\uB2E4.", "\uB2E4\uC74C \uBCA0\uD305 \uBC30\uB2F9\uC744 \uD06C\uAC8C \uD0A4\uC6C1\uB2C8\uB2E4.", "daebak_passive_bet_size", "daebak_ultimate_all_in_jackpot", "commander_00_daebak.png", "commander_portrait_daebak_circle_alpha-soft.png"),
+                CreateCommander(1, "extra_roll", "\uC624\uB69D\uC774", CommanderArchetype.ExtraRoll, "\uCD94\uAC00 \uAD74\uB9BC", "\uAF5D \uC871\uBCF4\uB97C \uD55C \uBC88 \uB354 \uBCF5\uAD6C\uD560 \uAE30\uD68C\uB97C \uC90D\uB2C8\uB2E4.", "\uC774\uBC88 \uB3C4\uBC15\uC5D0 \uBB34\uB8CC \uB9AC\uB864\uC744 \uB300\uB7C9\uC73C\uB85C \uC90D\uB2C8\uB2E4.", "ottugi_passive_extra_roll", "ottugi_ultimate_free_rerolls", "commander_01_oddugi.png", "commander_portrait_ottugi_circle_alpha-soft.png"),
+                CreateCommander(2, "jackpot", "\uB7ED\uD0A4", CommanderArchetype.Jackpot, "\uC7AD\uD31F", "\uC57C\uCD94\uC640 \uD3EC\uCE74\uC778\uB4DC \uBC30\uC728\uC774 \uC99D\uAC00\uD569\uB2C8\uB2E4.", "\uB2E4\uC74C \uC815\uC0B0\uC758 \uC871\uBCF4\uB97C \uD55C \uB2E8\uACC4 \uC62C\uB9BD\uB2C8\uB2E4.", "lucky_passive_jackpot_multiplier", "lucky_ultimate_rank_ladder", "commander_02_lucky.png", "commander_portrait_lucky_circle_facefix_alpha-soft.png"),
+                CreateCommander(3, "downside", "\uB178\uC7A5", CommanderArchetype.Downside, "\uD558\uBC29 \uBCF4\uD638", "\uC190\uC2E4 \uC815\uC0B0 \uC2DC \uC190\uC2E4\uBD84\uC758 \uC77C\uBD80\uB97C \uD658\uAE09\uD569\uB2C8\uB2E4.", "\uC774\uBC88 \uBCA0\uD305\uC758 \uC190\uC2E4\uC744 \uD06C\uAC8C \uBCF4\uD638\uD569\uB2C8\uB2E4.", "nojang_passive_loss_refund", "nojang_ultimate_loss_guard", "commander_03_nojang.png", "commander_portrait_nojang_circle_alpha-soft.png"),
+                CreateCommander(4, "dice_craft", "\uC7A5\uACE0", CommanderArchetype.DiceCraft, "\uB0A9\uC8FC\uC0AC\uC704", "\uBAA8\uB4E0 \uC8FC\uC0AC\uC704\uC5D0 6\uC774 \uC798 \uB098\uC635\uB2C8\uB2E4.", "\uC774\uBC88 \uB3C4\uBC15 6 \uD655\uB960\uC744 \uD06C\uAC8C \uC62C\uB9BD\uB2C8\uB2E4.", "jango_passive_loaded_six", "jango_ultimate_lucky_six", "commander_04_jango.png", "commander_portrait_jango_circle_alpha-soft.png"),
+                CreateCommander(5, "combo", "\uBC88\uAC1C", CommanderArchetype.Combo, "\uC5F0\uC1C4 \uCF64\uBCF4", "\uC900\uBE44 \uB2E8\uACC4\uC5D0\uC11C \uB3C4\uBC15\uC744 \uC5F0\uB2EC\uC544 \uD560\uC218\uB85D \uC774\uAE34 \uBC30\uB2F9\uC774 \uCEE4\uC9D1\uB2C8\uB2E4.", "\uC774\uBC88 \uC900\uBE44 \uB2E8\uACC4 \uB05D\uAE4C\uC9C0 \uCF64\uBCF4\uB97C \uCD5C\uB300\uB85C \uD3ED\uC8FC\uC2DC\uD0B5\uB2C8\uB2E4.", "beongae_passive_combo", "beongae_ultimate_overdrive", "commander_05_beongae.png", "commander_portrait_beongae_circle_alpha-soft.png")
             };
         }
 
@@ -362,7 +365,7 @@ namespace ChaosDice
                 UltimateSummary = ultimateSummary,
                 PassiveAbilityId = passiveAbilityId,
                 UltimateAbilityId = ultimateAbilityId,
-                FullBodySpritePath = "Assets/Art/Commanders/FullBody/" + fullBodyFileName,
+                FullBodySpritePath = "Assets/Art/newCommanders/" + fullBodyFileName,
                 PortraitSpritePath = "Assets/Art/Commanders/Portrait/" + portraitFileName
             };
         }
@@ -373,13 +376,13 @@ namespace ChaosDice
         }
 
         // GDD #4 Enemy/Wave Data, formulas F1-F4, balance lock 2026-07-20.
-        internal const float HpGrowth = 1.30f;
+        internal const float HpGrowth = 1.171f;
         internal const float BountyGrowth = 1.05f;
         internal const float BudgetBase = 6f;
         internal const float BudgetGrowth = 1.12f;
         internal const int SpikePeriod = 5;
         internal const int BossPeriod = 10;
-        internal const float SpikeMultiplier = 1.8f;
+        internal const float SpikeMultiplier = 1.30f;
         internal const float RequiredPowerSafety = 1.5f;
         internal const int BaseClearReward = 10;
         internal const int ClearRewardGrowth = 3;

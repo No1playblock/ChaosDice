@@ -1,7 +1,8 @@
 {
   "name": "ChaosDice.EnemyWaves.PlayModeTests",
   "references": [
-    "ChaosDice.Core"
+    "ChaosDice.Core",
+    "ChaosDice.UI"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

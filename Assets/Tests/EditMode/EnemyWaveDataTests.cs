@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using UnityEngine;
 
 namespace ChaosDice.Tests
@@ -10,7 +10,7 @@ namespace ChaosDice.Tests
             Enemy(EnemyArchetype.Grunt, 40f, 1.0f, 4, 1, 1.0f),
             Enemy(EnemyArchetype.Runner, 18f, 1.8f, 2, 1, 0.6f),
             Enemy(EnemyArchetype.Brute, 140f, 0.55f, 10, 2, 4.0f),
-            Enemy(EnemyArchetype.Boss, 1200f, 0.40f, 60, 5, 0f)
+            Enemy(EnemyArchetype.Boss, 500f, 0.40f, 60, 5, 0f)
         };
 
         [Test]
@@ -30,7 +30,7 @@ namespace ChaosDice.Tests
             Assert.That(ChaosDiceDefaults.ScaleHp(baseHp, 1), Is.EqualTo(40));
             Assert.That(
                 ChaosDiceDefaults.ScaleHp(baseHp, 10),
-                Is.EqualTo(Mathf.RoundToInt(baseHp * Mathf.Pow(1.30f, 9))));
+                Is.EqualTo(Mathf.RoundToInt(baseHp * Mathf.Pow(ChaosDiceDefaults.HpGrowth, 9))));
         }
 
         [Test]
@@ -40,22 +40,17 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void T4_TowerDefenseGrowthMarginRemainsPositive()
+        public void T4_UpgradeBalanceLocksEnemyGrowthConstants()
         {
-            const float mergeGrowth = 2.4f;
-            var boardPowerGrowth = Mathf.Pow(
-                ChaosDiceDefaults.BudgetGrowth * ChaosDiceDefaults.BountyGrowth,
-                Mathf.Log(mergeGrowth, 2f));
-
-            Assert.That(boardPowerGrowth, Is.EqualTo(1.227f).Within(0.002f));
-            Assert.That(ChaosDiceDefaults.HpGrowth, Is.GreaterThan(boardPowerGrowth));
+            Assert.That(ChaosDiceDefaults.HpGrowth, Is.EqualTo(1.171f).Within(0.0001f));
+            Assert.That(ChaosDiceDefaults.SpikeMultiplier, Is.EqualTo(1.30f).Within(0.0001f));
         }
 
         [Test]
         public void T5_SpawnIntervalIsCompressedOnlyForSpikeWaves()
         {
             Assert.That(ChaosDiceDefaults.CalculateSpawnInterval(1), Is.EqualTo(0.8f).Within(0.0001f));
-            Assert.That(ChaosDiceDefaults.CalculateSpawnInterval(5), Is.EqualTo(0.44f).Within(0.01f));
+            Assert.That(ChaosDiceDefaults.CalculateSpawnInterval(5), Is.EqualTo(0.8f / ChaosDiceDefaults.SpikeMultiplier).Within(0.01f));
             Assert.That(ChaosDiceDefaults.CalculateSpawnInterval(10), Is.EqualTo(0.8f).Within(0.0001f));
         }
 
@@ -103,11 +98,11 @@ namespace ChaosDice.Tests
             }
         }
 
-        [TestCase(1, WaveKind.Normal, 6.0f, 6, 0.80f, 64f)]
-        [TestCase(5, WaveKind.Spike, 17.0f, 24, 0.44f, 225f)]
-        [TestCase(10, WaveKind.Boss, 16.6f, 23, 0.80f, 1171f)]
-        [TestCase(15, WaveKind.Spike, 52.8f, 73, 0.44f, 3103f)]
-        [TestCase(20, WaveKind.Boss, 51.7f, 70, 0.80f, 16142f)]
+        [TestCase(1, WaveKind.Normal, 6.0f, 7, 0.80f, 64f)]
+        [TestCase(5, WaveKind.Spike, 12.2735f, 17, 0.615385f, 107f)]
+        [TestCase(10, WaveKind.Boss, 16.6385f, 23, 0.80f, 310f)]
+        [TestCase(15, WaveKind.Spike, 38.1195f, 53, 0.615385f, 519f)]
+        [TestCase(20, WaveKind.Boss, 51.6766f, 70, 0.80f, 1499f)]
         public void WorkedExamplesStayWithinDocumentedTolerance(
             int waveNumber,
             WaveKind expectedKind,

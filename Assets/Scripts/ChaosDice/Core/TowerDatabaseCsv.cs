@@ -163,14 +163,15 @@ namespace ChaosDice
             float attackInterval;
             float towerRange;
             float splashRadius;
-            float mergeGrowth;
             float pierceFalloff;
+            float critChance;
+            float critMult;
+            float beamPathMult;
             float dotTickDamage;
             float dotDuration;
             float redeployInterval;
             float dotTickInterval;
             int basePierceCount;
-            int pierceCountPerLevel;
 
             if (!TryEnum(cells, header, "Faction", out faction)
                 || !TryEnum(cells, header, "AttackType", out attackType)
@@ -179,10 +180,11 @@ namespace ChaosDice
                 || !TryFloat(cells, header, "AttackInterval", out attackInterval)
                 || !TryFloat(cells, header, "TowerRange", out towerRange)
                 || !TryFloat(cells, header, "SplashRadius", out splashRadius)
-                || !TryFloat(cells, header, "MergeGrowth", out mergeGrowth)
                 || !TryInt(cells, header, "BasePierceCount", out basePierceCount)
-                || !TryInt(cells, header, "PierceCountPerLevel", out pierceCountPerLevel)
                 || !TryFloat(cells, header, "PierceFalloff", out pierceFalloff)
+                || !TryFloat(cells, header, "CritChance", out critChance)
+                || !TryFloat(cells, header, "CritMult", out critMult)
+                || !TryFloat(cells, header, "BeamPathMult", out beamPathMult)
                 || !TryFloat(cells, header, "DotTickDamage", out dotTickDamage)
                 || !TryFloat(cells, header, "DotDuration", out dotDuration)
                 || !TryFloat(cells, header, "RedeployInterval", out redeployInterval)
@@ -193,8 +195,9 @@ namespace ChaosDice
             }
 
             if (baseDamage < 0f || attackInterval < 0f || towerRange <= 0f || splashRadius < 0f
-                || mergeGrowth < 1f || basePierceCount < 1 || pierceCountPerLevel < 0
+                || basePierceCount < 1
                 || pierceFalloff <= 0f || pierceFalloff > 1f
+                || critChance < 0f || critMult < 0f || beamPathMult <= 0f
                 || dotTickDamage < 0f || dotDuration < 0f || redeployInterval < 0f || dotTickInterval < 0f)
             {
                 Debug.LogError("[TowerDatabaseCsv] Line " + line + " contains an out-of-range combat value.");
@@ -226,10 +229,11 @@ namespace ChaosDice
                 FireInterval = attackInterval,
                 SplashRadius = splashRadius,
                 AttackType = attackType,
-                MergeGrowth = mergeGrowth,
                 BasePierceCount = basePierceCount,
-                PierceCountPerLevel = pierceCountPerLevel,
                 PierceFalloff = pierceFalloff,
+                CritChance = critChance,
+                CritMult = critMult,
+                BeamPathMult = beamPathMult,
                 DotTickDamage = dotTickDamage,
                 DotDuration = dotDuration,
                 RedeployInterval = redeployInterval,

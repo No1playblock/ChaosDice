@@ -1,3 +1,4 @@
+using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -29,7 +30,7 @@ namespace ChaosDice
 
         private GameObject CreateSettingsOverlay(Transform parent)
         {
-            var overlay = AddPixelPanel(parent, "SettingsOverlay", 0, 0, 1080, 1920, Color.white, skin != null ? skin.SettingsBodyPanel : null);
+            var overlay = AddPixelPanel(parent, "SettingsOverlay", 0, 0, 1080, 1920, ChaosDiceUiPalette.BgYard, skin != null ? skin.SettingsBodyPanel : null);
             overlay.GetComponent<Image>().raycastTarget = true;
 
             var bodyScroll = AddPixelPanel(overlay.transform, "SettingsBodyScroll", 0, SettingsViewportCenterY, 1080, SettingsViewportHeight, new Color(1f, 1f, 1f, 0f), null);
@@ -66,8 +67,9 @@ namespace ChaosDice
             var back = AddPixelPanel(header.transform, "SETTINGS_BACK", -438, 0, 132, 132, Color.white, skin != null ? skin.SettingsBackButton : null);
             var backButton = back.AddComponent<Button>();
             backButton.targetGraphic = back.GetComponent<Image>();
+            SetUiCommand(back, UiCommand.SettingsBack);
             AddPixelImage(header.transform, "TitlePawLeft", skin != null ? skin.ProfilePawIcon : null, -150, 0, 45, 45, new Color(0.78f, 0.56f, 0.25f), true);
-            AddPixelText(header.transform, "Title", "설정", 0, 0, 280, 100, 64, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(header.transform, "Title", "설정", 0, 0, 280, 100, 64, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(header.transform, "TitlePawRight", skin != null ? skin.ProfilePawIcon : null, 150, 0, 45, 45, new Color(0.78f, 0.56f, 0.25f), true);
         }
 
@@ -76,45 +78,47 @@ namespace ChaosDice
             var offset = -SettingsViewportCenterY;
             AddSettingsSectionTitle(content, "AudioTitle", "오디오", 680 + offset);
 
-            var audioCard = AddPixelPanel(content, "AudioCard", 0, 485 + offset, 960, 315, new Color(1f, 0.96f, 0.86f, 0.72f), skin != null ? skin.SettingsLegalRowPanel : null);
+            var audioCard = AddPixelPanel(content, "AudioCard", 0, 485 + offset, 960, 315, ChaosDiceUiPalette.PanelCream, skin != null ? skin.SettingsLegalRowPanel : null);
             settingsBgmSlider = CreateSettingsVolumeRow(audioCard.transform, "SettingsBgmSlider", "BGM", 78, SaveManager.LoadBgmVolume(), true);
             settingsSfxSlider = CreateSettingsVolumeRow(audioCard.transform, "SettingsSfxSlider", "효과음", -78, SaveManager.LoadSfxVolume(), false);
 
             AddSettingsSectionTitle(content, "GameplayTitle", "게임플레이", 260 + offset);
-            var gameplayCard = AddPixelPanel(content, "GameplayCard", 0, 70 + offset, 960, 300, new Color(1f, 0.96f, 0.86f, 0.72f), skin != null ? skin.SettingsLegalRowPanel : null);
+            var gameplayCard = AddPixelPanel(content, "GameplayCard", 0, 70 + offset, 960, 300, ChaosDiceUiPalette.PanelCream, skin != null ? skin.SettingsLegalRowPanel : null);
             BuildSettingsSpeedRow(gameplayCard.transform, 75);
             BuildSettingsMotionRow(gameplayCard.transform, -75);
 
             AddSettingsSectionTitle(content, "AccountTitle", "계정", -135 + offset);
-            var accountCard = AddPixelPanel(content, "AccountCard", 0, -282 + offset, 960, 210, new Color(1f, 0.96f, 0.86f, 0.76f), skin != null ? skin.SettingsLegalRowPanel : null);
+            var accountCard = AddPixelPanel(content, "AccountCard", 0, -282 + offset, 960, 210, ChaosDiceUiPalette.PanelCream, skin != null ? skin.SettingsLegalRowPanel : null);
             AddPixelImage(accountCard.transform, "Portrait", skin != null ? skin.GetCommanderPortraitSprite(0) : null, -380, 8, 145, 145, Color.white, true);
             AddPixelImage(accountCard.transform, "PortraitFrame", skin != null ? skin.ProfileImageCirclePanel : null, -380, 8, 160, 160, Color.white, true);
-            settingsAccountStatusText = AddPixelText(accountCard.transform, "AccountStatus", "냥냥이 - 로그인됨", -95, 40, 440, 60, 39, BrownText(), TextAlignmentOptions.Left);
-            var logout = AddPixelPanel(accountCard.transform, "SETTINGS_LOGOUT", 168, -42, 590, 72, Color.white, skin != null ? skin.SettingsLogoutButton : null);
+            settingsAccountStatusText = AddPixelText(accountCard.transform, "AccountStatus", "냥냥이 - 로그인됨", -95, 40, 440, 60, 39, InkText(), TextAlignmentOptions.Left);
+            var logout = AddPixelPanel(accountCard.transform, "SETTINGS_LOGOUT", 168, -42, 590, 72, ChaosDiceUiPalette.BtnSecondary, skin != null ? skin.SettingsLogoutButton : null);
             settingsLogoutButton = logout.AddComponent<Button>();
             settingsLogoutButton.targetGraphic = logout.GetComponent<Image>();
-            AddPixelText(logout.transform, "Text", "로그아웃", 0, 0, 500, 54, 34, BrownText(), TextAlignmentOptions.Center);
+            SetUiCommand(logout, UiCommand.SettingsLogout);
+            AddPixelText(logout.transform, "Text", "로그아웃", 0, 0, 500, 54, 34, InkText(), TextAlignmentOptions.Center);
 
             AddSettingsLegalRow(content, "SETTINGS_TERMS", "서비스 이용약관", skin != null ? skin.SettingsTermsIcon : null, -442 + offset);
             AddSettingsLegalRow(content, "SETTINGS_PRIVACY", "개인정보 처리방침", skin != null ? skin.SettingsPrivacyIcon : null, -542 + offset);
-            AddPixelText(content, "Version", "v1.0.0 (build 42)", 0, -624 + offset, 500, 50, 27, new Color(0.43f, 0.34f, 0.25f), TextAlignmentOptions.Center);
+            AddPixelText(content, "Version", SettingsVersionLabel(), 0, -624 + offset, 500, 50, 27, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
 
             var resetPanel = AddPixelPanel(content, "DataResetPanel", 0, -790 + offset, 960, 240, Color.white, skin != null ? skin.SettingsDataResetPanel : null);
             AddPixelImage(resetPanel.transform, "Icon", skin != null ? skin.SettingsDataResetIcon : null, -390, 48, 86, 86, Color.white, true);
-            AddPixelText(resetPanel.transform, "Title", "데이터 초기화", -80, 62, 500, 58, 38, new Color(0.68f, 0.16f, 0.05f), TextAlignmentOptions.Left);
-            AddPixelText(resetPanel.transform, "Description", "모든 진행 데이터가 영구 삭제됩니다", -40, 18, 580, 46, 25, new Color(0.43f, 0.23f, 0.13f), TextAlignmentOptions.Left);
-            var reset = AddPixelPanel(resetPanel.transform, "SETTINGS_RESET", 0, -70, 820, 82, Color.white, skin != null ? skin.SettingsDeleteAllButton : null);
+            AddPixelText(resetPanel.transform, "Title", "데이터 초기화", -80, 62, 500, 58, 38, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
+            AddPixelText(resetPanel.transform, "Description", "모든 진행 데이터가 영구 삭제됩니다", -40, 18, 580, 46, 25, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
+            var reset = AddPixelPanel(resetPanel.transform, "SETTINGS_RESET", 0, -70, 820, 82, ChaosDiceUiPalette.PanelCream, skin != null ? skin.SettingsDeleteAllButton : null);
             settingsResetButton = reset.AddComponent<Button>();
             settingsResetButton.targetGraphic = reset.GetComponent<Image>();
-            AddPixelText(reset.transform, "Text", "모든 데이터 삭제", 0, 0, 720, 60, 34, new Color(0.72f, 0.17f, 0.05f), TextAlignmentOptions.Center);
-            settingsPauseRestrictionText = AddPixelText(content, "PauseRestriction", "게임 중에는 계정 및 데이터 설정을 변경할 수 없습니다", 0, -928 + offset, 820, 44, 24, new Color(0.58f, 0.33f, 0.16f), TextAlignmentOptions.Center);
+            SetUiCommand(reset, UiCommand.SettingsResetOpen);
+            AddPixelText(reset.transform, "Text", "모든 데이터 삭제", 0, 0, 720, 60, 34, ChaosDiceUiPalette.Red, TextAlignmentOptions.Center);
+            settingsPauseRestrictionText = AddPixelText(content, "PauseRestriction", "게임 중에는 계정 및 데이터 설정을 변경할 수 없습니다", 0, -928 + offset, 820, 44, 24, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
             settingsPauseRestrictionText.gameObject.SetActive(false);
         }
 
         private void AddSettingsSectionTitle(Transform parent, string name, string title, float y)
         {
             AddPixelImage(parent, name + "Left", skin != null ? skin.SettingsCategoryOrnamentLeft : null, -300, y, 330, 18, Color.white, false);
-            AddPixelText(parent, name, title, 0, y, 280, 72, 48, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, name, title, 0, y, 280, 72, 48, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(parent, name + "Right", skin != null ? skin.SettingsCategoryOrnamentRight : null, 300, y, 330, 18, Color.white, false);
         }
 
@@ -133,8 +137,8 @@ namespace ChaosDice
                 settingsSfxIcon = icon;
             }
 
-            AddPixelText(parent, name + "Label", label, -275, y + 34, 220, 60, 39, BrownText(), TextAlignmentOptions.Left);
-            var valueText = AddPixelText(parent, bgm ? "SettingsBgmValue" : "SettingsSfxValue", Mathf.RoundToInt(value * 100f) + "%", 370, y + 34, 150, 60, 36, BrownText(), TextAlignmentOptions.Right);
+            AddPixelText(parent, name + "Label", label, -275, y + 34, 220, 60, 39, InkText(), TextAlignmentOptions.Left);
+            var valueText = AddPixelText(parent, bgm ? "SettingsBgmValue" : "SettingsSfxValue", Mathf.RoundToInt(value * 100f) + "%", 370, y + 34, 150, 60, 36, InkText(), TextAlignmentOptions.Right);
             if (bgm)
             {
                 settingsBgmValueText = valueText;
@@ -151,7 +155,7 @@ namespace ChaosDice
             slider.wholeNumbers = false;
             slider.direction = Slider.Direction.LeftToRight;
 
-            var background = AddPixelImage(sliderObject.transform, "Background", skin != null ? skin.SettingsVolumeProgressEmpty : null, 0, 0, 690, 42, Color.white, false);
+            var background = AddPixelImage(sliderObject.transform, "Background", skin != null ? skin.SettingsVolumeProgressEmpty : null, 0, 0, 690, 42, ChaosDiceUiPalette.BgWallSlot, false);
             var fillArea = new GameObject("Fill Area", typeof(RectTransform));
             fillArea.transform.SetParent(sliderObject.transform, false);
             StretchWithOffsets(fillArea.GetComponent<RectTransform>(), 8, 8, 0, 0);
@@ -160,7 +164,7 @@ namespace ChaosDice
             Stretch(fill.GetComponent<RectTransform>());
             var fillImage = fill.GetComponent<Image>();
             fillImage.sprite = skin != null ? skin.SettingsVolumeProgressFull : null;
-            fillImage.color = Color.white;
+            fillImage.color = ChaosDiceUiPalette.HighlightSelect;
             fillImage.raycastTarget = false;
 
             var handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
@@ -172,8 +176,8 @@ namespace ChaosDice
             handleRect.sizeDelta = new Vector2(70, 70);
             var handleImage = handle.GetComponent<Image>();
             handleImage.sprite = skin != null ? skin.SettingsRoundIconPanel : null;
-            handleImage.color = Color.white;
-            AddPixelImage(handle.transform, "Paw", skin != null ? skin.ProfilePawIcon : null, 0, 0, 30, 30, new Color(0.62f, 0.37f, 0.09f), true);
+            handleImage.color = ChaosDiceUiPalette.PanelCream;
+            AddPixelImage(handle.transform, "Paw", skin != null ? skin.ProfilePawIcon : null, 0, 0, 30, 30, ChaosDiceUiPalette.Ink, true);
 
             slider.targetGraphic = handleImage;
             slider.fillRect = fill.GetComponent<RectTransform>();
@@ -194,26 +198,27 @@ namespace ChaosDice
         private void BuildSettingsSpeedRow(Transform parent, float y)
         {
             AddPixelImage(parent, "BattleSpeedIcon", skin != null ? skin.SettingsBattleSpeedIcon : null, -405, y, 88, 88, Color.white, true);
-            AddPixelText(parent, "BattleSpeedLabel", "전투 배속", -250, y, 250, 70, 40, BrownText(), TextAlignmentOptions.Left);
-            AddPixelImage(parent, "SpeedTabsBackground", skin != null ? skin.SettingsTabUnselectedDouble : null, 240, y, 430, 80, Color.white, false);
-            settingsSpeedSelection = AddPixelImage(parent, "SettingsSpeedSelection", skin != null ? skin.SettingsTabSelected : null, 132, y, 215, 80, Color.white, false);
+            AddPixelText(parent, "BattleSpeedLabel", "전투 배속", -250, y, 250, 70, 40, InkText(), TextAlignmentOptions.Left);
+            AddPixelImage(parent, "SpeedTabsBackground", skin != null ? skin.SettingsTabUnselectedDouble : null, 240, y, 430, 80, ChaosDiceUiPalette.PanelSunken, false);
+            settingsSpeedSelection = AddPixelImage(parent, "SettingsSpeedSelection", skin != null ? skin.SettingsTabSelected : null, 132, y, 215, 80, ChaosDiceUiPalette.HighlightSelect, false);
             MakeTransparentSettingsButton(parent, "SETTINGS_SPEED_1", 132, y, 215, 90);
             MakeTransparentSettingsButton(parent, "SETTINGS_SPEED_2", 348, y, 215, 90);
-            AddPixelText(parent, "Speed1Label", "1x", 132, y, 150, 62, 38, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(parent, "Speed2Label", "2x", 348, y, 150, 62, 38, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, "Speed1Label", "1x", 132, y, 150, 62, 38, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(parent, "Speed2Label", "2x", 348, y, 150, 62, 38, InkText(), TextAlignmentOptions.Center);
         }
 
         private void BuildSettingsMotionRow(Transform parent, float y)
         {
             AddPixelImage(parent, "MotionIcon", skin != null ? skin.SettingsMotionReductionIcon : null, -405, y, 88, 88, Color.white, true);
-            AddPixelText(parent, "MotionLabel", "모션 감소", -250, y + 18, 250, 58, 40, BrownText(), TextAlignmentOptions.Left);
-            AddPixelText(parent, "MotionDescription", "강한 연출을 줄입니다", -215, y - 28, 320, 42, 25, new Color(0.52f, 0.37f, 0.20f), TextAlignmentOptions.Left);
-            AddPixelText(parent, "MotionState", "OFF", 190, y, 130, 58, 35, BrownText(), TextAlignmentOptions.Center);
-            var toggle = AddPixelPanel(parent, "SETTINGS_MOTION_TOGGLE", 350, y, 170, 76, Color.white, skin != null ? skin.SettingsToggleTrackOff : null);
+            AddPixelText(parent, "MotionLabel", "모션 감소", -250, y + 18, 250, 58, 40, InkText(), TextAlignmentOptions.Left);
+            AddPixelText(parent, "MotionDescription", "강한 연출을 줄입니다", -215, y - 28, 320, 42, 25, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
+            AddPixelText(parent, "MotionState", "OFF", 190, y, 130, 58, 35, InkText(), TextAlignmentOptions.Center);
+            var toggle = AddPixelPanel(parent, "SETTINGS_MOTION_TOGGLE", 350, y, 170, 76, ChaosDiceUiPalette.BgWallSlot, skin != null ? skin.SettingsToggleTrackOff : null);
             var toggleButton = toggle.AddComponent<Button>();
             toggleButton.targetGraphic = toggle.GetComponent<Image>();
+            SetUiCommand(toggle, UiCommand.SettingsMotionToggle);
             settingsMotionTrack = toggle.GetComponent<Image>();
-            var knob = AddPixelImage(toggle.transform, "SettingsMotionKnob", skin != null ? skin.SettingsToggleKnob : null, -43, 0, 70, 70, Color.white, true);
+            var knob = AddPixelImage(toggle.transform, "SettingsMotionKnob", skin != null ? skin.SettingsToggleKnob : null, -43, 0, 70, 70, ChaosDiceUiPalette.PanelCream, true);
             settingsMotionKnob = knob.rectTransform;
         }
 
@@ -222,9 +227,10 @@ namespace ChaosDice
             var row = AddPixelPanel(parent, commandName, 0, y, 960, 84, Color.white, skin != null ? skin.SettingsLegalRowPanel : null);
             var button = row.AddComponent<Button>();
             button.targetGraphic = row.GetComponent<Image>();
+            SetUiCommand(row, commandName == "SETTINGS_TERMS" ? UiCommand.SettingsTerms : UiCommand.SettingsPrivacy);
             AddPixelImage(row.transform, "Icon", icon, -408, 0, 62, 62, Color.white, true);
-            AddPixelText(row.transform, "Text", label, -110, 0, 560, 62, 34, BrownText(), TextAlignmentOptions.Left);
-            AddPixelText(row.transform, "Arrow", "›", 415, 0, 60, 70, 58, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(row.transform, "Text", label, -110, 0, 560, 62, 34, InkText(), TextAlignmentOptions.Left);
+            AddPixelText(row.transform, "Arrow", "›", 415, 0, 60, 70, 58, InkText(), TextAlignmentOptions.Center);
         }
 
         private void MakeTransparentSettingsButton(Transform parent, string name, float x, float y, float width, float height)
@@ -232,16 +238,17 @@ namespace ChaosDice
             var hit = AddPixelPanel(parent, name, x, y, width, height, new Color(1f, 1f, 1f, 0f), null);
             var button = hit.AddComponent<Button>();
             button.targetGraphic = hit.GetComponent<Image>();
+            SetUiCommand(hit, UiCommand.SettingsSpeed, name == "SETTINGS_SPEED_2" ? 2 : 1);
         }
 
         private GameObject CreateSettingsResetConfirmation(Transform parent)
         {
-            var dim = AddPixelPanel(parent, "SettingsResetConfirmation", 0, 0, 1080, 1920, new Color(0.08f, 0.04f, 0.02f, 0.78f), null);
-            var panel = AddPixelPanel(dim.transform, "Panel", 0, 0, 820, 430, new Color(1f, 0.95f, 0.84f, 1f), skin != null ? skin.SettingsDataResetPanel : null);
-            AddPixelText(panel.transform, "Title", "모든 데이터를 삭제할까요?", 0, 112, 700, 70, 44, new Color(0.70f, 0.16f, 0.05f), TextAlignmentOptions.Center);
-            AddPixelText(panel.transform, "Body", "초기화 범위와 서버 연동 정책이 확정되지 않아\n현재 빌드에서는 데이터가 삭제되지 않습니다.", 0, 25, 690, 100, 28, BrownText(), TextAlignmentOptions.Center);
-            var cancel = MakePixelButton(panel.transform, "SETTINGS_RESET_CANCEL", "취소", -180, -120, 300, 82, CreamButton(), 32, skin != null ? skin.SettingsLogoutButton : null);
-            var confirm = MakePixelButton(panel.transform, "SETTINGS_RESET_CONFIRM", "확인", 180, -120, 300, 82, OrangeButton(), 32, skin != null ? skin.SettingsDeleteAllButton : null);
+            var dim = AddPixelPanel(parent, "SettingsResetConfirmation", 0, 0, 1080, 1920, ChaosDiceUiPalette.Scrim, null);
+            var panel = AddPixelPanel(dim.transform, "Panel", 0, 0, 820, 430, ChaosDiceUiPalette.PanelCream, skin != null ? skin.SettingsDataResetPanel : null);
+            AddPixelText(panel.transform, "Title", "모든 데이터를 삭제할까요?", 0, 112, 700, 70, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            AddPixelText(panel.transform, "Body", "초기화 범위와 서버 연동 정책이 확정되지 않아\n현재 빌드에서는 데이터가 삭제되지 않습니다.", 0, 25, 690, 100, 28, InkText(), TextAlignmentOptions.Center);
+            var cancel = MakePixelButton(panel.transform, "SETTINGS_RESET_CANCEL", "취소", -180, -120, 300, 82, CreamButton(), 32, skin != null ? skin.SettingsLogoutButton : null, UiCommand.SettingsResetClose);
+            var confirm = MakePixelButton(panel.transform, "SETTINGS_RESET_CONFIRM", "확인", 180, -120, 300, 82, OrangeButton(), 32, skin != null ? skin.SettingsDeleteAllButton : null, UiCommand.SettingsResetClose);
             cancel.navigation = new Navigation { mode = Navigation.Mode.None };
             confirm.navigation = new Navigation { mode = Navigation.Mode.None };
             return dim;
@@ -256,6 +263,8 @@ namespace ChaosDice
 
             settingsBgmSlider = FindChild(settingsOverlayPanel.transform, "SettingsBgmSlider")?.GetComponent<Slider>();
             settingsSfxSlider = FindChild(settingsOverlayPanel.transform, "SettingsSfxSlider")?.GetComponent<Slider>();
+            EnsureSelectableHitTarget(settingsBgmSlider);
+            EnsureSelectableHitTarget(settingsSfxSlider);
             settingsBgmValueText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "SettingsBgmValue"));
             settingsSfxValueText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "SettingsSfxValue"));
             settingsAccountStatusText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "AccountStatus"));
@@ -315,12 +324,22 @@ namespace ChaosDice
         private void SetSettingsBgmVolume(float value)
         {
             SaveManager.SaveBgmVolume(value);
+            var audioSystem = FindFirstObjectByType<AudioSystem>();
+            if (audioSystem != null)
+            {
+                audioSystem.SetBgmVolume(value);
+            }
             RefreshSettingsVolumeState();
         }
 
         private void SetSettingsSfxVolume(float value)
         {
             SaveManager.SaveSfxVolume(value);
+            var audioSystem = FindFirstObjectByType<AudioSystem>();
+            if (audioSystem != null)
+            {
+                audioSystem.SetSfxVolume(value);
+            }
             RefreshSettingsVolumeState();
         }
 

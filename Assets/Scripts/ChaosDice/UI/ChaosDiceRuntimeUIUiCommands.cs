@@ -1,0 +1,290 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ChaosDice
+{
+    public sealed partial class ChaosDiceRuntimeUI
+    {
+        private readonly List<Button>[] buttonsByCommand = new List<Button>[Enum.GetValues(typeof(UiCommand)).Length];
+
+        private static UiCommandTag SetUiCommand(GameObject target, UiCommand command, int param = 0)
+        {
+            if (target == null)
+            {
+                return null;
+            }
+
+            var tag = target.GetComponent<UiCommandTag>();
+            if (tag == null)
+            {
+                tag = target.AddComponent<UiCommandTag>();
+            }
+
+            tag.Command = command;
+            tag.Param = param;
+            return tag;
+        }
+
+        private void ClearButtonCommandCache()
+        {
+            for (var i = 0; i < buttonsByCommand.Length; i++)
+            {
+                var list = buttonsByCommand[i];
+                if (list != null)
+                {
+                    list.Clear();
+                }
+            }
+        }
+
+        private void CacheButtonCommand(UiCommand command, Button button)
+        {
+            if (button == null || command == UiCommand.None)
+            {
+                return;
+            }
+
+            var index = (int)command;
+            if (index <= 0 || index >= buttonsByCommand.Length)
+            {
+                return;
+            }
+
+            var list = buttonsByCommand[index];
+            if (list == null)
+            {
+                list = new List<Button>(command == UiCommand.StakePreset ? 3 : command == UiCommand.StakeAdjust ? 2 : 1);
+                buttonsByCommand[index] = list;
+            }
+
+            list.Add(button);
+        }
+
+        private void SetButtonInteractable(UiCommand command, bool interactable)
+        {
+            var index = (int)command;
+            if (index <= 0 || index >= buttonsByCommand.Length)
+            {
+                return;
+            }
+
+            var list = buttonsByCommand[index];
+            if (list == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < list.Count; i++)
+            {
+                var button = list[i];
+                if (button != null)
+                {
+                    button.interactable = interactable;
+                }
+            }
+        }
+
+        private void BindCommand(Button button, UiCommand command, int param)
+        {
+            switch (command)
+            {
+                case UiCommand.None:
+                    break;
+                case UiCommand.StartRun:
+                    button.onClick.AddListener(StartSelectedCommanderRun);
+                    break;
+                case UiCommand.StartWave:
+                    button.onClick.AddListener(() =>
+                    {
+                        if (manager.State == GameState.PrepPhase)
+                        {
+                            GameLoopRequestBus.RequestStartWave();
+                        }
+                    });
+                    break;
+                case UiCommand.RollTower:
+                    button.onClick.AddListener(GameLoopRequestBus.RequestRollTower);
+                    break;
+                case UiCommand.UpgradePay:
+                    button.onClick.AddListener(GameLoopRequestBus.RequestUpgradePayment);
+                    break;
+                case UiCommand.UpgradeCard:
+                    button.onClick.AddListener(() => GameLoopRequestBus.RequestUpgradeCard(param));
+                    break;
+                case UiCommand.UpgradeClose:
+                    button.onClick.AddListener(GameLoopRequestBus.RequestUpgradeClose);
+                    break;
+                case UiCommand.Ultimate:
+                    button.onClick.AddListener(GameLoopRequestBus.RequestUltimate);
+                    break;
+                case UiCommand.Retry:
+                    button.onClick.AddListener(RestartFromUi);
+                    break;
+                case UiCommand.CommanderStep:
+                    button.onClick.AddListener(() => ChangeCommander(param));
+                    break;
+                case UiCommand.RuleChoice:
+                    button.onClick.AddListener(() => GameLoopRequestBus.RequestRuleChoice(param));
+                    break;
+                case UiCommand.RuleRefresh:
+                    button.onClick.AddListener(() => RefreshRuleChoice(param));
+                    break;
+                case UiCommand.OpenGamble:
+                    button.onClick.AddListener(OpenDiceOverlay);
+                    break;
+                case UiCommand.DiceRoll:
+                    button.onClick.AddListener(RollDiceOverlay);
+                    break;
+                case UiCommand.DiceConfirm:
+                    button.onClick.AddListener(ConfirmDiceOverlay);
+                    break;
+                case UiCommand.DiceClose:
+                    button.onClick.AddListener(CloseDiceOverlay);
+                    break;
+                case UiCommand.DiceRollPreview:
+                    button.onClick.AddListener(RollDicePreview);
+                    break;
+                case UiCommand.DiceConfirmMockup:
+                    button.onClick.AddListener(ConfirmMockupDiceOverlay);
+                    break;
+                case UiCommand.DiceHold:
+                    button.onClick.AddListener(() => ToggleOverlayDie(param));
+                    break;
+                case UiCommand.StakePreset:
+                    button.onClick.AddListener(() => SelectDiceStakePreset(param));
+                    break;
+                case UiCommand.StakeAdjust:
+                    button.onClick.AddListener(() => AdjustDiceStake(param));
+                    break;
+                case UiCommand.StakeMin:
+                    button.onClick.AddListener(() => SelectDiceStake(20));
+                    break;
+                case UiCommand.StakeHalf:
+                    button.onClick.AddListener(() => SelectDiceStake(GetAvailableGold() / 2));
+                    break;
+                case UiCommand.StakeAll:
+                    button.onClick.AddListener(() => SelectDiceStake(GetAvailableGold()));
+                    break;
+                case UiCommand.ReturnToLobby:
+                    button.onClick.AddListener(ReturnToLobby);
+                    break;
+                case UiCommand.ShowCommanderUpgrade:
+                    button.onClick.AddListener(ShowCommanderUpgradeScreen);
+                    break;
+                case UiCommand.ShowLeaderboard:
+                    button.onClick.AddListener(ShowLeaderboardScreen);
+                    break;
+                case UiCommand.LeaderboardScopeGlobal:
+                    button.onClick.AddListener(ShowGlobalLeaderboard);
+                    break;
+                case UiCommand.LeaderboardScopeFriends:
+                    button.onClick.AddListener(ShowFriendsLeaderboard);
+                    break;
+                case UiCommand.CommanderCard:
+                    button.onClick.AddListener(() => OpenCommanderDetailUpgrade(param));
+                    break;
+                case UiCommand.CommanderRankUp:
+                    button.onClick.AddListener(UpgradeCurrentCommander);
+                    break;
+                case UiCommand.BranchUpgrade:
+                    button.onClick.AddListener(() => UpgradeCommanderDetailBranchV2(param));
+                    break;
+                case UiCommand.DetailPassiveRankUp:
+                    button.onClick.AddListener(() => UpgradeCommanderDetailBranch(CommanderUpgradeBranchId, CommanderUpgradeSilverBellCost));
+                    break;
+                case UiCommand.DetailAbilityRankUp:
+                    button.onClick.AddListener(() => UpgradeCommanderDetailBranch(CommanderUpgradeAbilityBranchId, CommanderUpgradeAbilitySilverBellCost));
+                    break;
+                case UiCommand.DetailReset:
+                    button.onClick.AddListener(ResetCommanderDetailUpgrade);
+                    break;
+                case UiCommand.TrackPassive:
+                    button.onClick.AddListener(() => SetCommanderDetailTrack(false));
+                    break;
+                case UiCommand.TrackUltimate:
+                    button.onClick.AddListener(() => SetCommanderDetailTrack(true));
+                    break;
+                case UiCommand.TrackResetOpen:
+                    button.onClick.AddListener(OpenCommanderTrackResetConfirmation);
+                    break;
+                case UiCommand.TrackResetCancel:
+                    button.onClick.AddListener(CloseCommanderTrackResetConfirmation);
+                    break;
+                case UiCommand.TrackResetConfirm:
+                    button.onClick.AddListener(ResetCommanderDetailTrackV2);
+                    break;
+                case UiCommand.OpenProfile:
+                    button.onClick.AddListener(() => SetVisible(profileOverlayPanel, true));
+                    break;
+                case UiCommand.OpenInGameProfile:
+                    button.onClick.AddListener(OpenInGameProfileOverlay);
+                    break;
+                case UiCommand.CloseInGameProfile:
+                    button.onClick.AddListener(CloseInGameProfileOverlay);
+                    break;
+                case UiCommand.ProfileTab:
+                    button.onClick.AddListener(() => SetInGameProfileTab(param));
+                    break;
+                case UiCommand.OpenFriendAdd:
+                    button.onClick.AddListener(() => SetVisible(friendAddPanel, true));
+                    break;
+                case UiCommand.OpenFriendRequests:
+                    button.onClick.AddListener(() =>
+                    {
+                        RefreshFriendRequestInbox();
+                        SetVisible(friendRequestPanel, true);
+                        BindButtonActions();
+                    });
+                    break;
+                case UiCommand.FriendAccept:
+                case UiCommand.FriendReject:
+                    button.onClick.AddListener(() => RespondFriendRequest(param));
+                    break;
+                case UiCommand.Pause:
+                    button.onClick.AddListener(OpenPauseOverlay);
+                    break;
+                case UiCommand.Resume:
+                    button.onClick.AddListener(ResumeFromPauseOverlay);
+                    break;
+                case UiCommand.HudSpeedToggle:
+                    button.onClick.AddListener(() => SetSettingsGameSpeed(settingsGameSpeed >= 2 ? 1 : 2));
+                    break;
+                case UiCommand.SettingsOpen:
+                    button.onClick.AddListener(() => OpenSettingsOverlay(IsChildOf(button.transform, pauseOverlayPanel != null ? pauseOverlayPanel.transform : null)));
+                    break;
+                case UiCommand.SettingsBack:
+                    button.onClick.AddListener(CloseSettingsOverlay);
+                    break;
+                case UiCommand.SettingsSpeed:
+                    button.onClick.AddListener(() => SetSettingsGameSpeed(param));
+                    break;
+                case UiCommand.SettingsMotionToggle:
+                    button.onClick.AddListener(ToggleSettingsReducedMotion);
+                    break;
+                case UiCommand.SettingsLogout:
+                    button.onClick.AddListener(LogoutFromSettings);
+                    break;
+                case UiCommand.SettingsTerms:
+                    button.onClick.AddListener(() => Debug.LogWarning("SettingsOverlay: \uC11C\uBE44\uC2A4 \uC774\uC6A9\uC57D\uAD00 URL\uC774 \uC544\uC9C1 \uC124\uC815\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4."));
+                    break;
+                case UiCommand.SettingsPrivacy:
+                    button.onClick.AddListener(() => Debug.LogWarning("SettingsOverlay: \uAC1C\uC778\uC815\uBCF4 \uCC98\uB9AC\uBC29\uCE68 URL\uC774 \uC544\uC9C1 \uC124\uC815\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4."));
+                    break;
+                case UiCommand.SettingsResetOpen:
+                    button.onClick.AddListener(OpenSettingsResetConfirmation);
+                    break;
+                case UiCommand.SettingsResetClose:
+                    button.onClick.AddListener(CloseSettingsResetConfirmation);
+                    break;
+                case UiCommand.CloseOverlay:
+                    button.onClick.AddListener(HideMockupOverlays);
+                    break;
+                default:
+                    Debug.LogWarning("Unhandled UiCommand: " + command);
+                    break;
+            }
+        }
+    }
+}

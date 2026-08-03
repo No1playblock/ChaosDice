@@ -8,6 +8,10 @@ namespace ChaosDice
     public sealed class WaveSystem : MonoBehaviour
     {
         private static readonly int[] RuleDraftWaveSchedule = { 1, 7, 15, 20 };
+        // GDD #12 R6b round boundary. Reset source for the Yahtzee gamble hard cap (#11 R14/F5).
+        // Keep independent from SpikePeriod even though both currently default to 5:
+        // changing spike tuning must not change gamble balance (Yahtzee GDD E18).
+        public const int RoundLength = 5;
         private const int EnemyHealthBarCapacity = 24;
         private const float EnemyHealthBarBaseWidth = 72f;
         // GDD #12 Wave Progression, F1/F2, locked 2026-07-20.
@@ -30,16 +34,33 @@ namespace ChaosDice
             return false;
         }
 
-        [SerializeField] private float laneX = 0f;
-        [SerializeField] private float spawnY = 4.55f;
+        /// <summary>Returns the one-based round index for W1-W5, W6-W10, and so on.</summary>
+        public static int RoundIndex(int waveNumber)
+        {
+            return ((Mathf.Max(1, waveNumber) - 1) / RoundLength) + 1;
+        }
+
+        /// <summary>Returns whether the wave is the first wave of its five-wave round.</summary>
+        public static bool IsRoundBoundary(int waveNumber)
+        {
+            return (Mathf.Max(1, waveNumber) - 1) % RoundLength == 0;
+        }
+
+        public const float DefaultSpawnY = 4.55f;
+        public const float DefaultLaneHalfWidth = 2.75f;
+
+        [SerializeField] private float laneHalfWidth = DefaultLaneHalfWidth;
+        [SerializeField] private float spawnY = DefaultSpawnY;
         [SerializeField] private float baseY = 0f;
+        [SerializeField, Range(0f, 1f)] private float baseProximityStart = 0.8f;
         [SerializeField] private Sprite enemySprite;
         [SerializeField] private Sprite pigeonSprite;
         [SerializeField] private Sprite squirrelSprite;
         [SerializeField] private Sprite raccoonSprite;
         [SerializeField] private Sprite foxSprite;
         [SerializeField] private ObjectPoolManager objectPool;
-        [SerializeField] private MergeBoard board;
+        [SerializeField] private BoardSystem board;
+        [SerializeField] private RuleDraftSystem rules;
 
         private readonly List<EnemyRuntime> enemies = new List<EnemyRuntime>();
         private readonly List<EnemyRuntime> healthBarCandidates = new List<EnemyRuntime>(EnemyHealthBarCapacity);
@@ -54,6 +75,7 @@ namespace ChaosDice
         public static event Action<EnemyRuntime> EnemyLeaked;
         public static event Action<WaveDefinition> WaveCleared;
         public static event Action<WaveSystem, int, int> SpawnProgressed;
+        public static event Action<int> RoundBoundaryReached;
 
         public IReadOnlyList<EnemyRuntime> Enemies => enemies;
         public bool IsRunning => running;
@@ -61,20 +83,31 @@ namespace ChaosDice
         public int TargetCount => currentWave != null && currentWave.SpawnQueue != null ? currentWave.SpawnQueue.Length : 0;
         public int CurrentWaveNumber => currentWave != null ? currentWave.WaveNumber : 0;
 
+        internal static void EmitRoundBoundary(int roundIndex)
+        {
+            RoundBoundaryReached?.Invoke(roundIndex);
+        }
+
         public bool ContainsEnemy(EnemyRuntime enemy)
         {
             return enemy != null && enemies.Contains(enemy);
         }
 
-        public void Configure(ObjectPoolManager poolManager, MergeBoard mergeBoard)
+        public void Configure(ObjectPoolManager poolManager, BoardSystem boardSystem)
+        {
+            Configure(poolManager, boardSystem, rules);
+        }
+
+        public void Configure(ObjectPoolManager poolManager, BoardSystem boardSystem, RuleDraftSystem ruleSystem)
         {
             objectPool = poolManager;
-            board = mergeBoard;
+            board = boardSystem;
+            rules = ruleSystem;
         }
 
         public void Configure(ObjectPoolManager poolManager)
         {
-            Configure(poolManager, board);
+            Configure(poolManager, board, rules);
         }
 
         public void ResetRun()
@@ -94,6 +127,7 @@ namespace ChaosDice
         public void BeginWave(int waveNumber)
         {
             currentWave = ChaosDiceDefaults.CreateWave(waveNumber);
+            GameCueBus.Emit(CueKind.WaveStart, Vector2.zero, variant: waveNumber);
             spawned = 0;
             spawnTimer = 0f;
             running = true;
@@ -151,11 +185,23 @@ namespace ChaosDice
             {
                 var enemy = enemies[i];
                 enemy.Position += Vector2.down * enemy.Definition.MoveSpeed * LaneSpeedBase * GetWorldLaneLength() * Time.deltaTime;
+                var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
+                var laneLength = Mathf.Max(0.01f, spawnY - boundaryY);
+                var progress = Mathf.Clamp01((spawnY - enemy.Position.y) / laneLength);
+                if (progress >= baseProximityStart)
+                {
+                    rules?.MarkEnemyNearBase(enemy.Id, enemy.Position);
+                }
+
                 if (HasEnteredBase(enemy))
                 {
                     enemies.RemoveAt(i);
                     ReleaseEnemyView(enemy);
                     EnemyLeaked?.Invoke(enemy);
+                    var baseHp = GetComponent<BaseHPSystem>();
+                    var maxHp = baseHp != null ? Mathf.Max(1, baseHp.MaxHp) : 1;
+                    var leakDamage = enemy.Definition != null ? enemy.Definition.LeakDamage : 0;
+                    GameCueBus.Emit(CueKind.LeakDamage, transform.position, leakDamage / (float)maxHp);
                     Changed?.Invoke();
                 }
             }
@@ -167,7 +213,7 @@ namespace ChaosDice
                 var clearedWave = currentWave;
                 running = false;
                 currentWave = null;
-                WaveCleared?.Invoke(clearedWave);
+                CompleteWave(clearedWave);
                 Changed?.Invoke();
             }
         }
@@ -184,6 +230,10 @@ namespace ChaosDice
             };
             enemies.Add(enemy);
             spawned++;
+            if (currentWave.Kind == WaveKind.Boss && definition.Archetype == EnemyArchetype.Boss)
+            {
+                GameCueBus.Emit(CueKind.BossSpawn, enemy.Position);
+            }
             SpawnProgressed?.Invoke(this, spawned, currentWave.SpawnQueue.Length);
             CreateEnemyView(enemy);
             RefreshEnemyViews();
@@ -192,13 +242,7 @@ namespace ChaosDice
 
         private Vector2 CreateSpawnPosition()
         {
-            if (board == null)
-            {
-                return new Vector2(laneX, spawnY);
-            }
-
-            var bounds = board.GetPlacementWorldBounds();
-            return new Vector2(UnityEngine.Random.Range(bounds.xMin, bounds.xMax), spawnY);
+            return new Vector2(UnityEngine.Random.Range(-laneHalfWidth, laneHalfWidth), spawnY);
         }
 
         private bool HasEnteredBase(EnemyRuntime enemy)
@@ -227,8 +271,17 @@ namespace ChaosDice
             enemies.Remove(enemy);
             ReleaseEnemyView(enemy);
             EnemyKilled?.Invoke(enemy);
+            var variant = enemy.Definition != null && (enemy.Definition.Archetype == EnemyArchetype.Brute || enemy.Definition.Archetype == EnemyArchetype.Boss) ? 1 : 0;
+            GameCueBus.Emit(CueKind.EnemyKill, enemy.Position, variant: variant);
             Changed?.Invoke();
         }
+
+        private void CompleteWave(WaveDefinition clearedWave)
+        {
+            WaveCleared?.Invoke(clearedWave);
+            GameCueBus.Emit(CueKind.WaveClear, Vector2.zero);
+        }
+
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         public bool DebugCompleteWave()
@@ -240,7 +293,7 @@ namespace ChaosDice
             var clearedWave = currentWave;
             running = false;
             currentWave = null;
-            WaveCleared?.Invoke(clearedWave);
+            CompleteWave(clearedWave);
             Changed?.Invoke();
             return true;
         }
@@ -442,12 +495,13 @@ namespace ChaosDice
 
     public sealed class TowerCombat : MonoBehaviour, IRuleDotProcessor
     {
-        [SerializeField] private MergeBoard board;
+        [SerializeField] private BoardSystem board;
         [SerializeField] private WaveSystem wave;
         [SerializeField] private ScoreSystem score;
         [SerializeField] private RuleDraftSystem rules;
         [SerializeField] private EconomySystem economy;
         [SerializeField] private ObjectPoolManager objectPool;
+        [SerializeField] private float baseY;
 
         private struct AttackHit
         {
@@ -461,6 +515,7 @@ namespace ChaosDice
             public bool IsDot;
             public int DotRuleId;
             public int DotChainDepth;
+            public int BranchExplosionDepth;
             public float DotRemainingDuration;
             public float DotTickInterval;
         }
@@ -470,7 +525,7 @@ namespace ChaosDice
             public TowerDefinition Definition;
             public TowerInstance SourceTower;
             public int SourceTowerId;
-            public int TowerLevel;
+            public float DamageScale;
             public Vector2 Position;
             public float Radius;
             public float Duration;
@@ -481,17 +536,20 @@ namespace ChaosDice
         }
 
         private readonly List<AreaDotField> activeAreaDotFields = new List<AreaDotField>();
+        private readonly Dictionary<int, int> pursuitStacks = new Dictionary<int, int>();
+        private readonly Dictionary<int, float> frenzyUntil = new Dictionary<int, float>();
+        private readonly HashSet<int> chaseCooldownResets = new HashSet<int>();
         private readonly List<EnemyRuntime> areaTargets = new List<EnemyRuntime>(24);
         private readonly RuleAttackFrame attackFrame = new RuleAttackFrame();
 
-        public void Configure(MergeBoard mergeBoard, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem, ObjectPoolManager poolManager)
+        public void Configure(BoardSystem boardSystem, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem, ObjectPoolManager poolManager)
         {
-            Configure(mergeBoard, waveSystem, scoreSystem, ruleSystem, economy, poolManager);
+            Configure(boardSystem, waveSystem, scoreSystem, ruleSystem, economy, poolManager);
         }
 
-        public void Configure(MergeBoard mergeBoard, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem, EconomySystem economySystem, ObjectPoolManager poolManager)
+        public void Configure(BoardSystem boardSystem, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem, EconomySystem economySystem, ObjectPoolManager poolManager)
         {
-            board = mergeBoard;
+            board = boardSystem;
             wave = waveSystem;
             score = scoreSystem;
             rules = ruleSystem;
@@ -499,14 +557,17 @@ namespace ChaosDice
             objectPool = poolManager;
         }
 
-        public void Configure(MergeBoard mergeBoard, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem)
+        public void Configure(BoardSystem boardSystem, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem)
         {
-            Configure(mergeBoard, waveSystem, scoreSystem, ruleSystem, objectPool);
+            Configure(boardSystem, waveSystem, scoreSystem, ruleSystem, objectPool);
         }
 
         private void OnDisable()
         {
             activeAreaDotFields.Clear();
+            pursuitStacks.Clear();
+            frenzyUntil.Clear();
+            chaseCooldownResets.Clear();
         }
 
         private void Update()
@@ -519,6 +580,9 @@ namespace ChaosDice
             if (!wave.IsRunning)
             {
                 activeAreaDotFields.Clear();
+                pursuitStacks.Clear();
+                frenzyUntil.Clear();
+                chaseCooldownResets.Clear();
                 return;
             }
 
@@ -560,15 +624,20 @@ namespace ChaosDice
                 var baseInterval = definition.AttackType == TowerAttackType.AreaDoT
                     ? definition.RedeployInterval
                     : definition.FireInterval;
-                tower.Cooldown = Mathf.Max(0.08f, baseInterval * intervalMultiplier);
+                var upgradedInterval = UpgradeTuning.AttackInterval(baseInterval, tower.Upgrade);
+                if (tower.Upgrade.HasBranch(5) && frenzyUntil.TryGetValue(tower.Id, out var activeUntil) && activeUntil > Time.time)
+                {
+                    upgradedInterval /= UpgradeTuning.FrenzySpeedMultiplier;
+                }
+                tower.Cooldown = chaseCooldownResets.Remove(tower.Id)
+                    ? 0f
+                    : Mathf.Max(float.Epsilon, upgradedInterval * intervalMultiplier);
             }
         }
 
         private EnemyRuntime FindTarget(TowerInstance tower, TowerDefinition definition, IReadOnlyList<EnemyRuntime> enemies)
         {
-            var towerPosition = board.GetTowerWorldPosition(tower);
-            var range = definition.Range * (rules != null ? rules.TowerRangeMultiplier : 1f);
-            var rangeSq = range * range;
+            var range = GetTowerRange(tower, definition);
             EnemyRuntime best = null;
             var targetFarthest = rules != null && rules.TargetFarthestEnemy;
             var bestMetric = targetFarthest ? float.NegativeInfinity : float.PositiveInfinity;
@@ -576,9 +645,9 @@ namespace ChaosDice
             for (var i = 0; i < enemies.Count; i++)
             {
                 var enemy = enemies[i];
-                var sqr = ((Vector2)enemy.Position - towerPosition).sqrMagnitude;
-                var metric = targetFarthest ? sqr : enemy.Position.y;
-                if (sqr <= rangeSq && (targetFarthest ? metric > bestMetric : metric < bestMetric))
+                var metric = enemy.Position.y;
+                if (IsWithinReach(enemy.Position.y, range)
+                    && (targetFarthest ? metric > bestMetric : metric < bestMetric))
                 {
                     best = enemy;
                     bestMetric = metric;
@@ -588,33 +657,46 @@ namespace ChaosDice
             return best;
         }
 
+        private float GetTowerRange(TowerInstance tower, TowerDefinition definition)
+        {
+            var upgradedRange = UpgradeTuning.TowerRange(definition != null ? definition.Range : 0f, tower != null ? tower.Upgrade : null);
+            return upgradedRange * (rules != null ? rules.TowerRangeMultiplier : 1f);
+        }
+
+        private bool IsWithinReach(float enemyY, float range)
+        {
+            var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
+            return enemyY <= boundaryY + Mathf.Max(0f, range);
+        }
+
         private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime target)
         {
             var towerPosition = board.GetTowerWorldPosition(tower);
             var targetPosition = target.Position;
             var hits = new List<AttackHit>();
+            var pursuitDamageMultiplier = tower.Upgrade.HasBranch(4) && pursuitStacks.TryGetValue(tower.Id, out var pursuit)
+                ? 1f + pursuit * UpgradeTuning.PursuitDamagePerKill
+                : 1f;
             var areaRadius = 0f;
             Action resolveAttack;
 
             if (definition.AttackType == TowerAttackType.AreaDoT)
             {
                 areaRadius = definition.SplashRadius * (rules != null ? rules.TowerAreaMultiplier : 1f);
-                var capturedLevel = Mathf.Max(1, tower.Level);
                 var capturedRadius = areaRadius;
                 var capturedTower = tower;
-                resolveAttack = () => SpawnAreaDotField(definition, capturedTower, capturedLevel, targetPosition, capturedRadius);
+                resolveAttack = () => SpawnAreaDotFields(definition, capturedTower, targetPosition, capturedRadius);
             }
             else if (definition.AttackType == TowerAttackType.PierceLine || (rules != null && rules.AddsPierceTarget))
             {
                 var enemies = wave.Enemies;
                 var candidates = new List<EnemyRuntime>();
-                var range = definition.Range * (rules != null ? rules.TowerRangeMultiplier : 1f);
-                var rangeSq = range * range;
+                var range = GetTowerRange(tower, definition);
                 for (var i = 0; i < enemies.Count; i++)
                 {
                     var enemy = enemies[i];
                     if (Mathf.Abs(enemy.Position.x - targetPosition.x) < 0.62f
-                        && (enemy.Position - towerPosition).sqrMagnitude <= rangeSq)
+                        && IsWithinReach(enemy.Position.y, range))
                     {
                         candidates.Add(enemy);
                     }
@@ -623,36 +705,70 @@ namespace ChaosDice
                 candidates.Sort(ComparePierceTargets);
                 var nativePierce = definition.AttackType == TowerAttackType.PierceLine;
                 var pierceCount = nativePierce
-                    ? Mathf.Max(1, definition.BasePierceCount + Mathf.Max(0, tower.Level - 1) * definition.PierceCountPerLevel)
+                    ? Mathf.Max(1, definition.BasePierceCount + (tower.Upgrade.HasBranch(8) ? 2 : 0))
                     : 1;
                 if (rules != null && rules.AddsPierceTarget)
                 {
                     pierceCount++;
                 }
 
-                var hitCount = Mathf.Min(20, Mathf.Min(pierceCount, candidates.Count));
-                for (var i = 0; i < hitCount; i++)
+                var hitsPerSegment = Mathf.Min(pierceCount, candidates.Count);
+                var segmentCount = nativePierce
+                    ? UpgradeTuning.BeamSegmentCount(definition.BeamPathMult, tower.Upgrade)
+                    : 1;
+                var totalHitCount = hitsPerSegment * segmentCount;
+                for (var segment = 0; segment < segmentCount; segment++)
                 {
-                    var enemy = candidates[i];
-                    var falloff = nativePierce ? Mathf.Pow(Mathf.Clamp01(definition.PierceFalloff), i) : 1f;
-                    var damage = CalculateDamage(tower, definition, enemy, i + 1, hitCount, nativePierce, false, out var emberRatio, out var emberDuration);
-                    if (nativePierce && rules != null)
+                    for (var i = 0; i < hitsPerSegment; i++)
                     {
-                        damage *= rules.PierceDamageMultiplier;
-                    }
+                        // Each segment retraces the current line and may hit the same enemy again.
+                        var enemy = candidates[i];
+                        var hitIndex = segment * hitsPerSegment + i + 1;
+                        var damage = CalculateDamage(tower, definition, enemy, hitIndex, totalHitCount, nativePierce, false, out var emberRatio, out var emberDuration);
+                        if (nativePierce && rules != null)
+                        {
+                            damage *= rules.PierceDamageMultiplier;
+                        }
 
-                    AddAttackHit(hits, tower.Id, enemy, damage * falloff, emberRatio, emberDuration, attackFrame.EmberRuleId);
+                        AddAttackHit(hits, tower.Id, enemy, damage, emberRatio, emberDuration, attackFrame.EmberRuleId);
+                        if (nativePierce)
+                        {
+                            GameCueBus.Emit(CueKind.PierceHit, enemy.Position, variant: i);
+                        }
+                    }
                 }
 
-                AppendSpreadHits(hits, hitCount);
+                AppendSniperExplosionHits(hits, tower);
+                AppendSpreadHits(hits, totalHitCount);
                 resolveAttack = () => ApplyAttackHits(hits);
             }
             else
             {
-                var damage = CalculateDamage(tower, definition, target, 1, 1, false, false, out var emberRatio, out var emberDuration);
-                AddAttackHit(hits, tower.Id, target, damage, emberRatio, emberDuration, attackFrame.EmberRuleId);
-                AppendSpreadHits(hits, 1);
+                var shotCount = UpgradeTuning.AlleyProjectileCount(tower.Upgrade);
+                var shotDamageScale = 1f;
+                if (tower.Upgrade.HasBranch(1))
+                {
+                    shotCount = Mathf.Min(20, shotCount * 3);
+                    shotDamageScale = UpgradeTuning.AlleyTripleShotDamageScale;
+                }
+                else if (tower.Upgrade.HasBranch(0))
+                {
+                    shotCount = Mathf.Min(20, shotCount * 2);
+                }
+
+                for (var shot = 0; shot < Mathf.Max(1, shotCount); shot++)
+                {
+                    var damage = CalculateDamage(tower, definition, target, shot + 1, shotCount, false, false, out var emberRatio, out var emberDuration) * shotDamageScale * pursuitDamageMultiplier;
+                    if (tower.Upgrade.HasBranch(2) && shot % 2 == 1) damage *= UpgradeTuning.AlleyPrecisionSecondShotMultiplier;
+                    AddAttackHit(hits, tower.Id, target, damage, emberRatio, emberDuration, attackFrame.EmberRuleId);
+                }
+                AppendSpreadHits(hits, shotCount);
                 resolveAttack = () => ApplyAttackHits(hits);
+            }
+
+            if (pursuitDamageMultiplier > 1f)
+            {
+                pursuitStacks.Remove(tower.Id);
             }
 
             if (objectPool != null)
@@ -677,11 +793,35 @@ namespace ChaosDice
             out float emberDuration,
             float baseDamageOverride = -1f)
         {
-            var towerLevel = Mathf.Max(1, tower.Level);
             var baseDamage = baseDamageOverride >= 0f ? baseDamageOverride : definition.Damage;
-            var damage = baseDamage * Mathf.Pow(Mathf.Max(1f, definition.MergeGrowth), Mathf.Max(0, towerLevel - 1));
+            var damage = baseDamage * (tower.Upgrade != null ? tower.Upgrade.DMult : 1f);
+            damage *= UpgradeTuning.BranchDamageMultiplier(tower);
             emberRatio = 0f;
             emberDuration = 0f;
+
+            var runtimeMods = RuleMods.Identity();
+            if (rules != null)
+            {
+                rules.ContributeTowerRuntimeMods(tower.Id, Time.time, ref runtimeMods);
+            }
+
+            var critChance = tower.Faction == TowerFaction.Alley
+                ? UpgradeTuning.AlleyCritChance(definition.CritChance, tower.Upgrade)
+                : 0f;
+            critChance += rules != null ? rules.TowerCritChanceAdd + runtimeMods.TowerCritChanceAdd : 0f;
+            var critMultiplier = definition.CritMult > 0f ? definition.CritMult : 2f;
+            if (rules != null)
+            {
+                critMultiplier += Mathf.Max(0f, rules.TowerCritMultiplierAdd + runtimeMods.TowerCritMultiplierAdd);
+            }
+
+            var critStacks = UpgradeTuning.CriticalStackCount(critChance, UnityEngine.Random.value);
+            var isCrit = critStacks > 0;
+            if (isCrit)
+            {
+                damage *= Mathf.Pow(Mathf.Max(1f, critMultiplier), critStacks);
+            }
+
             if (rules == null)
             {
                 return damage;
@@ -698,16 +838,8 @@ namespace ChaosDice
                 }
             }
 
-            var runtimeMods = RuleMods.Identity();
-            rules.ContributeTowerRuntimeMods(tower.Id, Time.time, ref runtimeMods);
             damage *= runtimeMods.TowerDamageMultiplier;
-            var critChance = rules.TowerCritChanceAdd + runtimeMods.TowerCritChanceAdd;
-            var isCrit = critChance > 0f && UnityEngine.Random.value < critChance;
-            if (isCrit)
-            {
-                damage *= 2f + Mathf.Max(0f, rules.TowerCritMultiplierAdd + runtimeMods.TowerCritMultiplierAdd);
-            }
-            else
+            if (!isCrit)
             {
                 rules.ResetTowerRuntime(tower.Id, RuleRuntimeReset.OnNonCrit);
             }
@@ -724,8 +856,11 @@ namespace ChaosDice
             }
 
             var towerPosition = board.GetTowerWorldPosition(tower);
-            var range = Mathf.Max(float.Epsilon, definition.Range * rules.TowerRangeMultiplier);
-            var normalizedDistance = enemy != null ? Vector2.Distance(towerPosition, enemy.Position) / range : 0f;
+            var range = Mathf.Max(float.Epsilon, GetTowerRange(tower, definition));
+            var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
+            var normalizedDistance = enemy != null
+                ? Mathf.Clamp01(Mathf.Max(0f, enemy.Position.y - boundaryY) / range)
+                : 0f;
             attackFrame.Reset();
             var args = new RuleTriggerArgs(
                 sourceId: tower.Id,
@@ -743,6 +878,7 @@ namespace ChaosDice
                 waveIndex: wave != null ? wave.CurrentWaveNumber : 0,
                 attackFrame: attackFrame);
             rules.FireTrigger(RuleTrigger.OnTowerAttack, args);
+            GameCueBus.Emit(CueKind.TowerFire, towerPosition, variant: (int)tower.Faction);
             if (rules.EmberDamageRatio > attackFrame.EmberDamageRatio)
             {
                 attackFrame.EmberDamageRatio = rules.EmberDamageRatio;
@@ -765,7 +901,19 @@ namespace ChaosDice
             return Mathf.Max(0f, damage);
         }
 
-        private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceTower, int towerLevel, Vector2 position, float radius)
+        private void SpawnAreaDotFields(TowerDefinition definition, TowerInstance sourceTower, Vector2 position, float radius)
+        {
+            var count = sourceTower != null && sourceTower.Upgrade.HasBranch(13) ? 3
+                : sourceTower != null && sourceTower.Upgrade.HasBranch(12) ? 2
+                : 1;
+            for (var i = 0; i < count; i++)
+            {
+                var angle = count > 1 ? i * Mathf.PI * 2f / count : 0f;
+                var offset = count > 1 ? new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius * 0.28f : Vector2.zero;
+                SpawnAreaDotField(definition, sourceTower, position + offset, radius);
+            }
+        }
+        private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceTower, Vector2 position, float radius, int chainDepth = 0, float damageScale = 1f)
         {
             if (wave == null || !wave.IsRunning || definition == null)
             {
@@ -777,14 +925,20 @@ namespace ChaosDice
                 Definition = definition,
                 SourceTower = sourceTower,
                 SourceTowerId = sourceTower != null ? sourceTower.Id : 0,
-                TowerLevel = Mathf.Max(1, towerLevel),
+                DamageScale = Mathf.Max(0f, damageScale),
                 Position = position,
                 Radius = Mathf.Max(0f, radius),
-                Duration = Mathf.Max(0f, definition.DotDuration),
+                Duration = sourceTower != null && sourceTower.Upgrade.HasBranch(14)
+                    ? Mathf.Max(UpgradeTuning.WitchExtendedFieldDuration, UpgradeTuning.WitchDuration(definition.DotDuration, sourceTower.Upgrade))
+                    : sourceTower != null && sourceTower.Upgrade.HasBranch(13)
+                        ? Mathf.Max(UpgradeTuning.WitchTripleFieldDuration, UpgradeTuning.WitchDuration(definition.DotDuration, sourceTower.Upgrade))
+                        : UpgradeTuning.WitchDuration(definition.DotDuration, sourceTower != null ? sourceTower.Upgrade : null),
                 TickInterval = Mathf.Max(0.01f, definition.DotTickInterval),
                 Elapsed = 0f,
-                NextTickAt = Mathf.Max(0.01f, definition.DotTickInterval)
+                NextTickAt = Mathf.Max(0.01f, definition.DotTickInterval),
+                ChainDepth = Mathf.Max(0, chainDepth)
             });
+            GameCueBus.Emit(CueKind.FieldDeploy, position, variant: (int)TowerFaction.Witch);
         }
 
         private void UpdateAreaDotFields(float deltaTime)
@@ -852,7 +1006,7 @@ namespace ChaosDice
                     true,
                     out var emberRatio,
                     out var emberDuration,
-                    field.Definition.DotTickDamage) * densityMultiplier;
+                    field.Definition.DotTickDamage) * densityMultiplier * Mathf.Max(0f, field.DamageScale);
                 ApplyDamageNow(new AttackHit
                 {
                     Enemy = enemy,
@@ -955,7 +1109,15 @@ namespace ChaosDice
                 });
             }
 
-            if (!killed || rules == null)
+            if (!killed)
+            {
+                return;
+            }
+
+            ApplyAlleyKillBranches(hit.SourceTowerId);
+            TrySpawnDerivedAreaDot(hit);
+            TryChainSniperExplosion(hit);
+            if (rules == null)
             {
                 return;
             }
@@ -1007,6 +1169,132 @@ namespace ChaosDice
             return FindEnemy(dot.TargetId) != null;
         }
 
+        private void ApplyAlleyKillBranches(int towerId)
+        {
+            var tower = FindTower(towerId);
+            if (tower == null || tower.Faction != TowerFaction.Alley)
+            {
+                return;
+            }
+
+            if (tower.Upgrade.HasBranch(3))
+            {
+                chaseCooldownResets.Add(tower.Id);
+                tower.Cooldown = 0f;
+            }
+            if (tower.Upgrade.HasBranch(4))
+            {
+                pursuitStacks.TryGetValue(tower.Id, out var stacks);
+                pursuitStacks[tower.Id] = stacks + 1;
+            }
+            if (tower.Upgrade.HasBranch(5))
+            {
+                frenzyUntil[tower.Id] = Mathf.Max(Time.time + 3f, frenzyUntil.TryGetValue(tower.Id, out var current) ? current : 0f);
+            }
+        }
+
+        private void AppendSniperExplosionHits(List<AttackHit> hits, TowerInstance tower)
+        {
+            if (hits == null || hits.Count == 0 || tower == null || tower.Faction != TowerFaction.Sniper || !tower.Upgrade.HasBranch(9) || wave == null)
+            {
+                return;
+            }
+
+            var endpoint = hits[hits.Count - 1];
+            var radius = GetAreaBaselineRadius() * UpgradeTuning.SniperExplosionRadiusScale * (tower.Upgrade.HasBranch(11) ? 2f : 1f);
+            var radiusSq = radius * radius;
+            var enemies = wave.Enemies;
+            for (var i = 0; i < enemies.Count && hits.Count < 20; i++)
+            {
+                var enemy = enemies[i];
+                if (enemy == null || ContainsEnemy(hits, enemy) || (enemy.Position - endpoint.HitPosition).sqrMagnitude > radiusSq)
+                {
+                    continue;
+                }
+
+                hits.Add(new AttackHit
+                {
+                    Enemy = enemy,
+                    Damage = endpoint.Damage * UpgradeTuning.SniperExplosionDamageScale * (tower.Upgrade.HasBranch(11) ? UpgradeTuning.SniperWideExplosionDamageScale : 1f),
+                    HitPosition = enemy.Position,
+                    SourceTowerId = tower.Id,
+                    EmberDamageRatio = endpoint.EmberDamageRatio,
+                    EmberDuration = endpoint.EmberDuration,
+                    EmberRuleId = endpoint.EmberRuleId,
+                    BranchExplosionDepth = 1
+                });
+            }
+        }
+
+        private void TryChainSniperExplosion(in AttackHit source)
+        {
+            if (source.BranchExplosionDepth <= 0 || source.BranchExplosionDepth >= 2 || wave == null)
+            {
+                return;
+            }
+
+            var tower = FindTower(source.SourceTowerId);
+            if (tower == null || !tower.Upgrade.HasBranch(10))
+            {
+                return;
+            }
+
+            var radius = GetAreaBaselineRadius() * UpgradeTuning.SniperExplosionRadiusScale * (tower.Upgrade.HasBranch(11) ? 2f : 1f);
+            var radiusSq = radius * radius;
+            var targets = new List<EnemyRuntime>();
+            var enemies = wave.Enemies;
+            for (var i = 0; i < enemies.Count && targets.Count < 20; i++)
+            {
+                var enemy = enemies[i];
+                if (enemy != null && (enemy.Position - source.HitPosition).sqrMagnitude <= radiusSq)
+                {
+                    targets.Add(enemy);
+                }
+            }
+
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var enemy = targets[i];
+                ApplyDamageNow(new AttackHit
+                {
+                    Enemy = enemy,
+                    Damage = source.Damage,
+                    HitPosition = enemy.Position,
+                    SourceTowerId = source.SourceTowerId,
+                    BranchExplosionDepth = source.BranchExplosionDepth + 1
+                });
+            }
+        }
+
+        private void TrySpawnDerivedAreaDot(in AttackHit source)
+        {
+            if (!source.IsDot || wave == null)
+            {
+                return;
+            }
+
+            var tower = FindTower(source.SourceTowerId);
+            if (tower == null || tower.Faction != TowerFaction.Witch || !tower.Upgrade.HasBranch(15))
+            {
+                return;
+            }
+
+            var maxGeneration = tower.Upgrade.HasBranch(16) ? 3 : 1;
+            if (source.DotChainDepth >= maxGeneration)
+            {
+                return;
+            }
+
+            var definition = board != null ? board.GetDefinition(tower) : null;
+            if (definition == null)
+            {
+                return;
+            }
+
+            var radius = definition.SplashRadius * (rules != null ? rules.TowerAreaMultiplier : 1f);
+            var tickScale = tower.Upgrade.HasBranch(17) ? 1f : UpgradeTuning.DerivedFieldDamageScale;
+            SpawnAreaDotField(definition, tower, source.HitPosition, radius, source.DotChainDepth + 1, tickScale);
+        }
         private void AppendSpreadHits(List<AttackHit> hits, int primaryCount)
         {
             if (hits == null || wave == null || rules == null || rules.SpreadDamageRatio <= 0f || primaryCount <= 0)

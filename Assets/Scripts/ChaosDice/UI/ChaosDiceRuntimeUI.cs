@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Linq;
+using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -29,13 +30,21 @@ namespace ChaosDice
             GameOver = 1 << 6,
             Buttons = 1 << 7,
             Profile = 1 << 8,
-            RuleFeedback = 1 << 9,
             Debug = 1 << 10,
             All = Hierarchy | Visibility | Commander | LobbyCurrency | Run | Rule |
-                  GameOver | Buttons | Profile | RuleFeedback | Debug
+                  GameOver | Buttons | Profile | Debug
         }
 
         private const string CanvasVersionMarkerName = "_GameOverWaveSplit_v1";
+
+        // 12 authored spin frames at 24 fps form one 0.5-second loop.
+        private const int DICE_SPIN_FPS = 24;
+        // UX tuning knob: match the 0.60-second SFX_Dice_Roll clip (GDD F6).
+        private const float DICE_ROLL_DURATION = 0.60f;
+        private const float DICE_LAND_STAGGER = 0.07f;
+        private const float DICE_LAND_JITTER = 0.02f;
+        private const float DICE_SPIN_WIDTH = 181f;
+        private const float DICE_SPIN_HEIGHT = 183f;
 
         [SerializeField] private GameLoopManager manager;
         [SerializeField] private ChaosDiceUiSkin skin;
@@ -44,6 +53,7 @@ namespace ChaosDice
         private GameObject commanderPanel;
         private GameObject runPanel;
         private GameObject entityLayerPanel;
+        private GameObject currencyVfxLayerPanel;
         private GameObject placementAreaPanel;
         private Image placementAreaImage;
         private GameObject baseBoundaryPanel;
@@ -64,13 +74,14 @@ namespace ChaosDice
         private Image ultimateRingFill;
         private Image ultimateReadyGlow;
         private TextMeshProUGUI topText;
-        private TextMeshProUGUI gapText;
         private TextMeshProUGUI nextWaveText;
-        private TextMeshProUGUI scoreText;
+        private GameObject nextWaveBadge;
+        private TextMeshProUGUI hudSpeedLabel;
         private TextMeshProUGUI boardText;
         private TextMeshProUGUI phaseText;
         private TextMeshProUGUI waveText;
         private TextMeshProUGUI goldText;
+        private TextMeshProUGUI bellText;
         private TextMeshProUGUI baseText;
         private Image baseHpFill;
         private TextMeshProUGUI towerText;
@@ -85,6 +96,8 @@ namespace ChaosDice
         private TextMeshProUGUI diceOverlayRankText;
         private TextMeshProUGUI diceOverlayPayoutFormulaText;
         private TextMeshProUGUI diceOverlayPayoutText;
+        private TextMeshProUGUI diceOverlayNetText;
+        private TMP_InputField diceStakeInput;
         private TextMeshProUGUI diceOverlayRollText;
         private TextMeshProUGUI diceOverlayHintText;
         private TextMeshProUGUI ruleText;
@@ -93,10 +106,12 @@ namespace ChaosDice
         private TextMeshProUGUI debugStateText;
         private readonly Image[] gambleDiceImages = new Image[5];
         private readonly Image[] overlayDiceImages = new Image[5];
+        private readonly GameObject[] overlayDiceSpinObjects = new GameObject[5];
         private readonly Image[] overlayDiceBorders = new Image[5];
         private readonly Image[] overlayPresetImages = new Image[3];
         private readonly Image[] overlayPayoutRows = new Image[8];
         private readonly TextMeshProUGUI[] overlayPayoutTexts = new TextMeshProUGUI[8];
+        private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[8];
         private readonly bool[] overlayHeldDice = new bool[5];
         private readonly int[] overlayDiceHighlightGroups = new int[5];
         private Slider diceStakeSlider;
@@ -106,21 +121,29 @@ namespace ChaosDice
         private int overlaySelectedPreset;
         private int overlayPrepRerolls;
         private bool overlayRollStarted;
+
+        private Coroutine diceRollPresentationCoroutine;
         private bool restoredSavedCommanderSelection;
         private bool balanceUiInitialized;
         private bool bootUiInitialized;
         private int pendingCommanderRunIndex = -1;
         private UiRefreshArea pendingRefreshAreas;
+        private Vector2Int lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
 
         private void Awake()
         {
             ResolveDependencies();
-            EnsureEventSystem();
-            EnsureCanvasBuilt();
             if (!Application.isPlaying)
             {
-                ApplyEditModePreview();
+#if UNITY_EDITOR
+                EnsureEditModeCanvas();
+#endif
+                return;
             }
+
+            settingsGameSpeed = SaveManager.LoadGameSpeed();
+            EnsureEventSystem();
+            EnsureCanvasBuilt();
         }
 
         private void OnEnable()
@@ -157,6 +180,8 @@ namespace ChaosDice
             {
                 return;
             }
+
+            CancelDiceRollPresentation();
 
             GameLoopManager.OnStateChanged -= HandleStateChanged;
             GameLoopManager.OnSnapshotChanged -= HandleSnapshotChanged;
@@ -200,8 +225,7 @@ namespace ChaosDice
             }
 
             balanceUiInitialized = true;
-            EnsureCommanderUpgradeRoster(true);
-            EnsureCommanderDetailUpgradeOverlay();
+
             BindButtonActions();
             RefreshRuntimeVisibility();
             RefreshCommander();
@@ -210,7 +234,15 @@ namespace ChaosDice
 
         private void LateUpdate()
         {
-            if (!Application.isPlaying || pendingRefreshAreas == UiRefreshArea.None)
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            RefreshCurrencyHudAnchorsIfNeeded();
+            UpdateUltimateReadyPulse();
+            UpdateNextWaveBadgePulse();
+            if (pendingRefreshAreas == UiRefreshArea.None)
             {
                 return;
             }
@@ -301,6 +333,14 @@ namespace ChaosDice
             }
 
             ResolveDependencies();
+            canvas = canvas != null ? canvas : GetComponentInChildren<Canvas>(true);
+            if (canvas != null)
+            {
+                // Existing scene UGUI is user-authored state. This pass only caches references.
+                CacheGeneratedReferences();
+                return;
+            }
+
             EnsureEventSystem();
             EnsureCanvasBuilt();
             ApplyEditModePreview();
@@ -337,11 +377,21 @@ namespace ChaosDice
 
             commanderPanel = CreateMainLobbySizedPanel(root.transform);
             runPanel = CreateMainHudSizedPanel(root.transform);
+            ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
+            EnsureInGameHudActionBar();
+            EnsureInGameHudZoneA();
+            EnsureInGameHudCurrencyBellCard();
             entityLayerPanel = CreateEntityLayerPanel(root.transform);
+            EnsureCurrencyVfxLayer();
             diceOverlayPanel = CreateDiceOverlayPanel(root.transform);
             rulePanel = CreateRuleSizedPanel(root.transform);
             gameOverPanel = CreateGameOverSizedPanel(root.transform);
             BuildMockupScreens(root.transform);
+            inGameProfileOverlayPanel = CreateInGameProfileOverlay(root.transform);
+            SetVisible(inGameProfileOverlayPanel, false);
+            RetrofitIngameVisuals();
+            ApplyInGameProfileTypography();
+            RetrofitSocialVisuals();
             CreateDebugStateOverlay(root.transform);
             ApplyEntityLayerOrder();
             ConfigureEntityLayer();
@@ -403,8 +453,9 @@ namespace ChaosDice
             {
                 runPanel = FindChild(canvas.transform, "InGameHUD");
             }
-            EnsureInGameHudActionBar();
+            CacheBoardUpgradeUiReferences();
             entityLayerPanel = FindChild(canvas.transform, "EntityLayer");
+            currencyVfxLayerPanel = FindChild(canvas.transform, "CurrencyVfxLayer");
             placementAreaPanel = FindChild(canvas.transform, "TowerPlacementArea");
             placementAreaImage = placementAreaPanel != null ? placementAreaPanel.GetComponent<Image>() : null;
             baseBoundaryPanel = FindChild(entityLayerPanel != null ? entityLayerPanel.transform : null, "BaseBoundaryLine");
@@ -412,12 +463,10 @@ namespace ChaosDice
             rulePanel = FindChild(canvas.transform, "RuleDraft");
             gameOverPanel = FindChild(canvas.transform, "GameOver");
             CacheMockupScreens();
-            EnsureInGameProfileOverlay();
-            EnsureDebugStateOverlay();
-            ApplyEntityLayerOrder();
+            inGameProfileOverlayPanel = FindChild(canvas.transform, "InGameProfileOverlay");
+            debugStatePanel = FindChild(canvas.transform, "DebugStateOverlay");
+            debugStateText = FindFirstLabel(FindChild(debugStatePanel != null ? debugStatePanel.transform : null, "DebugStateText"));
             ConfigureEntityLayer();
-            EnsureRuleFeedbackLayer();
-            EnsureAugmentChip();
 
             var commanderRoot = commanderPanel != null ? commanderPanel.transform : null;
             var commanderCard = FindChild(commanderRoot, "CommanderCard");
@@ -441,9 +490,10 @@ namespace ChaosDice
             var ultimateIcon = FindChild(ultimateRoot, "UltimateIcon");
             ultimateIconImage = ultimateIcon != null ? ultimateIcon.GetComponent<Image>() : null;
             topText = FindFirstLabel(FindChild(runRoot, "HudTopText"));
-            gapText = FindFirstLabel(FindChild(runRoot, "GapChip"));
+            nextWaveBadge = FindChild(runRoot, "NextWaveBadge");
             nextWaveText = FindFirstLabel(FindChild(runRoot, "NextWaveChip"));
-            scoreText = FindFirstLabel(FindChild(runRoot, "ScoreCard"));
+            var speedButton = FindChild(runRoot, "HUD_SPEED");
+            hudSpeedLabel = FindFirstLabel(speedButton);
             boardText = FindFirstLabel(FindChild(runRoot, "BoardStatus"));
             phaseText = FindFirstLabel(FindChild(ultimateRoot, "UltimateChargeText"))
                 ?? FindFirstLabel(FindChild(runRoot, "PhaseBadge"));
@@ -455,6 +505,7 @@ namespace ChaosDice
             ultimateReadyGlow = ultimateReadyGlowObject != null ? ultimateReadyGlowObject.GetComponent<Image>() : null;
             waveText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "WaveCard"));
             goldText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "GoldCard"));
+            bellText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "BellCard"));
             baseText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "BaseCard"));
             var baseFill = FindChild(runPanel != null ? runPanel.transform : null, "BaseHpFill");
             baseHpFill = baseFill != null ? baseFill.GetComponent<Image>() : null;
@@ -463,14 +514,16 @@ namespace ChaosDice
             emptyBoardText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "EmptyBoardPrompt"));
             boardFullText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "BoardFullBanner"));
             actionHintText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "ActionHint"));
-            CacheDrawLevelStepperReferences();
             gambleText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "GambleResult"));
             payoutTableText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "PayoutTable"));
             diceOverlayGoldText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceOverlayGold"));
-            diceOverlayStakeText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceStakeAmount"));
+            var stakeAmountObject = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceStakeAmount");
+            diceOverlayStakeText = FindFirstLabel(stakeAmountObject);
+            diceStakeInput = stakeAmountObject != null ? stakeAmountObject.GetComponent<TMP_InputField>() : null;
             diceOverlayRankText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceRankLabel"));
             diceOverlayPayoutFormulaText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DicePayoutFormula"));
             diceOverlayPayoutText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DicePayoutResult"));
+            diceOverlayNetText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceNetResult"));
             diceOverlayRollText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DICE_ROLL"));
             diceOverlayHintText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceHoldHint"));
             var sliderObject = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceStakeSlider");
@@ -484,12 +537,22 @@ namespace ChaosDice
                 overlayDiceImages[i] = face != null ? face.GetComponent<Image>() : null;
                 var border = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_HOLD_{i}");
                 overlayDiceBorders[i] = border != null ? border.GetComponent<Image>() : null;
+                var holdLabel = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_HOLD_LABEL_{i}");
+                overlayHoldLabels[i] = holdLabel;
+
+                var spin = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_SPIN_{i}");
+
+                overlayDiceSpinObjects[i] = spin;
             }
-            SyncDiceHoldBordersWithReference();
+
             CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
             for (var i = 0; i < overlayPayoutTexts.Length; i++)
             {
-                overlayPayoutTexts[i] = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_PAYOUT_ROW_{i}"));
+                var row = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_PAYOUT_ROW_{i}");
+                var name = row != null ? FindChild(row.transform, "Name") : null;
+                var value = row != null ? FindChild(row.transform, "Value") : null;
+                overlayPayoutNameTexts[i] = name != null ? name.GetComponentInChildren<TextMeshProUGUI>(true) : null;
+                overlayPayoutTexts[i] = value != null ? value.GetComponentInChildren<TextMeshProUGUI>(true) : null;
             }
             ruleText = FindFirstLabel(FindChild(rulePanel != null ? rulePanel.transform : null, "RuleSubtitle")) ?? FindLabel(rulePanel, 1);
             gameOverText = FindFirstLabel(FindChild(gameOverPanel != null ? gameOverPanel.transform : null, "WaveResult"));
@@ -510,6 +573,12 @@ namespace ChaosDice
             }
         }
 
+private void CacheBoardUpgradeUiReferences()
+        {
+            EnsureBoardUpgradeUi();
+        }
+
+
         private void BindButtonActions()
         {
             if (canvas == null)
@@ -517,143 +586,23 @@ namespace ChaosDice
                 return;
             }
 
-            var buttons = canvas.GetComponentsInChildren<Button>(true);
-            for (var i = 0; i < buttons.Length; i++)
+            ClearButtonCommandCache();
+            var tags = canvas.GetComponentsInChildren<UiCommandTag>(true);
+            for (var i = 0; i < tags.Length; i++)
             {
-                var button = buttons[i];
+                var tag = tags[i];
+                var button = tag.GetComponent<Button>();
+                if (button == null)
+                {
+                    continue;
+                }
+
+                EnsureSelectableHitTarget(button);
+
                 button.onClick.RemoveAllListeners();
-                if (button == drawLevelStepperCollapsedButton)
-                {
-                    button.onClick.AddListener(ToggleDrawLevelStepper);
-                    continue;
-                }
-
-                if (TryBindMockupButton(button))
-                {
-                    continue;
-                }
-
-                switch (button.gameObject.name)
-                {
-                    case "<":
-                        button.onClick.AddListener(() => ChangeCommander(-1));
-                        break;
-                    case ">":
-                        button.onClick.AddListener(() => ChangeCommander(1));
-                        break;
-                    case "START RUN":
-                        button.onClick.AddListener(StartSelectedCommanderRun);
-                        break;
-                    case "ROLL TOWER":
-                        button.onClick.AddListener(RollTowerAtSelectedLevel);
-                        break;
-                    case "DRAW_STEPPER_TOGGLE":
-                    case "PopOverBtn":
-                        button.onClick.AddListener(ToggleDrawLevelStepper);
-                        break;
-                    case "DRAW_LEVEL_MINUS":
-                        button.onClick.AddListener(() => ChangeDrawTargetLevel(-1));
-                        break;
-                    case "DRAW_LEVEL_PLUS":
-                        button.onClick.AddListener(() => ChangeDrawTargetLevel(1));
-                        break;
-                    case "MERGE":
-                        button.onClick.AddListener(GameLoopRequestBus.RequestMergeTowerPair);
-                        break;
-                    case "GAMBLE 40":
-                        button.onClick.AddListener(OpenDiceOverlay);
-                        break;
-                    case "START WAVE":
-                        button.onClick.AddListener(() =>
-                        {
-                            if (manager.State == GameState.PrepPhase)
-                            {
-                                GameLoopRequestBus.RequestStartWave();
-                            }
-                        });
-                        break;
-                    case "DICE_CLOSE":
-                        button.onClick.AddListener(CloseDiceOverlay);
-                        break;
-                    case "DICE_PRESET_0":
-                        button.onClick.AddListener(() => SelectDiceStakePreset(0));
-                        break;
-                    case "DICE_PRESET_1":
-                        button.onClick.AddListener(() => SelectDiceStakePreset(1));
-                        break;
-                    case "DICE_PRESET_2":
-                        button.onClick.AddListener(() => SelectDiceStakePreset(2));
-                        break;
-                    case "DICE_STAKE_MINUS":
-                        button.onClick.AddListener(() => AdjustDiceStake(-10));
-                        break;
-                    case "DICE_STAKE_PLUS":
-                        button.onClick.AddListener(() => AdjustDiceStake(10));
-                        break;
-                    case "DICE_ROLL":
-                        button.onClick.AddListener(RollDiceOverlay);
-                        break;
-                    case "DICE_CONFIRM":
-                        button.onClick.AddListener(ConfirmDiceOverlay);
-                        break;
-                    case "DICE_0":
-                        button.onClick.AddListener(() => ToggleOverlayDie(0));
-                        break;
-                    case "DICE_1":
-                        button.onClick.AddListener(() => ToggleOverlayDie(1));
-                        break;
-                    case "DICE_2":
-                        button.onClick.AddListener(() => ToggleOverlayDie(2));
-                        break;
-                    case "DICE_3":
-                        button.onClick.AddListener(() => ToggleOverlayDie(3));
-                        break;
-                    case "DICE_4":
-                        button.onClick.AddListener(() => ToggleOverlayDie(4));
-                        break;
-                    case "ULTIMATE":
-                        button.onClick.AddListener(GameLoopRequestBus.RequestUltimate);
-                        break;
-                    case "RuleCard_0":
-                    case "SHARPER CLAWS":
-                        button.onClick.AddListener(() => GameLoopRequestBus.RequestRuleChoice(0));
-                        break;
-                    case "RuleCard_1":
-                    case "STREET COUPONS":
-                        button.onClick.AddListener(() => GameLoopRequestBus.RequestRuleChoice(1));
-                        break;
-                    case "RuleCard_2":
-                    case "REPAIR CREW":
-                        button.onClick.AddListener(() => GameLoopRequestBus.RequestRuleChoice(2));
-                        break;
-                    case "RuleRefresh_0":
-                    case "RULE_REFRESH_0":
-                    case "REFRESH GOLD":
-                        button.onClick.AddListener(() => RefreshRuleChoice(0));
-                        break;
-                    case "RuleRefresh_1":
-                    case "RULE_REFRESH_1":
-                    case "REFRESH SILVER":
-                        button.onClick.AddListener(() => RefreshRuleChoice(1));
-                        break;
-                    case "RuleRefresh_2":
-                    case "RULE_REFRESH_2":
-                    case "REFRESH PLATINUM":
-                        button.onClick.AddListener(() => RefreshRuleChoice(2));
-                        break;
-                    case "RETRY":
-                        button.onClick.AddListener(StartSelectedCommanderRun);
-                        break;
-                    case "HOME":
-                        button.onClick.AddListener(GameLoopRequestBus.RequestEnterCommanderSelect);
-                        break;
-                    case "PLAY":
-                        button.onClick.AddListener(StartSelectedCommanderRun);
-                        break;
-                    case "LOBBY":
-                        button.onClick.AddListener(GameLoopRequestBus.RequestEnterCommanderSelect);
-                        break;
-                }
+                button.onClick.AddListener(EmitUiTap);
+                BindCommand(button, tag.Command, tag.Param);
+                CacheButtonCommand(tag.Command, button);
             }
 
             if (diceStakeSlider != null)
@@ -661,7 +610,59 @@ namespace ChaosDice
                 diceStakeSlider.onValueChanged.RemoveAllListeners();
                 diceStakeSlider.onValueChanged.AddListener(value => SetDiceStake(Mathf.RoundToInt(value), -1));
             }
+            if (diceStakeInput != null)
+            {
+                diceStakeInput.onEndEdit.RemoveAllListeners();
+                diceStakeInput.onEndEdit.AddListener(CommitDiceStakeInput);
+            }
         }
+
+        private static void EnsureSelectableHitTarget(Selectable selectable)
+        {
+            if (selectable == null)
+            {
+                return;
+            }
+
+            var ownGraphic = selectable.GetComponent<Graphic>();
+            var hitTarget = selectable.targetGraphic != null ? selectable.targetGraphic : ownGraphic;
+            if (hitTarget == null)
+            {
+                var image = selectable.gameObject.AddComponent<Image>();
+                image.color = Color.clear;
+                hitTarget = image;
+            }
+
+            hitTarget.raycastTarget = true;
+            selectable.targetGraphic = hitTarget;
+            if (ownGraphic != null)
+            {
+                ownGraphic.raycastTarget = true;
+            }
+        }
+
+        private static void EnsureBottomNavHitTarget(UiCommandTag tag, Button button)
+        {
+            if (tag == null ||
+                button == null ||
+                button.targetGraphic != null ||
+                button.transform.parent == null ||
+                button.transform.parent.name != "NavBottomBar")
+            {
+                return;
+            }
+
+            var command = tag.Command;
+            if (command != UiCommand.ReturnToLobby &&
+                command != UiCommand.ShowCommanderUpgrade &&
+                command != UiCommand.ShowLeaderboard)
+            {
+                return;
+            }
+
+            EnsureSelectableHitTarget(button);
+        }
+
 
         private GameObject CreateMainLobbyPanel(Transform parent)
         {
@@ -707,12 +708,12 @@ namespace ChaosDice
             commanderDetails = AddLabel(commanderCard.transform, string.Empty, 24, TextAlignmentOptions.Center);
             var commanderControls = CreateRow(commanderCard.transform);
             commanderControls.name = "CommanderControls";
-            MakeButton(commanderControls.transform, "<", () => ChangeCommander(-1), new Color(0.18f, 0.22f, 0.30f));
-            MakeButton(commanderControls.transform, ">", () => ChangeCommander(1), new Color(0.18f, 0.22f, 0.30f));
+            MakeButton(commanderControls.transform, "<", () => ChangeCommander(-1), new Color(0.18f, 0.22f, 0.30f), UiCommand.CommanderStep, -1);
+            MakeButton(commanderControls.transform, ">", () => ChangeCommander(1), new Color(0.18f, 0.22f, 0.30f), UiCommand.CommanderStep, 1);
 
             var startDock = CreatePanel("StartDock", panel.transform, new Color(0f, 0f, 0f, 0f));
             Anchor(startDock.GetComponent<RectTransform>(), new Vector2(0.10f, 0.28f), new Vector2(0.90f, 0.40f));
-            var startButton = MakeButton(startDock.transform, "START RUN", StartSelectedCommanderRun, new Color(0.95f, 0.66f, 0.22f));
+            var startButton = MakeButton(startDock.transform, "START RUN", StartSelectedCommanderRun, new Color(0.95f, 0.66f, 0.22f), UiCommand.StartRun);
             Stretch(startButton.GetComponent<RectTransform>());
 
             var quickActions = CreatePanel("QuickActions", panel.transform, new Color(0f, 0f, 0f, 0f));
@@ -722,8 +723,8 @@ namespace ChaosDice
             quickLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             quickLayout.constraintCount = 2;
             quickLayout.cellSize = new Vector2(440, 76);
-            MakeLobbyNavButton(quickActions.transform, "COMMANDERS", skin != null ? skin.IconCommanderUpgrade : null, new Color(0.18f, 0.35f, 0.72f));
-            MakeLobbyNavButton(quickActions.transform, "LEADERBOARD", skin != null ? skin.IconRanking : null, new Color(0.28f, 0.20f, 0.46f));
+            MakeLobbyNavButton(quickActions.transform, "COMMANDERS", skin != null ? skin.IconCommanderUpgrade : null, new Color(0.18f, 0.35f, 0.72f), false, UiCommand.ShowCommanderUpgrade);
+            MakeLobbyNavButton(quickActions.transform, "LEADERBOARD", skin != null ? skin.IconRanking : null, new Color(0.28f, 0.20f, 0.46f), false, UiCommand.ShowLeaderboard);
 
             var bottomNav = CreatePanel("BottomNav", panel.transform, new Color(0.05f, 0.06f, 0.10f, 0.94f));
             ApplySprite(bottomNav.GetComponent<Image>(), skin != null ? skin.BottomNavBar : null, new Color(0.05f, 0.06f, 0.10f, 0.94f));
@@ -734,9 +735,9 @@ namespace ChaosDice
             navLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             navLayout.constraintCount = 3;
             navLayout.cellSize = new Vector2(300, 86);
-            MakeLobbyNavButton(bottomNav.transform, "LOBBY", skin != null ? skin.IconMainLobby : null, new Color(0.16f, 0.22f, 0.30f), true);
-            MakeLobbyNavButton(bottomNav.transform, "PLAY", skin != null ? skin.IconDiceStart : null, new Color(0.16f, 0.22f, 0.30f));
-            MakeLobbyNavButton(bottomNav.transform, "RANK", skin != null ? skin.IconRanking : null, new Color(0.16f, 0.22f, 0.30f));
+            MakeLobbyNavButton(bottomNav.transform, "LOBBY", skin != null ? skin.IconMainLobby : null, new Color(0.16f, 0.22f, 0.30f), true, UiCommand.ReturnToLobby);
+            MakeLobbyNavButton(bottomNav.transform, "PLAY", skin != null ? skin.IconDiceStart : null, new Color(0.16f, 0.22f, 0.30f), false, UiCommand.StartRun);
+            MakeLobbyNavButton(bottomNav.transform, "RANK", skin != null ? skin.IconRanking : null, new Color(0.16f, 0.22f, 0.30f), false, UiCommand.ShowLeaderboard);
             return panel;
         }
 
@@ -792,12 +793,11 @@ namespace ChaosDice
             grid.constraintCount = 2;
             grid.cellSize = new Vector2(480, 82);
 
-            MakeButton(bottom.transform, "ROLL TOWER", GameLoopRequestBus.RequestRollTower, new Color(0.95f, 0.66f, 0.20f));
-            MakeButton(bottom.transform, "MERGE", GameLoopRequestBus.RequestMergeTowerPair, new Color(0.30f, 0.66f, 0.96f));
-            MakeButton(bottom.transform, "GAMBLE 40", null, new Color(0.88f, 0.28f, 0.40f));
-            MakeButton(bottom.transform, "START WAVE", GameLoopRequestBus.RequestStartWave, new Color(0.35f, 0.82f, 0.56f));
-            MakeButton(bottom.transform, "ULTIMATE", GameLoopRequestBus.RequestUltimate, new Color(0.55f, 0.42f, 0.90f));
-            MakeButton(bottom.transform, "HOME", GameLoopRequestBus.RequestEnterCommanderSelect, new Color(0.18f, 0.22f, 0.30f));
+            MakeButton(bottom.transform, "ROLL TOWER", GameLoopRequestBus.RequestRollTower, new Color(0.95f, 0.66f, 0.20f), UiCommand.RollTower);
+            MakeButton(bottom.transform, "GAMBLE 40", null, new Color(0.88f, 0.28f, 0.40f), UiCommand.OpenGamble);
+            MakeButton(bottom.transform, "START WAVE", GameLoopRequestBus.RequestStartWave, new Color(0.35f, 0.82f, 0.56f), UiCommand.StartWave);
+            MakeButton(bottom.transform, "ULTIMATE", GameLoopRequestBus.RequestUltimate, new Color(0.55f, 0.42f, 0.90f), UiCommand.Ultimate);
+            MakeButton(bottom.transform, "HOME", GameLoopRequestBus.RequestEnterCommanderSelect, new Color(0.18f, 0.22f, 0.30f), UiCommand.ReturnToLobby);
 
             var gamble = CreatePanel("GambleResult", panel.transform, new Color(0.06f, 0.07f, 0.11f, 0.72f));
             Anchor(gamble.GetComponent<RectTransform>(), new Vector2(0.04f, 0.28f), new Vector2(0.96f, 0.54f));
@@ -827,12 +827,12 @@ namespace ChaosDice
 
             AddLabel(panel.transform, "RULE DRAFT", 50, TextAlignmentOptions.Center);
             ruleText = AddLabel(panel.transform, string.Empty, 28, TextAlignmentOptions.Center);
-            MakeButton(panel.transform, GetRuleCardName(0), () => GameLoopRequestBus.RequestRuleChoice(0), new Color(0.95f, 0.66f, 0.20f));
-            MakeButton(panel.transform, GetRuleRefreshButtonName(0), () => RefreshRuleChoice(0), new Color(0.72f, 0.50f, 0.16f));
-            MakeButton(panel.transform, GetRuleCardName(1), () => GameLoopRequestBus.RequestRuleChoice(1), new Color(0.30f, 0.66f, 0.96f));
-            MakeButton(panel.transform, GetRuleRefreshButtonName(1), () => RefreshRuleChoice(1), new Color(0.46f, 0.48f, 0.52f));
-            MakeButton(panel.transform, GetRuleCardName(2), () => GameLoopRequestBus.RequestRuleChoice(2), new Color(0.35f, 0.82f, 0.56f));
-            MakeButton(panel.transform, GetRuleRefreshButtonName(2), () => RefreshRuleChoice(2), new Color(0.45f, 0.22f, 0.70f));
+            MakeButton(panel.transform, GetRuleCardName(0), () => GameLoopRequestBus.RequestRuleChoice(0), new Color(0.95f, 0.66f, 0.20f), UiCommand.RuleChoice, 0);
+            MakeButton(panel.transform, GetRuleRefreshButtonName(0), () => RefreshRuleChoice(0), new Color(0.72f, 0.50f, 0.16f), UiCommand.RuleRefresh, 0);
+            MakeButton(panel.transform, GetRuleCardName(1), () => GameLoopRequestBus.RequestRuleChoice(1), new Color(0.30f, 0.66f, 0.96f), UiCommand.RuleChoice, 1);
+            MakeButton(panel.transform, GetRuleRefreshButtonName(1), () => RefreshRuleChoice(1), new Color(0.46f, 0.48f, 0.52f), UiCommand.RuleRefresh, 1);
+            MakeButton(panel.transform, GetRuleCardName(2), () => GameLoopRequestBus.RequestRuleChoice(2), new Color(0.35f, 0.82f, 0.56f), UiCommand.RuleChoice, 2);
+            MakeButton(panel.transform, GetRuleRefreshButtonName(2), () => RefreshRuleChoice(2), new Color(0.45f, 0.22f, 0.70f), UiCommand.RuleRefresh, 2);
             return panel;
         }
 
@@ -847,8 +847,8 @@ namespace ChaosDice
 
             AddLabel(panel.transform, "GAME OVER", 58, TextAlignmentOptions.Center);
             gameOverText = AddLabel(panel.transform, string.Empty, 30, TextAlignmentOptions.Center);
-            MakeButton(panel.transform, "RETRY", StartSelectedCommanderRun, new Color(0.95f, 0.66f, 0.22f));
-            MakeButton(panel.transform, "HOME", GameLoopRequestBus.RequestEnterCommanderSelect, new Color(0.18f, 0.22f, 0.30f));
+            MakeButton(panel.transform, "RETRY", StartSelectedCommanderRun, new Color(0.95f, 0.66f, 0.22f), UiCommand.Retry);
+            MakeButton(panel.transform, "HOME", GameLoopRequestBus.RequestEnterCommanderSelect, new Color(0.18f, 0.22f, 0.30f), UiCommand.ReturnToLobby);
             return panel;
         }
 
@@ -871,30 +871,30 @@ namespace ChaosDice
             placementAreaPanel.transform.SetParent(parent, false);
             placementAreaImage = placementAreaPanel.GetComponent<Image>();
             placementAreaImage.sprite = ChaosVisuals.SquareSprite;
-            placementAreaImage.color = new Color(0f, 0f, 0f, 0.26f);
+            placementAreaImage.color = new Color(0f, 0f, 0f, 0f);
             placementAreaImage.raycastTarget = false;
             placementAreaPanel.transform.SetAsFirstSibling();
         }
 
-        private void ConfigureEntityLayer()
+private void ConfigureEntityLayer()
         {
             if (manager == null || manager.ObjectPool == null || entityLayerPanel == null)
             {
                 return;
             }
 
-            var group = entityLayerPanel.GetComponent<CanvasGroup>();
-            if (group != null)
-            {
-                group.blocksRaycasts = true;
-                group.interactable = true;
-            }
+            currencyVfxLayerPanel = FindChild(canvas != null ? canvas.transform : null, "CurrencyVfxLayer");
+            placementAreaPanel = FindChild(entityLayerPanel.transform, "TowerPlacementArea");
+            placementAreaImage = placementAreaPanel != null ? placementAreaPanel.GetComponent<Image>() : null;
+            baseBoundaryPanel = FindChild(entityLayerPanel.transform, "BaseBoundaryLine");
 
-            EnsurePlacementAreaPanel();
-            EnsureBaseBoundaryLinePanel();
-            RefreshPlacementAreaVisual();
             manager.ObjectPool.SetUiRoot(entityLayerPanel.GetComponent<RectTransform>());
-            RefreshPlacementAreaVisual();
+            manager.ObjectPool.SetCurrencyVfxRoot(
+                currencyVfxLayerPanel != null ? currencyVfxLayerPanel.GetComponent<RectTransform>() : null);
+            manager.ObjectPool.SetCurrencyDropIcons(
+                skin != null ? skin.InGameHudGoldIcon : null,
+                skin != null ? skin.InGameHudSilverBellIcon : null);
+            lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
         }
 
         private void EnsurePlacementAreaPanel()
@@ -953,16 +953,16 @@ namespace ChaosDice
             var bounds = manager.Board.GetPlacementWorldBounds();
             var rect = placementAreaPanel.GetComponent<RectTransform>();
             rect.anchoredPosition = ObjectPoolManager.WorldToUiPosition(bounds.center);
-            rect.sizeDelta = new Vector2(bounds.width * 120f, bounds.height * 150f);
+            rect.sizeDelta = ObjectPoolManager.WorldToUiPosition(bounds.size);
             if (placementAreaImage != null)
             {
-                placementAreaImage.color = new Color(0f, 0f, 0f, 0.26f);
+                placementAreaImage.color = new Color(0f, 0f, 0f, 0f);
                 placementAreaImage.raycastTarget = false;
             }
 
             if (manager.ObjectPool != null)
             {
-                manager.ObjectPool.ConfigureRangeDismissArea(rect.anchoredPosition, rect.sizeDelta, manager.Board.ClearSelectedTower);
+                manager.ObjectPool.ConfigureRangeDismissArea(rect.anchoredPosition, rect.sizeDelta, manager.ObjectPool.HideTowerRange);
             }
 
             RefreshBaseBoundaryVisual(bounds);
@@ -978,7 +978,7 @@ namespace ChaosDice
 
             var rect = baseBoundaryPanel.GetComponent<RectTransform>();
             rect.anchoredPosition = ObjectPoolManager.WorldToUiPosition(new Vector2(placementBounds.center.x, placementBounds.yMax));
-            rect.sizeDelta = new Vector2(placementBounds.width * 120f, 34f);
+            rect.sizeDelta = new Vector2(placementBounds.width * ObjectPoolManager.PixelsPerWorldUnit, 34f);
             baseBoundaryPanel.transform.SetSiblingIndex(Mathf.Min(2, baseBoundaryPanel.transform.parent.childCount - 1));
             EnsureBaseBoundaryDashes();
             RefreshBaseBoundaryDashes(rect.sizeDelta.x);
@@ -1066,6 +1066,11 @@ namespace ChaosDice
             if (runPanel != null)
             {
                 runPanel.transform.SetAsLastSibling();
+            }
+
+            if (currencyVfxLayerPanel != null)
+            {
+                currencyVfxLayerPanel.transform.SetAsLastSibling();
             }
 
             ConfigureMainHudRaycastPassThrough();
@@ -1158,7 +1163,6 @@ namespace ChaosDice
 
         private void RefreshDebugState()
         {
-            EnsureDebugStateOverlay();
             if (debugStateText == null)
             {
                 return;
@@ -1243,7 +1247,7 @@ namespace ChaosDice
             if ((changes & GameSnapshotChange.Rules) != 0)
             {
                 areas |= UiRefreshArea.Run | UiRefreshArea.Rule | UiRefreshArea.Buttons |
-                         UiRefreshArea.Profile | UiRefreshArea.RuleFeedback;
+                         UiRefreshArea.Profile;
             }
 
             if ((changes & GameSnapshotChange.Meta) != 0)
@@ -1289,7 +1293,6 @@ namespace ChaosDice
 
             if ((areas & UiRefreshArea.Hierarchy) != 0)
             {
-                ApplyEntityLayerOrder();
                 ConfigureEntityLayer();
             }
 
@@ -1331,11 +1334,6 @@ namespace ChaosDice
             if ((areas & UiRefreshArea.Profile) != 0)
             {
                 RefreshInGameProfileOverlay();
-            }
-
-            if ((areas & UiRefreshArea.RuleFeedback) != 0)
-            {
-                RefreshRuleFeedbackHud();
             }
 
             if ((areas & UiRefreshArea.Debug) != 0)
@@ -1450,22 +1448,12 @@ namespace ChaosDice
 
             if (topText != null)
             {
-                topText.text = "\uC900\uBE44  |  \uBCF4\uB4DC 0/25";
-            }
-
-            if (gapText != null)
-            {
-                gapText.text = "\uD544\uC694 ~20";
+                topText.text = "\uC900\uBE44  |  \uBCF4\uB4DC 0/8";
             }
 
             if (nextWaveText != null)
             {
-                nextWaveText.text = "\uB2E4\uC74C: \uC77C\uBC18";
-            }
-
-            if (scoreText != null)
-            {
-                scoreText.text = "\uCC98\uCE58 0";
+                nextWaveText.text = "\u25B2";
             }
 
             if (phaseText != null)
@@ -1481,6 +1469,11 @@ namespace ChaosDice
             if (goldText != null)
             {
                 goldText.text = "100";
+            }
+
+            if (bellText != null)
+            {
+                bellText.text = "0";
             }
 
             if (baseText != null)
@@ -1688,19 +1681,43 @@ namespace ChaosDice
             return tints[Mathf.Clamp(index, 0, tints.Length - 1)];
         }
 
-        private static string GetNextWaveWarning(int waveNumber)
+        private enum NextWaveBadgeKind
         {
-            if (waveNumber > 0 && waveNumber % 10 == 0)
+            None,
+            Spike,
+            Boss
+        }
+
+        private static NextWaveBadgeKind GetNextWaveBadge(int waveNumber)
+        {
+            if (ChaosDiceDefaults.IsBossWave(waveNumber))
             {
-                return "\uB2E4\uC74C: \uBCF4\uC2A4";
+                return NextWaveBadgeKind.Boss;
             }
 
-            if (waveNumber > 0 && waveNumber % 3 == 0)
+            return ChaosDiceDefaults.IsSpikeWave(waveNumber) ? NextWaveBadgeKind.Spike : NextWaveBadgeKind.None;
+        }
+
+        private static string GetNextWaveBadgeSymbol(NextWaveBadgeKind kind)
+        {
+            return kind == NextWaveBadgeKind.Boss ? "\u2605" : kind == NextWaveBadgeKind.Spike ? "\u25B2" : string.Empty;
+        }
+
+        private void UpdateNextWaveBadgePulse()
+        {
+            if (nextWaveBadge == null)
             {
-                return "\uB2E4\uC74C: \uC2A4\uD30C\uC774\uD06C";
+                return;
             }
 
-            return "\uB2E4\uC74C: \uC77C\uBC18";
+            if (!nextWaveBadge.activeInHierarchy)
+            {
+                nextWaveBadge.transform.localScale = Vector3.one;
+                return;
+            }
+
+            var scale = 1f + Mathf.Sin(Time.unscaledTime * 6f) * 0.06f;
+            nextWaveBadge.transform.localScale = Vector3.one * scale;
         }
 
         private static string fullBodyLabel(CommanderProfile commander)
@@ -1722,30 +1739,35 @@ namespace ChaosDice
             var chargeValue = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateChargeValue : 0f;
             var selectedCommander = manager.SelectedCommander;
             var commander = selectedCommander != null ? selectedCommander.DisplayName : "No Commander";
-            var rollCost = manager.GetTowerRollCost();
             var chargeMax = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateChargeNeeded : CommanderAbilitySystem.UltimateChargeMax;
-            var nextWaveWarning = GetNextWaveWarning(manager.CurrentWave + 1);
-            RefreshDrawLevelStepper();
+            var badge = GetNextWaveBadge(manager.CurrentWave + 1);
             if (topText != null)
             {
                 topText.text = $"{stateName}  |  \uBCF4\uB4DC {towers}/{capacity}  |  HP {manager.BaseHp.Hp}/{manager.BaseHp.MaxHp}";
             }
 
-            if (gapText != null)
+            if (nextWaveBadge != null)
             {
-                gapText.text = manager.Economy.Gold >= rollCost ? $"\uD544\uC694 ~{rollCost}" : $"\uBD80\uC871 {rollCost - manager.Economy.Gold}";
-                gapText.color = manager.Economy.Gold >= rollCost ? new Color(1f, 0.88f, 0.38f) : new Color(1f, 0.48f, 0.42f);
+                nextWaveBadge.SetActive(badge != NextWaveBadgeKind.None);
+                var badgeImage = nextWaveBadge.GetComponent<Image>();
+                if (badgeImage != null)
+                {
+                    badgeImage.color = badge == NextWaveBadgeKind.Boss
+                        ? new Color(0.55f, 0.10f, 0.42f, 0.94f)
+                        : new Color(0.68f, 0.19f, 0.12f, 0.94f);
+                }
             }
 
             if (nextWaveText != null)
             {
-                nextWaveText.text = nextWaveWarning;
-                nextWaveText.color = nextWaveWarning != "\uB2E4\uC74C: \uC77C\uBC18" ? new Color(1f, 0.72f, 0.26f) : new Color(0.86f, 0.93f, 1f);
+                nextWaveText.text = GetNextWaveBadgeSymbol(badge);
+                nextWaveText.color = InkText();
             }
 
-            if (scoreText != null)
+            settingsGameSpeed = manager.GameSpeed >= 2 ? 2 : 1;
+            if (hudSpeedLabel != null)
             {
-                scoreText.text = $"\uCC98\uCE58 {manager.Score.Kills}";
+                hudSpeedLabel.text = settingsGameSpeed >= 2 ? "2x" : "1x";
             }
 
             if (phaseText != null)
@@ -1758,24 +1780,9 @@ namespace ChaosDice
             if (ultimateRingFill != null)
             {
                 ultimateRingFill.fillAmount = chargeMax > 0 ? Mathf.Clamp01(chargeValue / chargeMax) : 0f;
-                ultimateRingFill.color = manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady
-                    ? new Color(1f, 0.90f, 0.38f, 1f)
-                    : Color.white;
             }
 
-            if (ultimateRingBackground != null)
-            {
-                ultimateRingBackground.color = manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady
-                    ? new Color(0.42f, 0.25f, 0.08f, 0.72f)
-                    : new Color(0.22f, 0.14f, 0.28f, 0.55f);
-            }
-
-            if (ultimateReadyGlow != null)
-            {
-                ultimateReadyGlow.color = manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady
-                    ? new Color(1f, 0.72f, 0.16f, 0.78f)
-                    : new Color(1f, 0.72f, 0.16f, 0f);
-            }
+            RefreshUltimateRingVisuals(manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady);
 
             if (waveText != null)
             {
@@ -1785,6 +1792,11 @@ namespace ChaosDice
             if (goldText != null)
             {
                 goldText.text = $"{manager.Economy.Gold:N0}";
+            }
+
+            if (bellText != null)
+            {
+                bellText.text = $"{manager.SessionSilverBellGained:N0}";
             }
 
             if (baseText != null)
@@ -1860,6 +1872,8 @@ namespace ChaosDice
             SetButtonLabel("GAMBLE 40", "\uB3C4\uBC15");
             SetButtonLabel("START WAVE", "\uC804\uD22C \uC2DC\uC791");
 
+            RefreshBoardUpgradeUi();
+
             if (payoutTableText != null)
             {
                 payoutTableText.text = "\uBC30\uB2F9\uD45C  \uD398\uC5B4x0.10  \uD22C\uD398\uC5B4x0.20  \uD2B8\uB9AC\uD50Cx0.40  \uD480\uD558\uC6B0\uC2A4x1.10  \uD3EC\uCE74\uB4DCx1.50  \uC2A4\uD2B8x2.20  \uC57C\uCD94x4.00";
@@ -1916,7 +1930,7 @@ namespace ChaosDice
             RefreshRuleCardBranches(card, rule, tierName);
         }
 
-        private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, string tierName)
+private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, string tierName)
         {
             if (card == null || rule == null)
             {
@@ -1926,34 +1940,32 @@ namespace ChaosDice
             var branch = FindChild(card.transform, "Branch");
             if (branch == null)
             {
-                AddRuleBranchContainer(card.transform, tierName);
-                branch = FindChild(card.transform, "Branch");
-            }
-
-            if (branch == null)
-            {
                 return;
             }
 
-            ConfigureRuleBranchLayout(branch);
+            var values = GetRuleBranchNames(rule);
             var branchRoot = branch.transform;
-            var templatePanel = FindChild(branchRoot, "BranchPanel") ?? FindChild(branchRoot, "BranchPanel_0");
-            var templateText = templatePanel != null ? FindFirstLabel(templatePanel) : null;
-            var panelRect = templatePanel != null ? templatePanel.GetComponent<RectTransform>() : null;
-            var panelImage = templatePanel != null ? templatePanel.GetComponent<Image>() : null;
-            var panelSize = panelRect != null ? panelRect.sizeDelta : new Vector2(100f, 35.21f);
-            var panelSprite = panelImage != null ? panelImage.sprite : null;
-            var panelColor = panelImage != null ? panelImage.color : RuleBranchPanelColor(tierName);
-            var fontSize = templateText != null ? templateText.fontSize : 18f;
-            var font = templateText != null ? templateText.font : null;
-            var fontMaterial = templateText != null ? templateText.fontSharedMaterial : null;
-            var textColor = templateText != null ? templateText.color : Color.white;
-
-            ClearRuleBranchPanels(branchRoot);
-            var branches = GetRuleBranchNames(rule);
-            for (var i = 0; i < branches.Length; i++)
+            var panelIndex = 0;
+            for (var i = 0; i < branchRoot.childCount; i++)
             {
-                CreateRuleBranchPanel(branchRoot, i, branches[i], panelSize, panelSprite, panelColor, fontSize, font, fontMaterial, textColor);
+                var panel = branchRoot.GetChild(i).gameObject;
+                if (!panel.name.StartsWith("BranchPanel", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var visible = panelIndex < values.Length;
+                panel.SetActive(visible);
+                if (visible)
+                {
+                    var label = FindFirstLabel(panel);
+                    if (label != null)
+                    {
+                        label.text = values[panelIndex];
+                    }
+                }
+
+                panelIndex++;
             }
         }
 
@@ -2099,8 +2111,8 @@ namespace ChaosDice
                     return "관통";
                 case SynergyTag.Area:
                     return "광역";
-                case SynergyTag.Merge:
-                    return "머지";
+                case SynergyTag.Board:
+                    return "보드";
                 case SynergyTag.Dice:
                     return "주사위";
                 case SynergyTag.Hand:
@@ -2125,17 +2137,17 @@ namespace ChaosDice
                 return;
             }
 
-            ApplySprite(card.GetComponent<Image>(), RuleCardSprite(tierName), Color.white);
+            ApplySlicedSprite(card.GetComponent<Image>(), RuleCardSprite(tierName), Color.white);
             var tierBadge = FindChild(card.transform, "TierBadge");
             if (tierBadge != null)
             {
-                ApplySprite(tierBadge.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
+                ApplyAspectSprite(tierBadge.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
             }
 
             var tierIcon = FindChild(card.transform, "TierIcon");
             if (tierIcon != null)
             {
-                ApplySprite(tierIcon.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
+                ApplyAspectSprite(tierIcon.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
             }
 
             var tierPill = FindChild(card.transform, "TierPill");
@@ -2163,65 +2175,16 @@ namespace ChaosDice
 
         private GameObject FindRuleRefreshButton(int index)
         {
-            var buttonName = GetRuleRefreshButtonName(index);
-            var refresh = FindChild(rulePanel != null ? rulePanel.transform : null, buttonName);
-            if (refresh != null)
-            {
-                return refresh;
-            }
-
-            refresh = FindChild(canvas != null ? canvas.transform : null, buttonName);
-            if (refresh != null)
-            {
-                return refresh;
-            }
-
-            var legacyName = GetLegacyRuleRefreshButtonName(index);
-            refresh = FindChild(rulePanel != null ? rulePanel.transform : null, legacyName);
-            if (refresh != null)
-            {
-                return refresh;
-            }
-
-            refresh = FindChild(canvas != null ? canvas.transform : null, legacyName);
-            if (refresh != null)
-            {
-                return refresh;
-            }
-
-            var legacyTierName = GetLegacyRuleRefreshTierName(index);
-            refresh = FindChild(rulePanel != null ? rulePanel.transform : null, legacyTierName);
-            if (refresh != null)
-            {
-                return refresh;
-            }
-
-            return FindChild(canvas != null ? canvas.transform : null, legacyTierName);
+            var refreshName = GetRuleRefreshButtonName(index);
+            var refresh = FindChild(rulePanel != null ? rulePanel.transform : null, refreshName);
+            return refresh != null ? refresh : FindChild(canvas != null ? canvas.transform : null, refreshName);
         }
 
         private GameObject FindRuleCard(int index)
         {
             var cardName = GetRuleCardName(index);
             var card = FindChild(rulePanel != null ? rulePanel.transform : null, cardName);
-            if (card != null)
-            {
-                return card;
-            }
-
-            card = FindChild(canvas != null ? canvas.transform : null, cardName);
-            if (card != null)
-            {
-                return card;
-            }
-
-            var legacyName = GetLegacyRuleCardName(index);
-            card = FindChild(rulePanel != null ? rulePanel.transform : null, legacyName);
-            if (card != null)
-            {
-                return card;
-            }
-
-            return FindChild(canvas != null ? canvas.transform : null, legacyName);
+            return card != null ? card : FindChild(canvas != null ? canvas.transform : null, cardName);
         }
 
         private static void SetRuleRefreshButtonState(GameObject refresh, bool interactable)
@@ -2281,51 +2244,6 @@ namespace ChaosDice
             }
         }
 
-        private static string GetLegacyRuleRefreshButtonName(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return "RULE_REFRESH_0";
-                case 1:
-                    return "RULE_REFRESH_1";
-                case 2:
-                    return "RULE_REFRESH_2";
-                default:
-                    return string.Empty;
-            }
-        }
-
-        private static string GetLegacyRuleRefreshTierName(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return "REFRESH GOLD";
-                case 1:
-                    return "REFRESH SILVER";
-                case 2:
-                    return "REFRESH PLATINUM";
-                default:
-                    return string.Empty;
-            }
-        }
-
-        private static string GetLegacyRuleCardName(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return "SHARPER CLAWS";
-                case 1:
-                    return "STREET COUPONS";
-                case 2:
-                    return "REPAIR CREW";
-                default:
-                    return string.Empty;
-            }
-        }
-
         private static string GetRuleTierName(RuleTier tier)
         {
             switch (tier)
@@ -2362,13 +2280,20 @@ namespace ChaosDice
 
             var inRun = manager.State == GameState.PrepPhase || manager.State == GameState.WaveCombat;
             var inPrep = manager.State == GameState.PrepPhase;
-            var rollCost = manager.GetTowerRollCostForLevel(drawTargetLevel);
-            SetButtonInteractable("ROLL TOWER", inRun && !manager.Board.IsFull && manager.Economy.Gold >= rollCost);
-            SetButtonInteractable("MERGE", inRun && manager.Board.Towers.Count >= 2);
-            SetButtonInteractable("GAMBLE 40", inPrep && manager.Economy.Gold >= 10);
-            SetButtonInteractable("START WAVE", inPrep);
-            SetButtonInteractable("ULTIMATE", inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
-            RefreshDrawLevelStepper();
+            var rollCost = manager.GetTowerRollCost();
+            var gamble = manager.Gamble;
+            SetButtonInteractable(UiCommand.RollTower, inRun && !manager.Board.IsFull && manager.Economy.Gold >= rollCost);
+            SetButtonInteractable(
+                UiCommand.OpenGamble,
+                inPrep && manager.Economy.Gold >= 10 && gamble != null && gamble.HasGambleChargeLeft);
+            SetButtonLabel(
+                "GAMBLE 40",
+                gamble != null
+                    ? $"도박 {gamble.GamblesLeftThisWave}/{gamble.MaxGamblesPerWaveValue}"
+                    : "도박");
+            SetButtonInteractable(UiCommand.StartWave, inPrep);
+            SetButtonInteractable(UiCommand.HudSpeedToggle, manager.State == GameState.WaveCombat);
+            SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
         }
 
         private void ChangeCommander(int delta)
@@ -2415,12 +2340,20 @@ namespace ChaosDice
         {
             if (result == null)
             {
-                gambleText.text = "Not enough gold or wrong phase.";
+                if (gambleText != null)
+                {
+                    gambleText.text = "Not enough gold or wrong phase.";
+                }
+
                 return;
             }
 
             var dice = string.Join(" ", result.Dice.Select(value => value.ToString()));
-            gambleText.text = $"{dice}  {result.Pattern}  x{result.Multiplier:0.00}  Return {result.ReturnAmount}  Profit {result.Profit}";
+            if (gambleText != null)
+            {
+                gambleText.text = $"{dice}  {result.Pattern}  x{result.Multiplier:0.00}  Return {result.ReturnAmount}  Profit {result.Profit}";
+            }
+
             for (var i = 0; i < gambleDiceImages.Length; i++)
             {
                 if (gambleDiceImages[i] == null)
@@ -2441,11 +2374,17 @@ namespace ChaosDice
                 return;
             }
 
-            if (manager.State != GameState.PrepPhase)
+            if (diceOverlayPanel.activeSelf || manager.State != GameState.PrepPhase)
             {
                 return;
             }
 
+            if (!GameLoopRequestBus.RequestOpenGambleEntry())
+            {
+                return;
+            }
+
+            CancelDiceRollPresentation();
             overlayRollStarted = false;
             overlayPrepRerolls = 2
                 + (manager.CommanderAbility != null ? manager.CommanderAbility.GetPendingFreeRerolls() : 0)
@@ -2474,6 +2413,8 @@ namespace ChaosDice
                 return;
             }
 
+            CancelDiceRollPresentation();
+
             if (overlayRollStarted)
             {
                 if (diceOverlayHintText != null)
@@ -2484,6 +2425,7 @@ namespace ChaosDice
                 return;
             }
 
+            manager?.Gamble?.CancelOpenGambleEntry();
             diceOverlayPanel.SetActive(false);
         }
 
@@ -2520,12 +2462,10 @@ namespace ChaosDice
                 return;
             }
 
-            var max = Mathf.Max(10, manager.Economy.Gold);
+            var availableGold = Mathf.Max(10, manager.Economy.Gold);
+            var max = availableGold;
             overlayStake = Mathf.Clamp(stake, 10, max);
-            if (preset >= 0)
-            {
-                overlaySelectedPreset = preset;
-            }
+            overlaySelectedPreset = preset >= 0 ? preset : -1;
 
             if (diceStakeSlider != null)
             {
@@ -2536,6 +2476,52 @@ namespace ChaosDice
 
             RefreshDiceOverlay();
         }
+
+private TMP_InputField EnsureDiceStakeInput(GameObject host)
+        {
+            if (host == null)
+            {
+                return null;
+            }
+
+            var text = host.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (text == null)
+            {
+                return null;
+            }
+
+            text.raycastTarget = true;
+            var input = GetOrAddComponent<TMP_InputField>(host);
+            input.textComponent = text;
+            input.textViewport = host.GetComponent<RectTransform>();
+            input.targetGraphic = text;
+            input.contentType = TMP_InputField.ContentType.IntegerNumber;
+            input.characterValidation = TMP_InputField.CharacterValidation.Integer;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.richText = false;
+            input.onFocusSelectAll = true;
+            input.restoreOriginalTextOnEscape = true;
+            input.SetTextWithoutNotify(text.text);
+            return input;
+        }
+
+private void CommitDiceStakeInput(string value)
+        {
+            if (diceStakeInput == null)
+            {
+                return;
+            }
+
+            if (overlayRollStarted || !int.TryParse(value, out var stake))
+            {
+                diceStakeInput.SetTextWithoutNotify(overlayStake.ToString("N0"));
+                return;
+            }
+
+            SetDiceStake(stake, -1);
+        }
+
+
 
         private void RollDiceOverlay()
         {
@@ -2569,6 +2555,7 @@ namespace ChaosDice
             overlayPrepRerolls--;
             GameLoopRequestBus.RequestManualGambleReroll(overlayHeldDice);
             RefreshDiceOverlay();
+            StartDiceRollPresentation();
         }
 
         private bool TryStartDiceRoll()
@@ -2599,6 +2586,7 @@ namespace ChaosDice
             var request = GameLoopRequestBus.RequestManualGambleStart();
             overlayPrepRerolls = request.FreeRerolls;
             RefreshDiceOverlay();
+            StartDiceRollPresentation();
             return true;
         }
 
@@ -2609,6 +2597,7 @@ namespace ChaosDice
                 return;
             }
 
+            CancelDiceRollPresentation();
             var result = GameLoopRequestBus.RequestOpenGambleResolve(overlayStake);
             ShowGamble(result);
             overlayRollStarted = false;
@@ -2625,13 +2614,181 @@ namespace ChaosDice
 
         private void ToggleOverlayDie(int index)
         {
-            if (!overlayRollStarted || index < 0 || index >= overlayHeldDice.Length)
+            if (IsDiceRollPresentationActive || !overlayRollStarted || index < 0 || index >= overlayHeldDice.Length)
             {
                 return;
             }
 
             overlayHeldDice[index] = !overlayHeldDice[index];
+            GameCueBus.Emit(CueKind.DiceHold, Vector2.zero);
             RefreshDiceOverlay();
+        }
+
+        private bool IsDiceRollPresentationActive => diceRollPresentationCoroutine != null;
+
+        private GameObject CreateDiceSpinLayer(Transform parent, GameObject face, GameObject border, int slot)
+        {
+            if (parent == null)
+            {
+                return null;
+            }
+
+            var sprite = skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0
+                ? skin.DiceSpinFrames[0]
+                : null;
+            var image = AddPixelImage(parent, $"DICE_SPIN_{slot}", sprite, 0, 0, DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT, Color.white, true);
+            var spin = image.gameObject;
+            if (border != null)
+            {
+                spin.transform.SetSiblingIndex(border.transform.GetSiblingIndex());
+            }
+            else if (face != null)
+            {
+                spin.transform.SetSiblingIndex(face.transform.GetSiblingIndex() + 1);
+            }
+
+            spin.SetActive(false);
+            return spin;
+        }
+
+        private void ConfigureDiceSpinLayer(GameObject spin)
+        {
+            if (spin == null)
+            {
+                return;
+            }
+
+            var rect = spin.GetComponent<RectTransform>();
+            if (rect != null)
+            {
+                rect.sizeDelta = new Vector2(DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT);
+            }
+
+            var image = spin.GetComponent<Image>();
+            if (image != null)
+            {
+                image.raycastTarget = false;
+                if (image.sprite == null && skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0)
+                {
+                    image.sprite = skin.DiceSpinFrames[0];
+                    image.color = Color.white;
+                }
+            }
+
+            var animator = spin.GetComponent<Animator>();
+            if (animator == null)
+            {
+                animator = spin.AddComponent<Animator>();
+            }
+
+            if (animator.runtimeAnimatorController == null && skin != null)
+            {
+                animator.runtimeAnimatorController = skin.DiceSpinController;
+            }
+        }
+
+        private void StartDiceRollPresentation()
+        {
+            CancelDiceRollPresentation();
+            var rollingSlots = new int[overlayHeldDice.Length];
+            var rollingCount = CollectRollingDiceSlots(overlayHeldDice, rollingSlots);
+            if (rollingCount == 0)
+            {
+                return;
+            }
+
+            SetRollingDiceSpinObjectsActive(rollingSlots, rollingCount, true);
+            diceRollPresentationCoroutine = StartCoroutine(RunDiceRollPresentation(rollingSlots, rollingCount));
+        }
+
+        private static int CollectRollingDiceSlots(bool[] heldMask, int[] rollingSlots)
+        {
+            var count = 0;
+            for (var slot = 0; slot < heldMask.Length; slot++)
+            {
+                if (!heldMask[slot])
+                {
+                    rollingSlots[count++] = slot;
+                }
+            }
+
+            return count;
+        }
+
+        private IEnumerator RunDiceRollPresentation(int[] rollingSlots, int rollingCount)
+        {
+            var previousLandTime = 0f;
+            for (var i = 0; i < rollingCount; i++)
+            {
+                var landTime = DICE_ROLL_DURATION
+                    + i * DICE_LAND_STAGGER
+                    + UnityEngine.Random.Range(-DICE_LAND_JITTER, DICE_LAND_JITTER);
+                var interval = landTime - previousLandTime;
+                if (interval > 0f)
+                {
+                    yield return new WaitForSecondsRealtime(interval);
+                }
+                previousLandTime = landTime;
+
+                var slot = rollingSlots[i];
+                SetDiceSpinObjectActive(slot, false);
+                GameCueBus.Emit(CueKind.DiceLand, Vector2.zero, variant: slot);
+            }
+
+            diceRollPresentationCoroutine = null;
+        }
+
+        private void CancelDiceRollPresentation()
+        {
+            if (diceRollPresentationCoroutine != null)
+            {
+                StopCoroutine(diceRollPresentationCoroutine);
+                diceRollPresentationCoroutine = null;
+            }
+
+            SetAllDiceSpinObjectsActive(false);
+        }
+
+        private void SetRollingDiceSpinObjectsActive(int[] rollingSlots, int rollingCount, bool active)
+        {
+            for (var i = 0; i < rollingCount; i++)
+            {
+                SetDiceSpinObjectActive(rollingSlots[i], active);
+            }
+        }
+
+        private void SetAllDiceSpinObjectsActive(bool active)
+        {
+            for (var slot = 0; slot < overlayDiceSpinObjects.Length; slot++)
+            {
+                SetDiceSpinObjectActive(slot, active);
+            }
+        }
+
+        private void SetDiceSpinObjectActive(int slot, bool active)
+        {
+            if (slot < 0 || slot >= overlayDiceSpinObjects.Length)
+            {
+                return;
+            }
+
+            var spin = overlayDiceSpinObjects[slot];
+            var showSpin = active && spin != null;
+            if (spin != null)
+            {
+                spin.SetActive(showSpin);
+            }
+
+            var face = overlayDiceImages[slot];
+            if (face != null)
+            {
+                face.gameObject.SetActive(!showSpin);
+            }
+        }
+
+        private static void EmitUiTap()
+        {
+            GameCueBus.Emit(CueKind.UiTap, Vector2.zero);
         }
 
         private void RefreshDiceOverlay()
@@ -2646,7 +2803,14 @@ namespace ChaosDice
                 diceOverlayGoldText.text = $"보유 골드: {manager.Economy.Gold:N0}";
             }
 
-            if (diceOverlayStakeText != null)
+            if (diceStakeInput != null)
+            {
+                if (!diceStakeInput.isFocused)
+                {
+                    diceStakeInput.SetTextWithoutNotify($"{overlayStake:N0}");
+                }
+            }
+            else if (diceOverlayStakeText != null)
             {
                 diceOverlayStakeText.text = $"{overlayStake:N0}";
             }
@@ -2657,7 +2821,7 @@ namespace ChaosDice
                 diceStakeSliderFill.fillAmount = Mathf.Clamp01((overlayStake - diceStakeSlider.minValue) / range);
             }
 
-            RefreshOverlayPresetSprites();
+            RefreshDiceStakePresets(overlaySelectedPreset);
             var diceValues = GetOverlayDiceValues();
             var rank = overlayRollStarted ? YahtzeeGambleSystem.EvaluateRank(diceValues) : YahtzeeRank.None;
             RefreshOverlayDiceSprites(diceValues, rank);
@@ -2685,12 +2849,18 @@ namespace ChaosDice
 
             if (diceOverlayPayoutText != null)
             {
-                diceOverlayPayoutText.text = overlayRollStarted
-                    ? $"{payout:N0} ({FormatSigned(net)})"
-                    : $"{overlayStake:N0}";
+                diceOverlayPayoutText.text = overlayRollStarted ? $"{payout:N0}" : $"{overlayStake:N0}";
                 diceOverlayPayoutText.color = overlayRollStarted
                     ? net >= 0 ? new Color(0.42f, 1f, 0.58f) : new Color(1f, 0.50f, 0.42f)
                     : new Color(0.22f, 0.55f, 0.16f);
+            }
+
+            if (diceOverlayNetText != null)
+            {
+                diceOverlayNetText.text = overlayRollStarted ? FormatSigned(net) : "0";
+                diceOverlayNetText.color = overlayRollStarted
+                    ? net >= 0 ? new Color(0.22f, 0.62f, 0.18f) : new Color(0.78f, 0.10f, 0.07f)
+                    : ChaosDiceUiPalette.TextBody;
             }
 
             if (diceOverlayRollText != null)
@@ -2704,17 +2874,20 @@ namespace ChaosDice
             }
 
             var canRoll = !overlayRollStarted || !AreAllOverlayDiceHeld() && overlayPrepRerolls > 0;
-            SetButtonInteractable("DICE_ROLL", canRoll);
-            SetButtonInteractable("DICE_CONFIRM", overlayRollStarted || manager.Economy.Gold >= overlayStake);
-            SetButtonInteractable("DICE_CLOSE", !overlayRollStarted);
-            SetButtonInteractable("DICE_PRESET_0", !overlayRollStarted);
-            SetButtonInteractable("DICE_PRESET_1", !overlayRollStarted);
-            SetButtonInteractable("DICE_PRESET_2", !overlayRollStarted);
-            SetButtonInteractable("DICE_STAKE_MINUS", !overlayRollStarted);
-            SetButtonInteractable("DICE_STAKE_PLUS", !overlayRollStarted);
+            var canConfirm = overlayRollStarted || manager.Economy.Gold >= overlayStake;
+            SetButtonInteractable(UiCommand.DiceRoll, canRoll);
+            SetButtonInteractable(UiCommand.DiceConfirm, canConfirm);
+
+            SetButtonInteractable(UiCommand.DiceClose, !overlayRollStarted);
+            SetButtonInteractable(UiCommand.StakePreset, !overlayRollStarted);
+            SetButtonInteractable(UiCommand.StakeAdjust, !overlayRollStarted);
             if (diceStakeSlider != null)
             {
                 diceStakeSlider.interactable = !overlayRollStarted;
+            }
+            if (diceStakeInput != null)
+            {
+                diceStakeInput.interactable = !overlayRollStarted;
             }
         }
 
@@ -2730,19 +2903,6 @@ namespace ChaosDice
             return values;
         }
 
-        private void RefreshOverlayPresetSprites()
-        {
-            for (var i = 0; i < overlayPresetImages.Length; i++)
-            {
-                if (overlayPresetImages[i] == null || skin == null)
-                {
-                    continue;
-                }
-
-                overlayPresetImages[i].sprite = i == overlaySelectedPreset ? skin.ButtonAllIn : skin.ButtonMin;
-                overlayPresetImages[i].color = Color.white;
-            }
-        }
 
         private void RefreshOverlayDiceSprites(int[] diceValues, YahtzeeRank rank)
         {
@@ -2763,6 +2923,11 @@ namespace ChaosDice
                     }
 
                     overlayDiceBorders[i].enabled = overlayRollStarted && overlayHeldDice[i];
+                }
+
+                if (overlayHoldLabels[i] != null)
+                {
+                    overlayHoldLabels[i].SetActive(overlayRollStarted && overlayHeldDice[i]);
                 }
             }
         }
@@ -2804,17 +2969,12 @@ namespace ChaosDice
         private void RefreshOverlayPayoutTable(YahtzeeRank currentRank)
         {
             var previewDice = overlayRollStarted ? GetOverlayDiceValues() : null;
-            var ranks = new[]
+            var ranks = OverlayPayoutRankOrder;
+
+            if (diceRankMedal != null)
             {
-                YahtzeeRank.Yahtzee,
-                YahtzeeRank.Straight,
-                YahtzeeRank.FourOfAKind,
-                YahtzeeRank.FullHouse,
-                YahtzeeRank.Triple,
-                YahtzeeRank.TwoPair,
-                YahtzeeRank.OnePair,
-                YahtzeeRank.None
-            };
+                diceRankMedal.color = RankColor(currentRank);
+            }
 
             for (var i = 0; i < ranks.Length; i++)
             {
@@ -2822,17 +2982,29 @@ namespace ChaosDice
                 var preview = PreviewOverlaySettlement(rank, previewDice);
                 var rowMultiplier = preview.Multiplier;
                 var rowPayout = preview.ReturnAmount;
-                if (overlayPayoutTexts[i] != null)
+                if (overlayPayoutNameTexts[i] != null)
                 {
-                    var rankLabel = preview.Rank != rank
-                        ? $"{GetRankDisplayName(rank)}->{GetRankDisplayName(preview.Rank)}"
-                        : GetRankDisplayName(rank);
-                    overlayPayoutTexts[i].text = $"{rankLabel}  x{rowMultiplier:0.##}  -> {rowPayout:N0}";
+                    overlayPayoutNameTexts[i].text = GetRankDisplayName(rank);
+                    overlayPayoutNameTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
                 }
 
+                if (overlayPayoutTexts[i] != null)
+                {
+                    overlayPayoutTexts[i].text = $"×{rowMultiplier:0.##}   {rowPayout:N0}";
+                    overlayPayoutTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
+                }
+
+                var isCurrent = overlayRollStarted && rank == currentRank;
                 if (overlayPayoutRows[i] != null)
                 {
-                    ApplySprite(overlayPayoutRows[i], overlayRollStarted && rank == currentRank && skin != null ? skin.DiceMultiplierTableRowGreen : skin != null ? skin.DiceMultiplierTableRow : null, new Color(1f, 1f, 1f, 0.08f));
+                    overlayPayoutRows[i].sprite = skin != null ? skin.DiceMultiplierTableRow : overlayPayoutRows[i].sprite;
+                    overlayPayoutRows[i].color = Color.white;
+                    overlayPayoutRows[i].enabled = isCurrent;
+                }
+
+                if (overlayPayoutOutlines[i] != null)
+                {
+                    overlayPayoutOutlines[i].enabled = true;
                 }
             }
         }
@@ -3106,23 +3278,6 @@ namespace ChaosDice
             return FindLabel(root, 0);
         }
 
-        private void SetButtonInteractable(string buttonName, bool interactable)
-        {
-            if (canvas == null)
-            {
-                return;
-            }
-
-            var buttons = canvas.GetComponentsInChildren<Button>(true);
-            for (var i = 0; i < buttons.Length; i++)
-            {
-                if (buttons[i].gameObject.name == buttonName)
-                {
-                    buttons[i].interactable = interactable;
-                }
-            }
-        }
-
         private void SetButtonLabel(string buttonName, string label)
         {
             if (canvas == null)
@@ -3227,13 +3382,14 @@ namespace ChaosDice
             return image;
         }
 
-        private Button MakeIconButton(Transform parent, string name, Sprite sprite, Action action, Color color, float size)
+        private Button MakeIconButton(Transform parent, string name, Sprite sprite, Action action, Color color, float size, UiCommand command = UiCommand.None, int param = 0)
         {
             var go = CreatePanel(name, parent, color);
             ApplySprite(go.GetComponent<Image>(), sprite, color);
             var button = go.AddComponent<Button>();
             button.targetGraphic = go.GetComponent<Image>();
             button.onClick.AddListener(() => action?.Invoke());
+            SetUiCommand(go, command, param);
             var layout = go.AddComponent<LayoutElement>();
             layout.preferredWidth = size;
             layout.preferredHeight = size;
@@ -3241,13 +3397,14 @@ namespace ChaosDice
             return button;
         }
 
-        private Button MakeLobbyNavButton(Transform parent, string label, Sprite icon, Color color, bool selected = false)
+        private Button MakeLobbyNavButton(Transform parent, string label, Sprite icon, Color color, bool selected = false, UiCommand command = UiCommand.None, int param = 0)
         {
             var go = CreatePanel(label, parent, color);
             ApplySprite(go.GetComponent<Image>(), selected && skin != null ? skin.BottomNavSelectedPanel : null, color);
             var button = go.AddComponent<Button>();
             button.targetGraphic = go.GetComponent<Image>();
             button.interactable = true;
+            SetUiCommand(go, command, param);
 
             var layout = go.AddComponent<HorizontalLayoutGroup>();
             layout.padding = new RectOffset(10, 10, 8, 8);
@@ -3272,13 +3429,14 @@ namespace ChaosDice
             return button;
         }
 
-        private Button MakeButton(Transform parent, string label, Action action, Color color)
+        private Button MakeButton(Transform parent, string label, Action action, Color color, UiCommand command = UiCommand.None, int param = 0)
         {
             var go = CreatePanel(label, parent, color);
             ApplySprite(go.GetComponent<Image>(), ResolveButtonSprite(label), color);
             var button = go.AddComponent<Button>();
             button.targetGraphic = go.GetComponent<Image>();
             button.onClick.AddListener(() => action?.Invoke());
+            SetUiCommand(go, command, param);
             go.AddComponent<LayoutElement>().preferredHeight = 88;
 
             var text = AddLabel(go.transform, GetButtonDisplayText(label), 27, TextAlignmentOptions.Center);
@@ -3350,6 +3508,25 @@ namespace ChaosDice
             }
         }
 
+
+
+        private static void ApplySlicedSprite(Image image, Sprite sprite, Color fallbackColor)
+        {
+            ApplySprite(image, sprite, fallbackColor);
+            if (image != null && sprite != null)
+            {
+                image.type = Image.Type.Sliced;
+            }
+        }
+
+        private static void ApplyAspectSprite(Image image, Sprite sprite, Color fallbackColor)
+        {
+            ApplySprite(image, sprite, fallbackColor);
+            if (image != null)
+            {
+                image.preserveAspect = true;
+            }
+        }
         private static void ApplySprite(Image image, Sprite sprite, Color fallbackColor)
         {
             if (image == null)
@@ -3377,6 +3554,212 @@ namespace ChaosDice
             rect.anchorMax = max;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
+        }
+
+
+        private void RefreshCurrencyHudAnchors(bool force)
+        {
+            if (!Application.isPlaying || manager == null || manager.ObjectPool == null || entityLayerPanel == null || runPanel == null)
+            {
+                return;
+            }
+
+            var currentScreenSize = new Vector2Int(Screen.width, Screen.height);
+            if (!force && currentScreenSize == lastCurrencyAnchorScreenSize)
+            {
+                return;
+            }
+
+            var anchorRoot = currencyVfxLayerPanel != null
+                ? currencyVfxLayerPanel.GetComponent<RectTransform>()
+                : entityLayerPanel.GetComponent<RectTransform>();
+            var goldCard = FindChild(runPanel.transform, "GoldCard");
+            var bellCard = FindChild(runPanel.transform, "BellCard");
+            var goldRect = goldCard != null ? goldCard.GetComponent<RectTransform>() : null;
+            var bellRect = bellCard != null ? bellCard.GetComponent<RectTransform>() : null;
+            if (anchorRoot == null || goldRect == null || bellRect == null)
+            {
+                return;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            var goldWorld = goldRect.TransformPoint(goldRect.rect.center);
+            var bellWorld = bellRect.TransformPoint(bellRect.rect.center);
+            var goldAnchor = (Vector2)anchorRoot.InverseTransformPoint(goldWorld);
+            var bellAnchor = (Vector2)anchorRoot.InverseTransformPoint(bellWorld);
+            manager.ObjectPool.SetCurrencyHudAnchors(goldAnchor, bellAnchor);
+            lastCurrencyAnchorScreenSize = currentScreenSize;
+        }
+
+
+        private void RefreshCurrencyHudAnchorsIfNeeded()
+        {
+            if (lastCurrencyAnchorScreenSize.x != Screen.width || lastCurrencyAnchorScreenSize.y != Screen.height)
+            {
+                RefreshCurrencyHudAnchors(false);
+            }
+        }
+
+
+        private void EnsureInGameHudCurrencyBellCard()
+        {
+            var topBar = FindChild(runPanel != null ? runPanel.transform : null, "TopResourceBar");
+            if (topBar == null || topBar.transform.Find(InGameHudZoneAMarkerName) != null)
+            {
+                return;
+            }
+
+            var goldPanel = FindChild(topBar.transform, "GoldPanel");
+            if (goldPanel == null)
+            {
+                return;
+            }
+
+            var bellPanel = FindChild(topBar.transform, "BellPanel");
+            if (bellPanel == null)
+            {
+                var goldRect = goldPanel.GetComponent<RectTransform>();
+                if (goldRect == null)
+                {
+                    return;
+                }
+
+                var totalWidth = Mathf.Max(150f, goldRect.sizeDelta.x);
+                var gap = 8f;
+                var bellWidth = Mathf.Clamp(totalWidth * 0.37f, 72f, 90f);
+                var goldWidth = totalWidth - gap - bellWidth;
+                var left = goldRect.anchoredPosition.x - totalWidth * 0.5f;
+                var goldCenter = left + goldWidth * 0.5f;
+                var bellCenter = left + goldWidth + gap + bellWidth * 0.5f;
+                Place(goldRect, goldCenter, goldRect.anchoredPosition.y, goldWidth, goldRect.sizeDelta.y);
+
+                var goldIconObject = FindChild(goldPanel.transform, "GoldIcon");
+                var goldIconRect = goldIconObject != null ? goldIconObject.GetComponent<RectTransform>() : null;
+                if (goldIconRect != null)
+                {
+                    var iconSize = Mathf.Min(44f, goldWidth * 0.31f);
+                    Place(goldIconRect, -goldWidth * 0.29f, 0f, iconSize, iconSize);
+                }
+
+                var goldCard = FindChild(goldPanel.transform, "GoldCard");
+                var goldCardRect = goldCard != null ? goldCard.GetComponent<RectTransform>() : null;
+                if (goldCardRect != null)
+                {
+                    Place(goldCardRect, goldWidth * 0.17f, 0f, goldWidth * 0.56f, 52f);
+                }
+
+                bellPanel = AddPixelPanel(topBar.transform, "BellPanel", bellCenter, goldRect.anchoredPosition.y, bellWidth, goldRect.sizeDelta.y,
+                    new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
+                var bellIconSize = Mathf.Min(42f, bellWidth * 0.46f);
+                AddPixelImage(bellPanel.transform, "BellIcon", skin != null ? skin.InGameHudSilverBellIcon : null,
+                    -bellWidth * 0.21f, 0f, bellIconSize, bellIconSize, Color.white, true);
+                bellText = AddPixelText(bellPanel.transform, "BellCard", "0", bellWidth * 0.25f, 0f,
+                    bellWidth * 0.38f, 52f, 27f, CreamText(), TextAlignmentOptions.Center);
+                bellPanel.transform.SetSiblingIndex(goldPanel.transform.GetSiblingIndex() + 1);
+
+#if UNITY_EDITOR
+                if (!Application.isPlaying)
+                {
+                    EditorUtility.SetDirty(this);
+                    UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+                }
+#endif
+            }
+            else
+            {
+                var bellIconObject = FindChild(bellPanel.transform, "BellIcon");
+                var bellIcon = bellIconObject != null ? bellIconObject.GetComponent<Image>() : null;
+                if (bellIcon != null && skin != null && skin.InGameHudSilverBellIcon != null)
+                {
+                    bellIcon.sprite = skin.InGameHudSilverBellIcon;
+                    bellIcon.color = Color.white;
+                    bellIcon.preserveAspect = true;
+                }
+
+                bellText = FindFirstLabel(FindChild(bellPanel.transform, "BellCard"));
+            }
+            var currencyCardLayoutChanged = false;
+            var fittedGoldCard = FindChild(goldPanel.transform, "GoldCard");
+            var fittedGoldCardRect = fittedGoldCard != null ? fittedGoldCard.GetComponent<RectTransform>() : null;
+            var fittedGoldPanelRect = goldPanel.GetComponent<RectTransform>();
+            if (fittedGoldCardRect != null && fittedGoldPanelRect != null)
+            {
+                var desiredWidth = fittedGoldPanelRect.sizeDelta.x * 0.56f;
+                if (!Mathf.Approximately(fittedGoldCardRect.sizeDelta.x, desiredWidth))
+                {
+                    Place(fittedGoldCardRect, fittedGoldPanelRect.sizeDelta.x * 0.17f, fittedGoldCardRect.anchoredPosition.y,
+                        desiredWidth, fittedGoldCardRect.sizeDelta.y);
+                    currencyCardLayoutChanged = true;
+                }
+            }
+
+            goldText = FindFirstLabel(fittedGoldCard);
+            currencyCardLayoutChanged |= ConfigureCurrencyCounterText(goldText);
+            currencyCardLayoutChanged |= ConfigureCurrencyCounterText(bellText);
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying && currencyCardLayoutChanged)
+            {
+                EditorUtility.SetDirty(this);
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            }
+#endif
+        }
+
+
+        private static bool ConfigureCurrencyCounterText(TextMeshProUGUI text)
+        {
+            if (text == null)
+            {
+                return false;
+            }
+
+            var changed = !text.enableAutoSizing
+                || !Mathf.Approximately(text.fontSizeMin, 24f)
+                || !Mathf.Approximately(text.fontSizeMax, 27f);
+            if (!changed)
+            {
+                return false;
+            }
+
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 24f;
+            text.fontSizeMax = 27f;
+            return true;
+        }
+
+
+        private void EnsureCurrencyVfxLayer()
+        {
+            var root = runPanel != null ? runPanel.transform.parent : canvas != null ? canvas.transform : null;
+            if (root == null)
+            {
+                return;
+            }
+
+            if (currencyVfxLayerPanel == null)
+            {
+                currencyVfxLayerPanel = FindChild(root, "CurrencyVfxLayer");
+            }
+
+            if (currencyVfxLayerPanel == null)
+            {
+                currencyVfxLayerPanel = new GameObject("CurrencyVfxLayer", typeof(RectTransform), typeof(CanvasGroup));
+                currencyVfxLayerPanel.transform.SetParent(root, false);
+                Stretch(currencyVfxLayerPanel.GetComponent<RectTransform>());
+#if UNITY_EDITOR
+                if (!Application.isPlaying)
+                {
+                    EditorUtility.SetDirty(this);
+                    UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+                }
+#endif
+            }
+
+            var canvasGroup = currencyVfxLayerPanel.GetComponent<CanvasGroup>();
+            canvasGroup.blocksRaycasts = false;
+            canvasGroup.interactable = false;
+            canvasGroup.ignoreParentGroups = false;
         }
     }
 }

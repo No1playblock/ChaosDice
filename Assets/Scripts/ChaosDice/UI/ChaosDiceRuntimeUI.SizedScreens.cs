@@ -1,3 +1,5 @@
+using ChaosDice.UI;
+
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,42 +9,44 @@ namespace ChaosDice
     public sealed partial class ChaosDiceRuntimeUI
     {
         private const string InGameHudActionBarMarkerName = "_ActionBar5SlotRadial_v1";
+        private const string InGameHudZoneAMarkerName = "_HudZoneA5Elements_v1";
 
         private GameObject CreateMainLobbySizedPanel(Transform parent)
         {
             var panel = CreatePanel("MainLobby", parent, new Color(0f, 0f, 0f, 0f));
             Stretch(panel.GetComponent<RectTransform>());
 
-            var lobbyTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1008, 152, new Color(0.05f, 0.06f, 0.13f, 0.92f), skin != null ? skin.TopResourceBar : null);
+            // TODO(asset): TopResourceBar keeps its authored outline/grain; tint is the palette bridge until repaint is final.
+            var lobbyTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1008, 152, ChaosDiceUiPalette.PanelCream, skin != null ? skin.TopResourceBar : null);
+            lobbyTop.GetComponent<Image>().color = ChaosDiceUiPalette.PanelCream;
             PlaceAnchored(lobbyTop.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, -28, 1008, 152);
-            var goldSlot = AddPixelPanel(lobbyTop.transform, "SilverBellResourceSlot", 0, 0, 452, 86, new Color(0.03f, 0.035f, 0.08f, 0.70f), null);
+            var goldSlot = AddPixelPanel(lobbyTop.transform, "SilverBellResourceSlot", 0, 0, 452, 86, ChaosDiceUiPalette.PanelCream, null);
             PlaceAnchored(goldSlot.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), -260, 0, 452, 86);
             AddPixelImage(goldSlot.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, -154, 0, 70, 72, Color.white, true);
-            lobbySilverBellText = AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, CreamText(), TextAlignmentOptions.Center);
-            MakePixelButton(goldSlot.transform, "CurrencyPlus", "+", 185, 0, 68, 72, new Color(0.14f, 0.13f, 0.24f, 1f), 42, skin != null ? skin.ButtonPlus : null);
+            lobbySilverBellText = AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             AddMainLobbyV4Profile(panel.transform);
 
             var selector = AddPixelPanel(panel.transform, "CharacterSelector", 0, 0, 1080, 1260, new Color(0f, 0f, 0f, 0f), null);
             PlaceAnchored(selector.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 0, 40, 1080, 1260);
             var info = AddPixelPanel(selector.transform, "CharacterInfo", 0, 495, 700, 260, new Color(0f, 0f, 0f, 0f), null);
-            commanderName = AddPixelText(info.transform, "CharacterName", "\uB300\uBC15", 0, 80, 460, 100, 64, CreamText(), TextAlignmentOptions.Center);
-            AddPixelPanel(info.transform, "CharacterStyleBadge", 0, -5, 300, 77, Color.white, skin != null ? skin.MainLobbyV4StyleBadge : null);
-            commanderStyleText = AddPixelText(info.transform, "CharacterStyle", "\uD55C\uBC29 \uBCA0\uD305", 0, -5, 276, 66, 30, Color.white, TextAlignmentOptions.Center);
-            commanderBestRecordText = AddPixelText(info.transform, "CharacterBestRecord", "\uCD5C\uACE0 \uAE30\uB85D: \uC6E8\uC774\uBE0C 48", 0, -85, 520, 58, 30, CreamText(), TextAlignmentOptions.Center);
+            commanderName = AddPixelText(info.transform, "CharacterName", "\uB300\uBC15", 0, 80, 460, 100, 64, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            var styleBadge = AddPixelPanel(info.transform, "CharacterStyleBadge", 0, -5, 300, 77, ChaosDiceUiPalette.BtnPrimaryCta, skin != null ? skin.MainLobbyV4StyleBadge : null);
+            styleBadge.GetComponent<Image>().color = ChaosDiceUiPalette.BtnPrimaryCta;
+            commanderStyleText = AddPixelText(info.transform, "CharacterStyle", "\uD55C\uBC29 \uBCA0\uD305", 0, -5, 276, 66, 30, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            commanderBestRecordText = AddPixelText(info.transform, "CharacterBestRecord", "\uCD5C\uACE0 \uAE30\uB85D: \uC6E8\uC774\uBE0C 48", 0, -85, 520, 58, 30, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             commanderDetails = commanderStyleText;
 
             var imageStage = AddPixelPanel(selector.transform, "CharacterImageStage", 0, -105, 820, 910, new Color(0f, 0f, 0f, 0f), null);
-            AddPixelPanel(imageStage.transform, "CharacterGlow", 0, 55, 500, 128, new Color(0.23f, 0.13f, 0.32f, 0.54f), skin != null ? skin.PersonalityBadge : null);
             commanderFullBodyImage = AddPixelImage(imageStage.transform, "CharacterFullBody", skin != null ? skin.IconCommanderUpgrade : null, 0, -30, 640, 900, Color.white, true);
-            commanderFullBodyFallbackText = AddPixelText(imageStage.transform, "CharacterImageFallback", "\uB300\uBC15", 0, -290, 420, 70, 32, CreamText(), TextAlignmentOptions.Center);
+            commanderFullBodyFallbackText = AddPixelText(imageStage.transform, "CharacterImageFallback", "\uB300\uBC15", 0, -290, 420, 70, 32, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
 
             var controls = AddPixelPanel(selector.transform, "CharacterControls", 0, 40, 980, 720, new Color(0f, 0f, 0f, 0f), null);
-            MakePixelButton(controls.transform, "<", string.Empty, -340, 250, 120, 131, Color.white, 1, skin != null ? skin.MainLobbyV4PreviousButton : null);
-            MakePixelButton(controls.transform, ">", string.Empty, 340, 250, 120, 131, Color.white, 1, skin != null ? skin.MainLobbyV4NextButton : null);
+            MakePixelButton(controls.transform, "<", string.Empty, -340, 250, 120, 131, Color.white, 1, skin != null ? skin.MainLobbyV4PreviousButton : null, UiCommand.CommanderStep, -1);
+            MakePixelButton(controls.transform, ">", string.Empty, 340, 250, 120, 131, Color.white, 1, skin != null ? skin.MainLobbyV4NextButton : null, UiCommand.CommanderStep, 1);
 
             var startArea = AddPixelPanel(panel.transform, "StartArea", 0, 0, 900, 290, new Color(0f, 0f, 0f, 0f), null);
             PlaceAnchored(startArea.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), 0, 258, 900, 263);
-            MakePixelButton(startArea.transform, "START RUN", "\uAC8C\uC784 \uC2DC\uC791", 0, 0, 900, 263, Color.white, 64, skin != null ? skin.MainLobbyV4GameStartButton : null);
+            MakePixelButton(startArea.transform, "START RUN", "\uAC8C\uC784 \uC2DC\uC791", 0, 0, 900, 263, Color.white, 64, skin != null ? skin.MainLobbyV4GameStartButton : null, UiCommand.StartRun);
             AddMainLobbyV4BottomNav(panel.transform, LobbyScreenMain, 0);
             return panel;
         }
@@ -52,28 +56,10 @@ namespace ChaosDice
             var panel = CreatePanel("MainHUD", parent, new Color(0f, 0f, 0f, 0f));
             Stretch(panel.GetComponent<RectTransform>());
 
-            var hudTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1040, 120, new Color(0.04f, 0.045f, 0.055f, 0.96f), skin != null ? skin.InGameHudTopStatusPanel : null);
-            PlaceAnchored(hudTop.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, -20, 1040, 120);
-
-            var scorePanel = AddPixelPanel(hudTop.transform, "ScorePanel", -410, 0, 170, 76, new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
-            scoreText = AddPixelText(scorePanel.transform, "ScoreCard", "\uC810\uC218 2", 0, 0, 142, 54, 27, CreamText(), TextAlignmentOptions.Center);
-
-            waveText = AddPixelText(hudTop.transform, "WaveCard", "W3", -230, 0, 130, 78, 52, CreamText(), TextAlignmentOptions.Center);
-
-            var nextWavePanel = AddPixelPanel(hudTop.transform, "NextWavePanel", -34, 0, 248, 76, new Color(0.68f, 0.19f, 0.12f, 0.94f), skin != null ? skin.InGameHudScorePanel : null);
-            AddPixelText(nextWavePanel.transform, "NextWaveWarningIcon", "!", -94, 0, 40, 46, 26, new Color(1f, 0.84f, 0.38f, 1f), TextAlignmentOptions.Center);
-            nextWaveText = AddPixelText(nextWavePanel.transform, "NextWaveChip", "\uB2E4\uC74C \uC6E8\uC774\uBE0C!", 26, 0, 172, 52, 27, new Color(1f, 0.64f, 0.42f, 1f), TextAlignmentOptions.Center);
-
-            var goldPanel = AddPixelPanel(hudTop.transform, "GoldPanel", 218, 0, 178, 76, new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
-            AddPixelImage(goldPanel.transform, "GoldIcon", skin != null ? skin.InGameHudGoldIcon : null, -56, 0, 50, 50, Color.white, true);
-            goldText = AddPixelText(goldPanel.transform, "GoldCard", "100", 30, 0, 94, 52, 27, CreamText(), TextAlignmentOptions.Center);
-
-            var gapPanel = AddPixelPanel(hudTop.transform, "RequiredGoldPanel", 394, 0, 158, 76, new Color(0.78f, 0.36f, 0.07f, 0.95f), skin != null ? skin.InGameHudScorePanel : null);
-            AddPixelText(gapPanel.transform, "RequiredWarningIcon", "!", -54, 0, 34, 44, 24, new Color(1f, 0.88f, 0.36f, 1f), TextAlignmentOptions.Center);
-            gapText = AddPixelText(gapPanel.transform, "GapChip", "\uD544\uC694~300", 22, 0, 100, 48, 22, new Color(1f, 0.86f, 0.28f, 1f), TextAlignmentOptions.Center);
-
-            MakePixelButton(hudTop.transform, "PAUSE", string.Empty, 492, 0, 72, 76, new Color(0.16f, 0.15f, 0.23f, 1f), 1, skin != null ? skin.InGameHudPauseButton : null);
-            topText = AddPixelText(hudTop.transform, "HudTopText", "\uC900\uBE44  |  \uBCF4\uB4DC 0/25", 0, -50, 640, 24, 14, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
+            var hudTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1080, 96, new Color(0.04f, 0.045f, 0.055f, 0.96f), skin != null ? skin.InGameHudTopStatusPanel : null);
+            PlaceAnchored(hudTop.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, 0, 1080, 96);
+            BuildInGameHudZoneA(hudTop.transform);
+            topText = AddPixelText(hudTop.transform, "HudTopText", "\uC900\uBE44  |  \uBCF4\uB4DC 0/25", 0, -34, 640, 24, 14, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
 
             var field = AddPixelPanel(panel.transform, "PlayField", 0, 74, 1080, 1180, new Color(0f, 0f, 0f, 0f), null);
             boardText = AddPixelText(field.transform, "BoardStatus", string.Empty, 0, 360, 24, 24, 12, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
@@ -81,6 +67,7 @@ namespace ChaosDice
             enemyText = AddPixelText(field.transform, "EnemyCard", string.Empty, 0, 300, 24, 24, 12, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
             emptyBoardText = AddPixelText(field.transform, "EmptyBoardPrompt", string.Empty, 0, 270, 24, 24, 12, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
             boardFullText = AddPixelText(field.transform, "BoardFullBanner", string.Empty, 0, 240, 24, 24, 12, new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
+            AddBoardUpgradeUi(panel.transform, field.transform);
 
             var baseGauge = AddPixelPanel(field.transform, "BaseHpGauge", 0, -454, 390, 64, new Color(0.08f, 0.07f, 0.06f, 0.96f), skin != null ? skin.InGameHudUltimatePanel : null);
             AddPixelImage(baseGauge.transform, "BaseHpIcon", skin != null ? skin.InGameHudGoldIcon : null, -162, 0, 44, 44, Color.white, true);
@@ -144,6 +131,105 @@ namespace ChaosDice
             BuildInGameHudActionBar(actionBar.transform);
         }
 
+        private void EnsureInGameHudZoneA()
+        {
+            var strip = FindChild(runPanel != null ? runPanel.transform : null, "TopResourceBar");
+            if (strip == null)
+            {
+                return;
+            }
+
+            var rect = strip.GetComponent<RectTransform>();
+            if (rect != null)
+            {
+                PlaceAnchored(rect, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, 0, 1080, 96);
+            }
+
+            var image = strip.GetComponent<Image>();
+            if (image != null)
+            {
+                ApplySprite(image, skin != null ? skin.InGameHudTopStatusPanel : null, new Color(0.04f, 0.045f, 0.055f, 0.96f));
+            }
+
+            if (strip.transform.Find(InGameHudZoneAMarkerName) != null || Application.isPlaying)
+            {
+                return;
+            }
+
+            var preservedTopText = FindChild(strip.transform, "HudTopText");
+            if (preservedTopText != null)
+            {
+                preservedTopText.transform.SetParent(strip.transform.parent, false);
+            }
+
+            for (var i = strip.transform.childCount - 1; i >= 0; i--)
+            {
+                DestroyImmediate(strip.transform.GetChild(i).gameObject);
+            }
+
+            BuildInGameHudZoneA(strip.transform);
+
+            if (preservedTopText != null)
+            {
+                preservedTopText.transform.SetParent(strip.transform, false);
+                Place(preservedTopText.GetComponent<RectTransform>(), 0, -34, 640, 24);
+                topText = FindFirstLabel(preservedTopText);
+            }
+            else
+            {
+                topText = AddPixelText(strip.transform, "HudTopText", "\uC900\uBE44  |  \uBCF4\uB4DC 0/25", 0, -34, 640, 24, 14,
+                    new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
+            }
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                UnityEditor.EditorUtility.SetDirty(this);
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            }
+#endif
+        }
+
+        private void BuildInGameHudZoneA(Transform strip)
+        {
+            var goldPanel = AddPixelPanel(strip, "GoldPanel", -396, 0, 240, 64,
+                new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
+            AddPixelImage(goldPanel.transform, "GoldIcon", skin != null ? skin.InGameHudGoldIcon : null,
+                -84, 0, 50, 50, Color.white, true);
+            goldText = AddPixelText(goldPanel.transform, "GoldCard", "100", 32, 0, 168, 52, 27,
+                InkText(), TextAlignmentOptions.Center);
+
+            var wavePanel = AddPixelPanel(strip, "WavePanel", 0, 0, 180, 64,
+                new Color(0f, 0f, 0f, 0f), null);
+            waveText = AddPixelText(wavePanel.transform, "WaveCard", "W3", -22, 0, 120, 60, 52,
+                InkText(), TextAlignmentOptions.Center);
+            nextWaveBadge = AddPixelPanel(wavePanel.transform, "NextWaveBadge", 62, 0, 44, 44,
+                new Color(0.68f, 0.19f, 0.12f, 0.94f), skin != null ? skin.InGameHudScorePanel : null);
+            nextWaveText = AddPixelText(nextWaveBadge.transform, "NextWaveChip", "\u25B2", 0, 0, 40, 40, 26,
+                InkText(), TextAlignmentOptions.Center);
+
+            var bellPanel = AddPixelPanel(strip, "BellPanel", 300, 0, 110, 64,
+                new Color(0.02f, 0.025f, 0.03f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
+            AddPixelImage(bellPanel.transform, "BellIcon", skin != null ? skin.InGameHudSilverBellIcon : null,
+                -30, 0, 42, 42, Color.white, true);
+            bellText = AddPixelText(bellPanel.transform, "BellCard", "0", 26, 0, 56, 52, 27,
+                InkText(), TextAlignmentOptions.Center);
+
+            MakePixelButton(strip, "HUD_SPEED", "1x", 404, 0, 64, 64,
+                new Color(0.16f, 0.15f, 0.23f, 1f), 26, skin != null ? skin.InGameHudPauseButton : null,
+                UiCommand.HudSpeedToggle);
+            MakePixelButton(strip, "PAUSE", string.Empty, 488, 0, 72, 72,
+                new Color(0.16f, 0.15f, 0.23f, 1f), 1, skin != null ? skin.InGameHudPauseButton : null,
+                UiCommand.Pause);
+
+            ConfigureCurrencyCounterText(goldText);
+            ConfigureCurrencyCounterText(bellText);
+
+            var marker = new GameObject(InGameHudZoneAMarkerName);
+            marker.transform.SetParent(strip, false);
+            marker.SetActive(false);
+        }
+
         private void SyncInGameHudUltimateRingSprites(Transform actionBar)
         {
             var ringSprite = skin != null ? skin.InGameHudCommanderPortraitRing : null;
@@ -179,44 +265,46 @@ namespace ChaosDice
                 skin != null ? skin.InGameHudCommanderPortraitRing : null, 0, 0, 154, 154, Color.white, true);
             var profileButton = portraitBorder.gameObject.AddComponent<Button>();
             profileButton.targetGraphic = portraitBorder;
+            SetUiCommand(portraitBorder.gameObject, UiCommand.OpenInGameProfile);
 
             var drawButton = AddHudActionButton(actionBar, "ROLL TOWER", -240, 0, 150, 150,
-                new Color(0.95f, 0.62f, 0.08f, 1f), skin != null ? skin.InGameHudDrawButton : null);
+                new Color(0.95f, 0.62f, 0.08f, 1f), skin != null ? skin.InGameHudDrawButton : null, UiCommand.RollTower);
             AddPixelImage(drawButton.transform, "DrawIcon", skin != null ? skin.InGameHudDrawIcon : null, 0, 32, 76, 68, Color.white, true);
             AddPixelText(drawButton.transform, "DrawLabel", "\uD0C0\uC6CC \uC0DD\uC131", 0, -13, 118, 38, 27, Color.white, TextAlignmentOptions.Center);
             AddPixelPanel(drawButton.transform, "DrawCostPanel", 0, -51, 108, 34, new Color(0.36f, 0.20f, 0.05f, 0.72f), skin != null ? skin.InGameHudDrawCostPanel : null);
             AddPixelImage(drawButton.transform, "DrawCostIcon", skin != null ? skin.InGameHudGoldIcon : null, -29, -51, 23, 23, Color.white, true);
             AddPixelText(drawButton.transform, "DrawCostText", string.Empty, 15, -51, 62, 28, 21, CreamText(), TextAlignmentOptions.Center);
-            AddDrawLevelStepper(drawButton.transform);
 
             var gambleButton = AddHudActionButton(actionBar, "GAMBLE 40", -35, 0, 150, 150,
-                new Color(0.42f, 0.16f, 0.70f, 1f), skin != null ? skin.InGameHudGambleButton : null);
+                new Color(0.42f, 0.16f, 0.70f, 1f), skin != null ? skin.InGameHudGambleButton : null, UiCommand.OpenGamble);
             AddPixelImage(gambleButton.transform, "GambleIcon", skin != null ? skin.InGameHudGambleIcon : null, 0, 27, 78, 63, Color.white, true);
             AddPixelText(gambleButton.transform, "GambleLabel", "\uB3C4\uBC15", 0, -29, 120, 42, 29, Color.white, TextAlignmentOptions.Center);
 
             var startButton = AddHudActionButton(actionBar, "START WAVE", 195, 0, 200, 160,
-                new Color(0.96f, 0.62f, 0.08f, 1f), skin != null ? skin.InGameHudBattleStartButton : null);
+                new Color(0.96f, 0.62f, 0.08f, 1f), skin != null ? skin.InGameHudBattleStartButton : null, UiCommand.StartWave);
             AddPixelImage(startButton.transform, "BattleStartIcon", skin != null ? skin.InGameHudBattleStartIcon : null, 0, 32, 76, 72, Color.white, true);
             AddPixelText(startButton.transform, "BattleStartLabel", "\uC804\uD22C \uC2DC\uC791", 0, -36, 170, 52, 30, CreamText(), TextAlignmentOptions.Center);
 
             var ultimateButton = AddHudActionButton(actionBar, "ULTIMATE", 430, 0, 160, 160,
-                new Color(1f, 1f, 1f, 0.001f), skin != null ? skin.InGameHudUltimatePanel : null);
-            ultimateReadyGlow = AddPixelImage(ultimateButton.transform, "UltimateReadyGlow",
-                skin != null ? skin.InGameHudCommanderPortraitRing : null, 0, 0, 174, 174, new Color(1f, 0.78f, 0.18f, 0f), false);
+                new Color(1f, 1f, 1f, 0.001f), skin != null ? skin.InGameHudUltimatePanel : null, UiCommand.Ultimate);
+
             ultimateRingBackground = AddPixelImage(ultimateButton.transform, "UltimateRingBackground",
-                skin != null ? skin.InGameHudCommanderPortraitRing : null, 0, 0, 160, 160, new Color(0.22f, 0.14f, 0.28f, 0.55f), false);
+                skin != null ? skin.InGameHudCommanderPortraitRing : null, 0, 0, 160, 160, ChaosDiceUiPalette.BgWallSlot, false);
+            ultimateRingBackground.color = ChaosDiceUiPalette.BgWallSlot;
             ultimateIconImage = AddPixelImage(ultimateButton.transform, "UltimateIcon",
                 skin != null ? skin.InGameHudUltimateIcon : null, 0, 0, 83, 83, Color.white, true);
             ultimateRingFill = AddPixelImage(ultimateButton.transform, "UltimateRingFill",
-                skin != null ? skin.InGameHudCommanderPortraitRing : null, 0, 0, 160, 160, Color.white, false);
+                skin != null ? skin.InGameHudCommanderPortraitRing : null, 0, 0, 160, 160, ChaosDiceUiPalette.UltGaugeFill, false);
+            ultimateRingFill.color = ChaosDiceUiPalette.UltGaugeFill;
             ultimateRingFill.type = Image.Type.Filled;
             ultimateRingFill.fillMethod = Image.FillMethod.Radial360;
             ultimateRingFill.fillOrigin = 2;
             ultimateRingFill.fillClockwise = true;
             ultimateRingFill.fillAmount = 0f;
             AddPixelPanel(ultimateButton.transform, "UltimateChargeBadge", 0, -57, 92, 32,
-                new Color(0.09f, 0.06f, 0.12f, 0.94f), skin != null ? skin.InGameHudPortraitUltimateBackPanel : null);
-            phaseText = AddPixelText(ultimateButton.transform, "UltimateChargeText", "0/12", 0, -57, 84, 28, 20, Color.white, TextAlignmentOptions.Center);
+                ChaosDiceUiPalette.PanelCream, skin != null ? skin.InGameHudPortraitUltimateBackPanel : null);
+            phaseText = AddPixelText(ultimateButton.transform, "UltimateChargeText",
+                "0/" + CommanderAbilitySystem.UltimateChargeMax, 0, -57, 84, 28, 20, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
 
             actionHintText = AddPixelText(actionBar, "ActionHint", string.Empty, 0, -96, 24, 24, 12,
                 new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
@@ -226,11 +314,12 @@ namespace ChaosDice
             marker.SetActive(false);
         }
 
-        private GameObject AddHudActionButton(Transform parent, string commandName, float x, float y, float width, float height, Color color, Sprite sprite)
+        private GameObject AddHudActionButton(Transform parent, string commandName, float x, float y, float width, float height, Color color, Sprite sprite, UiCommand command = UiCommand.None, int param = 0)
         {
             var buttonObject = AddPixelPanel(parent, commandName, x, y, width, height, color, sprite);
             var button = buttonObject.AddComponent<Button>();
             button.targetGraphic = buttonObject.GetComponent<Image>();
+            SetUiCommand(buttonObject, command, param);
             return buttonObject;
         }
 
@@ -239,68 +328,87 @@ namespace ChaosDice
             var panel = CreatePanel("DiceOverlay", parent, new Color(0f, 0f, 0f, 0.66f));
             Stretch(panel.GetComponent<RectTransform>());
 
-            var sheet = AddPixelPanel(panel.transform, "DiceOverlaySheet", 0, 35, 920, 1510, new Color(1f, 0.93f, 0.76f, 0.98f), skin != null ? skin.DiceOverlayBase : null);
+            var sheet = AddPixelPanel(panel.transform, "DiceOverlaySheet", 0, 35, 920, 1510, ChaosDiceUiPalette.PanelCream, skin != null ? skin.DiceOverlayBase : null);
 
             var header = AddPixelPanel(sheet.transform, "Header", 0, 630, 820, 150, new Color(0f, 0f, 0f, 0f), null);
-            AddPixelText(header.transform, "DiceOverlayTitle", "\uC57C\uCD94 \uD0C0\uC784!", 0, 20, 560, 90, 58, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(header.transform, "DiceOverlayTitle", "\uC57C\uCD94 \uD0C0\uC784!", 0, 20, 560, 90, 58, InkText(), TextAlignmentOptions.Center);
             AddPixelText(header.transform, "TitleSparkLeft", string.Empty, -270, 23, 60, 60, 36, Color.white, TextAlignmentOptions.Center);
             AddPixelText(header.transform, "TitleSparkRight", string.Empty, 270, 23, 60, 60, 36, Color.white, TextAlignmentOptions.Center);
-            MakePixelButton(header.transform, "DICE_CLOSE", string.Empty, 358, 20, 96, 96, new Color(1f, 1f, 1f, 0.95f), 1, skin != null ? skin.ButtonClose : null);
+            MakePixelButton(header.transform, "DICE_CLOSE", string.Empty, 358, 20, 96, 96, ChaosDiceUiPalette.Ink, 1, skin != null ? skin.ButtonClose : null, UiCommand.DiceClose);
 
             var bettingSection = AddPixelPanel(sheet.transform, "BettingSection", 0, 360, 800, 390, new Color(0f, 0f, 0f, 0f), null);
-            AddPixelPanel(bettingSection.transform, "BettingTitlePanel", 0, 154, 760, 121, new Color(1f, 0.90f, 0.72f, 0.90f), skin != null ? skin.DiceBettingTitlePanel : null);
-            AddPixelText(bettingSection.transform, "BettingTitle", "1. \uBCA0\uD305\uC561 \uC120\uD0DD", 0, 156, 600, 70, 36, BrownText(), TextAlignmentOptions.Center);
-            diceOverlayGoldText = AddPixelText(bettingSection.transform, "DiceOverlayGold", "\uBCF4\uC720 \uACE8\uB4DC: 100", 25, 95, 420, 46, 28, BrownText(), TextAlignmentOptions.Center);
+            AddPixelPanel(bettingSection.transform, "BettingTitlePanel", 0, 154, 760, 121, ChaosDiceUiPalette.PanelCream, skin != null ? skin.DiceBettingTitlePanel : null);
+            AddPixelText(bettingSection.transform, "BettingTitle", "1. \uBCA0\uD305\uC561 \uC120\uD0DD", 0, 156, 600, 70, 36, InkText(), TextAlignmentOptions.Center);
+            diceOverlayGoldText = AddPixelText(bettingSection.transform, "DiceOverlayGold", "\uBCF4\uC720 \uACE8\uB4DC: 100", 25, 95, 420, 46, 28, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(bettingSection.transform, "GoldIcon", skin != null ? skin.IconCurrencyChip : null, -148, 95, 42, 43, Color.white, true);
-            MakePixelButton(bettingSection.transform, "DICE_PRESET_0", "\uCD5C\uC18C", -250, 24, 180, 72, CreamButton(), 30, skin != null ? skin.ButtonMin : null);
-            MakePixelButton(bettingSection.transform, "DICE_PRESET_1", "1/2", 0, 24, 180, 72, CreamButton(), 32, skin != null ? skin.ButtonMin : null);
-            MakePixelButton(bettingSection.transform, "DICE_PRESET_2", "\uC62C\uC778", 250, 24, 190, 61, OrangeButton(), 30, skin != null ? skin.ButtonAllIn : null);
-            MakePixelButton(bettingSection.transform, "DICE_STAKE_MINUS", string.Empty, -350, -82, 70, 74, CreamButton(), 1, skin != null ? skin.ButtonStakeMinus : null);
-            MakePixelButton(bettingSection.transform, "DICE_STAKE_PLUS", string.Empty, 350, -82, 70, 74, CreamButton(), 1, skin != null ? skin.ButtonStakePlus : null);
+            MakePixelButton(bettingSection.transform, "DICE_PRESET_0", "\uCD5C\uC18C", -250, 24, 180, 72, ChaosDiceUiPalette.PanelSunken, 30, skin != null ? skin.ButtonMin : null, UiCommand.StakePreset, 0);
+            MakePixelButton(bettingSection.transform, "DICE_PRESET_1", "1/2", 0, 24, 180, 72, ChaosDiceUiPalette.PanelSunken, 32, skin != null ? skin.ButtonMin : null, UiCommand.StakePreset, 1);
+            MakePixelButton(bettingSection.transform, "DICE_PRESET_2", "\uC62C\uC778", 250, 24, 190, 61, ChaosDiceUiPalette.PanelSunken, 30, skin != null ? skin.ButtonMin : null, UiCommand.StakePreset, 2);
+            MakePixelButton(bettingSection.transform, "DICE_STAKE_MINUS", string.Empty, -350, -82, 70, 74, CreamButton(), 1, skin != null ? skin.ButtonStakeMinus : null, UiCommand.StakeAdjust, -10);
+            MakePixelButton(bettingSection.transform, "DICE_STAKE_PLUS", string.Empty, 350, -82, 70, 74, CreamButton(), 1, skin != null ? skin.ButtonStakePlus : null, UiCommand.StakeAdjust, 10);
             CreateDiceStakeSlider(bettingSection.transform);
-            var stakeAmountPanel = AddPixelPanel(bettingSection.transform, "DiceStakeAmountPanel", 0, -172, 290, 78, new Color(1f, 0.93f, 0.78f, 0.92f), skin != null ? skin.DiceExpectedPayoutPanel : null);
-            AddPixelText(stakeAmountPanel.transform, "DiceStakeLabel", "\uBCA0\uD305", -82, 0, 72, 52, 29, BrownText(), TextAlignmentOptions.Center);
+            var stakeAmountPanel = AddPixelPanel(bettingSection.transform, "DiceStakeAmountPanel", 0, -172, 290, 78, ChaosDiceUiPalette.PanelSunken, skin != null ? skin.DiceExpectedPayoutPanel : null);
+            AddPixelText(stakeAmountPanel.transform, "DiceStakeLabel", "\uBCA0\uD305", -82, 0, 72, 52, 29, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(stakeAmountPanel.transform, "StakeGoldIcon", skin != null ? skin.IconCurrencyChip : null, -22, 0, 44, 46, Color.white, true);
-            diceOverlayStakeText = AddPixelText(stakeAmountPanel.transform, "DiceStakeAmount", "10", 58, 0, 112, 56, 34, BrownText(), TextAlignmentOptions.Center);
+            diceOverlayStakeText = AddPixelText(stakeAmountPanel.transform, "DiceStakeAmount", "10", 58, 0, 112, 56, 34, InkText(), TextAlignmentOptions.Center);
+            diceStakeInput = EnsureDiceStakeInput(diceOverlayStakeText.transform.parent.gameObject);
 
-            AddPixelPanel(sheet.transform, "SectionDivider", 0, 105, 760, 6, new Color(0.76f, 0.49f, 0.18f, 0.35f), null);
+            AddPixelPanel(sheet.transform, "SectionDivider", 0, 105, 760, 4, ChaosDiceUiPalette.Ink, null);
 
             var rollSection = AddPixelPanel(sheet.transform, "DiceRollSection", 0, -45, 800, 310, new Color(0f, 0f, 0f, 0f), null);
-            AddPixelPanel(rollSection.transform, "RollTitlePanel", 0, 130, 760, 74, new Color(1f, 0.90f, 0.72f, 0.90f), skin != null ? skin.DiceBettingTitlePanel : null);
-            AddPixelText(rollSection.transform, "DiceRollTitle", "2. \uC8FC\uC0AC\uC704 \uAD74\uB9AC\uAE30 (\uBB34\uB8CC 2\uD68C)", 0, 130, 720, 62, 34, BrownText(), TextAlignmentOptions.Center);
+            AddPixelPanel(rollSection.transform, "RollTitlePanel", 0, 130, 760, 74, ChaosDiceUiPalette.PanelCream, skin != null ? skin.DiceBettingTitlePanel : null);
+            AddPixelText(rollSection.transform, "DiceRollTitle", "2. \uC8FC\uC0AC\uC704 \uAD74\uB9AC\uAE30 (\uBB34\uB8CC 2\uD68C)", 0, 130, 720, 62, 34, InkText(), TextAlignmentOptions.Center);
             var diceRow = AddPixelPanel(rollSection.transform, "DiceOverlayDiceRow", 0, 32, 760, 132, new Color(0f, 0f, 0f, 0f), null);
             for (var i = 0; i < 5; i++)
             {
                 var x = -304 + i * 152;
-                var dieButton = AddPixelPanel(diceRow.transform, $"DICE_{i}", x, 0, 128, 128, new Color(1f, 1f, 1f, 0.05f), null);
+                var dieButton = AddPixelPanel(diceRow.transform, $"DICE_{i}", x, 0, 128, 128, ChaosDiceUiPalette.DiceFace, null);
                 dieButton.AddComponent<Button>().targetGraphic = dieButton.GetComponent<Image>();
+                SetUiCommand(dieButton, UiCommand.DiceHold, i);
                 var die = AddPixelImage(dieButton.transform, "Face", skin != null && skin.DiceWhite != null && skin.DiceWhite.Length > 0 ? skin.DiceWhite[0] : null, 0, 0, 122, 128, Color.white, true);
                 die.name = $"DICE_FACE_{i}";
-                var border = AddPixelImage(dieButton.transform, $"DICE_HOLD_{i}", skin != null ? skin.DiceBorder : null, 0, 0, 128, 128, Color.white, true);
+                var spinSprite = skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0
+                    ? skin.DiceSpinFrames[0]
+                    : null;
+                var spin = AddPixelImage(dieButton.transform, $"DICE_SPIN_{i}", spinSprite, 0, 0, DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT, Color.white, true);
+                var spinAnimator = spin.gameObject.AddComponent<Animator>();
+                spinAnimator.runtimeAnimatorController = skin != null ? skin.DiceSpinController : null;
+                spin.gameObject.SetActive(false);
+                var border = AddPixelImage(dieButton.transform, $"DICE_HOLD_{i}", skin != null ? skin.DiceBorder : null, 0, 0, 128, 128, ChaosDiceUiPalette.HighlightSelect, true);
+                border.color = ChaosDiceUiPalette.HighlightSelect;
                 border.enabled = false;
             }
 
-            diceOverlayHintText = AddPixelText(rollSection.transform, "DiceHoldHint", "\uACE0\uC815\uD560 \uC8FC\uC0AC\uC704\uB97C \uD074\uB9AD\uD558\uC138\uC694", 0, -72, 620, 44, 25, BrownText(), TextAlignmentOptions.Center);
+            diceOverlayHintText = AddPixelText(rollSection.transform, "DiceHoldHint", "\uACE0\uC815\uD560 \uC8FC\uC0AC\uC704\uB97C \uD074\uB9AD\uD558\uC138\uC694", 0, -72, 620, 44, 25, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
 
-            var multiplierSection = AddPixelPanel(sheet.transform, "MultiplierSection", 0, -355, 760, 442, new Color(1f, 0.92f, 0.76f, 0.88f), skin != null ? skin.DiceMultiplierTableOuter : null);
+            var multiplierSection = AddPixelPanel(sheet.transform, "MultiplierSection", 0, -355, 760, 442, ChaosDiceUiPalette.PanelCream, skin != null ? skin.DiceMultiplierTableOuter : null);
             var rankSummary = AddPixelPanel(multiplierSection.transform, "RankSummary", -230, 0, 260, 330, new Color(0f, 0f, 0f, 0f), null);
-            diceOverlayRankText = AddPixelText(rankSummary.transform, "DiceRankLabel", "\uC6D0 \uD398\uC5B4", 0, 52, 240, 96, 52, new Color(0.22f, 0.55f, 0.16f), TextAlignmentOptions.Center);
-            AddPixelText(rankSummary.transform, "MultiplierGuideLabel", "\uBC30\uC728 \uC77C\uB78C", 0, -52, 230, 50, 26, BrownText(), TextAlignmentOptions.Center);
-            var rankNames = new[] { "\uC57C\uCD94", "\uD3EC\uCE74\uB4DC", "\uC2A4\uD2B8\uB808\uC774\uD2B8", "\uD480\uD558\uC6B0\uC2A4", "\uD2B8\uB9AC\uD50C", "\uD22C\uD398\uC5B4", "\uC6D0\uD398\uC5B4", "\uAF5D" };
-            for (var i = 0; i < rankNames.Length; i++)
+            diceOverlayRankText = AddPixelText(rankSummary.transform, "DiceRankLabel", "\uC6D0 \uD398\uC5B4", 0, 52, 240, 96, 52, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            AddPixelText(rankSummary.transform, "MultiplierGuideLabel", "\uBC30\uC728 \uC77C\uB78C", 0, -52, 230, 50, 26, InkText(), TextAlignmentOptions.Center);
+            for (var i = 0; i < OverlayPayoutRankOrder.Length; i++)
             {
                 var y = 169 - i * 47;
-                var row = AddPixelPanel(multiplierSection.transform, $"DICE_PAYOUT_ROW_{i}", 190, y, 430, 44, new Color(1f, 1f, 1f, 0.08f), skin != null ? skin.DiceMultiplierTableRow : null);
-                AddPixelText(row.transform, "Text", rankNames[i], 4, 0, 404, 38, 22, BrownText(), TextAlignmentOptions.Center);
+                var rank = OverlayPayoutRankOrder[i];
+                var textColor = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
+                var row = AddPixelPanel(multiplierSection.transform, $"DICE_PAYOUT_ROW_{i}", 190, y, 430, 44, ChaosDiceUiPalette.PanelCream, skin != null ? skin.DiceMultiplierTableRow : null);
+                row.GetComponent<Image>().enabled = false;
+                var outline = row.AddComponent<Outline>();
+                outline.effectColor = new Color(0f, 1f, 0.139f, 1f);
+                outline.effectDistance = new Vector2(5f, 5f);
+                outline.useGraphicAlpha = false;
+                outline.enabled = true;
+                AddPixelText(row.transform, "Name", GetRankDisplayName(rank), -118, 0, 170, 38, 22, textColor, TextAlignmentOptions.Left);
+                AddPixelText(row.transform, "Value", $"×{YahtzeeGambleSystem.GetMultiplier(rank):0.##}", 88, 0, 220, 38, 22, textColor, TextAlignmentOptions.Right);
             }
 
-            var expectedSection = AddPixelPanel(sheet.transform, "ExpectedPayoutSection", 0, -615, 760, 78, new Color(0.84f, 0.94f, 0.72f, 0.88f), skin != null ? skin.DiceExpectedPayoutPanel : null);
-            AddPixelText(expectedSection.transform, "DicePayoutLabel", "\uC608\uC0C1 \uC815\uC0B0:", -278, 0, 180, 58, 27, BrownText(), TextAlignmentOptions.Left);
-            diceOverlayPayoutFormulaText = AddPixelText(expectedSection.transform, "DicePayoutFormula", "\uBCA0\uD305 10 =", 5, 0, 340, 58, 27, BrownText(), TextAlignmentOptions.Right);
-            diceOverlayPayoutText = AddPixelText(expectedSection.transform, "DicePayoutResult", "10", 274, 0, 210, 58, 29, BrownText(), TextAlignmentOptions.Left);
+            var expectedSection = AddPixelPanel(sheet.transform, "ExpectedPayoutSection", 0, -615, 760, 78, ChaosDiceUiPalette.PanelSunken, skin != null ? skin.DiceExpectedPayoutPanel : null);
+            AddPixelText(expectedSection.transform, "DicePayoutLabel", "\uC608\uC0C1 \uC815\uC0B0:", -278, 0, 180, 58, 27, InkText(), TextAlignmentOptions.Left);
+            diceOverlayPayoutFormulaText = AddPixelText(expectedSection.transform, "DicePayoutFormula", "\uBCA0\uD305 10 =", 5, 0, 340, 58, 27, InkText(), TextAlignmentOptions.Right);
+            diceOverlayPayoutText = AddPixelText(expectedSection.transform, "DicePayoutResult", "10", 274, 0, 210, 58, 29, InkText(), TextAlignmentOptions.Left);
 
             var actions = AddPixelPanel(sheet.transform, "ActionButtons", 0, -720, 760, 132, new Color(0f, 0f, 0f, 0f), null);
-            var rollButton = MakePixelButton(actions.transform, "DICE_ROLL", "\uAD74\uB9AC\uAE30 (2)", -205, 0, 340, 132, new Color(1f, 1f, 1f, 0.92f), 36, skin != null ? skin.ButtonRoll : null);
+            var rollButton = MakePixelButton(actions.transform, "DICE_ROLL", "\uAD74\uB9AC\uAE30 (2)", -205, 0, 340, 132, ChaosDiceUiPalette.BtnBuild, 36, skin != null ? skin.ButtonRoll : null, UiCommand.DiceRoll);
+            ConfigureDiceActionButtonPressFeedback(rollButton);
             AddPixelImage(rollButton.transform, "RollIcon", skin != null ? skin.DiceRollIcon : null, -110, 0, 75, 84, Color.white, true);
             var rollText = FindChild(rollButton.transform, "Text");
             if (rollText != null)
@@ -308,7 +416,8 @@ namespace ChaosDice
                 Place(rollText.GetComponent<RectTransform>(), 48, 0, 224, 98);
             }
 
-            var confirmButton = MakePixelButton(actions.transform, "DICE_CONFIRM", "\uD655\uC815", 205, 0, 340, 132, new Color(1f, 1f, 1f, 0.92f), 38, skin != null ? skin.ButtonConfirm : null);
+            var confirmButton = MakePixelButton(actions.transform, "DICE_CONFIRM", "\uD655\uC815", 205, 0, 340, 132, ChaosDiceUiPalette.BtnPositive, 38, skin != null ? skin.ButtonConfirm : null, UiCommand.DiceConfirm);
+            ConfigureDiceActionButtonPressFeedback(confirmButton);
             AddPixelImage(confirmButton.transform, "ConfirmIcon", skin != null ? skin.DiceConfirmIcon : null, -95, 0, 82, 84, Color.white, true);
             var confirmText = FindChild(confirmButton.transform, "Text");
             if (confirmText != null)
@@ -332,11 +441,14 @@ namespace ChaosDice
             slider.value = 10;
 
             var background = AddPixelImage(sliderObject.transform, "Background", skin != null && skin.DiceSliderEmpty != null ? skin.DiceSliderEmpty : skin != null ? skin.ProgressEmpty : null, 0, 0, 575, 34, Color.white, false);
+            background.color = background.sprite != null ? Color.white : ChaosDiceUiPalette.BgWallSlot;
             var fill = AddPixelImage(sliderObject.transform, "DiceStakeSliderFill", skin != null && skin.DiceSliderFull != null ? skin.DiceSliderFull : skin != null ? skin.ProgressFull : null, 0, 0, 575, 34, Color.white, false);
+            fill.color = fill.sprite != null ? Color.white : ChaosDiceUiPalette.HighlightSelect;
             fill.type = Image.Type.Filled;
             fill.fillMethod = Image.FillMethod.Horizontal;
             fill.fillOrigin = 0;
             var handle = AddPixelImage(sliderObject.transform, "Handle", skin != null ? skin.IconCurrencyChip : null, 0, 0, 72, 72, Color.white, true);
+            handle.color = handle.sprite != null ? Color.white : ChaosDiceUiPalette.PanelCream;
             slider.targetGraphic = handle;
             slider.fillRect = fill.GetComponent<RectTransform>();
             slider.handleRect = handle.GetComponent<RectTransform>();
@@ -371,24 +483,24 @@ namespace ChaosDice
 
             AddPixelPanel(panel.transform, "NewRecordRibbon", 0, 555, 500, 156, Color.white, skin != null ? skin.GameOverNewRecordRibbon : null);
             AddPixelImage(panel.transform, "NewRecordPaw", skin != null ? skin.IconCurrencyChip : null, -160, 562, 88, 88, Color.white, true);
-            AddPixelText(panel.transform, "NewRecordText", "\uC2E0\uAE30\uB85D!", 68, 558, 300, 82, 44, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(panel.transform, "NewRecordText", "\uC2E0\uAE30\uB85D!", 68, 558, 300, 82, 44, InkText(), TextAlignmentOptions.Center);
 
             var waveCard = AddPixelPanel(panel.transform, "WavePanel", 0, 75, 850, 830, new Color(1f, 0.93f, 0.78f, 0.98f), skin != null ? skin.GameOverWavePanel : null);
-            gameOverText = AddPixelText(waveCard.transform, "WaveResult", "WAVE", -116, 210, 360, 190, 86, BrownText(), TextAlignmentOptions.Right);
-            gameOverWaveCountText = AddPixelText(waveCard.transform, "WaveCount", "24", 148, 210, 240, 190, 118, BrownText(), TextAlignmentOptions.Left);
+            gameOverText = AddPixelText(waveCard.transform, "WaveResult", "WAVE", -116, 210, 360, 190, 86, InkText(), TextAlignmentOptions.Right);
+            gameOverWaveCountText = AddPixelText(waveCard.transform, "WaveCount", "24", 148, 210, 240, 190, 118, InkText(), TextAlignmentOptions.Left);
             gameOverWaveCountText.fontStyle = FontStyles.Bold;
             AddPixelImage(waveCard.transform, "SurvivedFlourishLeft", skin != null ? skin.GameOverSurvivedFlourishLeft : null, -164, 65, 68, 38, new Color(0.68f, 0.51f, 0.30f, 0.90f), true);
-            AddPixelText(waveCard.transform, "Survived", "\uBC84\uD2F4 \uC6E8\uC774\uBE0C", 0, 65, 360, 58, 35, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(waveCard.transform, "Survived", "\uBC84\uD2F4 \uC6E8\uC774\uBE0C", 0, 65, 360, 58, 35, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(waveCard.transform, "SurvivedFlourishRight", skin != null ? skin.GameOverSurvivedFlourishRight : null, 164, 65, 68, 38, new Color(0.68f, 0.51f, 0.30f, 0.90f), true);
 
             var bestWave = AddPixelPanel(waveCard.transform, "BestWavePanel", 0, -45, 520, 96, new Color(1f, 0.90f, 0.72f, 0.96f), skin != null ? skin.GameOverBestWavePanel : null);
             AddPixelImage(bestWave.transform, "CrownIcon", skin != null ? skin.GameOverCrownIcon : null, -150, 0, 52, 42, Color.white, true);
-            AddPixelText(bestWave.transform, "BestWaveLabel", "\uCD5C\uACE0 \uC6E8\uC774\uBE0C", -15, 0, 280, 70, 32, BrownText(), TextAlignmentOptions.Center);
-            AddPixelText(bestWave.transform, "BestWaveCount", "22", 190, 0, 96, 70, 40, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(bestWave.transform, "BestWaveLabel", "\uCD5C\uACE0 \uC6E8\uC774\uBE0C", -15, 0, 280, 70, 32, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(bestWave.transform, "BestWaveCount", "22", 190, 0, 96, 70, 40, InkText(), TextAlignmentOptions.Center);
 
             AddPixelPanel(waveCard.transform, "SummaryLineLeft", -260, -175, 210, 5, new Color(0.70f, 0.53f, 0.31f, 0.72f), null);
             AddPixelImage(waveCard.transform, "SummaryPawLeft", skin != null ? skin.GameOverTitlePawIcon : null, -95, -175, 34, 34, new Color(0.73f, 0.58f, 0.38f, 0.90f), true);
-            AddPixelText(waveCard.transform, "SummaryTitle", "\uB7F0 \uC694\uC57D", 0, -175, 230, 62, 39, BrownText(), TextAlignmentOptions.Center);
+            AddPixelText(waveCard.transform, "SummaryTitle", "\uB7F0 \uC694\uC57D", 0, -175, 230, 62, 39, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(waveCard.transform, "SummaryPawRight", skin != null ? skin.GameOverTitlePawIcon : null, 95, -175, 34, 34, new Color(0.73f, 0.58f, 0.38f, 0.90f), true);
             AddPixelPanel(waveCard.transform, "SummaryLineRight", 260, -175, 210, 5, new Color(0.70f, 0.53f, 0.31f, 0.72f), null);
 
@@ -397,10 +509,10 @@ namespace ChaosDice
             AddGameOverSummaryStat(summary.transform, "Dice", skin != null ? skin.GameOverDiceIcon : null, "\uC57C\uCD94", "28\uD68C", 0);
             AddGameOverSummaryStat(summary.transform, "Time", skin != null ? skin.GameOverStopwatchIcon : null, string.Empty, "4:12", 250);
 
-            AddGameOverButton(panel.transform, "LEADERBOARD", "\uB9AC\uB354\uBCF4\uB4DC", skin != null ? skin.GameOverSecondaryButton : null, skin != null ? skin.GameOverLeaderboardIcon : null, -235, -610, 420, 130, 34, BrownText(), -135);
-            AddGameOverButton(panel.transform, "SHARE", "\uACF5\uC720\uD558\uAE30", skin != null ? skin.GameOverSecondaryButton : null, skin != null ? skin.GameOverShareIcon : null, 235, -610, 420, 130, 34, BrownText(), -135);
-            AddGameOverButton(panel.transform, "HOME", "\uBA54\uC778\uC73C\uB85C", skin != null ? skin.GameOverMainButton : null, skin != null ? skin.GameOverHomeIcon : null, 0, -760, 880, 130, 38, BrownText(), -150);
-            AddGameOverButton(panel.transform, "RETRY", "\uB2E4\uC2DC \uC2DC\uC791", skin != null ? skin.GameOverRestartButton : null, skin != null ? skin.GameOverRestartIcon : null, 0, -910, 880, 150, 54, BrownText(), -185);
+            AddGameOverButton(panel.transform, "LEADERBOARD", "\uB9AC\uB354\uBCF4\uB4DC", skin != null ? skin.GameOverSecondaryButton : null, skin != null ? skin.GameOverLeaderboardIcon : null, -235, -610, 420, 130, 34, InkText(), -135, UiCommand.ShowLeaderboard);
+            AddGameOverButton(panel.transform, "SHARE", "\uACF5\uC720\uD558\uAE30", skin != null ? skin.GameOverSecondaryButton : null, skin != null ? skin.GameOverShareIcon : null, 235, -610, 420, 130, 34, InkText(), -135, UiCommand.CloseOverlay);
+            AddGameOverButton(panel.transform, "HOME", "\uBA54\uC778\uC73C\uB85C", skin != null ? skin.GameOverMainButton : null, skin != null ? skin.GameOverHomeIcon : null, 0, -760, 880, 130, 38, InkText(), -150, UiCommand.ReturnToLobby);
+            AddGameOverButton(panel.transform, "RETRY", "\uB2E4\uC2DC \uC2DC\uC791", skin != null ? skin.GameOverRestartButton : null, skin != null ? skin.GameOverRestartIcon : null, 0, -910, 880, 150, 54, InkText(), -185, UiCommand.Retry);
             return panel;
         }
 
@@ -410,19 +522,20 @@ namespace ChaosDice
             AddPixelImage(group.transform, "Icon", icon, -72, 0, 66, 66, new Color(0.43f, 0.30f, 0.18f, 1f), true);
             if (!string.IsNullOrEmpty(label))
             {
-                AddPixelText(group.transform, "Label", label, 28, 28, 120, 48, 28, BrownText(), TextAlignmentOptions.Left);
-                AddPixelText(group.transform, "Value", value, 28, -28, 120, 58, 36, BrownText(), TextAlignmentOptions.Left);
+                AddPixelText(group.transform, "Label", label, 28, 28, 120, 48, 28, InkText(), TextAlignmentOptions.Left);
+                AddPixelText(group.transform, "Value", value, 28, -28, 120, 58, 36, InkText(), TextAlignmentOptions.Left);
                 return;
             }
 
-            AddPixelText(group.transform, "Value", value, 42, 0, 140, 80, 40, BrownText(), TextAlignmentOptions.Left);
+            AddPixelText(group.transform, "Value", value, 42, 0, 140, 80, 40, InkText(), TextAlignmentOptions.Left);
         }
 
-        private Button AddGameOverButton(Transform parent, string commandName, string display, Sprite buttonSprite, Sprite iconSprite, float x, float y, float width, float height, float fontSize, Color textColor, float iconX)
+        private Button AddGameOverButton(Transform parent, string commandName, string display, Sprite buttonSprite, Sprite iconSprite, float x, float y, float width, float height, float fontSize, Color textColor, float iconX, UiCommand command)
         {
             var buttonObject = AddPixelPanel(parent, commandName, x, y, width, height, Color.white, buttonSprite);
             var button = buttonObject.AddComponent<Button>();
             button.targetGraphic = buttonObject.GetComponent<Image>();
+            SetUiCommand(buttonObject, command);
             AddPixelImage(buttonObject.transform, "Icon", iconSprite, iconX, 0, 66, 66, textColor, true);
             var label = AddPixelText(buttonObject.transform, "Text", display, iconX < -160 ? 45 : 42, 0, width - 180, height - 24, fontSize, textColor, TextAlignmentOptions.Center);
             label.enableAutoSizing = true;
@@ -435,6 +548,7 @@ namespace ChaosDice
         {
             var card = AddPixelPanel(parent, GetRuleCardName(index), x, y, 330, 592, Color.white, RuleCardSprite(tier));
             card.AddComponent<Button>();
+            SetUiCommand(card, UiCommand.RuleChoice, index);
             AddPixelImage(card.transform, "TierBadge", RuleTierIconSprite(tier), 0, 282, 85.76f, 85.76f, Color.white, true);
             AddPixelText(card.transform, "Title", title, -4, 11, 286, 82, 37, RuleTitleColor(tier), TextAlignmentOptions.Center);
             AddPixelImage(card.transform, "TierIcon", RuleTierIconSprite(tier), 0, 152, 157.19f, 157.19f, Color.white, true);
@@ -475,8 +589,10 @@ namespace ChaosDice
         private void MakeRuleRefreshButton(Transform parent, string commandName, string tier, float x, float y)
         {
             var buttonObject = AddPixelPanel(parent, commandName, x, y, 185.09f, 95.63f, Color.white, RuleRefreshSprite(tier));
+            AddPixelImage(buttonObject.transform, "Icon", skin != null ? skin.RuleRefreshIcon : null, 0f, 0f, 56f, 56f, Color.white, true);
             var button = buttonObject.AddComponent<Button>();
             button.targetGraphic = buttonObject.GetComponent<Image>();
+            SetUiCommand(buttonObject, UiCommand.RuleRefresh, commandName == "RuleRefresh_1" ? 1 : commandName == "RuleRefresh_2" ? 2 : 0);
             SetRuleRefreshButtonState(buttonObject, true);
         }
 
@@ -567,12 +683,12 @@ namespace ChaosDice
 
         private static Color RuleTitleColor(string tier)
         {
-            return tier == "Platinum" ? new Color(0.16f, 0.12f, 0.48f, 1f) : BrownText();
+            return tier == "Platinum" ? new Color(0.16f, 0.12f, 0.48f, 1f) : InkText();
         }
 
         private static Color RuleDescriptionColor(string tier)
         {
-            return tier == "Platinum" ? new Color(0.10f, 0.09f, 0.20f, 1f) : BrownText();
+            return tier == "Platinum" ? new Color(0.10f, 0.09f, 0.20f, 1f) : InkText();
         }
 
         private void AddSizedBottomNav(Transform parent, string selected, float bottom)
@@ -580,11 +696,12 @@ namespace ChaosDice
             AddMainLobbyV4BottomNav(parent, selected, bottom);
         }
 
-        private void AddNavTab(Transform parent, string commandName, string display, Sprite icon, float x)
+        private void AddNavTab(Transform parent, string commandName, string display, Sprite icon, float x, UiCommand command)
         {
             var tab = AddPixelPanel(parent, commandName, x, 0, 360, 170, new Color(0f, 0f, 0f, 0f), null);
             var button = tab.AddComponent<Button>();
             button.targetGraphic = tab.GetComponent<Image>();
+            SetUiCommand(tab, command);
             var iconY = commandName == "LOBBY" ? 68f : 50f;
             var textY = commandName == "COMMANDERS" ? -28f : commandName == "LOBBY" ? -29f : -38f;
             AddPixelImage(tab.transform, commandName + "Icon", icon, 0, iconY, 120, 120, Color.white, true);
@@ -595,10 +712,14 @@ namespace ChaosDice
             text.fontSizeMax = 30;
         }
 
-        private GameObject AddPixelPanel(Transform parent, string name, float x, float y, float width, float height, Color color, Sprite sprite)
+        private GameObject AddPixelPanel(Transform parent, string name, float x, float y, float width, float height, Color color, Sprite sprite, UiCommand command = UiCommand.None, int param = 0)
         {
             var panel = CreatePanel(name, parent, color);
             ApplySprite(panel.GetComponent<Image>(), sprite, color);
+            if (command != UiCommand.None)
+            {
+                SetUiCommand(panel, command, param);
+            }
             Place(panel.GetComponent<RectTransform>(), x, y, width, height);
             return panel;
         }
@@ -630,12 +751,32 @@ namespace ChaosDice
             return image;
         }
 
-        private Button MakePixelButton(Transform parent, string commandName, string display, float x, float y, float width, float height, Color color, float fontSize, Sprite sprite = null)
+        private static void ConfigureDiceActionButtonPressFeedback(Button button)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+            colors.pressedColor = new Color(0.72f, 0.72f, 0.72f, 1f);
+            colors.selectedColor = Color.white;
+            colors.disabledColor = Color.white;
+            colors.colorMultiplier = 1f;
+            colors.fadeDuration = 0.05f;
+            button.colors = colors;
+            button.transition = Selectable.Transition.ColorTint;
+        }
+
+        private Button MakePixelButton(Transform parent, string commandName, string display, float x, float y, float width, float height, Color color, float fontSize, Sprite sprite = null, UiCommand command = UiCommand.None, int param = 0)
         {
             var buttonObject = AddPixelPanel(parent, commandName, x, y, width, height, color, sprite);
             var button = buttonObject.AddComponent<Button>();
             button.targetGraphic = buttonObject.GetComponent<Image>();
-            var label = AddPixelText(buttonObject.transform, "Text", display ?? GetButtonDisplayText(commandName), 0, 0, width - 24, height - 18, fontSize, color == CreamButton() ? BrownText() : Color.white, TextAlignmentOptions.Center);
+            SetUiCommand(buttonObject, command, param);
+            var label = AddPixelText(buttonObject.transform, "Text", display ?? GetButtonDisplayText(commandName), 0, 0, width - 24, height - 18, fontSize, color == CreamButton() ? InkText() : Color.white, TextAlignmentOptions.Center);
             label.raycastTarget = false;
             return button;
         }

@@ -8,32 +8,107 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
+        private enum RuleFeedbackPoolKind
+        {
+            Image,
+            Text,
+            TelVfx,
+            DraftVfx,
+            ToastVfx,
+            Destroy
+        }
+
         private sealed class RuleFeedbackItem
         {
             public GameObject View;
+            public RuleFeedbackVfxView VfxView;
             public RectTransform Rect;
             public Graphic Graphic;
+            public CanvasGroup CanvasGroup;
             public Vector2 Start;
             public Vector2 End;
             public Vector2 StartSize;
             public Vector2 EndSize;
             public Color StartColor;
+            public float StartScale;
+            public float EndScale;
+            public float Delay;
             public float Duration;
             public float Elapsed;
+            public int PoolIndex;
+            public RuleFeedbackPoolKind PoolKind;
             public bool Move;
             public bool Resize;
+            public bool Scale;
+            public bool Started;
         }
 
-        private readonly List<RuleFeedbackItem> ruleFeedbackItems = new List<RuleFeedbackItem>();
-        private readonly Queue<GameObject> ruleFeedbackImagePool = new Queue<GameObject>();
-        private readonly Queue<GameObject> ruleFeedbackTextPool = new Queue<GameObject>();
+        private const float RULE_GLOW_DURATION = 0.50f;
+        private const float RULE_CLAIM_FLY_DURATION = 0.40f;
+        private const float RULE_TRIGGER_TOAST_DURATION = 1.20f;
+        private const float PROFILE_PULSE_DURATION = 0.32f;
+        private const int BASE_RULE_PARTICLES = 20;
+        private const int RULE_TEL_KIND_COUNT = 10;
+        private const int RULE_TEL_RULE_CAPACITY = 73;
+        private const int RULE_TEL_KEY_COUNT = RULE_TEL_KIND_COUNT * RULE_TEL_RULE_CAPACITY;
+        private const int RULE_TEL_PREWARM_PER_KIND = 6;
+
+        private static readonly Vector2 PROFILE_ANCHOR_FALLBACK = new Vector2(-421f, -852f);
+        private static readonly Vector2 AUGMENT_TOAST_OFFSET = new Vector2(82f, 146f);
+        private static readonly string[] RULE_TEL_PREFAB_PATHS =
+        {
+            null,
+            "AugmentVFX/Tel/StrikeVfx",
+            "AugmentVFX/Tel/BurstVfx",
+            "AugmentVFX/Tel/StatusVfx",
+            "AugmentVFX/Tel/ChainVfx",
+            "AugmentVFX/Tel/GoldVfx",
+            "AugmentVFX/Tel/PayoutVfx",
+            "AugmentVFX/Tel/SpawnVfx",
+            "AugmentVFX/Tel/EmpowerVfx",
+            "AugmentVFX/Tel/GuardVfx"
+        };
+        private static readonly string[] RULE_DRAFT_PREFAB_PATHS =
+        {
+            "AugmentVFX/Draft/RuleDraftSilverVfx",
+            "AugmentVFX/Draft/RuleDraftGoldVfx",
+            "AugmentVFX/Draft/RuleDraftPlatinumVfx"
+        };
+        private const string RULE_TOAST_PREFAB_PATH = "AugmentVFX/RuleActivationToastVfx";
+
+        private readonly List<RuleFeedbackItem> ruleFeedbackItems = new List<RuleFeedbackItem>(128);
+        private readonly Queue<RuleFeedbackItem> ruleFeedbackItemPool = new Queue<RuleFeedbackItem>(128);
+        private readonly Queue<GameObject> ruleFeedbackImagePool = new Queue<GameObject>(24);
+        private readonly Queue<GameObject> ruleFeedbackTextPool = new Queue<GameObject>(12);
+        private readonly Queue<RuleFeedbackVfxView>[] ruleTelVfxPools = CreateVfxPoolArray(RULE_TEL_KIND_COUNT);
+        private readonly Queue<RuleFeedbackVfxView>[] ruleDraftVfxPools = CreateVfxPoolArray(3);
+        private readonly Queue<RuleFeedbackVfxView> ruleToastVfxPool = new Queue<RuleFeedbackVfxView>(4);
+        private readonly GameObject[] ruleTelVfxPrefabs = new GameObject[RULE_TEL_KIND_COUNT];
+        private readonly GameObject[] ruleDraftVfxPrefabs = new GameObject[3];
+        private readonly float[] ruleTelCooldownUntil = new float[RULE_TEL_KEY_COUNT];
+        private readonly float[] ruleTelPendingMagnitude = new float[RULE_TEL_KEY_COUNT];
+        private readonly Vector2[] ruleTelPendingWorldPos = new Vector2[RULE_TEL_KEY_COUNT];
+        private readonly bool[] ruleTelPending = new bool[RULE_TEL_KEY_COUNT];
+        private readonly Vector3[] ruleFeedbackCorners = new Vector3[4];
+
         private GameObject ruleFeedbackLayer;
+        private GameObject ruleToastVfxPrefab;
         private Transform ruleFeedbackPoolRoot;
-        private GameObject augmentChip;
-        private TextMeshProUGUI augmentChipText;
         private bool ruleFeedbackEventsBound;
+        private bool ruleVfxPoolsPrewarmed;
         private float ruleFeedbackPollTimer;
         private float ruleBoardMarkerTimer;
+
+        private static Queue<RuleFeedbackVfxView>[] CreateVfxPoolArray(int count)
+        {
+            var result = new Queue<RuleFeedbackVfxView>[count];
+            for (var i = 0; i < count; i++)
+            {
+                result[i] = new Queue<RuleFeedbackVfxView>(RULE_TEL_PREWARM_PER_KIND);
+            }
+
+            return result;
+        }
 
         private void BindRuleFeedbackEvents()
         {
@@ -49,7 +124,6 @@ namespace ChaosDice
             RuleEffectDispatcher.OnRuleTel += HandleRuleTel;
             ruleFeedbackEventsBound = true;
             EnsureRuleFeedbackLayer();
-            EnsureAugmentChip();
         }
 
         private void UnbindRuleFeedbackEvents()
@@ -71,7 +145,8 @@ namespace ChaosDice
                 return;
             }
 
-            UpdateRuleFeedbackItems(Time.deltaTime);
+            UpdateRuleTelCoalescing(Time.unscaledTime);
+            UpdateRuleFeedbackItems(Time.unscaledDeltaTime);
             UpdateRuleActivationFeedback(Time.deltaTime);
             UpdateRuleBoardMarkers(Time.deltaTime);
         }
@@ -88,25 +163,25 @@ namespace ChaosDice
             }
         }
 
-        private void RefreshRuleFeedbackHud()
-        {
-            EnsureAugmentChip();
-            if (augmentChipText != null)
-            {
-                var count = manager != null && manager.Rules != null ? manager.Rules.ActiveRules.Count : 0;
-                augmentChipText.text = count.ToString();
-            }
-        }
-
         private void HandleRuleDraftOpened(RuleTier tier)
         {
             EnsureRuleFeedbackLayer();
-            var color = RuleFeedbackTierColor(tier);
-            var flash = CreateRuleFeedbackImage("RuleDraftBurst", ChaosVisuals.CircleSprite, new Color(color.r, color.g, color.b, 0.24f));
-            AddRuleFeedback(flash, Vector2.zero, Vector2.zero, new Vector2(980f, 980f), new Vector2(1280f, 1280f), 0.42f, false, true);
+            var poolIndex = RuleTierPoolIndex(tier);
+            var view = AcquireDraftVfx(poolIndex);
+            if (view == null)
+            {
+                return;
+            }
 
-            var title = CreateRuleFeedbackText("RuleDraftBurstLabel", "AUGMENT", new Color(1f, 0.94f, 0.70f, 0.95f), 54f);
-            AddRuleFeedback(title, new Vector2(0f, 250f), new Vector2(0f, 284f), new Vector2(360f, 96f), new Vector2(420f, 104f), 0.54f, true, true);
+            var color = RuleFeedbackTierColor(tier);
+            view.Configure(color);
+            var expectedParticles = BASE_RULE_PARTICLES << poolIndex;
+            if (view.ParticleCount != expectedParticles)
+            {
+                Debug.LogWarning($"Rule draft VFX particle count mismatch: {tier} expected {expectedParticles}, got {view.ParticleCount}.");
+            }
+
+            AddRuleFeedback(view.gameObject, Vector2.zero, Vector2.zero, new Vector2(1080f, 1080f), new Vector2(1080f, 1080f), RULE_GLOW_DURATION, false, false, RuleFeedbackPoolKind.DraftVfx, poolIndex, view, view.Rect, view.CanvasGroup, true, 0.74f, 1.16f);
         }
 
         private void HandleRuleSelected(RuleDefinition rule)
@@ -117,21 +192,68 @@ namespace ChaosDice
             }
 
             EnsureRuleFeedbackLayer();
-            EnsureAugmentChip();
+            if (SaveManager.LoadReducedMotion())
+            {
+                PulseProfile(0f);
+                return;
+            }
 
-            var start = GetRuleCardCenter(rule);
+            var sourceCard = FindSelectedRuleCard(rule);
+            if (sourceCard == null)
+            {
+                Debug.LogWarning($"Selected rule card view not found for RuleId {rule.RuleId} ({rule.RuleName}).");
+                PulseProfile(0f);
+                return;
+            }
+
+            var sourceRect = sourceCard.GetComponent<RectTransform>();
+            var start = GetCanvasLocalCenter(sourceRect);
             var color = RuleFeedbackTierColor(rule.Tier);
             var glow = CreateRuleFeedbackImage("RuleSelectedGlow", ChaosVisuals.CircleSprite, new Color(color.r, color.g, color.b, 0.38f));
-            AddRuleFeedback(glow, start, start, new Vector2(330f, 330f), new Vector2(470f, 470f), 0.50f, false, true);
+            AddRuleFeedback(glow, start, start, new Vector2(330f, 330f), new Vector2(470f, 470f), RULE_GLOW_DURATION, false, true, RuleFeedbackPoolKind.Image);
 
-            var destination = GetAugmentChipCenter();
-            var sprite = RuleTierIconSprite(GetRuleTierName(rule.Tier));
-            var icon = CreateRuleFeedbackImage("RuleClaimFlyIcon", sprite, Color.white);
-            AddRuleFeedback(icon, start, destination, new Vector2(96f, 96f), new Vector2(46f, 46f), 0.40f, true, true);
+            var clone = Instantiate(sourceCard, ruleFeedbackLayer.transform, false);
+            clone.name = "RuleClaimCardFlight";
+            clone.SetActive(true);
+            var cloneRect = clone.GetComponent<RectTransform>();
+            cloneRect.anchorMin = new Vector2(0.5f, 0.5f);
+            cloneRect.anchorMax = new Vector2(0.5f, 0.5f);
+            cloneRect.pivot = new Vector2(0.5f, 0.5f);
+            cloneRect.anchoredPosition = start;
+            cloneRect.localScale = Vector3.one;
+            cloneRect.localRotation = Quaternion.identity;
 
-            var label = CreateRuleFeedbackText("RuleClaimLabel", rule.RuleName, color, 30f);
-            AddRuleFeedback(label, start + new Vector2(0f, -80f), start + new Vector2(0f, -42f), new Vector2(280f, 64f), new Vector2(320f, 64f), 0.50f, true, false);
-            PulseAugmentChip();
+            var startSize = sourceRect != null ? sourceRect.rect.size : new Vector2(360f, 480f);
+            if (startSize.x < 1f || startSize.y < 1f)
+            {
+                startSize = new Vector2(360f, 480f);
+            }
+
+            var endHeight = 112f;
+            var endWidth = Mathf.Clamp(endHeight * startSize.x / startSize.y, 76f, 150f);
+            var group = clone.GetComponent<CanvasGroup>();
+            if (group == null)
+            {
+                group = clone.AddComponent<CanvasGroup>();
+            }
+            group.alpha = 1f;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+
+            var selectables = clone.GetComponentsInChildren<Selectable>(true);
+            for (var i = 0; i < selectables.Length; i++)
+            {
+                selectables[i].interactable = false;
+            }
+
+            var graphics = clone.GetComponentsInChildren<Graphic>(true);
+            for (var i = 0; i < graphics.Length; i++)
+            {
+                graphics[i].raycastTarget = false;
+            }
+
+            AddRuleFeedback(clone, start, GetProfileAnchorCenter(), startSize, new Vector2(endWidth, endHeight), RULE_CLAIM_FLY_DURATION, true, true, RuleFeedbackPoolKind.Destroy, 0, null, cloneRect, group, true, 1f, 0.92f);
+            PulseProfile(RULE_CLAIM_FLY_DURATION * 0.78f);
         }
 
         private void HandleRuleActivationChanged(RuleDefinition rule, bool active)
@@ -142,46 +264,178 @@ namespace ChaosDice
             }
 
             EnsureRuleFeedbackLayer();
-            EnsureAugmentChip();
-            var start = GetAugmentChipCenter() + new Vector2(0f, -18f);
-            var end = start + new Vector2(0f, -92f);
-            var color = active ? RuleFeedbackTierColor(rule.Tier) : new Color(0.62f, 0.62f, 0.66f, 0.92f);
-            var toast = CreateRuleFeedbackText("RuleActivationToast", (active ? "ON " : "OFF ") + rule.RuleName, color, 28f);
-            AddRuleFeedback(toast, start, end, new Vector2(320f, 74f), new Vector2(350f, 74f), 1.20f, true, false);
+            var view = AcquireToastVfx();
+            if (view == null)
+            {
+                return;
+            }
+
+            var start = GetProfileAnchorCenter() + AUGMENT_TOAST_OFFSET;
+            var end = start + new Vector2(0f, 82f);
+            var color = active ? RuleFeedbackTierColor(rule.Tier) : new Color(0.52f, 0.54f, 0.60f, 0.92f);
+            var message = rule.RuleName + (active ? " \uBC1C\uB3D9" : " \uD574\uC81C");
+            view.Configure(color, rule.IconId, message);
+            AddRuleFeedback(view.gameObject, start, end, new Vector2(430f, 112f), new Vector2(430f, 112f), RULE_TRIGGER_TOAST_DURATION, true, false, RuleFeedbackPoolKind.ToastVfx, 0, view, view.Rect, view.CanvasGroup, true, 0.92f, 1f);
         }
 
-        // PLACEHOLDER: T3 텔 확인용 — #22 VFX 착수 시 교체
         private void HandleRuleTel(RuleTelSignal signal)
         {
-            if (signal.Kind == TelKind.None) return;
+            if (signal.Kind == TelKind.None)
+            {
+                return;
+            }
+
+            var key = RuleTelKey(signal.RuleId, signal.Kind);
+            if (key < 0)
+            {
+                return;
+            }
+
+            var now = Time.unscaledTime;
+            if (now < ruleTelCooldownUntil[key])
+            {
+                ruleTelPending[key] = true;
+                ruleTelPendingMagnitude[key] = Mathf.Max(ruleTelPendingMagnitude[key], Mathf.Abs(signal.Magnitude));
+                ruleTelPendingWorldPos[key] = signal.WorldPos;
+                return;
+            }
+
+            PlayRuleTelVfx(signal.Kind, signal.WorldPos, signal.Magnitude);
+            ruleTelCooldownUntil[key] = now + RuleTelCooldown(signal.Kind);
+        }
+
+        private void UpdateRuleTelCoalescing(float now)
+        {
+            for (var key = 0; key < RULE_TEL_KEY_COUNT; key++)
+            {
+                if (!ruleTelPending[key] || now < ruleTelCooldownUntil[key])
+                {
+                    continue;
+                }
+
+                ruleTelPending[key] = false;
+                var kind = (TelKind)(key % RULE_TEL_KIND_COUNT);
+                var magnitude = ruleTelPendingMagnitude[key];
+                var worldPos = ruleTelPendingWorldPos[key];
+                ruleTelPendingMagnitude[key] = 0f;
+                ruleTelPendingWorldPos[key] = Vector2.zero;
+                PlayRuleTelVfx(kind, worldPos, magnitude);
+                ruleTelCooldownUntil[key] = now + RuleTelCooldown(kind);
+            }
+        }
+
+        private void PlayRuleTelVfx(TelKind kind, Vector2 worldPos, float magnitude)
+        {
             EnsureRuleFeedbackLayer();
-            var scale = 1f + 0.1f * signal.Magnitude;
-            var color = RuleTelColor(signal.Kind);
-            var label = CreateRuleFeedbackText("RuleTelPlaceholder", signal.Kind.ToString().ToUpperInvariant(), color, 34f);
-            AddRuleFeedback(
-                label,
-                new Vector2(0f, 120f),
-                new Vector2(0f, 158f),
-                new Vector2(210f, 72f) * scale,
-                new Vector2(232f, 78f) * scale,
-                0.50f,
-                true,
-                true);
+            var kindIndex = (int)kind;
+            var view = AcquireTelVfx(kindIndex);
+            if (view == null)
+            {
+                return;
+            }
+
+            var strength = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0.25f, Mathf.Abs(magnitude))), 0.72f, 2.1f);
+            var scale = Mathf.Clamp(0.78f + strength * 0.18f, 0.86f, 1.42f);
+            var start = worldPos.sqrMagnitude > 0.0001f ? ObjectPoolManager.WorldToUiPosition(worldPos) : RuleTelScreenAnchor(kind);
+            var end = start + RuleTelDrift(kind) * Mathf.Clamp(strength, 0.8f, 1.6f);
+            var baseSize = RuleTelBaseSize(kind);
+            var duration = Mathf.Clamp(0.34f + strength * 0.06f, 0.38f, 0.52f);
+            view.Configure(RuleTelColor(kind));
+            AddRuleFeedback(view.gameObject, start, end, baseSize, baseSize, duration, true, false, RuleFeedbackPoolKind.TelVfx, kindIndex, view, view.Rect, view.CanvasGroup, true, 0.66f * scale, 1.14f * scale);
+        }
+
+        private static int RuleTelKey(int ruleId, TelKind kind)
+        {
+            var kindIndex = (int)kind;
+            if (kindIndex <= 0 || kindIndex >= RULE_TEL_KIND_COUNT)
+            {
+                return -1;
+            }
+
+            return Mathf.Clamp(ruleId, 0, RULE_TEL_RULE_CAPACITY - 1) * RULE_TEL_KIND_COUNT + kindIndex;
+        }
+
+        private static float RuleTelCooldown(TelKind kind)
+        {
+            switch (kind)
+            {
+                case TelKind.Strike: return 0.08f;
+                case TelKind.Chain: return 0.10f;
+                case TelKind.Burst: return 0.16f;
+                case TelKind.Gold: return 0.16f;
+                case TelKind.Status: return 0.22f;
+                case TelKind.Payout: return 0.22f;
+                case TelKind.Spawn: return 0.26f;
+                case TelKind.Empower: return 0.26f;
+                case TelKind.Guard: return 0.28f;
+                default: return 0.20f;
+            }
+        }
+
+        private static Vector2 RuleTelScreenAnchor(TelKind kind)
+        {
+            switch (kind)
+            {
+                case TelKind.Gold:
+                case TelKind.Payout:
+                    return new Vector2(0f, 260f);
+                case TelKind.Empower:
+                case TelKind.Guard:
+                    return new Vector2(0f, -96f);
+                case TelKind.Spawn:
+                    return new Vector2(0f, 28f);
+                default:
+                    return new Vector2(0f, 124f);
+            }
+        }
+
+        private static Vector2 RuleTelDrift(TelKind kind)
+        {
+            switch (kind)
+            {
+                case TelKind.Strike: return new Vector2(0f, 18f);
+                case TelKind.Burst: return Vector2.zero;
+                case TelKind.Status: return new Vector2(0f, 26f);
+                case TelKind.Chain: return new Vector2(24f, 12f);
+                case TelKind.Gold: return new Vector2(0f, 34f);
+                case TelKind.Payout: return new Vector2(0f, 42f);
+                case TelKind.Spawn: return new Vector2(0f, 18f);
+                case TelKind.Empower: return new Vector2(0f, 30f);
+                case TelKind.Guard: return new Vector2(0f, 10f);
+                default: return Vector2.zero;
+            }
+        }
+
+        private static Vector2 RuleTelBaseSize(TelKind kind)
+        {
+            switch (kind)
+            {
+                case TelKind.Strike: return new Vector2(180f, 180f);
+                case TelKind.Burst: return new Vector2(238f, 238f);
+                case TelKind.Status: return new Vector2(190f, 190f);
+                case TelKind.Chain: return new Vector2(230f, 150f);
+                case TelKind.Gold: return new Vector2(190f, 160f);
+                case TelKind.Payout: return new Vector2(240f, 180f);
+                case TelKind.Spawn: return new Vector2(220f, 220f);
+                case TelKind.Empower: return new Vector2(190f, 230f);
+                case TelKind.Guard: return new Vector2(210f, 210f);
+                default: return new Vector2(190f, 190f);
+            }
         }
 
         private static Color RuleTelColor(TelKind kind)
         {
             switch (kind)
             {
-                case TelKind.Strike: return new Color(1f, 0.35f, 0.25f, 1f);
-                case TelKind.Burst: return new Color(1f, 0.56f, 0.16f, 1f);
-                case TelKind.Status: return new Color(0.72f, 0.35f, 1f, 1f);
-                case TelKind.Chain: return new Color(0.35f, 0.82f, 1f, 1f);
-                case TelKind.Gold: return new Color(1f, 0.86f, 0.20f, 1f);
-                case TelKind.Payout: return new Color(0.45f, 1f, 0.55f, 1f);
-                case TelKind.Spawn: return new Color(0.25f, 0.92f, 0.78f, 1f);
-                case TelKind.Empower: return new Color(0.45f, 0.65f, 1f, 1f);
-                case TelKind.Guard: return new Color(0.72f, 0.82f, 0.92f, 1f);
+                case TelKind.Strike: return new Color(1f, 0.28f, 0.20f, 1f);
+                case TelKind.Burst: return new Color(1f, 0.55f, 0.12f, 1f);
+                case TelKind.Status: return new Color(0.72f, 0.30f, 1f, 1f);
+                case TelKind.Chain: return new Color(0.28f, 0.82f, 1f, 1f);
+                case TelKind.Gold: return new Color(1f, 0.84f, 0.16f, 1f);
+                case TelKind.Payout: return new Color(0.40f, 1f, 0.52f, 1f);
+                case TelKind.Spawn: return new Color(0.20f, 0.94f, 0.74f, 1f);
+                case TelKind.Empower: return new Color(0.38f, 0.62f, 1f, 1f);
+                case TelKind.Guard: return new Color(0.68f, 0.84f, 1f, 1f);
                 default: return Color.white;
             }
         }
@@ -207,6 +461,14 @@ namespace ChaosDice
 
             ruleFeedbackLayer.transform.SetAsLastSibling();
             EnsureRuleFeedbackPoolRoot();
+            if (Application.isPlaying)
+            {
+                EnsureRuleVfxPools();
+            }
+            else
+            {
+                ClearSerializedRuleFeedbackPool();
+            }
         }
 
         private void EnsureRuleFeedbackPoolRoot()
@@ -238,40 +500,149 @@ namespace ChaosDice
             poolObject.SetActive(false);
         }
 
-        private void EnsureAugmentChip()
+        private void ClearSerializedRuleFeedbackPool()
         {
-            if (runPanel == null)
+            if (ruleFeedbackPoolRoot == null)
             {
                 return;
             }
 
-            if (augmentChip == null)
+            var removedAny = ruleFeedbackPoolRoot.childCount > 0;
+            for (var i = ruleFeedbackPoolRoot.childCount - 1; i >= 0; i--)
             {
-                augmentChip = FindChild(runPanel.transform, "AugmentChip");
+                DestroyImmediate(ruleFeedbackPoolRoot.GetChild(i).gameObject);
             }
 
-            if (augmentChip == null)
+            ruleFeedbackItems.Clear();
+            ruleFeedbackItemPool.Clear();
+            ruleFeedbackImagePool.Clear();
+            ruleFeedbackTextPool.Clear();
+            for (var i = 0; i < ruleTelVfxPools.Length; i++)
             {
-                augmentChip = AddPixelPanel(runPanel.transform, "AugmentChip", 0f, 0f, 168f, 68f, new Color(0.05f, 0.045f, 0.07f, 0.92f), skin != null ? skin.InGameHudScorePanel : null);
-                PlaceAnchored(augmentChip.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), -116f, -136f, 168f, 68f);
-                AddPixelImage(augmentChip.transform, "AugmentChipIcon", skin != null ? skin.RuleTierIconGold : null, -48f, 0f, 44f, 44f, Color.white, true);
-                augmentChipText = AddPixelText(augmentChip.transform, "AugmentChipCount", "0", 28f, 0f, 72f, 48f, 31f, new Color(1f, 0.93f, 0.58f, 1f), TextAlignmentOptions.Center);
-                return;
+                ruleTelVfxPools[i].Clear();
             }
+            for (var i = 0; i < ruleDraftVfxPools.Length; i++)
+            {
+                ruleDraftVfxPools[i].Clear();
+            }
+            ruleToastVfxPool.Clear();
+            ruleVfxPoolsPrewarmed = false;
 
-            augmentChipText = FindFirstLabel(FindChild(augmentChip.transform, "AugmentChipCount")) ?? FindFirstLabel(augmentChip);
+#if UNITY_EDITOR
+            if (removedAny)
+            {
+                UnityEditor.EditorUtility.SetDirty(this);
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            }
+#endif
         }
 
-        private void PulseAugmentChip()
+        private void EnsureRuleVfxPools()
         {
-            if (augmentChip == null)
+            if (ruleVfxPoolsPrewarmed || ruleFeedbackPoolRoot == null)
             {
                 return;
             }
 
-            var center = GetAugmentChipCenter();
-            var pulse = CreateRuleFeedbackImage("AugmentChipPulse", ChaosVisuals.CircleSprite, new Color(1f, 0.86f, 0.24f, 0.28f));
-            AddRuleFeedback(pulse, center, center, new Vector2(100f, 100f), new Vector2(178f, 178f), 0.32f, false, true);
+            ruleVfxPoolsPrewarmed = true;
+            for (var i = 0; i < 128; i++)
+            {
+                ruleFeedbackItemPool.Enqueue(new RuleFeedbackItem());
+            }
+
+            for (var kindIndex = 1; kindIndex < RULE_TEL_KIND_COUNT; kindIndex++)
+            {
+                ruleTelVfxPrefabs[kindIndex] = Resources.Load<GameObject>(RULE_TEL_PREFAB_PATHS[kindIndex]);
+                for (var count = 0; count < RULE_TEL_PREWARM_PER_KIND; count++)
+                {
+                    var view = InstantiateVfx(ruleTelVfxPrefabs[kindIndex]);
+                    if (view != null)
+                    {
+                        ruleTelVfxPools[kindIndex].Enqueue(view);
+                    }
+                }
+            }
+
+            for (var tierIndex = 0; tierIndex < ruleDraftVfxPrefabs.Length; tierIndex++)
+            {
+                ruleDraftVfxPrefabs[tierIndex] = Resources.Load<GameObject>(RULE_DRAFT_PREFAB_PATHS[tierIndex]);
+                for (var count = 0; count < 2; count++)
+                {
+                    var view = InstantiateVfx(ruleDraftVfxPrefabs[tierIndex]);
+                    if (view != null)
+                    {
+                        ruleDraftVfxPools[tierIndex].Enqueue(view);
+                    }
+                }
+            }
+
+            ruleToastVfxPrefab = Resources.Load<GameObject>(RULE_TOAST_PREFAB_PATH);
+            for (var count = 0; count < 4; count++)
+            {
+                var view = InstantiateVfx(ruleToastVfxPrefab);
+                if (view != null)
+                {
+                    ruleToastVfxPool.Enqueue(view);
+                }
+            }
+        }
+
+        private RuleFeedbackVfxView InstantiateVfx(GameObject prefab)
+        {
+            if (prefab == null || ruleFeedbackPoolRoot == null)
+            {
+                return null;
+            }
+
+            var instance = Instantiate(prefab, ruleFeedbackPoolRoot, false);
+            var view = instance.GetComponent<RuleFeedbackVfxView>();
+            instance.SetActive(false);
+            return view;
+        }
+
+        private RuleFeedbackVfxView AcquireTelVfx(int kindIndex)
+        {
+            if (kindIndex <= 0 || kindIndex >= ruleTelVfxPools.Length)
+            {
+                return null;
+            }
+
+            var pool = ruleTelVfxPools[kindIndex];
+            var view = pool.Count > 0 ? pool.Dequeue() : InstantiateVfx(ruleTelVfxPrefabs[kindIndex]);
+            return ActivateVfx(view);
+        }
+
+        private RuleFeedbackVfxView AcquireDraftVfx(int tierIndex)
+        {
+            var pool = ruleDraftVfxPools[tierIndex];
+            var view = pool.Count > 0 ? pool.Dequeue() : InstantiateVfx(ruleDraftVfxPrefabs[tierIndex]);
+            return ActivateVfx(view);
+        }
+
+        private RuleFeedbackVfxView AcquireToastVfx()
+        {
+            var view = ruleToastVfxPool.Count > 0 ? ruleToastVfxPool.Dequeue() : InstantiateVfx(ruleToastVfxPrefab);
+            return ActivateVfx(view);
+        }
+
+        private RuleFeedbackVfxView ActivateVfx(RuleFeedbackVfxView view)
+        {
+            if (view == null || ruleFeedbackLayer == null)
+            {
+                return null;
+            }
+
+            view.transform.SetParent(ruleFeedbackLayer.transform, false);
+            view.gameObject.SetActive(true);
+            view.ResetForPool();
+            return view;
+        }
+
+        private void PulseProfile(float delay)
+        {
+            var center = GetProfileAnchorCenter();
+            var pulse = CreateRuleFeedbackImage("ProfilePulse", ChaosVisuals.CircleSprite, new Color(1f, 0.86f, 0.24f, 0.30f));
+            AddRuleFeedback(pulse, center, center, new Vector2(100f, 100f), new Vector2(178f, 178f), PROFILE_PULSE_DURATION, false, true, RuleFeedbackPoolKind.Image, 0, null, null, null, false, 1f, 1f, delay);
         }
 
         private GameObject CreateRuleFeedbackImage(string name, Sprite sprite, Color color)
@@ -314,31 +685,43 @@ namespace ChaosDice
             return go;
         }
 
-        private void AddRuleFeedback(GameObject view, Vector2 start, Vector2 end, Vector2 startSize, Vector2 endSize, float duration, bool move, bool resize)
+        private void AddRuleFeedback(GameObject view, Vector2 start, Vector2 end, Vector2 startSize, Vector2 endSize, float duration, bool move, bool resize, RuleFeedbackPoolKind poolKind, int poolIndex = 0, RuleFeedbackVfxView vfxView = null, RectTransform rect = null, CanvasGroup canvasGroup = null, bool scale = false, float startScale = 1f, float endScale = 1f, float delay = 0f)
         {
             if (view == null)
             {
                 return;
             }
 
-            var rect = view.GetComponent<RectTransform>();
-            var graphic = view.GetComponent<Graphic>();
+            rect = rect != null ? rect : view.GetComponent<RectTransform>();
+            var graphic = canvasGroup == null ? view.GetComponent<Graphic>() : null;
             rect.anchoredPosition = start;
             rect.sizeDelta = startSize;
-            ruleFeedbackItems.Add(new RuleFeedbackItem
-            {
-                View = view,
-                Rect = rect,
-                Graphic = graphic,
-                Start = start,
-                End = end,
-                StartSize = startSize,
-                EndSize = endSize,
-                StartColor = graphic != null ? graphic.color : Color.white,
-                Duration = Mathf.Max(0.01f, duration),
-                Move = move,
-                Resize = resize
-            });
+            rect.localScale = Vector3.one * startScale;
+
+            var item = ruleFeedbackItemPool.Count > 0 ? ruleFeedbackItemPool.Dequeue() : new RuleFeedbackItem();
+            item.View = view;
+            item.VfxView = vfxView;
+            item.Rect = rect;
+            item.Graphic = graphic;
+            item.CanvasGroup = canvasGroup;
+            item.Start = start;
+            item.End = end;
+            item.StartSize = startSize;
+            item.EndSize = endSize;
+            item.StartColor = graphic != null ? graphic.color : Color.white;
+            item.StartScale = startScale;
+            item.EndScale = endScale;
+            item.Delay = Mathf.Max(0f, delay);
+            item.Duration = Mathf.Max(0.01f, duration);
+            item.Elapsed = 0f;
+            item.PoolIndex = poolIndex;
+            item.PoolKind = poolKind;
+            item.Move = move;
+            item.Resize = resize;
+            item.Scale = scale;
+            item.Started = delay <= 0f;
+            SetRuleFeedbackAlpha(item, item.Started ? 1f : 0f);
+            ruleFeedbackItems.Add(item);
         }
 
         private void UpdateRuleFeedbackItems(float deltaTime)
@@ -349,10 +732,23 @@ namespace ChaosDice
                 if (item == null || item.View == null)
                 {
                     ruleFeedbackItems.RemoveAt(i);
+                    ReturnRuleFeedbackItem(item);
                     continue;
                 }
 
                 item.Elapsed += deltaTime;
+                if (!item.Started)
+                {
+                    if (item.Elapsed < item.Delay)
+                    {
+                        continue;
+                    }
+
+                    item.Started = true;
+                    item.Elapsed -= item.Delay;
+                    SetRuleFeedbackAlpha(item, 1f);
+                }
+
                 var t = Mathf.Clamp01(item.Elapsed / item.Duration);
                 var eased = 1f - Mathf.Pow(1f - t, 2f);
                 if (item.Move && item.Rect != null)
@@ -365,13 +761,12 @@ namespace ChaosDice
                     item.Rect.sizeDelta = Vector2.Lerp(item.StartSize, item.EndSize, eased);
                 }
 
-                if (item.Graphic != null)
+                if (item.Scale && item.Rect != null)
                 {
-                    var color = item.StartColor;
-                    color.a *= 1f - t;
-                    item.Graphic.color = color;
+                    item.Rect.localScale = Vector3.one * Mathf.Lerp(item.StartScale, item.EndScale, eased);
                 }
 
+                SetRuleFeedbackAlpha(item, 1f - t);
                 if (t >= 1f)
                 {
                     ruleFeedbackItems.RemoveAt(i);
@@ -380,38 +775,100 @@ namespace ChaosDice
             }
         }
 
+        private static void SetRuleFeedbackAlpha(RuleFeedbackItem item, float alpha)
+        {
+            if (item.CanvasGroup != null)
+            {
+                item.CanvasGroup.alpha = alpha;
+                return;
+            }
+
+            if (item.Graphic != null)
+            {
+                var color = item.StartColor;
+                color.a *= alpha;
+                item.Graphic.color = color;
+            }
+        }
+
         private void ClearRuleFeedbackItems()
         {
             for (var i = ruleFeedbackItems.Count - 1; i >= 0; i--)
             {
-                if (ruleFeedbackItems[i] != null && ruleFeedbackItems[i].View != null)
-                {
-                    ReleaseRuleFeedbackItem(ruleFeedbackItems[i]);
-                }
+                ReleaseRuleFeedbackItem(ruleFeedbackItems[i]);
             }
 
             ruleFeedbackItems.Clear();
+            Array.Clear(ruleTelPending, 0, ruleTelPending.Length);
+            Array.Clear(ruleTelPendingMagnitude, 0, ruleTelPendingMagnitude.Length);
+            Array.Clear(ruleTelPendingWorldPos, 0, ruleTelPendingWorldPos.Length);
+            Array.Clear(ruleTelCooldownUntil, 0, ruleTelCooldownUntil.Length);
         }
 
         private void ReleaseRuleFeedbackItem(RuleFeedbackItem item)
         {
-            if (item == null || item.View == null)
+            if (item == null)
             {
                 return;
             }
 
-            EnsureRuleFeedbackPoolRoot();
-            item.View.SetActive(false);
-            item.View.transform.SetParent(ruleFeedbackPoolRoot != null ? ruleFeedbackPoolRoot : ruleFeedbackLayer != null ? ruleFeedbackLayer.transform : null, false);
-            item.View.transform.localScale = Vector3.one;
-            if (item.View.GetComponent<TextMeshProUGUI>() != null)
+            if (item.View != null)
             {
-                ruleFeedbackTextPool.Enqueue(item.View);
+                EnsureRuleFeedbackPoolRoot();
+                if (item.PoolKind == RuleFeedbackPoolKind.Destroy)
+                {
+                    Destroy(item.View);
+                }
+                else
+                {
+                    item.View.SetActive(false);
+                    item.View.transform.SetParent(ruleFeedbackPoolRoot != null ? ruleFeedbackPoolRoot : ruleFeedbackLayer != null ? ruleFeedbackLayer.transform : null, false);
+                    item.View.transform.localScale = Vector3.one;
+                    if (item.VfxView != null)
+                    {
+                        item.VfxView.ResetForPool();
+                    }
+
+                    switch (item.PoolKind)
+                    {
+                        case RuleFeedbackPoolKind.Text:
+                            ruleFeedbackTextPool.Enqueue(item.View);
+                            break;
+                        case RuleFeedbackPoolKind.TelVfx:
+                            ruleTelVfxPools[item.PoolIndex].Enqueue(item.VfxView);
+                            break;
+                        case RuleFeedbackPoolKind.DraftVfx:
+                            ruleDraftVfxPools[item.PoolIndex].Enqueue(item.VfxView);
+                            break;
+                        case RuleFeedbackPoolKind.ToastVfx:
+                            ruleToastVfxPool.Enqueue(item.VfxView);
+                            break;
+                        default:
+                            ruleFeedbackImagePool.Enqueue(item.View);
+                            break;
+                    }
+                }
             }
-            else
+
+            ReturnRuleFeedbackItem(item);
+        }
+
+        private void ReturnRuleFeedbackItem(RuleFeedbackItem item)
+        {
+            if (item == null)
             {
-                ruleFeedbackImagePool.Enqueue(item.View);
+                return;
             }
+
+            item.View = null;
+            item.VfxView = null;
+            item.Rect = null;
+            item.Graphic = null;
+            item.CanvasGroup = null;
+            item.Elapsed = 0f;
+            item.Delay = 0f;
+            item.Started = false;
+            ruleFeedbackItemPool.Enqueue(item);
         }
 
         private void UpdateRuleActivationFeedback(float deltaTime)
@@ -438,28 +895,30 @@ namespace ChaosDice
             manager.ObjectPool.RefreshRuleBoardMarkers(manager.Rules, manager.Board, manager.Wave);
         }
 
-        private Vector2 GetRuleCardCenter(RuleDefinition rule)
+        private GameObject FindSelectedRuleCard(RuleDefinition rule)
         {
-            if (rulePanel != null)
+            if (rulePanel == null || rule == null)
             {
-                for (var i = 0; i < 3; i++)
+                return null;
+            }
+
+            for (var i = 0; i < 3; i++)
+            {
+                var card = FindRuleCard(i);
+                var title = FindFirstLabel(FindChild(card != null ? card.transform : null, "Title"))
+                    ?? FindLabel(card, 0);
+                if (title != null && title.text == rule.RuleName)
                 {
-                    var card = FindRuleCard(i);
-                    var title = FindFirstLabel(FindChild(card != null ? card.transform : null, "Title"));
-                    if (title != null && title.text == rule.RuleName)
-                    {
-                        return GetCanvasLocalCenter(card.GetComponent<RectTransform>());
-                    }
+                    return card;
                 }
             }
 
-            return new Vector2(0f, -96f);
+            return null;
         }
 
-        private Vector2 GetAugmentChipCenter()
+        private Vector2 GetProfileAnchorCenter()
         {
-            EnsureAugmentChip();
-            return augmentChip != null ? GetCanvasLocalCenter(augmentChip.GetComponent<RectTransform>()) : new Vector2(360f, 760f);
+            return commanderPortraitImage != null ? GetCanvasLocalCenter(commanderPortraitImage.rectTransform) : PROFILE_ANCHOR_FALLBACK;
         }
 
         private Vector2 GetCanvasLocalCenter(RectTransform target)
@@ -469,22 +928,28 @@ namespace ChaosDice
                 return Vector2.zero;
             }
 
-            var corners = new Vector3[4];
-            target.GetWorldCorners(corners);
-            var center = (corners[0] + corners[2]) * 0.5f;
+            target.GetWorldCorners(ruleFeedbackCorners);
+            var center = (ruleFeedbackCorners[0] + ruleFeedbackCorners[2]) * 0.5f;
             return ((RectTransform)canvas.transform).InverseTransformPoint(center);
+        }
+
+        private static int RuleTierPoolIndex(RuleTier tier)
+        {
+            switch (tier)
+            {
+                case RuleTier.Gold: return 1;
+                case RuleTier.Platinum: return 2;
+                default: return 0;
+            }
         }
 
         private static Color RuleFeedbackTierColor(RuleTier tier)
         {
             switch (tier)
             {
-                case RuleTier.Platinum:
-                    return new Color(0.72f, 0.44f, 1f, 1f);
-                case RuleTier.Gold:
-                    return new Color(1f, 0.73f, 0.18f, 1f);
-                default:
-                    return new Color(0.72f, 0.78f, 0.84f, 1f);
+                case RuleTier.Platinum: return new Color(0.72f, 0.44f, 1f, 1f);
+                case RuleTier.Gold: return new Color(1f, 0.73f, 0.18f, 1f);
+                default: return new Color(0.72f, 0.78f, 0.84f, 1f);
             }
         }
     }

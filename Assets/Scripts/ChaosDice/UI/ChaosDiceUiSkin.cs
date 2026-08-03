@@ -65,9 +65,11 @@ namespace ChaosDice
         public Sprite CommanderOverlayV2UpgradeButton;
         public Sprite CommanderOverlayV2ResetButton;
         public Material CommanderOverlayV2ButtonFontMaterial;
+        public Sprite InGameHudBackground;
         public Sprite InGameHudTopStatusPanel;
         public Sprite InGameHudScorePanel;
         public Sprite InGameHudGoldIcon;
+        public Sprite InGameHudSilverBellIcon;
         public Sprite InGameHudPauseButton;
         public Sprite InGameHudPortraitPanel;
         public Sprite InGameHudCommanderPortraitRing;
@@ -135,6 +137,8 @@ namespace ChaosDice
         public Sprite LeaderboardBottomTabInactive;
         public Sprite LeaderboardBottomTabMainLobbyInactive;
         public Sprite LeaderboardBottomTabRankingActive;
+        public Sprite LeaderboardAddFriendIcon;
+
         public Sprite LeaderboardFriendAddButton;
         public Sprite LeaderboardFriendRequestButton;
         public Sprite LeaderboardFriendStatusButton;
@@ -147,6 +151,8 @@ namespace ChaosDice
         public Sprite LeaderboardRank3Icon;
         public Sprite LeaderboardPanelBackground;
         public Sprite LeaderboardMyRankPanel;
+        public Sprite LeaderboardPlayerPortrait;
+
         public Sprite LeaderboardPortraitCircle;
         public Sprite LeaderboardRankRowPanel;
         public Sprite LeaderboardRequestInboxPanel;
@@ -166,6 +172,8 @@ namespace ChaosDice
         public Sprite RuleCardPlatinum;
         public Sprite RuleRefreshGold;
         public Sprite RuleRefreshSilver;
+
+        public Sprite RuleRefreshIcon;
         public Sprite RuleRefreshPlatinum;
         public Sprite RuleBadgeGold;
         public Sprite RuleBadgeSilver;
@@ -251,6 +259,8 @@ namespace ChaosDice
         public Sprite[] DiceWhite = new Sprite[6];
         public Sprite[] DiceYellow = new Sprite[6];
         public Sprite[] DiceBlue = new Sprite[6];
+        public Sprite[] DiceSpinFrames = new Sprite[12];
+        public RuntimeAnimatorController DiceSpinController;
 
         public Sprite GetDiceSprite(int face, bool useBluePalette = false)
         {
@@ -333,7 +343,7 @@ namespace ChaosDice
 
         private void AutoAssign()
         {
-            MainBackground = Load("Assets/Art/UIAssets/Main/Final/background_main_lobby.png", MainBackground);
+            MainBackground = Load("Assets/Art/UIAssets/Main/background_lobby_yard_1080x1920.png", MainBackground);
             TopResourceBar = Load("Assets/Art/UIAssets/Main/Final/panel_top_resource_bar.png", TopResourceBar);
             PersonalityBadge = Load("Assets/Art/UIAssets/Main/Final/panel_personality_badge.png", PersonalityBadge);
             ButtonGameStart = Load("Assets/Art/UIAssets/Main/Final/button_game_start.png", ButtonGameStart);
@@ -347,18 +357,18 @@ namespace ChaosDice
             IconCommanderUpgrade = Load("Assets/Art/UIAssets/Main/Final/icon_commander_upgrade.png", IconCommanderUpgrade);
             IconRanking = Load("Assets/Art/UIAssets/Main/Final/icon_ranking.png", IconRanking);
             IconCurrencyChip = Load("Assets/Art/UIAssets/Main/Final/icon_currency_chip.png", IconCurrencyChip);
-            MainLobbyV4StyleBadge = Load("Assets/Art/UIAssets/Main/new/commander_style_badge_blank.png", MainLobbyV4StyleBadge);
-            MainLobbyV4PreviousButton = Load("Assets/Art/UIAssets/Main/new/button_commander_previous.png", MainLobbyV4PreviousButton);
-            MainLobbyV4NextButton = Load("Assets/Art/UIAssets/Main/new/button_commander_next.png", MainLobbyV4NextButton);
-            MainLobbyV4GameStartButton = Load("Assets/Art/UIAssets/Main/new/button_game_start_blank.png", MainLobbyV4GameStartButton);
+            MainLobbyV4StyleBadge = Load("Assets/Art/UIAssets/Main/commander_style_badge_9slice.png", MainLobbyV4StyleBadge);
+            MainLobbyV4PreviousButton = Load("Assets/Art/UIAssets/Main/button_commander_prev.png", MainLobbyV4PreviousButton);
+            MainLobbyV4NextButton = Load("Assets/Art/UIAssets/Main/button_commander_next.png", MainLobbyV4NextButton);
+            MainLobbyV4GameStartButton = Load("Assets/Art/UIAssets/Main/button_start_9slice.png", MainLobbyV4GameStartButton);
             MainLobbyV4NavBackground = Load("Assets/Art/UIAssets/Main/new/bottom_nav_background_panel.png", MainLobbyV4NavBackground);
             MainLobbyV4NavInactiveTab = Load("Assets/Art/UIAssets/Main/new/bottom_nav_background_panel_350x230_Final.png", MainLobbyV4NavInactiveTab);
             MainLobbyV4NavSelectedTab = Load("Assets/Art/UIAssets/Main/new/bottom_nav_tab_selected_blank_redrawn_350x230.png", MainLobbyV4NavSelectedTab);
-            MainLobbyV4CommanderIcon = Load("Assets/Art/UIAssets/Main/new/icon_commander_upgrade.png", MainLobbyV4CommanderIcon);
-            MainLobbyV4LobbyIcon = Load("Assets/Art/UIAssets/Main/new/icon_main_lobby.png", MainLobbyV4LobbyIcon);
-            MainLobbyV4LeaderboardIcon = Load("Assets/Art/UIAssets/Main/new/icon_leaderboard.png", MainLobbyV4LeaderboardIcon);
-            MainLobbyV4PortraitBorder = Load("Assets/Art/UIAssets/Main/new/portrait_border.png", MainLobbyV4PortraitBorder);
-            IconPermanentBell = Load("Assets/Art/UIAssets/Main/Final/SilverBell.png", IconPermanentBell);
+            MainLobbyV4CommanderIcon = Load("Assets/Art/UIAssets/Main/icon_nav_upgrade.png", MainLobbyV4CommanderIcon);
+            MainLobbyV4LobbyIcon = Load("Assets/Art/UIAssets/Main/icon_nav_lobby.png", MainLobbyV4LobbyIcon);
+            MainLobbyV4LeaderboardIcon = Load("Assets/Art/UIAssets/Main/icon_nav_ranking.png", MainLobbyV4LeaderboardIcon);
+            MainLobbyV4PortraitBorder = Load("Assets/Art/UIAssets/Main/profile_avatar_border.png", MainLobbyV4PortraitBorder);
+            IconPermanentBell = Load("Assets/Art/UIAssets/Main/icon_currency_bell.png", IconPermanentBell);
             var commanders = ChaosDiceDefaults.CreateCommanders();
             EnsureSpriteArray(ref CommanderFullBodies, commanders.Length);
             EnsureSpriteArray(ref CommanderPortraits, commanders.Length);
@@ -369,50 +379,48 @@ namespace ChaosDice
                 CommanderPortraits[i] = LoadCommanderSprite(commander.PortraitSpritePath) ?? CommanderPortraits[i];
             }
 
-            CommanderUpgradeCardPanel = Load("Assets/Art/UIAssets/CommanderUpgrade/commander_card_panel_blank.png", CommanderUpgradeCardPanel);
-            CommanderUpgradeFeatureTagPanel = Load("Assets/Art/UIAssets/CommanderUpgrade/commander_feature_tag_panel_blank.png", CommanderUpgradeFeatureTagPanel);
+            CommanderUpgradeCardPanel = Load("Assets/Art/UIAssets/CommanderUpgrade/panel_commander_card_9slice.png", CommanderUpgradeCardPanel);
+            CommanderUpgradeFeatureTagPanel = Load("Assets/Art/UIAssets/CommanderUpgrade/badge_upgrade_available_9slice.png", CommanderUpgradeFeatureTagPanel);
             CommanderUpgradeTitle = Load("Assets/Art/UIAssets/CommanderUpgrade/commander_upgrade_title.png", CommanderUpgradeTitle);
-            CommanderUpgradeArrowBadge = Load("Assets/Art/UIAssets/CommanderUpgrade/upgrade_arrow_badge.png", CommanderUpgradeArrowBadge);
+            CommanderUpgradeArrowBadge = Load("Assets/Art/UIAssets/CommanderUpgrade/icon_upgrade_arrow.png", CommanderUpgradeArrowBadge);
             EnsureSpriteArray(ref CommanderUpgradeFullBodies, commanders.Length);
             for (var i = 0; i < commanders.Length; i++)
             {
                 CommanderUpgradeFullBodies[i] = LoadCommanderSprite(commanders[i].FullBodySpritePath) ?? CommanderUpgradeFullBodies[i];
             }
 
-            CommanderOverlayMainPanel = Load("Assets/Art/UIAssets/CommanderOverlay/panel_main_modal_blank.png", CommanderOverlayMainPanel);
-            CommanderOverlayMasteryBar = Load("Assets/Art/UIAssets/CommanderOverlay/panel_mastery_bar_blank.png", CommanderOverlayMasteryBar);
-            CommanderOverlayPassiveSection = Load("Assets/Art/UIAssets/CommanderOverlay/panel_passive_section_blank.png", CommanderOverlayPassiveSection);
+            CommanderOverlayMainPanel = Load("Assets/Art/UIAssets/CommanderOverlayV2/panel_screen_9slice.png", CommanderOverlayMainPanel);
+            CommanderOverlayMasteryBar = Load("Assets/Art/UIAssets/CommanderOverlayV2/panel_mastery_pill_9slice.png", CommanderOverlayMasteryBar);
+            CommanderOverlayPassiveSection = Load("Assets/Art/UIAssets/CommanderOverlayV2/panel_content_9slice.png", CommanderOverlayPassiveSection);
             CommanderOverlayPassiveOption = Load("Assets/Art/UIAssets/CommanderOverlay/panel_passive_option_blank.png", CommanderOverlayPassiveOption);
             CommanderOverlayOptionCheckedBorder = Load("Assets/Art/UIAssets/CommanderOverlay/border_option_checked.png", CommanderOverlayOptionCheckedBorder);
             CommanderOverlayRankLetterBadge = Load("Assets/Art/UIAssets/CommanderOverlay/badge_rank_letter_blank.png", CommanderOverlayRankLetterBadge);
-            CommanderOverlayRankUpButton = Load("Assets/Art/UIAssets/CommanderOverlay/button_rankup_blank.png", CommanderOverlayRankUpButton);
-            CommanderOverlayResetButton = Load("Assets/Art/UIAssets/CommanderOverlay/button_reset_blank.png", CommanderOverlayResetButton);
-            CommanderOverlayCloseButton = Load("Assets/Art/UIAssets/CommanderOverlay/button_close_x.png", CommanderOverlayCloseButton);
+            CommanderOverlayRankUpButton = Load("Assets/Art/UIAssets/CommanderOverlayV2/button_upgrade_9slice.png", CommanderOverlayRankUpButton);
+            CommanderOverlayResetButton = Load("Assets/Art/UIAssets/CommanderOverlayV2/button_reset_9slice.png", CommanderOverlayResetButton);
+            CommanderOverlayCloseButton = Load("Assets/Art/UIAssets/CommanderOverlayV2/button_close.png", CommanderOverlayCloseButton);
             CommanderOverlayPawDividerLeft = Load("Assets/Art/UIAssets/CommanderOverlay/ornament_paw_divider_left.png", CommanderOverlayPawDividerLeft);
             CommanderOverlayPawDividerRight = Load("Assets/Art/UIAssets/CommanderOverlay/ornament_paw_divider_right.png", CommanderOverlayPawDividerRight);
             CommanderOverlayV2PassiveActiveTabs = Load("Assets/Art/UIAssets/CommanderOverlayV2/01_tabs_passive_active_panel.png", CommanderOverlayV2PassiveActiveTabs);
             CommanderOverlayV2UltimateActiveTabs = Load("Assets/Art/UIAssets/CommanderOverlayV2/02_tabs_ultimate_active_panel.png", CommanderOverlayV2UltimateActiveTabs);
-            CommanderOverlayV2PassiveTrackPanel = Load("Assets/Art/UIAssets/CommanderOverlay/01_tabs_passive_active_panel_900x1200.png", CommanderOverlayV2PassiveTrackPanel);
-            CommanderOverlayV2UltimateTrackPanel = Load("Assets/Art/UIAssets/CommanderOverlay/02_tabs_ultimate_active_panel_900x1200.png", CommanderOverlayV2UltimateTrackPanel);
-            CommanderOverlayV2BranchPanel = Load("Assets/Art/UIAssets/CommanderOverlayV2/03_branch_upgrade_panel.png", CommanderOverlayV2BranchPanel);
+            CommanderOverlayV2PassiveTrackPanel = Load("Assets/Art/UIAssets/CommanderOverlayV2/panel_content_9slice.png", CommanderOverlayV2PassiveTrackPanel);
+            CommanderOverlayV2UltimateTrackPanel = Load("Assets/Art/UIAssets/CommanderOverlayV2/panel_content_9slice.png", CommanderOverlayV2UltimateTrackPanel);
+            CommanderOverlayV2BranchPanel = Load("Assets/Art/UIAssets/CommanderOverlayV2/panel_upgrade_row_9slice.png", CommanderOverlayV2BranchPanel);
             CommanderOverlayV2NextValuePanel = Load("Assets/Art/UIAssets/CommanderOverlayV2/04_next_value_panel.png", CommanderOverlayV2NextValuePanel);
             CommanderOverlayV2BranchLetterBadge = Load("Assets/Art/UIAssets/CommanderOverlay/ultimate_icon_border.png", CommanderOverlayV2BranchLetterBadge);
-            CommanderOverlayV2BranchPipOff = CommanderOverlayV2BranchPipOff != null
-                ? CommanderOverlayV2BranchPipOff
-                : LoadCommanderSprite("Assets/Art/UIAssets/CommanderOverlay/new/icon_mastery_diamond_off.png");
-            CommanderOverlayV2BranchPipOn = CommanderOverlayV2BranchPipOn != null
-                ? CommanderOverlayV2BranchPipOn
-                : LoadCommanderSprite("Assets/Art/UIAssets/CommanderOverlay/new/icon_mastery_diamond_on.png");
+            CommanderOverlayV2BranchPipOff = Load("Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png", CommanderOverlayV2BranchPipOff);
+            CommanderOverlayV2BranchPipOn = Load("Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_filled.png", CommanderOverlayV2BranchPipOn);
             CommanderOverlayV2BranchNextValuePanel = Load("Assets/Art/UIAssets/CommanderOverlay/07_next_value_panel_reference_270x56.png", CommanderOverlayV2BranchNextValuePanel);
-            CommanderOverlayV2UpgradeButton = Load("Assets/Art/UIAssets/CommanderOverlayV2/05_upgrade_button.png", CommanderOverlayV2UpgradeButton);
-            CommanderOverlayV2ResetButton = Load("Assets/Art/UIAssets/CommanderOverlayV2/06_reset_button.png", CommanderOverlayV2ResetButton);
+            CommanderOverlayV2UpgradeButton = Load("Assets/Art/UIAssets/CommanderOverlayV2/button_upgrade_v2_9slice.png", CommanderOverlayV2UpgradeButton);
+            CommanderOverlayV2ResetButton = Load("Assets/Art/UIAssets/CommanderOverlayV2/button_reset_9slice.png", CommanderOverlayV2ResetButton);
             CommanderOverlayV2ButtonFontMaterial = CommanderOverlayV2ButtonFontMaterial != null
                 ? CommanderOverlayV2ButtonFontMaterial
-                : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/ONE Mobile Title Atlas Material_Outline.mat");
+                : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/BMJUA_ttf Atlas Material_Outline.mat");
 
+            InGameHudBackground = Load("Assets/Art/UIAssets/InGameHUD/battlefield_background_flat_daylight_v8_1080x1920.png", InGameHudBackground);
             InGameHudTopStatusPanel = Load("Assets/Art/UIAssets/InGameHUD/top_status_panel_blank.png", InGameHudTopStatusPanel);
             InGameHudScorePanel = Load("Assets/Art/UIAssets/InGameHUD/score_panel_blank.png", InGameHudScorePanel);
             InGameHudGoldIcon = Load("Assets/Art/UIAssets/InGameHUD/gold_icon.png", InGameHudGoldIcon);
+            InGameHudSilverBellIcon = Load("Assets/Art/UIAssets/InGameHUD/silver_bell_icon.png", InGameHudSilverBellIcon);
             InGameHudPauseButton = Load("Assets/Art/UIAssets/InGameHUD/pause_button.png", InGameHudPauseButton);
             InGameHudPortraitPanel = Load("Assets/Art/UIAssets/InGameHUD/portrait_panel_blank.png", InGameHudPortraitPanel);
             InGameHudCommanderPortraitRing = InGameHudCommanderPortraitRing != null
@@ -435,29 +443,29 @@ namespace ChaosDice
             InGameHudBattleStartButton = Load("Assets/Art/UIAssets/InGameHUD/battle_start_button_blank.png", InGameHudBattleStartButton);
             InGameHudBattleStartIcon = Load("Assets/Art/UIAssets/InGameHUD/battle_start_swords_icon.png", InGameHudBattleStartIcon);
 
-            ButtonRoll = Load("Assets/Art/UIAssets/diceOverlay/button_roll_blank.png", ButtonRoll);
-            ButtonConfirm = Load("Assets/Art/UIAssets/diceOverlay/button_confirm_blank.png", ButtonConfirm);
-            ButtonAllIn = Load("Assets/Art/UIAssets/diceOverlay/button_all_in_blank.png", ButtonAllIn);
-            ButtonMin = Load("Assets/Art/UIAssets/diceOverlay/button_min_blank.png", ButtonMin);
-            ButtonMinusBlank = Load("Assets/Art/UIAssets/diceOverlay/button_minus_blank.png", ButtonMinusBlank);
-            ButtonStakeMinus = Load("Assets/Art/UIAssets/diceOverlay/button_minus.png", ButtonStakeMinus);
-            ButtonStakePlus = Load("Assets/Art/UIAssets/diceOverlay/button_plus.png", ButtonStakePlus);
-            ButtonClose = Load("Assets/Art/UIAssets/diceOverlay/button_close_x.png", ButtonClose);
-            DiceBettingTitlePanel = Load("Assets/Art/UIAssets/diceOverlay/panel_title_betting_select.png", DiceBettingTitlePanel);
-            DiceRollIcon = Load("Assets/Art/UIAssets/diceOverlay/icon_roll_dice.png", DiceRollIcon);
-            DiceConfirmIcon = Load("Assets/Art/UIAssets/diceOverlay/icon_confirm_check.png", DiceConfirmIcon);
+            ButtonRoll = Load("Assets/Art/UIAssets/diceOverlay/button_roll_9slice.png", ButtonRoll);
+            ButtonConfirm = Load("Assets/Art/UIAssets/diceOverlay/button_confirm_9slice.png", ButtonConfirm);
+            ButtonAllIn = Load("Assets/Art/UIAssets/diceOverlay/button_minimum_selected_9slice.png", ButtonAllIn);
+            ButtonMin = Load("Assets/Art/UIAssets/diceOverlay/button_minimum_9slice.png", ButtonMin);
+            ButtonMinusBlank = Load("Assets/Art/UIAssets/diceOverlay/button_minimum_9slice.png", ButtonMinusBlank);
+            ButtonStakeMinus = Load("Assets/Art/UIAssets/diceOverlay/button_stepper_minus.png", ButtonStakeMinus);
+            ButtonStakePlus = Load("Assets/Art/UIAssets/diceOverlay/button_stepper_plus.png", ButtonStakePlus);
+            ButtonClose = Load("Assets/Art/UIAssets/diceOverlay/icon_close.png", ButtonClose);
+            DiceBettingTitlePanel = Load("Assets/Art/UIAssets/diceOverlay/panel_betting_9slice.png", DiceBettingTitlePanel);
+            DiceRollIcon = Load("Assets/Art/UIAssets/diceOverlay/icon_roll_die.png", DiceRollIcon);
+            DiceConfirmIcon = Load("Assets/Art/UIAssets/diceOverlay/icon_confirm.png", DiceConfirmIcon);
             DiceHeldCheckIcon = Load("Assets/Art/UIAssets/diceOverlay/ReferenceCheckIcon.png", DiceHeldCheckIcon);
-            DiceBorder = Load("Assets/Art/UIAssets/diceOverlay/dice_border.png", DiceBorder);
-            DiceSliderEmpty = Load("Assets/Art/UIAssets/diceOverlay/slider_empty.png", DiceSliderEmpty);
-            DiceSliderFull = Load("Assets/Art/UIAssets/diceOverlay/slider_full.png", DiceSliderFull);
-            ProgressEmpty = Load("Assets/Art/UIAssets/diceOverlay/progress_empty.png", ProgressEmpty);
-            ProgressFull = Load("Assets/Art/UIAssets/diceOverlay/progress_full.png", ProgressFull);
-            DiceOverlayBase = Load("Assets/Art/UIAssets/diceOverlay/panel_base_yacht_time.png", DiceOverlayBase);
-            DiceBettingPanel = Load("Assets/Art/UIAssets/diceOverlay/panel_betting_amount.png", DiceBettingPanel);
-            DiceExpectedPayoutPanel = Load("Assets/Art/UIAssets/diceOverlay/panel_expected_payout_blank.png", DiceExpectedPayoutPanel);
-            DiceMultiplierTableOuter = Load("Assets/Art/UIAssets/diceOverlay/panel_multiplier_table_outer.png", DiceMultiplierTableOuter);
+            DiceBorder = Load("Assets/Art/UIAssets/diceOverlay/dice_held_frame.png", DiceBorder);
+            DiceSliderEmpty = Load("Assets/Art/UIAssets/diceOverlay/slider_track_9slice.png", DiceSliderEmpty);
+            DiceSliderFull = Load("Assets/Art/UIAssets/diceOverlay/slider_track_full_9slice.png", DiceSliderFull);
+            ProgressEmpty = Load("Assets/Art/UIAssets/diceOverlay/slider_track_9slice.png", ProgressEmpty);
+            ProgressFull = Load("Assets/Art/UIAssets/diceOverlay/slider_track_full_9slice.png", ProgressFull);
+            DiceOverlayBase = Load("Assets/Art/UIAssets/diceOverlay/panel_modal_9slice.png", DiceOverlayBase);
+            DiceBettingPanel = Load("Assets/Art/UIAssets/diceOverlay/panel_betting_9slice.png", DiceBettingPanel);
+            DiceExpectedPayoutPanel = Load("Assets/Art/UIAssets/diceOverlay/panel_section_9slice.png", DiceExpectedPayoutPanel);
+            DiceMultiplierTableOuter = Load("Assets/Art/UIAssets/diceOverlay/panel_settlement_9slice.png", DiceMultiplierTableOuter);
             DiceMultiplierTableRow = Load("Assets/Art/UIAssets/diceOverlay/panel_multiplier_table_row.png", DiceMultiplierTableRow);
-            DiceMultiplierTableRowGreen = Load("Assets/Art/UIAssets/diceOverlay/panel_multiplier_table_row_green.png", DiceMultiplierTableRowGreen);
+            DiceMultiplierTableRowGreen = Load("Assets/Art/UIAssets/diceOverlay/payout_row_achieved_9slice.png", DiceMultiplierTableRowGreen);
             GameOverBackground = Load("Assets/Art/UIAssets/GameOveroverlay/background.png", GameOverBackground);
             GameOverMainButton = Load("Assets/Art/UIAssets/GameOveroverlay/main_button_blank.png", GameOverMainButton);
             GameOverSecondaryButton = Load("Assets/Art/UIAssets/GameOveroverlay/secondary_button_blank.png", GameOverSecondaryButton);
@@ -477,50 +485,56 @@ namespace ChaosDice
             GameOverSurvivedFlourishLeft = Load("Assets/Art/UIAssets/GameOveroverlay/survived_wave_flourish_left.png", GameOverSurvivedFlourishLeft);
             GameOverSurvivedFlourishRight = Load("Assets/Art/UIAssets/GameOveroverlay/survived_wave_flourish_right.png", GameOverSurvivedFlourishRight);
             GameOverTitlePawIcon = Load("Assets/Art/UIAssets/GameOveroverlay/title_paw_icon.png", GameOverTitlePawIcon);
-            LeaderboardBottomNavBackPanel = Load("Assets/Art/UIAssets/LeaderBoards/Final/bottom_nav_back_panel.png", LeaderboardBottomNavBackPanel);
-            LeaderboardBottomTabActive = Load("Assets/Art/UIAssets/LeaderBoards/Final/bottom_tab_active.png", LeaderboardBottomTabActive);
-            LeaderboardBottomTabCommanderInactive = Load("Assets/Art/UIAssets/LeaderBoards/Final/bottom_tab_commander_inactive.png", LeaderboardBottomTabCommanderInactive);
-            LeaderboardBottomTabInactive = Load("Assets/Art/UIAssets/LeaderBoards/Final/bottom_tab_inactive.png", LeaderboardBottomTabInactive);
-            LeaderboardBottomTabMainLobbyInactive = Load("Assets/Art/UIAssets/LeaderBoards/Final/bottom_tab_main_lobby_inactive.png", LeaderboardBottomTabMainLobbyInactive);
-            LeaderboardBottomTabRankingActive = Load("Assets/Art/UIAssets/LeaderBoards/Final/bottom_tab_ranking_active.png", LeaderboardBottomTabRankingActive);
-            LeaderboardFriendAddButton = Load("Assets/Art/UIAssets/LeaderBoards/Final/button_friend_add.png", LeaderboardFriendAddButton);
-            LeaderboardFriendRequestButton = Load("Assets/Art/UIAssets/LeaderBoards/Final/button_friend_request.png", LeaderboardFriendRequestButton);
-            LeaderboardFriendStatusButton = Load("Assets/Art/UIAssets/LeaderBoards/Final/button_friend_status.png", LeaderboardFriendStatusButton);
-            LeaderboardRequestedButton = Load("Assets/Art/UIAssets/LeaderBoards/Final/button_requested.png", LeaderboardRequestedButton);
-            LeaderboardPawTitleIcon = Load("Assets/Art/UIAssets/LeaderBoards/Final/icon_cat_paw_title.png", LeaderboardPawTitleIcon);
-            LeaderboardMessageEnvelope = Load("Assets/Art/UIAssets/LeaderBoards/Final/icon_message_envelope.png", LeaderboardMessageEnvelope);
-            LeaderboardRequestBadgeRed = Load("Assets/Art/UIAssets/LeaderBoards/Final/icon_request_badge_red.png", LeaderboardRequestBadgeRed);
-            LeaderboardRank1Icon = Load("Assets/Art/UIAssets/LeaderBoards/Final/icon_rank_1.png", LeaderboardRank1Icon);
-            LeaderboardRank2Icon = Load("Assets/Art/UIAssets/LeaderBoards/Final/icon_rank_2.png", LeaderboardRank2Icon);
-            LeaderboardRank3Icon = Load("Assets/Art/UIAssets/LeaderBoards/Final/icon_rank_3.png", LeaderboardRank3Icon);
-            LeaderboardPanelBackground = Load("Assets/Art/UIAssets/LeaderBoards/Final/panel_leaderboard_bg.png", LeaderboardPanelBackground);
-            LeaderboardMyRankPanel = Load("Assets/Art/UIAssets/LeaderBoards/Final/panel_my_rank.png", LeaderboardMyRankPanel);
-            LeaderboardPortraitCircle = Load("Assets/Art/UIAssets/LeaderBoards/Final/panel_portrait_circle.png", LeaderboardPortraitCircle);
+            LeaderboardBottomNavBackPanel = Load("Assets/Art/UIAssets/LeaderBoards/bottom_nav_bar_9slice.png", LeaderboardBottomNavBackPanel);
+            LeaderboardBottomTabActive = Load("Assets/Art/UIAssets/LeaderBoards/bottom_nav_button_selected_9slice.png", LeaderboardBottomTabActive);
+            LeaderboardBottomTabCommanderInactive = Load("Assets/Art/UIAssets/LeaderBoards/bottom_nav_button_inactive_9slice.png", LeaderboardBottomTabCommanderInactive);
+            LeaderboardBottomTabInactive = Load("Assets/Art/UIAssets/LeaderBoards/bottom_nav_button_inactive_9slice.png", LeaderboardBottomTabInactive);
+            LeaderboardBottomTabMainLobbyInactive = Load("Assets/Art/UIAssets/LeaderBoards/bottom_nav_button_inactive_9slice.png", LeaderboardBottomTabMainLobbyInactive);
+            LeaderboardBottomTabRankingActive = Load("Assets/Art/UIAssets/LeaderBoards/bottom_nav_button_selected_9slice.png", LeaderboardBottomTabRankingActive);
+            LeaderboardAddFriendIcon = Load("Assets/Art/UIAssets/LeaderBoards/icon_add_friend.png", LeaderboardAddFriendIcon);
+
+            LeaderboardFriendAddButton = Load("Assets/Art/UIAssets/LeaderBoards/header_button_9slice.png", LeaderboardFriendAddButton);
+            LeaderboardFriendRequestButton = Load("Assets/Art/UIAssets/LeaderBoards/chip_friend_request_9slice.png", LeaderboardFriendRequestButton);
+            LeaderboardFriendStatusButton = Load("Assets/Art/UIAssets/LeaderBoards/chip_friend_9slice.png", LeaderboardFriendStatusButton);
+            LeaderboardRequestedButton = Load("Assets/Art/UIAssets/LeaderBoards/chip_request_sent_9slice.png", LeaderboardRequestedButton);
+            LeaderboardPawTitleIcon = Load("Assets/Art/UIAssets/LeaderBoards/icon_paw_crest.png", LeaderboardPawTitleIcon);
+            LeaderboardMessageEnvelope = Load("Assets/Art/UIAssets/LeaderBoards/icon_request_inbox.png", LeaderboardMessageEnvelope);
+            LeaderboardRequestBadgeRed = Load("Assets/Art/UIAssets/LeaderBoards/request_count_badge.png", LeaderboardRequestBadgeRed);
+            LeaderboardRank1Icon = Load("Assets/Art/UIAssets/LeaderBoards/rank_medal_1.png", LeaderboardRank1Icon);
+            LeaderboardRank2Icon = Load("Assets/Art/UIAssets/LeaderBoards/rank_medal_2.png", LeaderboardRank2Icon);
+            LeaderboardRank3Icon = Load("Assets/Art/UIAssets/LeaderBoards/rank_medal_3.png", LeaderboardRank3Icon);
+            LeaderboardPanelBackground = Load("Assets/Art/UIAssets/LeaderBoards/leaderboard_list_panel.png", LeaderboardPanelBackground);
+            LeaderboardMyRankPanel = Load("Assets/Art/UIAssets/LeaderBoards/row_self_sticky_9slice.png", LeaderboardMyRankPanel);
+            LeaderboardPlayerPortrait = Load("Assets/Art/UIAssets/LeaderBoards/portrait_cat_player.png", LeaderboardPlayerPortrait);
+
+            LeaderboardPortraitCircle = Load("Assets/Art/UIAssets/LeaderBoards/avatar_frame_border_only.png", LeaderboardPortraitCircle);
             LeaderboardRankRowPanel = Load("Assets/Art/UIAssets/LeaderBoards/Final/panel_rank_row.png", LeaderboardRankRowPanel);
-            LeaderboardRequestInboxPanel = Load("Assets/Art/UIAssets/LeaderBoards/Final/panel_request_inbox.png", LeaderboardRequestInboxPanel);
-            LeaderboardTabAllActive = Load("Assets/Art/UIAssets/LeaderBoards/Final/tab_selector_all_active.png", LeaderboardTabAllActive);
-            LeaderboardTabFriendActive = Load("Assets/Art/UIAssets/LeaderBoards/Final/tab_selector_friend_active.png", LeaderboardTabFriendActive);
-            RequestInboxAcceptButton = Load("Assets/Art/UIAssets/FriendRequestInbox/AcceptButton_NoText.png", RequestInboxAcceptButton);
-            RequestInboxCloseButton = Load("Assets/Art/UIAssets/FriendRequestInbox/CloseXButton.png", RequestInboxCloseButton);
+            LeaderboardRequestInboxPanel = Load("Assets/Art/UIAssets/LeaderBoards/header_button_9slice.png", LeaderboardRequestInboxPanel);
+            LeaderboardTabAllActive = Load("Assets/Art/UIAssets/LeaderBoards/segment_group_global_selected.png", LeaderboardTabAllActive);
+            LeaderboardTabFriendActive = Load("Assets/Art/UIAssets/LeaderBoards/segment_group_friends_selected.png", LeaderboardTabFriendActive);
+            RequestInboxAcceptButton = Load("Assets/Art/UIAssets/FriendRequestInbox/button_accept_9slice.png", RequestInboxAcceptButton);
+            RequestInboxCloseButton = Load("Assets/Art/UIAssets/FriendRequestInbox/icon_close.png", RequestInboxCloseButton);
             RequestInboxCodeKeyIcon = Load("Assets/Art/UIAssets/FriendRequestInbox/FriendCodeKeyIcon.png", RequestInboxCodeKeyIcon);
-            RequestInboxPanel = Load("Assets/Art/UIAssets/FriendRequestInbox/FriendRequestPanel.png", RequestInboxPanel);
+            RequestInboxPanel = Load("Assets/Art/UIAssets/FriendRequestInbox/panel_bottom_sheet_9slice.png", RequestInboxPanel);
             RequestInboxMessageEnvelope = Load("Assets/Art/UIAssets/FriendRequestInbox/MessageEnvelopeIcon.png", RequestInboxMessageEnvelope);
             RequestInboxProfilePanel = Load("Assets/Art/UIAssets/FriendRequestInbox/ProfileImagePanel.png", RequestInboxProfilePanel);
-            RequestInboxRejectButton = Load("Assets/Art/UIAssets/FriendRequestInbox/RejectButton_NoText.png", RequestInboxRejectButton);
-            RequestInboxRowPanel = Load("Assets/Art/UIAssets/FriendRequestInbox/RequestTabPanel.png", RequestInboxRowPanel);
+            RequestInboxRejectButton = Load("Assets/Art/UIAssets/FriendRequestInbox/button_decline_9slice.png", RequestInboxRejectButton);
+            RequestInboxRowPanel = Load("Assets/Art/UIAssets/FriendRequestInbox/card_request_9slice.png", RequestInboxRowPanel);
             RuleTitleAugmentSelect = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/title_augment_select.png", RuleTitleAugmentSelect);
-            RuleCardGold = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/panel_card_gold.png", RuleCardGold);
-            RuleCardSilver = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/panel_card_silver.png", RuleCardSilver);
-            RuleCardPlatinum = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/panel_card_platinum.png", RuleCardPlatinum);
-            RuleRefreshGold = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/button_refresh_gold.png", RuleRefreshGold);
-            RuleRefreshSilver = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/button_refresh_silver.png", RuleRefreshSilver);
-            RuleRefreshPlatinum = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/button_refresh_platinum.png", RuleRefreshPlatinum);
+            RuleCardGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_gold_9slice_330x592.png", RuleCardGold);
+            RuleCardSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_silver_9slice_330x592.png", RuleCardSilver);
+            RuleCardPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_platinum_9slice_330x592.png", RuleCardPlatinum);
+            RuleRefreshGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_gold_9slice_185x95.png", RuleRefreshGold);
+            RuleRefreshSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_silver_9slice_185x95.png", RuleRefreshSilver);
+
+            RuleRefreshIcon = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/icon_refresh.png", RuleRefreshIcon);
+            RuleRefreshPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_platinum_9slice_185x95.png", RuleRefreshPlatinum);
             RuleBadgeGold = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/badge_gold.png", RuleBadgeGold);
             RuleBadgeSilver = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/badge_silver.png", RuleBadgeSilver);
             RuleBadgePlatinum = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/badge_platinum.png", RuleBadgePlatinum);
-            RuleTierIconGold = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/icon_tier_gold.png", RuleTierIconGold);
-            RuleTierIconSilver = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/icon_tier_silver.png", RuleTierIconSilver);
-            RuleTierIconPlatinum = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/icon_tier_platinum.png", RuleTierIconPlatinum);
+            RuleTierIconGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/tier_badge_gold.png", RuleTierIconGold);
+            RuleTierIconSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/tier_badge_silver.png", RuleTierIconSilver);
+            RuleTierIconPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/tier_badge_platinum.png", RuleTierIconPlatinum);
             PausePanel = Load("Assets/Art/UIAssets/PauseOverlay/PausePanel.png", PausePanel);
             PauseResumeButton = Load("Assets/Art/UIAssets/PauseOverlay/ResumeButton.png", PauseResumeButton);
             PauseRestartButton = Load("Assets/Art/UIAssets/PauseOverlay/RestartButton.png", PauseRestartButton);
@@ -530,84 +544,96 @@ namespace ChaosDice
             PauseRestartIcon = Load("Assets/Art/UIAssets/PauseOverlay/RestartIcon_Simple.png", PauseRestartIcon);
             PauseMainHomeIcon = Load("Assets/Art/UIAssets/PauseOverlay/MainHomeIcon_Simple.png", PauseMainHomeIcon);
             PauseOptionsIcon = Load("Assets/Art/UIAssets/PauseOverlay/OptionsIcon.png", PauseOptionsIcon);
-            ProfileBasePanel = Load("Assets/Art/UIAssets/ProfileOverlay/ProfileBasePanel.png", ProfileBasePanel);
-            ProfileImageCirclePanel = Load("Assets/Art/UIAssets/ProfileOverlay/ProfileImageCirclePanel.png", ProfileImageCirclePanel);
+            ProfileBasePanel = Load("Assets/Art/UIAssets/ProfileOverlay/panel_profile_modal_9slice.png", ProfileBasePanel);
+            ProfileImageCirclePanel = Load("Assets/Art/UIAssets/ProfileOverlay/avatar_backplate.png", ProfileImageCirclePanel);
             ProfilePawIcon = Load("Assets/Art/UIAssets/ProfileOverlay/ProfilePawIcon.png", ProfilePawIcon);
-            ProfileCloseButton = Load("Assets/Art/UIAssets/ProfileOverlay/CloseXButton.png", ProfileCloseButton);
-            ProfileEditPencilButton = Load("Assets/Art/UIAssets/ProfileOverlay/EditPencilButton.png", ProfileEditPencilButton);
+            ProfileCloseButton = Load("Assets/Art/UIAssets/ProfileOverlay/icon_close.png", ProfileCloseButton);
+            ProfileEditPencilButton = Load("Assets/Art/UIAssets/ProfileOverlay/button_edit_9slice.png", ProfileEditPencilButton);
             ProfileIdIcon = Load("Assets/Art/UIAssets/ProfileOverlay/IDIcon.png", ProfileIdIcon);
             ProfileFriendCodePanel = Load("Assets/Art/UIAssets/ProfileOverlay/FriendCodePanel.png", ProfileFriendCodePanel);
-            ProfileCopyButton = Load("Assets/Art/UIAssets/ProfileOverlay/CopyButton_NoText.png", ProfileCopyButton);
-            ProfileShareButton = Load("Assets/Art/UIAssets/ProfileOverlay/ShareButton_NoText.png", ProfileShareButton);
-            ProfileHighestWaveIcon = Load("Assets/Art/UIAssets/ProfileOverlay/HighestWaveIcon.png", ProfileHighestWaveIcon);
+            ProfileCopyButton = Load("Assets/Art/UIAssets/ProfileOverlay/button_action_primary_9slice.png", ProfileCopyButton);
+            ProfileShareButton = Load("Assets/Art/UIAssets/ProfileOverlay/button_action_secondary_9slice.png", ProfileShareButton);
+            ProfileHighestWaveIcon = Load("Assets/Art/UIAssets/ProfileOverlay/stat_best_wave.png", ProfileHighestWaveIcon);
             ProfileHighestWavePanel = Load("Assets/Art/UIAssets/ProfileOverlay/HighestWavePanel.png", ProfileHighestWavePanel);
-            ProfileTotalPlayIcon = Load("Assets/Art/UIAssets/ProfileOverlay/SettingsIcon.png", ProfileTotalPlayIcon);
-            ProfileCumulativeKillsIcon = Load("Assets/Art/UIAssets/ProfileOverlay/CumulativeKillsIcon.png", ProfileCumulativeKillsIcon);
+            ProfileTotalPlayIcon = Load("Assets/Art/UIAssets/ProfileOverlay/stat_total_play.png", ProfileTotalPlayIcon);
+            ProfileCumulativeKillsIcon = Load("Assets/Art/UIAssets/ProfileOverlay/stat_total_kill.png", ProfileCumulativeKillsIcon);
             ProfileSettingsButton = Load("Assets/Art/UIAssets/ProfileOverlay/SettingsButton.png", ProfileSettingsButton);
-            ProfileSettingsIcon = Load("Assets/Art/UIAssets/ProfileOverlay/SettingsIcon.png", ProfileSettingsIcon);
-            SettingsBodyPanel = Load("Assets/Art/UIAssets/SettingsOverlay/01_body_panel.png", SettingsBodyPanel);
-            SettingsHeaderPanel = Load("Assets/Art/UIAssets/SettingsOverlay/02_header_panel.png", SettingsHeaderPanel);
-            SettingsBackButton = Load("Assets/Art/UIAssets/SettingsOverlay/03_back_button.png", SettingsBackButton);
+            ProfileSettingsIcon = Load("Assets/Art/UIAssets/ProfileOverlay/icon_settings.png", ProfileSettingsIcon);
+            SettingsBodyPanel = Load("Assets/Art/UIAssets/SettingsOverlay/panel_screen_9slice.png", SettingsBodyPanel);
+            SettingsHeaderPanel = Load("Assets/Art/UIAssets/SettingsOverlay/header_bar_9slice.png", SettingsHeaderPanel);
+            SettingsBackButton = Load("Assets/Art/UIAssets/SettingsOverlay/icon_back.png", SettingsBackButton);
             SettingsCategoryOrnamentLeft = Load("Assets/Art/UIAssets/SettingsOverlay/04_category_ornament_left.png", SettingsCategoryOrnamentLeft);
             SettingsCategoryOrnamentRight = Load("Assets/Art/UIAssets/SettingsOverlay/05_category_ornament_right.png", SettingsCategoryOrnamentRight);
-            SettingsBgmNormal = Load("Assets/Art/UIAssets/SettingsOverlay/06_bgm_normal.png", SettingsBgmNormal);
-            SettingsBgmMuted = Load("Assets/Art/UIAssets/SettingsOverlay/07_bgm_muted.png", SettingsBgmMuted);
-            SettingsSfxTwoWaves = Load("Assets/Art/UIAssets/SettingsOverlay/08_sfx_two_waves.png", SettingsSfxTwoWaves);
-            SettingsSfxOneWave = Load("Assets/Art/UIAssets/SettingsOverlay/09_sfx_one_wave.png", SettingsSfxOneWave);
-            SettingsSfxMuted = Load("Assets/Art/UIAssets/SettingsOverlay/10_sfx_muted.png", SettingsSfxMuted);
-            SettingsVolumeProgressEmpty = Load("Assets/Art/UIAssets/SettingsOverlay/11_volume_progress_empty.png", SettingsVolumeProgressEmpty);
-            SettingsVolumeProgressFull = Load("Assets/Art/UIAssets/SettingsOverlay/12_volume_progress_full.png", SettingsVolumeProgressFull);
-            SettingsBattleSpeedIcon = Load("Assets/Art/UIAssets/SettingsOverlay/13_battle_speed_icon.png", SettingsBattleSpeedIcon);
-            SettingsMotionReductionIcon = Load("Assets/Art/UIAssets/SettingsOverlay/14_motion_reduction_icon.png", SettingsMotionReductionIcon);
+            SettingsBgmNormal = Load("Assets/Art/UIAssets/SettingsOverlay/icon_audio.png", SettingsBgmNormal);
+            SettingsBgmMuted = Load("Assets/Art/UIAssets/SettingsOverlay/icon_audio.png", SettingsBgmMuted);
+            SettingsSfxTwoWaves = Load("Assets/Art/UIAssets/SettingsOverlay/icon_audio.png", SettingsSfxTwoWaves);
+            SettingsSfxOneWave = Load("Assets/Art/UIAssets/SettingsOverlay/icon_audio.png", SettingsSfxOneWave);
+            SettingsSfxMuted = Load("Assets/Art/UIAssets/SettingsOverlay/icon_audio.png", SettingsSfxMuted);
+            SettingsVolumeProgressEmpty = Load("Assets/Art/UIAssets/SettingsOverlay/slider_track_empty_9slice.png", SettingsVolumeProgressEmpty);
+            SettingsVolumeProgressFull = Load("Assets/Art/UIAssets/SettingsOverlay/slider_track_fill_9slice.png", SettingsVolumeProgressFull);
+            SettingsBattleSpeedIcon = Load("Assets/Art/UIAssets/SettingsOverlay/icon_gameplay.png", SettingsBattleSpeedIcon);
+            SettingsMotionReductionIcon = Load("Assets/Art/UIAssets/SettingsOverlay/icon_gameplay.png", SettingsMotionReductionIcon);
             SettingsTabSelected = Load("Assets/Art/UIAssets/SettingsOverlay/15_tab_selected.png", SettingsTabSelected);
             SettingsTabUnselectedDouble = Load("Assets/Art/UIAssets/SettingsOverlay/16_tab_unselected_double.png", SettingsTabUnselectedDouble);
             SettingsToggleTrackOff = Load("Assets/Art/UIAssets/SettingsOverlay/17_toggle_track_off.png", SettingsToggleTrackOff);
             SettingsToggleTrackOn = Load("Assets/Art/UIAssets/SettingsOverlay/18_toggle_track_on.png", SettingsToggleTrackOn);
             SettingsToggleKnob = Load("Assets/Art/UIAssets/SettingsOverlay/19_toggle_knob.png", SettingsToggleKnob);
-            SettingsLogoutButton = Load("Assets/Art/UIAssets/SettingsOverlay/20_logout_button.png", SettingsLogoutButton);
+            SettingsLogoutButton = Load("Assets/Art/UIAssets/SettingsOverlay/button_neutral_9slice.png", SettingsLogoutButton);
             SettingsTermsIcon = Load("Assets/Art/UIAssets/SettingsOverlay/21_terms_icon.png", SettingsTermsIcon);
             SettingsPrivacyIcon = Load("Assets/Art/UIAssets/SettingsOverlay/22_privacy_icon.png", SettingsPrivacyIcon);
-            SettingsLegalRowPanel = Load("Assets/Art/UIAssets/SettingsOverlay/23_legal_row_panel.png", SettingsLegalRowPanel);
-            SettingsDataResetIcon = Load("Assets/Art/UIAssets/SettingsOverlay/24_data_reset_icon.png", SettingsDataResetIcon);
-            SettingsDataResetPanel = Load("Assets/Art/UIAssets/SettingsOverlay/25_data_reset_panel.png", SettingsDataResetPanel);
-            SettingsDeleteAllButton = Load("Assets/Art/UIAssets/SettingsOverlay/26_delete_all_button.png", SettingsDeleteAllButton);
-            SettingsRoundIconPanel = Load("Assets/Art/UIAssets/SettingsOverlay/27_round_icon_panel.png", SettingsRoundIconPanel);
-            InGameProfileCloseButton = Load("Assets/Art/UIAssets/InGameProfileOverlay/close_x_button.png", InGameProfileCloseButton);
-            InGameProfilePassivePanel = Load("Assets/Art/UIAssets/InGameProfileOverlay/passive_panel_blank.png", InGameProfilePassivePanel);
+            SettingsLegalRowPanel = Load("Assets/Art/UIAssets/SettingsOverlay/panel_section_9slice.png", SettingsLegalRowPanel);
+            SettingsDataResetIcon = Load("Assets/Art/UIAssets/SettingsOverlay/icon_warning.png", SettingsDataResetIcon);
+            SettingsDataResetPanel = Load("Assets/Art/UIAssets/SettingsOverlay/panel_data_delete.png", SettingsDataResetPanel);
+            SettingsDeleteAllButton = Load("Assets/Art/UIAssets/SettingsOverlay/button_danger_9slice.png", SettingsDeleteAllButton);
+            SettingsRoundIconPanel = Load("Assets/Art/UIAssets/SettingsOverlay/slider_knob.png", SettingsRoundIconPanel);
+            InGameProfileCloseButton = Load("Assets/Art/UIAssets/InGameProfileOverlay/RunInfo/icon_close.png", InGameProfileCloseButton);
+            InGameProfilePassivePanel = Load("Assets/Art/UIAssets/InGameProfileOverlay/RunInfo/info_card_9slice.png", InGameProfilePassivePanel);
             InGameProfileReadyButton = Load("Assets/Art/UIAssets/InGameProfileOverlay/ready_button_blank.png", InGameProfileReadyButton);
             InGameProfileReadyInactiveButton = Load("Assets/Art/UIAssets/InGameProfileOverlay/ready_inactive_button_blank.png", InGameProfileReadyInactiveButton);
-            InGameProfileRunPanel = Load("Assets/Art/UIAssets/InGameProfileOverlay/run_panel_blank.png", InGameProfileRunPanel);
+            InGameProfileRunPanel = Load("Assets/Art/UIAssets/InGameProfileOverlay/RunInfo/panel_sheet_9slice.png", InGameProfileRunPanel);
             InGameProfileSelectedTabCheck = LoadCommanderSprite("Assets/Art/UIAssets/InGameProfileOverlay/selected_tab_bottom_border_check_v2_1091x148.png");
-            InGameProfileTabInactive = Load("Assets/Art/UIAssets/InGameProfileOverlay/tab_augment_blank.png", InGameProfileTabInactive);
-            InGameProfileTabSelected = LoadCommanderSprite("Assets/Art/UIAssets/InGameProfileOverlay/tab_augment_selected_body_v2_1091x375.png");
+            InGameProfileTabInactive = Load("Assets/Art/UIAssets/InGameProfileOverlay/RunInfo/tab_normal_9slice.png", InGameProfileTabInactive);
+            InGameProfileTabSelected = Load("Assets/Art/UIAssets/InGameProfileOverlay/RunInfo/tab_selected.png", InGameProfileTabSelected);
             InGameProfileUltimateIconBorder = Load("Assets/Art/UIAssets/InGameProfileOverlay/ultimate_icon_border.png", InGameProfileUltimateIconBorder);
             InGameProfileUltimateProgressEmpty = Load("Assets/Art/UIAssets/InGameProfileOverlay/ultimate_progress_empty.png", InGameProfileUltimateProgressEmpty);
             InGameProfileUltimateProgressFull = Load("Assets/Art/UIAssets/InGameProfileOverlay/ultimate_progress_full.png", InGameProfileUltimateProgressFull);
-            InGameProfileHandRecordBarFill = Load("Assets/Art/UIAssets/InGameProfileOverlay/rounded_bar_9slice_white_96x32.png", InGameProfileHandRecordBarFill);
+            InGameProfileHandRecordBarFill = Load("Assets/Art/UIAssets/InGameProfileOverlay/HandHistory/chart_bar_fill_tintable_9slice.png", InGameProfileHandRecordBarFill);
             InGameProfileFontMaterial = InGameProfileFontMaterial != null
                 ? InGameProfileFontMaterial
-                : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/ONE Mobile Title Atlas Material_UIOutline.mat");
-            FriendAddBasePanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_friend_add_base.png", FriendAddBasePanel);
-            FriendAddCloseButton = Load("Assets/Art/UIAssets/friendaddSheet/button_close_x.png", FriendAddCloseButton);
-            FriendAddCopyButton = Load("Assets/Art/UIAssets/friendaddSheet/button_copy_blank.png", FriendAddCopyButton);
-            FriendAddShareButton = Load("Assets/Art/UIAssets/friendaddSheet/button_share_blank.png", FriendAddShareButton);
-            FriendAddRequestSendButton = Load("Assets/Art/UIAssets/friendaddSheet/button_request_send_blank.png", FriendAddRequestSendButton);
-            FriendAddRequestEnvelope = Load("Assets/Art/UIAssets/friendaddSheet/icon_request_send_envelope.png", FriendAddRequestEnvelope);
+                : AssetDatabase.LoadAssetAtPath<Material>("Assets/Fonts/BMJUA_ttf Atlas Material_UIOutline.mat");
+            FriendAddBasePanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_bottom_sheet_9slice.png", FriendAddBasePanel);
+            FriendAddCloseButton = Load("Assets/Art/UIAssets/friendaddSheet/icon_close.png", FriendAddCloseButton);
+            FriendAddCopyButton = Load("Assets/Art/UIAssets/friendaddSheet/button_secondary_square_9slice.png", FriendAddCopyButton);
+            FriendAddShareButton = Load("Assets/Art/UIAssets/friendaddSheet/button_secondary_square_9slice.png", FriendAddShareButton);
+            FriendAddRequestSendButton = Load("Assets/Art/UIAssets/friendaddSheet/button_send_request_9slice.png", FriendAddRequestSendButton);
+            FriendAddRequestEnvelope = Load("Assets/Art/UIAssets/friendaddSheet/icon_friend_add.png", FriendAddRequestEnvelope);
             FriendAddRequestEnvelopeSmall = Load("Assets/Art/UIAssets/friendaddSheet/icon_request_send_envelope_small.png", FriendAddRequestEnvelopeSmall);
-            FriendAddCodeDisplayPanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_friend_code_display_blank.png", FriendAddCodeDisplayPanel);
-            FriendAddCodeInputPanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_friend_code_input_blank.png", FriendAddCodeInputPanel);
+            FriendAddCodeDisplayPanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_my_code_9slice.png", FriendAddCodeDisplayPanel);
+            FriendAddCodeInputPanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_friend_code_input_9slice.png", FriendAddCodeInputPanel);
             FriendAddCodeInputOuterPanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_friend_code_input_outer.png", FriendAddCodeInputOuterPanel);
             FriendAddMyCodeOuterPanel = Load("Assets/Art/UIAssets/friendaddSheet/panel_my_friend_code_outer.png", FriendAddMyCodeOuterPanel);
 
             EnsureDiceArray(ref DiceWhite);
             EnsureDiceArray(ref DiceYellow);
             EnsureDiceArray(ref DiceBlue);
+            EnsureSpriteArray(ref DiceSpinFrames, 12);
             for (var i = 0; i < 6; i++)
             {
-                DiceWhite[i] = Load($"Assets/Art/UIAssets/diceOverlay/dice_white_{i + 1}.png", DiceWhite[i]);
+                DiceWhite[i] = Load($"Assets/Art/UIAssets/diceOverlay/dice_face_{i + 1}.png", DiceWhite[i]);
                 DiceYellow[i] = Load($"Assets/Art/UIAssets/diceOverlay/dice_yellow_{i + 1}.png", DiceYellow[i]);
                 DiceBlue[i] = Load($"Assets/Art/UIAssets/diceOverlay/dice_blue_{i + 1}.png", DiceBlue[i]);
             }
+
+            for (var i = 0; i < DiceSpinFrames.Length; i++)
+            {
+                DiceSpinFrames[i] = Load(
+                    $"Assets/Art/UIAssets/diceOverlay/DiceAnim/DiceSpin3DLoop/dice_3d_spin_loop_{i + 1:00}.png",
+                    DiceSpinFrames[i]);
+            }
+
+            DiceSpinController = DiceSpinController != null
+                ? DiceSpinController
+                : AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/Art/UIAssets/diceOverlay/DiceAnim/DiceSpin.controller");
 
         }
 
@@ -624,6 +650,12 @@ namespace ChaosDice
             }
         }
 
+
+
+        private static Sprite LoadReplacement(string path, Sprite current)
+        {
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path) ?? current;
+        }
         private static Sprite Load(string path, Sprite current)
         {
             return current != null ? current : AssetDatabase.LoadAssetAtPath<Sprite>(path);
@@ -631,11 +663,6 @@ namespace ChaosDice
 
         private static Sprite LoadCommanderSprite(string path)
         {
-            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-            if (sprite != null)
-            {
-                return sprite;
-            }
 
             var expectedName = GetAssetNameWithoutExtension(path);
             var assets = AssetDatabase.LoadAllAssetsAtPath(path);
@@ -648,16 +675,25 @@ namespace ChaosDice
                 }
             }
 
+            Sprite largestSprite = null;
+            var largestArea = 0f;
             for (var i = 0; i < assets.Length; i++)
             {
                 var candidate = assets[i] as Sprite;
-                if (candidate != null)
+                if (candidate == null)
                 {
-                    return candidate;
+                    continue;
+                }
+
+                var area = candidate.rect.width * candidate.rect.height;
+                if (largestSprite == null || area > largestArea)
+                {
+                    largestSprite = candidate;
+                    largestArea = area;
                 }
             }
 
-            return null;
+            return largestSprite != null ? largestSprite : AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
         private static string GetAssetNameWithoutExtension(string path)

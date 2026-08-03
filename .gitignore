@@ -4,6 +4,7 @@
 [Oo]bj/
 [Bb]uild/
 [Bb]uilds/
+/BUildFile/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
 [Mm]emoryCaptures/
@@ -60,3 +61,6 @@ sysinfo.txt
 # Unity 크래시 복구 임시 씬 (버전 관리 대상 아님)
 Assets/_Recovery/
 Assets/_Recovery.meta
+
+# === Local Unity verification screenshots ===
+/Assets/Screenshots/

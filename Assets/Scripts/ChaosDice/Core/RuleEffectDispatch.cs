@@ -48,7 +48,6 @@ namespace ChaosDice
         public float TowerDoubleAttackChance;
         public float ExecuteHpRatio;
         public int PrepRerollBonus;
-        public float PayoutMultiplier;
         public float KillRewardMultiplier;
         public float ClearRewardMultiplier;
         public float TowerRollCostMultiplier;
@@ -77,7 +76,6 @@ namespace ChaosDice
                 TowerRangeMultiplier = 1f,
                 TowerAreaMultiplier = 1f,
                 TowerDotMultiplier = 1f,
-                PayoutMultiplier = 1f,
                 KillRewardMultiplier = 1f,
                 ClearRewardMultiplier = 1f,
                 TowerRollCostMultiplier = 1f,
@@ -198,6 +196,7 @@ namespace ChaosDice
         public int Count => entries.Count + entityEntries.Count + dots.Count;
         public int CurrentGold { get; private set; }
         public int WavesWithoutTowerRoll { get; private set; }
+        public int WaveLeakDamage { get; private set; }
 
         public RuleRuntimeEntry Get(int ruleId)
         {
@@ -279,8 +278,14 @@ namespace ChaosDice
             towerRolledThisWave = true;
         }
 
+        public void RegisterLeakDamage(int damage)
+        {
+            WaveLeakDamage += Mathf.Max(0, damage);
+        }
+
         public void BeginWave()
         {
+            WaveLeakDamage = 0;
             entryKeys.Clear();
             foreach (var pair in entries)
             {
@@ -302,6 +307,7 @@ namespace ChaosDice
 
         public void EndWave()
         {
+            WaveLeakDamage = 0;
             if (!towerRolledThisWave)
             {
                 WavesWithoutTowerRoll++;
@@ -512,6 +518,7 @@ namespace ChaosDice
             towerRolledThisWave = false;
             CurrentGold = 0;
             WavesWithoutTowerRoll = 0;
+            WaveLeakDamage = 0;
         }
     }
 
@@ -535,61 +542,81 @@ namespace ChaosDice
         }
     }
 
-    public sealed class RuleTowerRollFrame
+    public sealed class RuleUpgradeFrame
     {
-        public int BaseLevel { get; private set; }
-        public int ResultLevel { get; private set; }
-
-        public void Reset(int baseLevel)
-        {
-            BaseLevel = Mathf.Max(1, baseLevel);
-            ResultLevel = BaseLevel;
-        }
-
-        public void PromoteAtLeast(int level)
-        {
-            if (level > ResultLevel)
-            {
-                ResultLevel = level;
-            }
-        }
-    }
-
-    public sealed class RuleMergeFrame
-    {
-        public bool PreserveMaterial { get; set; }
+        public float ExtraGainMult { get; set; }
+        public float GlobalSpeedAdd { get; set; }
+        public int ExtraTier { get; set; }
+        public bool GrantSiblingBranch { get; set; }
+        public bool BranchSelected { get; set; }
+        public int SelectedBranchId { get; set; } = -1;
 
         public void Reset()
         {
-            PreserveMaterial = false;
+            ExtraGainMult = 0f;
+            GlobalSpeedAdd = 0f;
+            ExtraTier = 0;
+            GrantSiblingBranch = false;
+            BranchSelected = false;
+            SelectedBranchId = -1;
         }
+    }
+
+    public readonly struct UpgradeLossQuery
+    {
+        public UpgradeLossQuery(int towerId, int tier, AxisKind lossAxis)
+        {
+            TowerId = towerId;
+            Tier = tier;
+            LossAxis = lossAxis;
+        }
+
+        public int TowerId { get; }
+        public int Tier { get; }
+        public AxisKind LossAxis { get; }
     }
 
     public sealed class RuleEconomyFrame
     {
         public int GoldReward { get; set; }
+        public float ClearRewardMultiplier { get; set; } = 1f;
+        public float BaseRepairPercent { get; set; }
 
         public void Reset()
         {
             GoldReward = 0;
+            ClearRewardMultiplier = 1f;
+            BaseRepairPercent = 0f;
         }
     }
 
     public sealed class RulePayoutFrame
     {
-        public float RandomRoll { get; private set; }
-        public float PayoutMultiplier { get; set; } = 1f;
-        public float PayoutBonus { get; set; }
+        private const int RuleIdMax = 72;
+        private readonly float[] rolls = new float[RuleIdMax + 1];
+        private bool previewMode;
+
+        public float PayoutBonusSum { get; set; }
+        public float SpikeMultiplier { get; set; } = 1f;
         public int GoldReward { get; set; }
         public int BossBounty { get; private set; }
 
-        public void Reset(float randomRoll, int bossBounty = 0)
+        public void Reset(bool preview, int bossBounty = 0)
         {
-            RandomRoll = Mathf.Clamp01(randomRoll);
-            PayoutMultiplier = 1f;
-            PayoutBonus = 0f;
+            System.Array.Fill(rolls, -1f);
+            previewMode = preview;
+            PayoutBonusSum = 0f;
+            SpikeMultiplier = 1f;
             GoldReward = 0;
             BossBounty = bossBounty;
+        }
+
+        public float GetRoll(int ruleId)
+        {
+            if (previewMode) return 0.5f;
+            if (ruleId < 0 || ruleId > RuleIdMax) return 0.5f;
+            if (rolls[ruleId] < 0f) rolls[ruleId] = UnityEngine.Random.value;
+            return rolls[ruleId];
         }
     }
 
@@ -639,6 +666,7 @@ namespace ChaosDice
 
         public RuleDefinition Rule { get; }
         public RuleRuntimeState RuntimeState { get; }
+        public RuleRuntimeState Runtime => RuntimeState;
 
         public void EmitTel(Vector2 worldPosition, float magnitude)
         {
@@ -702,10 +730,10 @@ namespace ChaosDice
             bool isNativePierce = false,
             bool isDot = false,
             int dotChainDepth = 0,
+            bool commitState = false,
             RuleAttackFrame attackFrame = null,
             RulePayoutFrame payoutFrame = null,
-            RuleTowerRollFrame towerRollFrame = null,
-            RuleMergeFrame mergeFrame = null,
+            RuleUpgradeFrame upgradeFrame = null,
             RuleEconomyFrame economyFrame = null,
             RuleDiceRollFrame diceRollFrame = null)
         {
@@ -730,10 +758,10 @@ namespace ChaosDice
             IsNativePierce = isNativePierce;
             IsDot = isDot;
             DotChainDepth = dotChainDepth;
+            CommitState = commitState;
             AttackFrame = attackFrame;
             PayoutFrame = payoutFrame;
-            TowerRollFrame = towerRollFrame;
-            MergeFrame = mergeFrame;
+            UpgradeFrame = upgradeFrame;
             EconomyFrame = economyFrame;
             DiceRollFrame = diceRollFrame;
         }
@@ -759,10 +787,10 @@ namespace ChaosDice
         public bool IsNativePierce { get; }
         public bool IsDot { get; }
         public int DotChainDepth { get; }
+        public bool CommitState { get; }
         public RuleAttackFrame AttackFrame { get; }
         public RulePayoutFrame PayoutFrame { get; }
-        public RuleTowerRollFrame TowerRollFrame { get; }
-        public RuleMergeFrame MergeFrame { get; }
+        public RuleUpgradeFrame UpgradeFrame { get; }
         public RuleEconomyFrame EconomyFrame { get; }
         public RuleDiceRollFrame DiceRollFrame { get; }
 
@@ -771,8 +799,8 @@ namespace ChaosDice
             return new RuleTriggerArgs(
                 SourceId, TargetId, WorldPosition, EnemyHpRatio, handTier, WaveIndex, IsBossWave,
                 Gold, BaseHpRatio, StakeRatio, IsCrit, HitIndex, HitCount, Amount, Dice, Time,
-                NormalizedDistance, TargetHasDot, IsNativePierce, IsDot, DotChainDepth, AttackFrame,
-                PayoutFrame, TowerRollFrame, MergeFrame, EconomyFrame, DiceRollFrame);
+                NormalizedDistance, TargetHasDot, IsNativePierce, IsDot, DotChainDepth, CommitState, AttackFrame,
+                PayoutFrame, UpgradeFrame, EconomyFrame, DiceRollFrame);
         }
 
         public int CountDiceFace(int face)
@@ -808,6 +836,26 @@ namespace ChaosDice
 
     public interface IRulePayoutSettlementBehavior
     {
+    }
+
+    public interface IRulePayoutResolvedBehavior
+    {
+        void OnPayoutResolved(RuleContext context, RuleTriggerArgs args);
+    }
+
+    public interface IRuleEnemyNearBaseBehavior
+    {
+        void OnEnemyNearBase(RuleContext context, int enemyId, Vector2 worldPosition);
+    }
+
+    public interface IRuleBaseLethalBehavior
+    {
+        bool TryPreventLethal(RuleContext context, int incomingDamage, Vector2 worldPosition);
+    }
+
+    public interface IRuleUpgradeSuppressBehavior
+    {
+        bool TrySuppressLoss(RuleContext context, in UpgradeLossQuery query);
     }
 
     public interface IRuleWaveStartBehavior
@@ -852,6 +900,10 @@ namespace ChaosDice
         private readonly List<RuleBinding> modifierBindings = new List<RuleBinding>(72);
         private readonly List<RuleBinding> dicePreprocessorBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> payoutSettlementBindings = new List<RuleBinding>(8);
+        private readonly List<RuleBinding> payoutResolvedBindings = new List<RuleBinding>(2);
+        private readonly List<RuleBinding> enemyNearBaseBindings = new List<RuleBinding>(2);
+        private readonly List<RuleBinding> baseLethalBindings = new List<RuleBinding>(2);
+        private readonly List<RuleBinding> upgradeSuppressBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> waveStartBindings = new List<RuleBinding>(8);
         private readonly List<RuleBinding> waveProgressBindings = new List<RuleBinding>(2);
         private readonly RuleRuntimeState runtimeState = new RuleRuntimeState();
@@ -883,6 +935,10 @@ namespace ChaosDice
             modifierBindings.Clear();
             dicePreprocessorBindings.Clear();
             payoutSettlementBindings.Clear();
+            payoutResolvedBindings.Clear();
+            enemyNearBaseBindings.Clear();
+            baseLethalBindings.Clear();
+            upgradeSuppressBindings.Clear();
             waveStartBindings.Clear();
             waveProgressBindings.Clear();
 
@@ -918,6 +974,10 @@ namespace ChaosDice
                 modifierBindings.Add(binding);
                 if (behavior is IRuleDicePreprocessor) dicePreprocessorBindings.Add(binding);
                 if (behavior is IRulePayoutSettlementBehavior) payoutSettlementBindings.Add(binding);
+                if (behavior is IRulePayoutResolvedBehavior) payoutResolvedBindings.Add(binding);
+                if (behavior is IRuleEnemyNearBaseBehavior) enemyNearBaseBindings.Add(binding);
+                if (behavior is IRuleBaseLethalBehavior) baseLethalBindings.Add(binding);
+                if (behavior is IRuleUpgradeSuppressBehavior) upgradeSuppressBindings.Add(binding);
                 if (behavior is IRuleWaveStartBehavior) waveStartBindings.Add(binding);
                 if (behavior is IRuleWaveProgressBehavior) waveProgressBindings.Add(binding);
             }
@@ -998,6 +1058,54 @@ namespace ChaosDice
             }
         }
 
+        public void FirePayoutResolved(in RuleTriggerArgs args)
+        {
+            for (var i = 0; i < payoutResolvedBindings.Count; i++)
+            {
+                var binding = payoutResolvedBindings[i];
+                ((IRulePayoutResolvedBehavior)binding.Behavior).OnPayoutResolved(new RuleContext(binding.Rule, runtimeState), args);
+            }
+        }
+
+        public void MarkEnemyNearBase(int enemyId, Vector2 worldPosition)
+        {
+            for (var i = 0; i < enemyNearBaseBindings.Count; i++)
+            {
+                var binding = enemyNearBaseBindings[i];
+                ((IRuleEnemyNearBaseBehavior)binding.Behavior).OnEnemyNearBase(new RuleContext(binding.Rule, runtimeState), enemyId, worldPosition);
+            }
+        }
+
+        public bool TryPreventBaseLethal(int incomingDamage, Vector2 worldPosition)
+        {
+            for (var i = 0; i < baseLethalBindings.Count; i++)
+            {
+                var binding = baseLethalBindings[i];
+                if (((IRuleBaseLethalBehavior)binding.Behavior).TryPreventLethal(
+                    new RuleContext(binding.Rule, runtimeState), incomingDamage, worldPosition))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool TrySuppressUpgradeLoss(in UpgradeLossQuery query)
+        {
+            for (var i = 0; i < upgradeSuppressBindings.Count; i++)
+            {
+                var binding = upgradeSuppressBindings[i];
+                if (((IRuleUpgradeSuppressBehavior)binding.Behavior).TrySuppressLoss(
+                    new RuleContext(binding.Rule, runtimeState), in query))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public void FireWaveStart(RuleWaveFrame frame)
         {
             for (var i = 0; i < waveStartBindings.Count; i++)
@@ -1040,6 +1148,10 @@ namespace ChaosDice
             modifierBindings.Clear();
             dicePreprocessorBindings.Clear();
             payoutSettlementBindings.Clear();
+            payoutResolvedBindings.Clear();
+            enemyNearBaseBindings.Clear();
+            baseLethalBindings.Clear();
+            upgradeSuppressBindings.Clear();
             waveStartBindings.Clear();
             waveProgressBindings.Clear();
             for (var i = 0; i < triggerBuckets.Length; i++)
@@ -1142,11 +1254,11 @@ namespace ChaosDice
                 new HellfireBehavior(),
                 new PandemicBehavior(),
                 new NotImplementedBehavior("ThriftyMerchant"),
-                new LuckyHandBehavior(),
-                new MergeMasteryBehavior(),
+                new UpgradeRewindBehavior(),
+                new UpgradeMasteryBehavior(),
                 new MassProduceBehavior(),
-                new CloneCatBehavior(),
-                new GoldenHandBehavior(),
+                new OneHeartBehavior(),
+                new TwinBranchBehavior(),
                 new BoardTranscendBehavior(),
                 new EmberDieBehavior(),
                 new GoldPipBehavior(),
@@ -1162,14 +1274,14 @@ namespace ChaosDice
                 new StraightRewardBehavior(),
                 new YachtManiaBehavior(),
                 new PerfectHandBehavior(),
-                new NotImplementedBehavior("BetCap"),
-                new NotImplementedBehavior("WinStreak"),
-                new NotImplementedBehavior("Interest"),
-                new NotImplementedBehavior("DoubleDown"),
-                new NotImplementedBehavior("JackpotRush"),
-                new NotImplementedBehavior("Jackpot"),
-                new NotImplementedBehavior("JackpotHunt"),
-                new NotImplementedBehavior("MegaJackpot"),
+                new BossBetBehavior(),
+                new WinStreakBehavior(),
+                new InterestBehavior(),
+                new OpeningJackpotBehavior(),
+                new JackpotRushBehavior(),
+                new JackpotBehavior(),
+                new JackpotHuntBehavior(),
+                new MegaJackpotBehavior(),
                 new KillStreakBehavior(),
                 new FireSaleBehavior(),
                 new MidasTouchBehavior(),
@@ -1178,16 +1290,16 @@ namespace ChaosDice
                 new SpenderBehavior(),
                 new RichGuardBehavior(),
                 new AlchemyBehavior(),
-                new NotImplementedBehavior("HighRoller"),
-                new NotImplementedBehavior("Martingale"),
-                new NotImplementedBehavior("AllInReward"),
-                new NotImplementedBehavior("Brink"),
+                new HighRollerBehavior(),
+                new MartingaleBehavior(),
+                new AllInRewardBehavior(),
+                new BrinkBehavior(),
                 new RouletteBehavior(),
                 new NotImplementedBehavior("SpikeField"),
-                new NotImplementedBehavior("FlawlessSeal"),
-                new NotImplementedBehavior("TauntWall"),
+                new FlawlessSealBehavior(),
+                new TauntWallBehavior(),
                 new NotImplementedBehavior("LastRoar"),
-                new NotImplementedBehavior("UndyingCore")
+                new UndyingCoreBehavior()
             };
 
             if (allBehaviors.Length != GddBehaviorCount)
@@ -1258,1010 +1370,4 @@ namespace ChaosDice
         }
     }
 
-    public sealed class LuckyHandBehavior : RuleBehaviorBase
-    {
-        public override string Key => "LuckyHand";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.TowerRollFrame == null || UnityEngine.Random.value >= context.Rule.EffectValue)
-            {
-                return;
-            }
-
-            args.TowerRollFrame.PromoteAtLeast(2);
-            context.EmitConfiguredTel(args.WorldPosition, args.TowerRollFrame.ResultLevel);
-        }
-    }
-
-    public sealed class MergeMasteryBehavior : RuleBehaviorBase
-    {
-        public override string Key => "MergeMastery";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || args.MergeFrame == null || args.TargetId == 0 || rule.EffectValue <= 0f || rule.MaxStacks <= 0)
-            {
-                return;
-            }
-
-            var stack = context.RuntimeState.AddStack(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId, 1, rule.MaxStacks);
-            var entry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId);
-            entry.DamageMultiplier = Mathf.Pow(rule.EffectValue, stack);
-            context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, stack);
-        }
-    }
-
-    public sealed class MassProduceBehavior : RuleBehaviorBase
-    {
-        public override string Key => "MassProduce";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null)
-            {
-                return;
-            }
-
-            mods.TowerRollCostMultiplier *= 1f - rule.EffectValue * context.RuntimeState.Get(rule.RuleId).StackCount;
-        }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || args.TowerRollFrame == null)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(rule.RuleId);
-            entry.StackCount++;
-            entry.ResetFlags |= RuleRuntimeReset.OnWaveEnd;
-            context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.StackCount);
-        }
-    }
-
-    public sealed class CloneCatBehavior : RuleBehaviorBase
-    {
-        public override string Key => "CloneCat";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.MergeFrame == null || UnityEngine.Random.value >= context.Rule.EffectValue)
-            {
-                return;
-            }
-
-            args.MergeFrame.PreserveMaterial = true;
-            context.EmitConfiguredTel(args.WorldPosition, context.Rule.EffectValue);
-        }
-    }
-
-    public sealed class GoldenHandBehavior : RuleBehaviorBase
-    {
-        public override string Key => "GoldenHand";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.TowerRollFrame == null || UnityEngine.Random.value >= context.Rule.EffectValue)
-            {
-                return;
-            }
-
-            args.TowerRollFrame.PromoteAtLeast(args.TowerRollFrame.BaseLevel + Math.Sign(args.TowerRollFrame.BaseLevel));
-            context.EmitConfiguredTel(args.WorldPosition, args.TowerRollFrame.ResultLevel);
-        }
-    }
-
-    public sealed class BoardTranscendBehavior : RuleBehaviorBase
-    {
-        public override string Key => "BoardTranscend";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule != null && rule.EffectValue > 0f)
-            {
-                mods.TowerDamageMultiplier *= Mathf.Pow(rule.EffectValue, context.RuntimeState.Get(rule.RuleId).StackCount);
-            }
-        }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || args.MergeFrame == null)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(rule.RuleId);
-            entry.StackCount++;
-            context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.StackCount);
-        }
-    }
-
-    public sealed class KillStreakBehavior : RuleBehaviorBase
-    {
-        public override string Key => "KillStreak";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule != null)
-            {
-                mods.KillRewardMultiplier *= 1f + rule.EffectValue * context.RuntimeState.Get(rule.RuleId).StackCount;
-            }
-        }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectParam <= 0f)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(rule.RuleId);
-            if (entry.ExpiresAt > 0f && args.Time > entry.ExpiresAt)
-            {
-                entry.StackCount = 0;
-            }
-
-            entry.StackCount++;
-            entry.ExpiresAt = args.Time + rule.EffectParam;
-            context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.StackCount);
-        }
-    }
-
-    public sealed class FireSaleBehavior : RuleBehaviorBase
-    {
-        public override string Key => "FireSale";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || context.RuntimeState.WavesWithoutTowerRoll <= 0)
-            {
-                return;
-            }
-
-            var discount = Mathf.Min(rule.EffectValue, rule.EffectParam * context.RuntimeState.WavesWithoutTowerRoll);
-            mods.TowerRollCostMultiplier *= 1f - discount;
-        }
-    }
-
-    public sealed class MidasTouchBehavior : RuleBehaviorBase
-    {
-        public override string Key => "MidasTouch";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || args.AttackFrame == null || rule.EffectParam <= 0f || UnityEngine.Random.value >= rule.EffectValue)
-            {
-                return;
-            }
-
-            var reward = Mathf.FloorToInt(args.WaveIndex / rule.EffectParam) + Math.Sign(rule.EffectParam);
-            args.AttackFrame.GoldReward += reward;
-            context.EmitConfiguredTel(args.WorldPosition, reward);
-        }
-    }
-
-    public sealed class AssetHolderBehavior : RuleBehaviorBase
-    {
-        public override string Key => "AssetHolder";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.EconomyFrame == null || args.Gold <= 0)
-            {
-                return;
-            }
-
-            var reward = Mathf.FloorToInt(args.Gold * context.Rule.EffectValue);
-            args.EconomyFrame.GoldReward += reward;
-            context.EmitConfiguredTel(args.WorldPosition, reward);
-        }
-    }
-
-    public sealed class GoldShieldBehavior : RuleBehaviorBase
-    {
-        public override string Key => "GoldShield";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectParam <= 0f)
-            {
-                return;
-            }
-
-            var groups = Mathf.FloorToInt(context.RuntimeState.CurrentGold / rule.EffectParam);
-            mods.LeakDamageMultiplier *= 1f - groups * rule.EffectValue;
-        }
-    }
-
-    public sealed class SpenderBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Spender";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var entry = context.Rule != null ? context.RuntimeState.Get(context.Rule.RuleId) : default;
-            mods.TowerDamageMultiplier *= 1f + entry.ActiveValue;
-        }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectParam <= 0f || args.Amount <= 0)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(rule.RuleId);
-            entry.Value += args.Amount * rule.EffectValue / rule.EffectParam;
-            entry.ResetFlags |= RuleRuntimeReset.PromoteOnWaveStart | RuleRuntimeReset.ClearActiveOnWaveEnd;
-            context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.Value);
-        }
-    }
-
-    public sealed class RichGuardBehavior : RuleBehaviorBase
-    {
-        public override string Key => "RichGuard";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectParam <= 0f)
-            {
-                return;
-            }
-
-            var groups = Mathf.FloorToInt(context.RuntimeState.CurrentGold / rule.EffectParam);
-            mods.TowerDamageMultiplier *= 1f + groups * rule.EffectValue;
-        }
-    }
-
-    public sealed class AlchemyBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Alchemy";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            if (context.Rule != null)
-            {
-                mods.TowerDamageMultiplier *= 1f + context.RuntimeState.Get(context.Rule.RuleId).Value;
-            }
-        }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectParam <= 0f || args.Amount >= 0)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(rule.RuleId);
-            entry.Value += -args.Amount * rule.EffectValue / rule.EffectParam;
-            context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.Value);
-        }
-    }
-
-    public sealed class RouletteBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Roulette";
-
-        public static float CalculateLossProbability(float jackpotProbability, float jackpotMultiplier)
-        {
-            var p = Mathf.Clamp01(jackpotProbability);
-            var multiplier = Mathf.Max(0f, jackpotMultiplier);
-            return Mathf.Min(1f - p, p * Mathf.Max(0f, multiplier - 1f));
-        }
-
-        public static float CalculateExpectedMultiplier(float jackpotProbability, float jackpotMultiplier)
-        {
-            var p = Mathf.Clamp01(jackpotProbability);
-            var multiplier = Mathf.Max(0f, jackpotMultiplier);
-            var q = CalculateLossProbability(p, multiplier);
-            return p * multiplier + (1f - p - q);
-        }
-
-        public static float ResolveMultiplier(float jackpotProbability, float jackpotMultiplier, float randomRoll)
-        {
-            var p = Mathf.Clamp01(jackpotProbability);
-            var multiplier = Mathf.Max(0f, jackpotMultiplier);
-            var q = CalculateLossProbability(p, multiplier);
-            var roll = Mathf.Clamp01(randomRoll);
-            if (roll < p)
-            {
-                return multiplier;
-            }
-
-            return roll < p + q ? 0f : 1f;
-        }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || args.PayoutFrame == null)
-            {
-                return;
-            }
-
-            var outcome = ResolveMultiplier(rule.EffectParam, rule.EffectValue, args.PayoutFrame.RandomRoll);
-            args.PayoutFrame.PayoutMultiplier *= outcome;
-            context.EmitConfiguredTel(args.WorldPosition, outcome);
-        }
-    }
-
-    internal static class DiceRuleMath
-    {
-        public static int Sum(int[] dice)
-        {
-            var sum = 0;
-            if (dice == null) return sum;
-            for (var i = 0; i < dice.Length; i++) sum += dice[i];
-            return sum;
-        }
-
-        public static int BestGroup(int[] dice)
-        {
-            var best = 0;
-            if (dice == null) return best;
-            for (var i = 0; i < dice.Length; i++)
-            {
-                var count = 0;
-                for (var j = 0; j < dice.Length; j++)
-                {
-                    if (dice[j] == dice[i]) count++;
-                }
-                if (count > best) best = count;
-            }
-            return best;
-        }
-
-        public static RuleRuntimeEntry Reserve(RuleContext context, float value)
-        {
-            var entry = context.RuntimeState.Get(context.Rule.RuleId);
-            entry.Value += value;
-            entry.ResetFlags |= RuleRuntimeReset.PromoteOnWaveStart | RuleRuntimeReset.ClearActiveOnWaveEnd;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-            return entry;
-        }
-    }
-
-    public sealed class EmberDieBehavior : RuleBehaviorBase, IRuleWaveStartBehavior
-    {
-        public override string Key => "EmberDie";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.DiceRollFrame == null) return;
-            var count = args.CountDiceFace(Mathf.RoundToInt(context.Rule.EffectParam));
-            if (count <= 0) return;
-            var entry = DiceRuleMath.Reserve(context, context.Rule.EffectValue * count);
-            entry.Counter += count;
-            entry.ExpiresAt = args.DiceRollFrame.EmberDuration;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-        }
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var entry = context.RuntimeState.Get(context.Rule.RuleId);
-            if (entry.ActiveValue <= 0f) return;
-            if (entry.ActiveValue > mods.EmberDamageRatio) mods.EmberDamageRatio = entry.ActiveValue;
-            if (entry.ExpiresAt > mods.EmberDuration) mods.EmberDuration = entry.ExpiresAt;
-            mods.EmberRuleId = context.Rule.RuleId;
-        }
-
-        public void OnWaveStart(RuleContext context, RuleWaveFrame frame)
-        {
-            var entry = context.RuntimeState.Get(context.Rule.RuleId);
-            if (entry.ActiveValue <= 0f) return;
-            context.EmitTel(Vector2.zero, entry.Counter);
-            entry.Counter = 0;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-        }
-    }
-
-    public sealed class GoldPipBehavior : RuleBehaviorBase
-    {
-        public override string Key => "GoldPip";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.DiceRollFrame == null) return;
-            var count = args.CountDiceFace(Mathf.RoundToInt(context.Rule.EffectParam));
-            if (count <= 0) return;
-            var reward = Mathf.RoundToInt(context.Rule.EffectValue * count);
-            args.DiceRollFrame.GoldReward += reward;
-            context.EmitTel(Vector2.zero, reward);
-        }
-    }
-
-    public sealed class DiceBlessBehavior : RuleBehaviorBase, IRuleWaveStartBehavior
-    {
-        public override string Key => "DiceBless";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.Dice == null) return;
-            var sum = DiceRuleMath.Sum(args.Dice);
-            var entry = DiceRuleMath.Reserve(context, context.Rule.EffectValue * sum);
-            entry.Counter += sum;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-        }
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var value = context.RuntimeState.Get(context.Rule.RuleId).ActiveValue;
-            if (value != 0f) mods.TowerDamageMultiplier *= 1f + value;
-        }
-
-        public void OnWaveStart(RuleContext context, RuleWaveFrame frame)
-        {
-            var entry = context.RuntimeState.Get(context.Rule.RuleId);
-            if (entry.ActiveValue == 0f) return;
-            context.EmitTel(Vector2.zero, entry.Counter);
-            entry.Counter = 0;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-        }
-    }
-
-    public sealed class BurstDieBehavior : RuleBehaviorBase, IRuleWaveStartBehavior
-    {
-        public override string Key => "BurstDie";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null) return;
-            var count = args.CountDiceFace(Mathf.RoundToInt(context.Rule.EffectParam));
-            if (count < 2) return;
-            var entry = DiceRuleMath.Reserve(context, context.Rule.EffectValue * count);
-            entry.StackCount += count;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-        }
-
-        public void OnWaveStart(RuleContext context, RuleWaveFrame frame)
-        {
-            var entry = context.RuntimeState.Get(context.Rule.RuleId);
-            if (entry.ActiveValue == 0f || frame.Wave == null) return;
-            frame.Wave.DamageAllEnemiesByMaxHpRatio(entry.ActiveValue);
-            context.EmitTel(Vector2.zero, entry.StackCount);
-            entry.ActiveValue = 0f;
-            entry.StackCount = 0;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-        }
-    }
-
-    public sealed class DiceStormBehavior : RuleBehaviorBase, IRuleWaveProgressBehavior
-    {
-        public override string Key => "DiceStorm";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null) return;
-            var entry = DiceRuleMath.Reserve(context, context.Rule.EffectValue);
-            entry.ExpiresAt = context.Rule.EffectParam;
-            entry.Flag = false;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-        }
-
-        public void OnWaveProgress(RuleContext context, RuleWaveFrame frame)
-        {
-            var entry = context.RuntimeState.Get(context.Rule.RuleId);
-            if (entry.ActiveValue == 0f || entry.Flag || frame.Wave == null || frame.SpawnProgress < entry.ExpiresAt) return;
-            frame.Wave.DamageAllEnemiesByMaxHpRatio(entry.ActiveValue);
-            context.EmitTel(Vector2.zero, 1f);
-            entry.Flag = true;
-            entry.ActiveValue = 0f;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-        }
-    }
-
-    public sealed class BonanzaBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Bonanza";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.DiceRollFrame == null || args.Dice == null) return;
-            var sum = DiceRuleMath.Sum(args.Dice);
-            var reward = Mathf.RoundToInt(sum * args.DiceRollFrame.Stake * context.Rule.EffectValue);
-            args.DiceRollFrame.GoldReward += reward;
-            context.EmitTel(Vector2.zero, sum);
-        }
-    }
-
-    public sealed class JackpotDieBehavior : RuleBehaviorBase, IRuleWaveStartBehavior
-    {
-        public override string Key => "JackpotDie";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.Dice == null) return;
-            var count = Mathf.RoundToInt((DiceRuleMath.BestGroup(args.Dice) - 2) * context.Rule.EffectValue);
-            if (count <= 0) return;
-            DiceRuleMath.Reserve(context, count);
-        }
-
-        public void OnWaveStart(RuleContext context, RuleWaveFrame frame)
-        {
-            var entry = context.RuntimeState.Get(context.Rule.RuleId);
-            if (entry.ActiveValue == 0f) return;
-            var count = Mathf.RoundToInt(entry.ActiveValue);
-            frame.FreeTowerCount += count;
-            context.EmitTel(Vector2.zero, count);
-            entry.ActiveValue = 0f;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
-        }
-    }
-
-    public sealed class HandGradeBehavior : RuleBehaviorBase, IRulePayoutSettlementBehavior
-    {
-        public override string Key => "HandGrade";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.PayoutFrame == null) return;
-            var reward = Mathf.RoundToInt(args.HandTier * args.Amount * context.Rule.EffectValue);
-            args.PayoutFrame.GoldReward += reward;
-            context.EmitTel(Vector2.zero, args.HandTier);
-        }
-    }
-
-    public sealed class SixLoverBehavior : RuleBehaviorBase, IRulePayoutSettlementBehavior
-    {
-        public override string Key => "SixLover";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.PayoutFrame == null) return;
-            var count = args.CountDiceFace(Mathf.RoundToInt(context.Rule.EffectParam));
-            if (count <= 0) return;
-            args.PayoutFrame.PayoutBonus += context.Rule.EffectValue * count;
-            context.EmitTel(Vector2.zero, count);
-        }
-    }
-
-    public sealed class StraightRewardBehavior : RuleBehaviorBase
-    {
-        public override string Key => "StraightReward";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.DiceRollFrame == null) return;
-            var reward = Mathf.RoundToInt(args.DiceRollFrame.TowerRollCost * context.Rule.EffectValue);
-            args.DiceRollFrame.GoldReward += reward;
-            args.DiceRollFrame.FreeTowerCount += Mathf.RoundToInt(context.Rule.EffectParam);
-            context.EmitTel(Vector2.zero, reward);
-        }
-    }
-
-    public sealed class TripleScaleBehavior : RuleBehaviorBase, IRulePayoutSettlementBehavior
-    {
-        public override string Key => "TripleScale";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.PayoutFrame == null) return;
-            args.PayoutFrame.PayoutBonus += context.Rule.EffectValue * (args.HandTier - 2);
-            context.EmitTel(Vector2.zero, args.HandTier);
-        }
-    }
-
-    public sealed class YachtManiaBehavior : RuleBehaviorBase, IRulePayoutSettlementBehavior
-    {
-        public override string Key => "YachtMania";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.PayoutFrame == null) return;
-            args.PayoutFrame.PayoutMultiplier *= context.Rule.EffectValue;
-            var reward = Mathf.RoundToInt(args.PayoutFrame.BossBounty * context.Rule.EffectParam);
-            args.PayoutFrame.GoldReward += reward;
-            context.EmitTel(Vector2.zero, reward);
-        }
-    }
-
-    public sealed class PerfectHandBehavior : RuleBehaviorBase, IRuleDicePreprocessor
-    {
-        public override string Key => "PerfectHand";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.DiceRollFrame == null) return;
-            var yahtzee = (int)YahtzeeRank.Yahtzee;
-            if (args.DiceRollFrame.HandTier < yahtzee)
-            {
-                args.DiceRollFrame.HandTier += Mathf.RoundToInt(context.Rule.EffectValue);
-            }
-            context.EmitTel(Vector2.zero, args.DiceRollFrame.HandTier);
-        }
-    }
-
-    public sealed class HeavyShotBehavior : RuleBehaviorBase
-    {
-        public override string Key => "HeavyShot";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (!ValidatePositiveParameters(rule, true))
-            {
-                return;
-            }
-
-            mods.TowerDamageMultiplier *= rule.EffectValue;
-            mods.TowerAttackSpeedMultiplier *= rule.EffectParam;
-        }
-
-        private static bool ValidatePositiveParameters(RuleDefinition rule, bool requireEffectParam)
-        {
-            if (rule != null && rule.EffectValue > 0f && (!requireEffectParam || rule.EffectParam > 0f))
-            {
-                return true;
-            }
-
-            Debug.LogError("[HeavyShotBehavior] Rule parameters must be positive and come from CSV.");
-            return false;
-        }
-    }
-
-    public sealed class ClawStackBehavior : RuleBehaviorBase
-    {
-        public override string Key => "ClawStack";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || args.AttackFrame == null || rule.EffectValue <= 0f || rule.EffectParam <= 0f)
-            {
-                return;
-            }
-
-            var maxStacks = Mathf.RoundToInt(rule.EffectParam);
-            var stack = context.RuntimeState.AddStack(RuleRuntimeScope.Enemy, rule.RuleId, args.TargetId, 1, maxStacks);
-            var entry = context.RuntimeState.Get(RuleRuntimeScope.Enemy, rule.RuleId, args.TargetId);
-            entry.DamageTakenMultiplier = 1f + rule.EffectValue * stack;
-            context.RuntimeState.Set(RuleRuntimeScope.Enemy, rule.RuleId, args.TargetId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, stack);
-        }
-    }
-
-    public sealed class HunterInstinctBehavior : RuleBehaviorBase
-    {
-        public override string Key => "HunterInstinct";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || args.SourceId == 0 || rule.EffectValue <= 0f || rule.EffectParam <= 0f)
-            {
-                return;
-            }
-
-            var entry = RuleRuntimeEntry.Identity();
-            entry.CritChanceAdd = rule.EffectValue;
-            entry.ExpiresAt = args.Time + rule.EffectParam;
-            context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, rule.EffectValue);
-        }
-    }
-
-    public sealed class ComboRampBehavior : RuleBehaviorBase
-    {
-        public override string Key => "ComboRamp";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || args.AttackFrame == null || rule.EffectValue <= 0f || rule.MaxStacks <= 0)
-            {
-                return;
-            }
-
-            var stack = context.RuntimeState.AddStack(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, 1, rule.MaxStacks);
-            var entry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId);
-            entry.DamageMultiplier = 1f + rule.EffectValue * stack;
-            entry.ResetFlags |= RuleRuntimeReset.OnIdle;
-            context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, entry);
-            args.AttackFrame.DamageMultiplier *= entry.DamageMultiplier;
-            context.EmitConfiguredTel(args.WorldPosition, stack);
-        }
-    }
-
-    public sealed class FrenzyBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Frenzy";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || !args.IsCrit || args.SourceId == 0 || rule.EffectValue <= 0f || rule.EffectParam <= 0f)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId);
-            if (entry.ExpiresAt <= args.Time)
-            {
-                entry = RuleRuntimeEntry.Identity();
-            }
-
-            entry.AttackSpeedMultiplier *= rule.EffectValue;
-            entry.ExpiresAt = args.Time + rule.EffectParam;
-            context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.AttackSpeedMultiplier);
-        }
-    }
-
-    public sealed class LongScopeBehavior : RuleBehaviorBase
-    {
-        public override string Key => "LongScope";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectValue <= 0f)
-            {
-                return;
-            }
-
-            mods.TowerRangeMultiplier *= rule.EffectValue;
-            mods.TargetFarthestEnemy = true;
-        }
-    }
-
-    public sealed class CritRampBehavior : RuleBehaviorBase
-    {
-        public override string Key => "CritRamp";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || !args.IsCrit || rule.EffectValue <= 0f || rule.MaxStacks <= 0)
-            {
-                return;
-            }
-
-            var stack = context.RuntimeState.AddStack(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, 1, rule.MaxStacks);
-            var entry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId);
-            entry.CritMultiplierAdd = rule.EffectValue * stack;
-            entry.ResetFlags |= RuleRuntimeReset.OnNonCrit;
-            context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, stack);
-        }
-    }
-
-    public sealed class PierceRampBehavior : RuleBehaviorBase
-    {
-        public override string Key => "PierceRamp";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.AttackFrame == null || args.HitIndex <= 1)
-            {
-                return;
-            }
-
-            args.AttackFrame.DamageMultiplier *= 1f + context.Rule.EffectValue * (args.HitIndex - 1);
-            context.EmitConfiguredTel(args.WorldPosition, args.HitIndex);
-        }
-    }
-
-    public sealed class SnipeBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Snipe";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.AttackFrame == null)
-            {
-                return;
-            }
-
-            args.AttackFrame.DamageMultiplier *= 1f + context.Rule.EffectValue * Mathf.Clamp01(args.NormalizedDistance);
-            context.EmitConfiguredTel(args.WorldPosition, args.NormalizedDistance);
-        }
-    }
-
-    public sealed class PiercePlusBehavior : RuleBehaviorBase
-    {
-        public override string Key => "PiercePlus";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectValue < 0f)
-            {
-                return;
-            }
-
-            mods.AddsPierceTarget = true;
-            mods.PierceDamageMultiplier *= 1f + rule.EffectValue;
-        }
-    }
-
-    public sealed class EmberBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Ember";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || args.AttackFrame == null || rule.EffectValue <= 0f || rule.EffectParam <= 0f)
-            {
-                return;
-            }
-
-            args.AttackFrame.EmberDamageRatio = Mathf.Max(args.AttackFrame.EmberDamageRatio, rule.EffectValue);
-            args.AttackFrame.EmberDuration = Mathf.Max(args.AttackFrame.EmberDuration, rule.EffectParam);
-            args.AttackFrame.EmberRuleId = rule.RuleId;
-            context.EmitConfiguredTel(args.WorldPosition, rule.EffectValue);
-        }
-    }
-
-    public sealed class WideRadiusBehavior : RuleBehaviorBase
-    {
-        public override string Key => "WideRadius";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectValue <= 0f || rule.EffectParam < 0f)
-            {
-                return;
-            }
-
-            mods.TowerAreaMultiplier *= rule.EffectValue;
-            mods.DensityDamagePerTargetAdd += rule.EffectParam;
-        }
-    }
-
-    public sealed class SpreadBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Spread";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectValue <= 0f)
-            {
-                return;
-            }
-
-            mods.SpreadDamageRatio = Mathf.Max(mods.SpreadDamageRatio, rule.EffectValue);
-            mods.TowerAreaMultiplier *= 1f + rule.EffectValue;
-        }
-    }
-
-    public sealed class MultikillBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Multikill";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.AttackFrame == null || args.HitCount <= 1)
-            {
-                return;
-            }
-
-            args.AttackFrame.DamageMultiplier *= 1f + context.Rule.EffectValue * (args.HitCount - 1);
-            context.EmitConfiguredTel(args.WorldPosition, args.HitCount);
-        }
-    }
-
-    public sealed class CurseBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Curse";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            if (context.Rule != null && context.Rule.EffectValue > 0f)
-            {
-                mods.DotAffectedDamageMultiplier *= context.Rule.EffectValue;
-            }
-        }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.AttackFrame == null || !args.TargetHasDot)
-            {
-                return;
-            }
-
-            args.AttackFrame.DamageMultiplier *= context.Rule.EffectValue;
-            context.EmitConfiguredTel(args.WorldPosition, context.Rule.EffectValue);
-        }
-    }
-
-    public sealed class HellfireBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Hellfire";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            if (context.Rule != null && context.Rule.EffectValue > 0f)
-            {
-                mods.DotMaxHpPerTickAdd += context.Rule.EffectValue;
-            }
-        }
-    }
-
-    public sealed class PandemicBehavior : RuleBehaviorBase
-    {
-        public override string Key => "Pandemic";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectValue <= 0f || rule.EffectParam <= 0f)
-            {
-                return;
-            }
-
-            mods.TowerAreaMultiplier *= rule.EffectValue;
-            mods.TowerDotMultiplier *= rule.EffectParam;
-            mods.PandemicEnabled = true;
-            mods.PandemicMaxChain = Mathf.Max(mods.PandemicMaxChain, rule.MaxStacks);
-        }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (args.AttackFrame == null || !args.IsDot || context.Rule == null || args.DotChainDepth >= context.Rule.MaxStacks)
-            {
-                return;
-            }
-
-            args.AttackFrame.PandemicRequested = true;
-            context.EmitConfiguredTel(args.WorldPosition, args.DotChainDepth + 1);
-        }
-    }
-
-    public sealed class FocusFireBehavior : RuleBehaviorBase
-    {
-        public override string Key => "FocusFire";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectValue <= 0f || rule.EffectParam <= 0f)
-            {
-                Debug.LogError("[FocusFireBehavior] Rule parameters must be positive and come from CSV.");
-                return;
-            }
-
-            mods.TowerDamageMultiplier *= rule.EffectValue;
-            mods.TowerAttackSpeedMultiplier *= rule.EffectParam;
-        }
-    }
-
-    public sealed class DotAmpBehavior : RuleBehaviorBase
-    {
-        public override string Key => "DotAmp";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectValue <= 0f)
-            {
-                Debug.LogError("[DotAmpBehavior] EffectValue must be positive and come from CSV.");
-                return;
-            }
-
-            mods.TowerDotMultiplier *= rule.EffectValue;
-        }
-    }
 }
