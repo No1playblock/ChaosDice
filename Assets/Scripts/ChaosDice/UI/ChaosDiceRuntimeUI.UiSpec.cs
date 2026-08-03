@@ -26,6 +26,9 @@ namespace ChaosDice
             RetrofitSocialVisuals();
             ApplyRunInfoLayoutV2();
             ApplyInGameProfileTypography();
+            EnsureMainLobbyVisualV2();
+            EnsureCommanderRosterVisualV2();
+            EnsureCommanderDetailVisualV2();
         }
     }
 }

@@ -59,6 +59,8 @@ namespace ChaosDice
         private void BuildMockupScreens(Transform root)
         {
             commanderUpgradePanel = CreateCommanderUpgradeMockup(root);
+            commanderDetailUpgradeOverlayPanel = CreateCommanderDetailUpgradeOverlay(commanderUpgradePanel.transform);
+            SetVisible(commanderDetailUpgradeOverlayPanel, false);
             leaderboardPanel = CreateLeaderboardMockup(root);
             profileOverlayPanel = CreateProfileOverlayMockup(root);
             friendAddPanel = CreateFriendAddMockup(root);
@@ -79,26 +81,8 @@ namespace ChaosDice
             friendRequestPanel = FindChild(canvas.transform, "FriendRequestInbox");
             pauseOverlayPanel = FindChild(canvas.transform, "PauseOverlay");
             settingsOverlayPanel = FindChild(canvas.transform, "SettingsOverlay");
-            if (settingsOverlayPanel == null)
-            {
-                settingsOverlayPanel = CreateSettingsOverlay(FindChild(canvas.transform, "Root")?.transform ?? canvas.transform);
-            }
             CacheSettingsOverlayReferences();
             mockupDiceOverlayPanel = FindChild(canvas.transform, "MockupDiceOverlay");
-            EnsureLeaderboardTabsInteractable();
-            if (Application.isPlaying)
-            {
-                RefreshLeaderboardScope();
-            }
-            if (!Application.isPlaying || (manager != null && manager.IsBootReady))
-            {
-                EnsureCommanderUpgradeRoster(false);
-                EnsureCommanderDetailUpgradeOverlay();
-            }
-
-            EnsureMainLobbyVisualV2();
-            EnsureCommanderRosterVisualV2();
-            EnsureCommanderDetailVisualV2();
         }
 
         private void ApplyMockupScreenEditPreview()
@@ -523,11 +507,6 @@ namespace ChaosDice
                 commanderDetailUpgradeOverlayPanel = FindChild(commanderUpgradePanel.transform, "CommanderDetailUpgradeOverlay");
             }
 
-            if (commanderDetailUpgradeOverlayPanel == null)
-            {
-                commanderDetailUpgradeOverlayPanel = CreateCommanderDetailUpgradeOverlay(commanderUpgradePanel.transform);
-                SetVisible(commanderDetailUpgradeOverlayPanel, false);
-            }
         }
 
         private GameObject CreateCommanderDetailUpgradeOverlay(Transform parent)
@@ -576,7 +555,6 @@ namespace ChaosDice
             var modal = FindChild(commanderDetailUpgradeOverlayPanel.transform, "DetailUpgradeModal");
             if (modal == null)
             {
-                BuildCommanderDetailUpgradeOverlay(commanderDetailUpgradeOverlayPanel.transform, commanderDetailUpgradeIndex);
                 return;
             }
 
@@ -1007,11 +985,6 @@ namespace ChaosDice
 
             if (CountCommanderUpgradeCards(content) == GetCommanderProfiles().Length)
             {
-                if (forceRebuild)
-                {
-                    EnsureCommanderRosterVisualV2();
-                }
-
                 return;
             }
 

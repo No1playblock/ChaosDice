@@ -96,6 +96,8 @@ namespace ChaosDice
         private TextMeshProUGUI diceOverlayRankText;
         private TextMeshProUGUI diceOverlayPayoutFormulaText;
         private TextMeshProUGUI diceOverlayPayoutText;
+        private TextMeshProUGUI diceOverlayNetText;
+        private TMP_InputField diceStakeInput;
         private TextMeshProUGUI diceOverlayRollText;
         private TextMeshProUGUI diceOverlayHintText;
         private TextMeshProUGUI ruleText;
@@ -109,6 +111,7 @@ namespace ChaosDice
         private readonly Image[] overlayPresetImages = new Image[3];
         private readonly Image[] overlayPayoutRows = new Image[8];
         private readonly TextMeshProUGUI[] overlayPayoutTexts = new TextMeshProUGUI[8];
+        private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[8];
         private readonly bool[] overlayHeldDice = new bool[5];
         private readonly int[] overlayDiceHighlightGroups = new int[5];
         private Slider diceStakeSlider;
@@ -118,7 +121,6 @@ namespace ChaosDice
         private int overlaySelectedPreset;
         private int overlayPrepRerolls;
         private bool overlayRollStarted;
-        private bool overlayCloseConfirmationArmed;
 
         private Coroutine diceRollPresentationCoroutine;
         private bool restoredSavedCommanderSelection;
@@ -223,10 +225,7 @@ namespace ChaosDice
             }
 
             balanceUiInitialized = true;
-            EnsureCommanderUpgradeRoster(true);
-            EnsureCommanderRosterVisualV2();
-            EnsureCommanderDetailUpgradeOverlay();
-            EnsureCommanderDetailVisualV2();
+
             BindButtonActions();
             RefreshRuntimeVisibility();
             RefreshCommander();
@@ -337,7 +336,8 @@ namespace ChaosDice
             canvas = canvas != null ? canvas : GetComponentInChildren<Canvas>(true);
             if (canvas != null)
             {
-                // Existing scene UGUI is user-authored state. Cache/build passes must not rewrite it in edit mode.
+                // Existing scene UGUI is user-authored state. This pass only caches references.
+                CacheGeneratedReferences();
                 return;
             }
 
@@ -387,7 +387,10 @@ namespace ChaosDice
             rulePanel = CreateRuleSizedPanel(root.transform);
             gameOverPanel = CreateGameOverSizedPanel(root.transform);
             BuildMockupScreens(root.transform);
+            inGameProfileOverlayPanel = CreateInGameProfileOverlay(root.transform);
+            SetVisible(inGameProfileOverlayPanel, false);
             RetrofitIngameVisuals();
+            ApplyInGameProfileTypography();
             RetrofitSocialVisuals();
             CreateDebugStateOverlay(root.transform);
             ApplyEntityLayerOrder();
@@ -450,10 +453,9 @@ namespace ChaosDice
             {
                 runPanel = FindChild(canvas.transform, "InGameHUD");
             }
-            ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
-            EnsureBoardUpgradeUi();
+            CacheBoardUpgradeUiReferences();
             entityLayerPanel = FindChild(canvas.transform, "EntityLayer");
-            EnsureCurrencyVfxLayer();
+            currencyVfxLayerPanel = FindChild(canvas.transform, "CurrencyVfxLayer");
             placementAreaPanel = FindChild(canvas.transform, "TowerPlacementArea");
             placementAreaImage = placementAreaPanel != null ? placementAreaPanel.GetComponent<Image>() : null;
             baseBoundaryPanel = FindChild(entityLayerPanel != null ? entityLayerPanel.transform : null, "BaseBoundaryLine");
@@ -461,11 +463,10 @@ namespace ChaosDice
             rulePanel = FindChild(canvas.transform, "RuleDraft");
             gameOverPanel = FindChild(canvas.transform, "GameOver");
             CacheMockupScreens();
-            EnsureInGameProfileOverlay();
-            EnsureDebugStateOverlay();
-            ApplyEntityLayerOrder();
+            inGameProfileOverlayPanel = FindChild(canvas.transform, "InGameProfileOverlay");
+            debugStatePanel = FindChild(canvas.transform, "DebugStateOverlay");
+            debugStateText = FindFirstLabel(FindChild(debugStatePanel != null ? debugStatePanel.transform : null, "DebugStateText"));
             ConfigureEntityLayer();
-            EnsureRuleFeedbackLayer();
 
             var commanderRoot = commanderPanel != null ? commanderPanel.transform : null;
             var commanderCard = FindChild(commanderRoot, "CommanderCard");
@@ -516,10 +517,13 @@ namespace ChaosDice
             gambleText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "GambleResult"));
             payoutTableText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "PayoutTable"));
             diceOverlayGoldText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceOverlayGold"));
-            diceOverlayStakeText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceStakeAmount"));
+            var stakeAmountObject = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceStakeAmount");
+            diceOverlayStakeText = FindFirstLabel(stakeAmountObject);
+            diceStakeInput = stakeAmountObject != null ? stakeAmountObject.GetComponent<TMP_InputField>() : null;
             diceOverlayRankText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceRankLabel"));
             diceOverlayPayoutFormulaText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DicePayoutFormula"));
             diceOverlayPayoutText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DicePayoutResult"));
+            diceOverlayNetText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceNetResult"));
             diceOverlayRollText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DICE_ROLL"));
             diceOverlayHintText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceHoldHint"));
             var sliderObject = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceStakeSlider");
@@ -533,21 +537,22 @@ namespace ChaosDice
                 overlayDiceImages[i] = face != null ? face.GetComponent<Image>() : null;
                 var border = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_HOLD_{i}");
                 overlayDiceBorders[i] = border != null ? border.GetComponent<Image>() : null;
-                var spin = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_SPIN_{i}");
-                if (spin == null)
-                {
-                    var dieButton = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_{i}");
-                    spin = CreateDiceSpinLayer(dieButton != null ? dieButton.transform : null, face, border, i);
-                }
+                var holdLabel = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_HOLD_LABEL_{i}");
+                overlayHoldLabels[i] = holdLabel;
 
-                ConfigureDiceSpinLayer(spin);
+                var spin = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_SPIN_{i}");
+
                 overlayDiceSpinObjects[i] = spin;
             }
-            SyncDiceHoldBordersWithReference();
+
             CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
             for (var i = 0; i < overlayPayoutTexts.Length; i++)
             {
-                overlayPayoutTexts[i] = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_PAYOUT_ROW_{i}"));
+                var row = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_PAYOUT_ROW_{i}");
+                var name = row != null ? FindChild(row.transform, "Name") : null;
+                var value = row != null ? FindChild(row.transform, "Value") : null;
+                overlayPayoutNameTexts[i] = name != null ? name.GetComponentInChildren<TextMeshProUGUI>(true) : null;
+                overlayPayoutTexts[i] = value != null ? value.GetComponentInChildren<TextMeshProUGUI>(true) : null;
             }
             ruleText = FindFirstLabel(FindChild(rulePanel != null ? rulePanel.transform : null, "RuleSubtitle")) ?? FindLabel(rulePanel, 1);
             gameOverText = FindFirstLabel(FindChild(gameOverPanel != null ? gameOverPanel.transform : null, "WaveResult"));
@@ -568,6 +573,12 @@ namespace ChaosDice
             }
         }
 
+private void CacheBoardUpgradeUiReferences()
+        {
+            EnsureBoardUpgradeUi();
+        }
+
+
         private void BindButtonActions()
         {
             if (canvas == null)
@@ -586,10 +597,7 @@ namespace ChaosDice
                     continue;
                 }
 
-                if (Application.isPlaying)
-                {
-                    EnsureBottomNavHitTarget(tag, button);
-                }
+                EnsureSelectableHitTarget(button);
 
                 button.onClick.RemoveAllListeners();
                 button.onClick.AddListener(EmitUiTap);
@@ -601,6 +609,35 @@ namespace ChaosDice
             {
                 diceStakeSlider.onValueChanged.RemoveAllListeners();
                 diceStakeSlider.onValueChanged.AddListener(value => SetDiceStake(Mathf.RoundToInt(value), -1));
+            }
+            if (diceStakeInput != null)
+            {
+                diceStakeInput.onEndEdit.RemoveAllListeners();
+                diceStakeInput.onEndEdit.AddListener(CommitDiceStakeInput);
+            }
+        }
+
+        private static void EnsureSelectableHitTarget(Selectable selectable)
+        {
+            if (selectable == null)
+            {
+                return;
+            }
+
+            var ownGraphic = selectable.GetComponent<Graphic>();
+            var hitTarget = selectable.targetGraphic != null ? selectable.targetGraphic : ownGraphic;
+            if (hitTarget == null)
+            {
+                var image = selectable.gameObject.AddComponent<Image>();
+                image.color = Color.clear;
+                hitTarget = image;
+            }
+
+            hitTarget.raycastTarget = true;
+            selectable.targetGraphic = hitTarget;
+            if (ownGraphic != null)
+            {
+                ownGraphic.raycastTarget = true;
             }
         }
 
@@ -623,15 +660,7 @@ namespace ChaosDice
                 return;
             }
 
-            var hitTarget = button.GetComponent<Image>();
-            if (hitTarget == null)
-            {
-                hitTarget = button.gameObject.AddComponent<Image>();
-            }
-
-            hitTarget.color = Color.clear;
-            hitTarget.raycastTarget = true;
-            button.targetGraphic = hitTarget;
+            EnsureSelectableHitTarget(button);
         }
 
 
@@ -842,7 +871,7 @@ namespace ChaosDice
             placementAreaPanel.transform.SetParent(parent, false);
             placementAreaImage = placementAreaPanel.GetComponent<Image>();
             placementAreaImage.sprite = ChaosVisuals.SquareSprite;
-            placementAreaImage.color = new Color(0f, 0f, 0f, 0.26f);
+            placementAreaImage.color = new Color(0f, 0f, 0f, 0f);
             placementAreaImage.raycastTarget = false;
             placementAreaPanel.transform.SetAsFirstSibling();
         }
@@ -854,24 +883,18 @@ private void ConfigureEntityLayer()
                 return;
             }
 
-            EnsureCurrencyVfxLayer();
-            var group = entityLayerPanel.GetComponent<CanvasGroup>();
-            if (group != null)
-            {
-                group.blocksRaycasts = true;
-                group.interactable = true;
-            }
+            currencyVfxLayerPanel = FindChild(canvas != null ? canvas.transform : null, "CurrencyVfxLayer");
+            placementAreaPanel = FindChild(entityLayerPanel.transform, "TowerPlacementArea");
+            placementAreaImage = placementAreaPanel != null ? placementAreaPanel.GetComponent<Image>() : null;
+            baseBoundaryPanel = FindChild(entityLayerPanel.transform, "BaseBoundaryLine");
 
-            EnsurePlacementAreaPanel();
-            EnsureBaseBoundaryLinePanel();
-            EnsureGameplayEntityVisibilityLayer();
-            RefreshPlacementAreaVisual();
             manager.ObjectPool.SetUiRoot(entityLayerPanel.GetComponent<RectTransform>());
-            manager.ObjectPool.SetCurrencyVfxRoot(currencyVfxLayerPanel != null ? currencyVfxLayerPanel.GetComponent<RectTransform>() : null);
-            manager.ObjectPool.SetCurrencyDropIcons(skin != null ? skin.InGameHudGoldIcon : null, skin != null ? skin.InGameHudSilverBellIcon : null);
+            manager.ObjectPool.SetCurrencyVfxRoot(
+                currencyVfxLayerPanel != null ? currencyVfxLayerPanel.GetComponent<RectTransform>() : null);
+            manager.ObjectPool.SetCurrencyDropIcons(
+                skin != null ? skin.InGameHudGoldIcon : null,
+                skin != null ? skin.InGameHudSilverBellIcon : null);
             lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
-            RefreshCurrencyHudAnchors(true);
-            RefreshPlacementAreaVisual();
         }
 
         private void EnsurePlacementAreaPanel()
@@ -930,10 +953,10 @@ private void ConfigureEntityLayer()
             var bounds = manager.Board.GetPlacementWorldBounds();
             var rect = placementAreaPanel.GetComponent<RectTransform>();
             rect.anchoredPosition = ObjectPoolManager.WorldToUiPosition(bounds.center);
-            rect.sizeDelta = new Vector2(bounds.width * 120f, bounds.height * 150f);
+            rect.sizeDelta = ObjectPoolManager.WorldToUiPosition(bounds.size);
             if (placementAreaImage != null)
             {
-                placementAreaImage.color = new Color(0f, 0f, 0f, 0.26f);
+                placementAreaImage.color = new Color(0f, 0f, 0f, 0f);
                 placementAreaImage.raycastTarget = false;
             }
 
@@ -955,7 +978,7 @@ private void ConfigureEntityLayer()
 
             var rect = baseBoundaryPanel.GetComponent<RectTransform>();
             rect.anchoredPosition = ObjectPoolManager.WorldToUiPosition(new Vector2(placementBounds.center.x, placementBounds.yMax));
-            rect.sizeDelta = new Vector2(placementBounds.width * 120f, 34f);
+            rect.sizeDelta = new Vector2(placementBounds.width * ObjectPoolManager.PixelsPerWorldUnit, 34f);
             baseBoundaryPanel.transform.SetSiblingIndex(Mathf.Min(2, baseBoundaryPanel.transform.parent.childCount - 1));
             EnsureBaseBoundaryDashes();
             RefreshBaseBoundaryDashes(rect.sizeDelta.x);
@@ -1140,7 +1163,6 @@ private void ConfigureEntityLayer()
 
         private void RefreshDebugState()
         {
-            EnsureDebugStateOverlay();
             if (debugStateText == null)
             {
                 return;
@@ -1271,7 +1293,6 @@ private void ConfigureEntityLayer()
 
             if ((areas & UiRefreshArea.Hierarchy) != 0)
             {
-                ApplyEntityLayerOrder();
                 ConfigureEntityLayer();
             }
 
@@ -1909,7 +1930,7 @@ private void ConfigureEntityLayer()
             RefreshRuleCardBranches(card, rule, tierName);
         }
 
-        private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, string tierName)
+private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, string tierName)
         {
             if (card == null || rule == null)
             {
@@ -1919,34 +1940,32 @@ private void ConfigureEntityLayer()
             var branch = FindChild(card.transform, "Branch");
             if (branch == null)
             {
-                AddRuleBranchContainer(card.transform, tierName);
-                branch = FindChild(card.transform, "Branch");
-            }
-
-            if (branch == null)
-            {
                 return;
             }
 
-            ConfigureRuleBranchLayout(branch);
+            var values = GetRuleBranchNames(rule);
             var branchRoot = branch.transform;
-            var templatePanel = FindChild(branchRoot, "BranchPanel") ?? FindChild(branchRoot, "BranchPanel_0");
-            var templateText = templatePanel != null ? FindFirstLabel(templatePanel) : null;
-            var panelRect = templatePanel != null ? templatePanel.GetComponent<RectTransform>() : null;
-            var panelImage = templatePanel != null ? templatePanel.GetComponent<Image>() : null;
-            var panelSize = panelRect != null ? panelRect.sizeDelta : new Vector2(100f, 35.21f);
-            var panelSprite = panelImage != null ? panelImage.sprite : null;
-            var panelColor = panelImage != null ? panelImage.color : RuleBranchPanelColor(tierName);
-            var fontSize = templateText != null ? templateText.fontSize : 18f;
-            var font = templateText != null ? templateText.font : null;
-            var fontMaterial = templateText != null ? templateText.fontSharedMaterial : null;
-            var textColor = templateText != null ? templateText.color : Color.white;
-
-            ClearRuleBranchPanels(branchRoot);
-            var branches = GetRuleBranchNames(rule);
-            for (var i = 0; i < branches.Length; i++)
+            var panelIndex = 0;
+            for (var i = 0; i < branchRoot.childCount; i++)
             {
-                CreateRuleBranchPanel(branchRoot, i, branches[i], panelSize, panelSprite, panelColor, fontSize, font, fontMaterial, textColor);
+                var panel = branchRoot.GetChild(i).gameObject;
+                if (!panel.name.StartsWith("BranchPanel", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var visible = panelIndex < values.Length;
+                panel.SetActive(visible);
+                if (visible)
+                {
+                    var label = FindFirstLabel(panel);
+                    if (label != null)
+                    {
+                        label.text = values[panelIndex];
+                    }
+                }
+
+                panelIndex++;
             }
         }
 
@@ -2360,14 +2379,13 @@ private void ConfigureEntityLayer()
                 return;
             }
 
-            if (!GameLoopRequestBus.RequestGambleCharge())
+            if (!GameLoopRequestBus.RequestOpenGambleEntry())
             {
                 return;
             }
 
             CancelDiceRollPresentation();
             overlayRollStarted = false;
-            overlayCloseConfirmationArmed = false;
             overlayPrepRerolls = 2
                 + (manager.CommanderAbility != null ? manager.CommanderAbility.GetPendingFreeRerolls() : 0)
                 + (manager.Rules != null ? manager.Rules.PrepRerollBonus : 0);
@@ -2407,18 +2425,6 @@ private void ConfigureEntityLayer()
                 return;
             }
 
-            if (!overlayCloseConfirmationArmed)
-            {
-                overlayCloseConfirmationArmed = true;
-                if (diceOverlayHintText != null)
-                {
-                    diceOverlayHintText.text = "굴리지 않고 닫으면 이번 웨이브 도박 1회를 소모합니다. 닫을까요?";
-                }
-
-                return;
-            }
-
-            overlayCloseConfirmationArmed = false;
             manager?.Gamble?.CancelOpenGambleEntry();
             diceOverlayPanel.SetActive(false);
         }
@@ -2470,6 +2476,52 @@ private void ConfigureEntityLayer()
 
             RefreshDiceOverlay();
         }
+
+private TMP_InputField EnsureDiceStakeInput(GameObject host)
+        {
+            if (host == null)
+            {
+                return null;
+            }
+
+            var text = host.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (text == null)
+            {
+                return null;
+            }
+
+            text.raycastTarget = true;
+            var input = GetOrAddComponent<TMP_InputField>(host);
+            input.textComponent = text;
+            input.textViewport = host.GetComponent<RectTransform>();
+            input.targetGraphic = text;
+            input.contentType = TMP_InputField.ContentType.IntegerNumber;
+            input.characterValidation = TMP_InputField.CharacterValidation.Integer;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.richText = false;
+            input.onFocusSelectAll = true;
+            input.restoreOriginalTextOnEscape = true;
+            input.SetTextWithoutNotify(text.text);
+            return input;
+        }
+
+private void CommitDiceStakeInput(string value)
+        {
+            if (diceStakeInput == null)
+            {
+                return;
+            }
+
+            if (overlayRollStarted || !int.TryParse(value, out var stake))
+            {
+                diceStakeInput.SetTextWithoutNotify(overlayStake.ToString("N0"));
+                return;
+            }
+
+            SetDiceStake(stake, -1);
+        }
+
+
 
         private void RollDiceOverlay()
         {
@@ -2751,7 +2803,14 @@ private void ConfigureEntityLayer()
                 diceOverlayGoldText.text = $"보유 골드: {manager.Economy.Gold:N0}";
             }
 
-            if (diceOverlayStakeText != null)
+            if (diceStakeInput != null)
+            {
+                if (!diceStakeInput.isFocused)
+                {
+                    diceStakeInput.SetTextWithoutNotify($"{overlayStake:N0}");
+                }
+            }
+            else if (diceOverlayStakeText != null)
             {
                 diceOverlayStakeText.text = $"{overlayStake:N0}";
             }
@@ -2790,12 +2849,18 @@ private void ConfigureEntityLayer()
 
             if (diceOverlayPayoutText != null)
             {
-                diceOverlayPayoutText.text = overlayRollStarted
-                    ? $"{payout:N0} ({FormatSigned(net)})"
-                    : $"{overlayStake:N0}";
+                diceOverlayPayoutText.text = overlayRollStarted ? $"{payout:N0}" : $"{overlayStake:N0}";
                 diceOverlayPayoutText.color = overlayRollStarted
                     ? net >= 0 ? new Color(0.42f, 1f, 0.58f) : new Color(1f, 0.50f, 0.42f)
                     : new Color(0.22f, 0.55f, 0.16f);
+            }
+
+            if (diceOverlayNetText != null)
+            {
+                diceOverlayNetText.text = overlayRollStarted ? FormatSigned(net) : "0";
+                diceOverlayNetText.color = overlayRollStarted
+                    ? net >= 0 ? new Color(0.22f, 0.62f, 0.18f) : new Color(0.78f, 0.10f, 0.07f)
+                    : ChaosDiceUiPalette.TextBody;
             }
 
             if (diceOverlayRollText != null)
@@ -2812,13 +2877,17 @@ private void ConfigureEntityLayer()
             var canConfirm = overlayRollStarted || manager.Economy.Gold >= overlayStake;
             SetButtonInteractable(UiCommand.DiceRoll, canRoll);
             SetButtonInteractable(UiCommand.DiceConfirm, canConfirm);
-            RefreshOverlayActionButtonVisuals(canRoll, canConfirm);
+
             SetButtonInteractable(UiCommand.DiceClose, !overlayRollStarted);
             SetButtonInteractable(UiCommand.StakePreset, !overlayRollStarted);
             SetButtonInteractable(UiCommand.StakeAdjust, !overlayRollStarted);
             if (diceStakeSlider != null)
             {
                 diceStakeSlider.interactable = !overlayRollStarted;
+            }
+            if (diceStakeInput != null)
+            {
+                diceStakeInput.interactable = !overlayRollStarted;
             }
         }
 
@@ -2913,32 +2982,29 @@ private void ConfigureEntityLayer()
                 var preview = PreviewOverlaySettlement(rank, previewDice);
                 var rowMultiplier = preview.Multiplier;
                 var rowPayout = preview.ReturnAmount;
+                if (overlayPayoutNameTexts[i] != null)
+                {
+                    overlayPayoutNameTexts[i].text = GetRankDisplayName(rank);
+                    overlayPayoutNameTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
+                }
+
                 if (overlayPayoutTexts[i] != null)
                 {
-                    var rankLabel = preview.Rank != rank
-                        ? $"{GetRankDisplayName(rank)}->{GetRankDisplayName(preview.Rank)}"
-                        : GetRankDisplayName(rank);
-                    var symbol = PayoutTrendSymbol(rowMultiplier);
-                    overlayPayoutTexts[i].text = $"{symbol} {rankLabel}  x{rowMultiplier:0.##}  ??{rowPayout:N0}";
+                    overlayPayoutTexts[i].text = $"×{rowMultiplier:0.##}   {rowPayout:N0}";
                     overlayPayoutTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
                 }
 
                 var isCurrent = overlayRollStarted && rank == currentRank;
                 if (overlayPayoutRows[i] != null)
                 {
-                    overlayPayoutRows[i].color = overlayPayoutRows[i].sprite != null
-                        ? Color.white
-                        : ChaosDiceUiPalette.PanelCream;
+                    overlayPayoutRows[i].sprite = skin != null ? skin.DiceMultiplierTableRow : overlayPayoutRows[i].sprite;
+                    overlayPayoutRows[i].color = Color.white;
+                    overlayPayoutRows[i].enabled = isCurrent;
                 }
 
                 if (overlayPayoutOutlines[i] != null)
                 {
-                    overlayPayoutOutlines[i].enabled = isCurrent;
-                }
-
-                if (overlayPayoutOutlineMarkers[i] != null)
-                {
-                    overlayPayoutOutlineMarkers[i].SetActive(isCurrent);
+                    overlayPayoutOutlines[i].enabled = true;
                 }
             }
         }

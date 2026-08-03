@@ -207,7 +207,7 @@ namespace ChaosDice.Tests
 
             Assert.That(CountCalls(runtimeSource + entrySource, "RetrofitIngameVisuals"), Is.EqualTo(2));
             Assert.That(CountCalls(runtimeSource + entrySource, "RetrofitSocialVisuals"), Is.EqualTo(2));
-            Assert.That(CountCalls(profileSource + entrySource, "ApplyInGameProfileTypography"), Is.EqualTo(2));
+            Assert.That(CountCalls(runtimeSource + profileSource + entrySource, "ApplyInGameProfileTypography"), Is.EqualTo(2));
             Assert.That(CountCalls(ingameSource + entrySource, "ApplyRunInfoLayoutV2"), Is.EqualTo(2));
             Assert.That(editorSource, Does.Contain("Undo.RegisterFullObjectHierarchyUndo"));
             Assert.That(editorSource, Does.Contain("EditorSceneManager.MarkSceneDirty"));
@@ -301,6 +301,48 @@ namespace ChaosDice.Tests
             }
         }
 
+        [Test]
+        public void R9_UltimateLeaderboardNavAndSettingsControlsHaveHitTargets()
+        {
+            WithScene(scene =>
+            {
+                var runtime = FindRuntime(scene);
+                SetCanvas(runtime);
+                InvokeRuntime(runtime, "CacheGeneratedReferences");
+                InvokeRuntime(runtime, "BindButtonActions");
+
+                var ultimate = Find(runtime.transform, "ULTIMATE");
+                AssertHitTarget(ultimate.GetComponent<Button>(), "ULTIMATE");
+
+                var leaderboard = Find(runtime.transform, "Leaderboard");
+                var nav = Find(leaderboard.transform, "NavBottomBar");
+                var navButtons = nav.GetComponentsInChildren<Button>(true);
+                Assert.That(navButtons, Has.Length.EqualTo(3));
+                foreach (var button in navButtons)
+                {
+                    AssertHitTarget(button, "Leaderboard/NavBottomBar/" + button.name);
+                }
+
+                var settings = Find(runtime.transform, "SettingsOverlay");
+                var settingsButtons = settings.GetComponentsInChildren<Button>(true);
+                Assert.That(settingsButtons, Is.Not.Empty);
+                foreach (var button in settingsButtons)
+                {
+                    AssertHitTarget(button, "SettingsOverlay/" + button.name);
+                }
+
+                var settingsSliders = settings.GetComponentsInChildren<Slider>(true);
+                Assert.That(settingsSliders, Has.Length.EqualTo(2));
+                foreach (var slider in settingsSliders)
+                {
+                    AssertHitTarget(slider, "SettingsOverlay/" + slider.name);
+                    var ownGraphic = slider.GetComponent<Graphic>();
+                    Assert.That(ownGraphic, Is.Not.Null, slider.name + " own Graphic");
+                    Assert.That(ownGraphic.raycastTarget, Is.True, slider.name + " own raycast target");
+                }
+            });
+        }
+
 
 
         private static void WithScene(Action<Scene> assertion)
@@ -369,6 +411,16 @@ namespace ChaosDice.Tests
                    && Mathf.Abs(left.g - right.g) < 0.002f
                    && Mathf.Abs(left.b - right.b) < 0.002f
                    && Mathf.Abs(left.a - right.a) < 0.002f;
+        }
+
+        private static void AssertHitTarget(Selectable selectable, string context)
+        {
+            Assert.That(selectable, Is.Not.Null, context + " Selectable");
+            Assert.That(selectable.interactable, Is.True, context + " interactable");
+            Assert.That(selectable.targetGraphic, Is.Not.Null, context + " targetGraphic");
+            Assert.That(selectable.targetGraphic.raycastTarget, Is.True, context + " raycastTarget");
+            var tag = selectable.GetComponent<UiCommandTag>();
+            Assert.That(selectable is Slider || tag != null && tag.Command != UiCommand.None, Is.True, context + " command");
         }
 
         private static GameObject Find(Transform root, string name)

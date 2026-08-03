@@ -343,7 +343,7 @@ namespace ChaosDice
             AddPixelImage(bettingSection.transform, "GoldIcon", skin != null ? skin.IconCurrencyChip : null, -148, 95, 42, 43, Color.white, true);
             MakePixelButton(bettingSection.transform, "DICE_PRESET_0", "\uCD5C\uC18C", -250, 24, 180, 72, ChaosDiceUiPalette.PanelSunken, 30, skin != null ? skin.ButtonMin : null, UiCommand.StakePreset, 0);
             MakePixelButton(bettingSection.transform, "DICE_PRESET_1", "1/2", 0, 24, 180, 72, ChaosDiceUiPalette.PanelSunken, 32, skin != null ? skin.ButtonMin : null, UiCommand.StakePreset, 1);
-            MakePixelButton(bettingSection.transform, "DICE_PRESET_2", "\uC62C\uC778", 250, 24, 190, 61, ChaosDiceUiPalette.PanelSunken, 30, skin != null ? skin.ButtonAllIn : null, UiCommand.StakePreset, 2);
+            MakePixelButton(bettingSection.transform, "DICE_PRESET_2", "\uC62C\uC778", 250, 24, 190, 61, ChaosDiceUiPalette.PanelSunken, 30, skin != null ? skin.ButtonMin : null, UiCommand.StakePreset, 2);
             MakePixelButton(bettingSection.transform, "DICE_STAKE_MINUS", string.Empty, -350, -82, 70, 74, CreamButton(), 1, skin != null ? skin.ButtonStakeMinus : null, UiCommand.StakeAdjust, -10);
             MakePixelButton(bettingSection.transform, "DICE_STAKE_PLUS", string.Empty, 350, -82, 70, 74, CreamButton(), 1, skin != null ? skin.ButtonStakePlus : null, UiCommand.StakeAdjust, 10);
             CreateDiceStakeSlider(bettingSection.transform);
@@ -351,6 +351,7 @@ namespace ChaosDice
             AddPixelText(stakeAmountPanel.transform, "DiceStakeLabel", "\uBCA0\uD305", -82, 0, 72, 52, 29, InkText(), TextAlignmentOptions.Center);
             AddPixelImage(stakeAmountPanel.transform, "StakeGoldIcon", skin != null ? skin.IconCurrencyChip : null, -22, 0, 44, 46, Color.white, true);
             diceOverlayStakeText = AddPixelText(stakeAmountPanel.transform, "DiceStakeAmount", "10", 58, 0, 112, 56, 34, InkText(), TextAlignmentOptions.Center);
+            diceStakeInput = EnsureDiceStakeInput(diceOverlayStakeText.transform.parent.gameObject);
 
             AddPixelPanel(sheet.transform, "SectionDivider", 0, 105, 760, 4, ChaosDiceUiPalette.Ink, null);
 
@@ -387,8 +388,17 @@ namespace ChaosDice
             for (var i = 0; i < OverlayPayoutRankOrder.Length; i++)
             {
                 var y = 169 - i * 47;
+                var rank = OverlayPayoutRankOrder[i];
+                var textColor = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
                 var row = AddPixelPanel(multiplierSection.transform, $"DICE_PAYOUT_ROW_{i}", 190, y, 430, 44, ChaosDiceUiPalette.PanelCream, skin != null ? skin.DiceMultiplierTableRow : null);
-                AddPixelText(row.transform, "Text", GetRankDisplayName(OverlayPayoutRankOrder[i]), 4, 0, 404, 38, 22, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+                row.GetComponent<Image>().enabled = false;
+                var outline = row.AddComponent<Outline>();
+                outline.effectColor = new Color(0f, 1f, 0.139f, 1f);
+                outline.effectDistance = new Vector2(5f, 5f);
+                outline.useGraphicAlpha = false;
+                outline.enabled = true;
+                AddPixelText(row.transform, "Name", GetRankDisplayName(rank), -118, 0, 170, 38, 22, textColor, TextAlignmentOptions.Left);
+                AddPixelText(row.transform, "Value", $"×{YahtzeeGambleSystem.GetMultiplier(rank):0.##}", 88, 0, 220, 38, 22, textColor, TextAlignmentOptions.Right);
             }
 
             var expectedSection = AddPixelPanel(sheet.transform, "ExpectedPayoutSection", 0, -615, 760, 78, ChaosDiceUiPalette.PanelSunken, skin != null ? skin.DiceExpectedPayoutPanel : null);
@@ -398,6 +408,7 @@ namespace ChaosDice
 
             var actions = AddPixelPanel(sheet.transform, "ActionButtons", 0, -720, 760, 132, new Color(0f, 0f, 0f, 0f), null);
             var rollButton = MakePixelButton(actions.transform, "DICE_ROLL", "\uAD74\uB9AC\uAE30 (2)", -205, 0, 340, 132, ChaosDiceUiPalette.BtnBuild, 36, skin != null ? skin.ButtonRoll : null, UiCommand.DiceRoll);
+            ConfigureDiceActionButtonPressFeedback(rollButton);
             AddPixelImage(rollButton.transform, "RollIcon", skin != null ? skin.DiceRollIcon : null, -110, 0, 75, 84, Color.white, true);
             var rollText = FindChild(rollButton.transform, "Text");
             if (rollText != null)
@@ -406,6 +417,7 @@ namespace ChaosDice
             }
 
             var confirmButton = MakePixelButton(actions.transform, "DICE_CONFIRM", "\uD655\uC815", 205, 0, 340, 132, ChaosDiceUiPalette.BtnPositive, 38, skin != null ? skin.ButtonConfirm : null, UiCommand.DiceConfirm);
+            ConfigureDiceActionButtonPressFeedback(confirmButton);
             AddPixelImage(confirmButton.transform, "ConfirmIcon", skin != null ? skin.DiceConfirmIcon : null, -95, 0, 82, 84, Color.white, true);
             var confirmText = FindChild(confirmButton.transform, "Text");
             if (confirmText != null)
@@ -577,6 +589,7 @@ namespace ChaosDice
         private void MakeRuleRefreshButton(Transform parent, string commandName, string tier, float x, float y)
         {
             var buttonObject = AddPixelPanel(parent, commandName, x, y, 185.09f, 95.63f, Color.white, RuleRefreshSprite(tier));
+            AddPixelImage(buttonObject.transform, "Icon", skin != null ? skin.RuleRefreshIcon : null, 0f, 0f, 56f, 56f, Color.white, true);
             var button = buttonObject.AddComponent<Button>();
             button.targetGraphic = buttonObject.GetComponent<Image>();
             SetUiCommand(buttonObject, UiCommand.RuleRefresh, commandName == "RuleRefresh_1" ? 1 : commandName == "RuleRefresh_2" ? 2 : 0);
@@ -736,6 +749,25 @@ namespace ChaosDice
             image.preserveAspect = preserveAspect;
             image.raycastTarget = false;
             return image;
+        }
+
+        private static void ConfigureDiceActionButtonPressFeedback(Button button)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(0.92f, 0.92f, 0.92f, 1f);
+            colors.pressedColor = new Color(0.72f, 0.72f, 0.72f, 1f);
+            colors.selectedColor = Color.white;
+            colors.disabledColor = Color.white;
+            colors.colorMultiplier = 1f;
+            colors.fadeDuration = 0.05f;
+            button.colors = colors;
+            button.transition = Selectable.Transition.ColorTint;
         }
 
         private Button MakePixelButton(Transform parent, string commandName, string display, float x, float y, float width, float height, Color color, float fontSize, Sprite sprite = null, UiCommand command = UiCommand.None, int param = 0)

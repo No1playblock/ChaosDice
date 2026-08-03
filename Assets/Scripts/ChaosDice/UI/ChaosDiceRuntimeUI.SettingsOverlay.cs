@@ -263,6 +263,8 @@ namespace ChaosDice
 
             settingsBgmSlider = FindChild(settingsOverlayPanel.transform, "SettingsBgmSlider")?.GetComponent<Slider>();
             settingsSfxSlider = FindChild(settingsOverlayPanel.transform, "SettingsSfxSlider")?.GetComponent<Slider>();
+            EnsureSelectableHitTarget(settingsBgmSlider);
+            EnsureSelectableHitTarget(settingsSfxSlider);
             settingsBgmValueText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "SettingsBgmValue"));
             settingsSfxValueText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "SettingsSfxValue"));
             settingsAccountStatusText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "AccountStatus"));

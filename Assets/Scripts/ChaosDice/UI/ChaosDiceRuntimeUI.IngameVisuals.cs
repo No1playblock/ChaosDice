@@ -11,8 +11,8 @@ namespace ChaosDice
         private static readonly YahtzeeRank[] OverlayPayoutRankOrder =
         {
             YahtzeeRank.Yahtzee,
-            YahtzeeRank.FourOfAKind,
             YahtzeeRank.Straight,
+            YahtzeeRank.FourOfAKind,
             YahtzeeRank.FullHouse,
             YahtzeeRank.Triple,
             YahtzeeRank.TwoPair,
@@ -184,9 +184,6 @@ namespace ChaosDice
             var sliderHandle = FindChild(root, "Handle");
             SetImageFallback(sliderHandle, ChaosDiceUiPalette.PanelCream);
 
-            ConfigureOverlayActionButton(root, "DICE_ROLL", ChaosDiceUiPalette.BtnBuild, ChaosDiceUiPalette.TextOnDark);
-            ConfigureOverlayActionButton(root, "DICE_CONFIRM", ChaosDiceUiPalette.BtnPositive, ChaosDiceUiPalette.TextBody);
-
             for (var i = 0; i < overlayPayoutRows.Length; i++)
             {
                 var row = FindChild(root, "DICE_PAYOUT_ROW_" + i);
@@ -202,34 +199,36 @@ namespace ChaosDice
                     overlayPayoutRows[i] = rowImage;
                 }
 
-                var text = FindFirstLabel(row);
-                if (text != null)
+                var textColor = i == OverlayPayoutRankOrder.Length - 1
+                    ? ChaosDiceUiPalette.Red
+                    : ChaosDiceUiPalette.TextBody;
+                var legacyTextTransform = row.transform.Find("Text");
+                var legacyText = legacyTextTransform != null ? legacyTextTransform.gameObject : null;
+                if (legacyText != null)
                 {
-                    text.color = i == OverlayPayoutRankOrder.Length - 1
-                        ? ChaosDiceUiPalette.Red
-                        : ChaosDiceUiPalette.TextBody;
-                    overlayPayoutTexts[i] = text;
+                    DestroyUiObject(legacyText);
+                }
+
+                overlayPayoutNameTexts[i] = EnsureText(
+                    row.transform, "Name", GetRankDisplayName(OverlayPayoutRankOrder[i]),
+                    -118f, 0f, 170f, 38f, 22f, textColor, TextAlignmentOptions.Left);
+                overlayPayoutTexts[i] = EnsureText(
+                    row.transform, "Value", string.Empty,
+                    88f, 0f, 220f, 38f, 22f, textColor, TextAlignmentOptions.Right);
+
+                var separator = FindChild(row.transform, "RowSeparatorOutline");
+                if (separator != null)
+                {
+                    DestroyUiObject(separator);
                 }
 
                 var outline = GetOrAddComponent<Outline>(row);
-                ConfigureOutline(outline, ChaosDiceUiPalette.HighlightSelect, 6f);
-                outline.enabled = false;
+                outline.effectColor = new Color(0f, 1f, 0.139f, 1f);
+                outline.effectDistance = new Vector2(5f, 5f);
+                outline.useGraphicAlpha = false;
+                outline.enabled = true;
                 overlayPayoutOutlines[i] = outline;
-
-                var marker = FindChild(row.transform, "Outline");
-                if (marker == null)
-                {
-                    marker = new GameObject("Outline", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-                    marker.transform.SetParent(row.transform, false);
-                    Stretch(marker.GetComponent<RectTransform>());
-                }
-
-                var markerImage = marker.GetComponent<Image>();
-                markerImage.color = ChaosDiceUiPalette.HighlightSelect;
-                markerImage.raycastTarget = false;
-                markerImage.enabled = false;
-                marker.SetActive(false);
-                overlayPayoutOutlineMarkers[i] = marker;
+                overlayPayoutOutlineMarkers[i] = null;
             }
 
             var images = diceOverlayPanel.GetComponentsInChildren<Image>(true);
@@ -494,6 +493,8 @@ namespace ChaosDice
         private void RefreshDiceStakePresets(int selected)
         {
             overlaySelectedPreset = selected >= 0 && selected < overlayPresetImages.Length ? selected : -1;
+            var normalSprite = skin != null ? skin.ButtonMin : null;
+            var selectedSprite = skin != null ? skin.ButtonAllIn : null;
             for (var i = 0; i < overlayPresetImages.Length; i++)
             {
                 var image = overlayPresetImages[i];
@@ -503,28 +504,20 @@ namespace ChaosDice
                 }
 
                 var isSelected = i == overlaySelectedPreset;
-                image.color = isSelected
-                    ? ChaosDiceUiPalette.HighlightSelect
-                    : ChaosDiceUiPalette.PanelSunken;
+                var targetSprite = isSelected ? selectedSprite : normalSprite;
+                if (targetSprite != null)
+                {
+                    image.sprite = targetSprite;
+                }
+                image.color = Color.white;
                 var outline = image.GetComponent<Outline>();
                 if (outline != null)
                 {
-                    outline.enabled = isSelected;
+                    outline.enabled = false;
                 }
 
                 SetFirstLabelColor(image.gameObject, ChaosDiceUiPalette.TextBody);
             }
-        }
-
-        private void RefreshOverlayActionButtonVisuals(bool canRoll, bool canConfirm)
-        {
-            var root = diceOverlayPanel != null ? diceOverlayPanel.transform : null;
-            ConfigureOverlayActionButton(root, "DICE_ROLL",
-                canRoll ? ChaosDiceUiPalette.BtnBuild : ChaosDiceUiPalette.BtnDisabled,
-                canRoll ? ChaosDiceUiPalette.TextOnDark : ChaosDiceUiPalette.TextDisabled);
-            ConfigureOverlayActionButton(root, "DICE_CONFIRM",
-                canConfirm ? ChaosDiceUiPalette.BtnPositive : ChaosDiceUiPalette.BtnDisabled,
-                canConfirm ? ChaosDiceUiPalette.TextBody : ChaosDiceUiPalette.TextDisabled);
         }
 
         private void RefreshUltimateRingVisuals(bool ready)
@@ -611,15 +604,6 @@ namespace ChaosDice
                 default:
                     return ChaosDiceUiPalette.RankNone;
             }
-        }
-
-        private static string PayoutTrendSymbol(float multiplier)
-        {
-            // TODO(color): 손익 심볼 전용 스프라이트가 확정되면 텍스트 글리프를 교체한다.
-            if (multiplier >= 1f) return "▲";
-            if (Mathf.Approximately(multiplier, 0.9f)) return "─";
-            if (multiplier > 0f) return "▼";
-            return "✕";
         }
 
         private static void ConfigureOutline(Outline outline, Color color, float thickness)
@@ -810,26 +794,5 @@ namespace ChaosDice
             }
         }
 
-        private static void ConfigureOverlayActionButton(
-            Transform root,
-            string name,
-            Color background,
-            Color text)
-        {
-            var button = FindChild(root, name);
-            if (button == null)
-            {
-                return;
-            }
-
-            var image = button.GetComponent<Image>();
-            if (image != null)
-            {
-                image.color = background;
-            }
-
-            SetFirstLabelColor(button, text);
-            SetButtonTransitionNone(button);
-        }
     }
 }

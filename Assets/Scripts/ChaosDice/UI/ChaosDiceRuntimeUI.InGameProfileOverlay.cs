@@ -50,15 +50,6 @@ namespace ChaosDice
             {
                 inGameProfileOverlayPanel = FindChild(canvas.transform, "InGameProfileOverlay");
             }
-
-            if (inGameProfileOverlayPanel == null)
-            {
-                var root = FindChild(canvas.transform, "Root");
-                inGameProfileOverlayPanel = CreateInGameProfileOverlay(root != null ? root.transform : canvas.transform);
-                SetVisible(inGameProfileOverlayPanel, false);
-                RetrofitRunInfoVisuals();
-                ApplyInGameProfileTypography();
-            }
         }
 
         private void ApplyInGameProfileTypography()

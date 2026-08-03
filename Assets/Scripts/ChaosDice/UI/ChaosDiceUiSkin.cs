@@ -172,6 +172,8 @@ namespace ChaosDice
         public Sprite RuleCardPlatinum;
         public Sprite RuleRefreshGold;
         public Sprite RuleRefreshSilver;
+
+        public Sprite RuleRefreshIcon;
         public Sprite RuleRefreshPlatinum;
         public Sprite RuleBadgeGold;
         public Sprite RuleBadgeSilver;
@@ -443,8 +445,8 @@ namespace ChaosDice
 
             ButtonRoll = Load("Assets/Art/UIAssets/diceOverlay/button_roll_9slice.png", ButtonRoll);
             ButtonConfirm = Load("Assets/Art/UIAssets/diceOverlay/button_confirm_9slice.png", ButtonConfirm);
-            ButtonAllIn = Load("Assets/Art/UIAssets/diceOverlay/button_preset_selected_9slice.png", ButtonAllIn);
-            ButtonMin = Load("Assets/Art/UIAssets/diceOverlay/button_preset_normal_9slice.png", ButtonMin);
+            ButtonAllIn = Load("Assets/Art/UIAssets/diceOverlay/button_minimum_selected_9slice.png", ButtonAllIn);
+            ButtonMin = Load("Assets/Art/UIAssets/diceOverlay/button_minimum_9slice.png", ButtonMin);
             ButtonMinusBlank = Load("Assets/Art/UIAssets/diceOverlay/button_minimum_9slice.png", ButtonMinusBlank);
             ButtonStakeMinus = Load("Assets/Art/UIAssets/diceOverlay/button_stepper_minus.png", ButtonStakeMinus);
             ButtonStakePlus = Load("Assets/Art/UIAssets/diceOverlay/button_stepper_plus.png", ButtonStakePlus);
@@ -519,12 +521,14 @@ namespace ChaosDice
             RequestInboxRejectButton = Load("Assets/Art/UIAssets/FriendRequestInbox/button_decline_9slice.png", RequestInboxRejectButton);
             RequestInboxRowPanel = Load("Assets/Art/UIAssets/FriendRequestInbox/card_request_9slice.png", RequestInboxRowPanel);
             RuleTitleAugmentSelect = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/title_augment_select.png", RuleTitleAugmentSelect);
-            RuleCardGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_gold_9slice.png", RuleCardGold);
-            RuleCardSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_silver_9slice.png", RuleCardSilver);
-            RuleCardPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_platinum_9slice.png", RuleCardPlatinum);
-            RuleRefreshGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_gold_9slice.png", RuleRefreshGold);
-            RuleRefreshSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_silver_9slice.png", RuleRefreshSilver);
-            RuleRefreshPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_platinum_9slice.png", RuleRefreshPlatinum);
+            RuleCardGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_gold_9slice_330x592.png", RuleCardGold);
+            RuleCardSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_silver_9slice_330x592.png", RuleCardSilver);
+            RuleCardPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/card_frame_platinum_9slice_330x592.png", RuleCardPlatinum);
+            RuleRefreshGold = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_gold_9slice_185x95.png", RuleRefreshGold);
+            RuleRefreshSilver = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_silver_9slice_185x95.png", RuleRefreshSilver);
+
+            RuleRefreshIcon = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/icon_refresh.png", RuleRefreshIcon);
+            RuleRefreshPlatinum = LoadReplacement("Assets/Art/UIAssets/RuleSelectOverlay/Replacement/button_refresh_platinum_9slice_185x95.png", RuleRefreshPlatinum);
             RuleBadgeGold = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/badge_gold.png", RuleBadgeGold);
             RuleBadgeSilver = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/badge_silver.png", RuleBadgeSilver);
             RuleBadgePlatinum = Load("Assets/Art/UIAssets/RuleSelectOverlay/Final/badge_platinum.png", RuleBadgePlatinum);
