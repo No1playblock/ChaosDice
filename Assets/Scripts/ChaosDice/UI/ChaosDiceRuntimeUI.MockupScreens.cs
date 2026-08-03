@@ -114,8 +114,9 @@ namespace ChaosDice
 
         private void ShowCommanderUpgradeScreen()
         {
+            HideChuruNapPopover();
             activeLobbyScreen = LobbyScreenCommanderUpgrade;
-            EnsureCommanderUpgradeRoster(true);
+            EnsureCommanderUpgradeRoster();
             BindButtonActions();
             ApplyMockupScreenRuntimeVisibility(GameState.CommanderSelect);
         }
@@ -176,6 +177,13 @@ namespace ChaosDice
 
         private void RestartFromUi()
         {
+            if (!ChuruWallet.TrySpendRunCost())
+            {
+                ShowChuruNapPopover();
+                return;
+            }
+
+            pendingRefreshAreas |= UiRefreshArea.LobbyCurrency | UiRefreshArea.Buttons;
             HideMockupOverlays();
             if (manager != null)
             {
@@ -418,7 +426,7 @@ namespace ChaosDice
             var upgraded = GameLoopRequestBus.RequestCommanderBranchUpgrade(selectedCommanderIndex, "passive", 60);
             var message = upgraded ? "\uB7AD\uD06C\uC5C5 \uC644\uB8CC" : "\uD30C\uD3B8\uC774 \uBD80\uC871\uD558\uAC70\uB098 \uCD5C\uB300 \uB7AD\uD06C\uC785\uB2C8\uB2E4";
             SetFirstLabelText("CommanderHero", message);
-            EnsureCommanderUpgradeRoster(true);
+            EnsureCommanderUpgradeRoster();
             BindButtonActions();
         }
 
@@ -467,6 +475,7 @@ namespace ChaosDice
                 AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             }
 
+            EnsureLobbyChuruChip(panel.transform);
             AddPixelImage(panel.transform, "CommanderUpgradeTitleArt", skin != null ? skin.CommanderUpgradeTitle : null, 0, 595, 620, 158, Color.white, true);
             AddPixelImage(panel.transform, "TitlePawLeft", skin != null ? skin.LeaderboardPawTitleIcon : null, -360, 592, 62, 62, new Color(1f, 0.86f, 0.52f, 0.98f), true);
             AddPixelImage(panel.transform, "TitlePawRight", skin != null ? skin.LeaderboardPawTitleIcon : null, 360, 592, 62, 62, new Color(1f, 0.86f, 0.52f, 0.98f), true);
@@ -474,8 +483,6 @@ namespace ChaosDice
             AddCommanderUpgradeScroll(panel.transform);
 
             AddSizedBottomNav(panel.transform, LobbyScreenCommanderUpgrade, 23);
-            commanderDetailUpgradeOverlayPanel = CreateCommanderDetailUpgradeOverlay(panel.transform);
-            SetVisible(commanderDetailUpgradeOverlayPanel, false);
             return panel;
         }
 
@@ -847,7 +854,7 @@ namespace ChaosDice
 
             if (GameLoopRequestBus.RequestCommanderBranchUpgrade(commanderDetailUpgradeIndex, branchId, silverBellCost, CommanderUpgradeMaxRank))
             {
-                EnsureCommanderUpgradeRoster(true);
+                EnsureCommanderUpgradeRoster();
                 BindButtonActions();
                 RefreshCommanderDetailUpgradeOverlay();
                 RefreshLobbySilverBellAmountLabels();
@@ -888,7 +895,7 @@ namespace ChaosDice
 
             meta.SetCommanderBranchRank(commander.Id, CommanderUpgradeBranchId, 0);
             meta.SetCommanderBranchRank(commander.Id, CommanderUpgradeAbilityBranchId, 0);
-            EnsureCommanderUpgradeRoster(true);
+            EnsureCommanderUpgradeRoster();
             BindButtonActions();
             RefreshCommanderDetailUpgradeOverlay();
             RefreshLobbySilverBellAmountLabels();
@@ -962,7 +969,7 @@ namespace ChaosDice
             grid.childAlignment = TextAnchor.UpperCenter;
         }
 
-        private void EnsureCommanderUpgradeRoster(bool forceRebuild)
+        private void EnsureCommanderUpgradeRoster()
         {
             if (commanderUpgradePanel == null)
             {
@@ -983,13 +990,14 @@ namespace ChaosDice
                 return;
             }
 
-            if (CountCommanderUpgradeCards(content) == GetCommanderProfiles().Length)
+            var expected = GetCommanderProfiles().Length;
+            var actual = CountCommanderUpgradeCards(content);
+            if (actual == expected)
             {
                 return;
             }
 
-            RemoveLegacyCommanderUpgradeCards();
-            PopulateCommanderUpgradeContent(content);
+            SyncCommanderUpgradeCards(content, expected);
         }
 
         private Transform FindCommanderUpgradeContent(Transform scrollRoot)
@@ -1031,6 +1039,34 @@ namespace ChaosDice
             }
 
             return count;
+        }
+
+        private void SyncCommanderUpgradeCards(Transform content, int expected)
+        {
+            var actual = CountCommanderUpgradeCards(content);
+            for (var i = content.childCount - 1; i >= 0 && actual > expected; i--)
+            {
+                var child = content.GetChild(i);
+                var tag = child.GetComponent<UiCommandTag>();
+                if (tag == null || tag.Command != UiCommand.CommanderCard)
+                {
+                    continue;
+                }
+
+                DestroyUiObject(child.gameObject);
+                actual--;
+            }
+
+            if (actual >= expected)
+            {
+                return;
+            }
+
+            var commanders = GetCommanderProfiles();
+            for (var i = actual; i < expected && i < commanders.Length; i++)
+            {
+                AddCommanderRosterCard(content, commanders[i], i);
+            }
         }
 
         private void RemoveLegacyCommanderUpgradeCards()
@@ -1167,42 +1203,6 @@ namespace ChaosDice
                 AddPixelImage(parent, "ProgressPaw" + (i + 1), skin != null ? skin.LeaderboardPawTitleIcon : null, startX + i * 28f, y, 25, 25, color, true);
             }
         }
-
-/*
-        private GameObject CreateCommanderUpgradeMockup_Old(Transform parent)
-        {
-            var panel = CreatePanel("CommanderUpgrade", parent, new Color(0f, 0f, 0f, 0f));
-            Stretch(panel.GetComponent<RectTransform>());
-            AddTopCurrencyBar(panel.transform, "125,680     3,850     방울 2,341       3/6");
-            AddAnchoredLabel(panel.transform, "CommanderUpgradeTitle", "커맨더 강화", new Vector2(0.08f, 0.79f), new Vector2(0.92f, 0.88f), 54, TextAlignmentOptions.Center, CreamText());
-
-            var hero = CreatePanel("CommanderHero", panel.transform, new Color(0.97f, 0.88f, 0.67f, 0.94f));
-            Anchor(hero.GetComponent<RectTransform>(), new Vector2(0.13f, 0.66f), new Vector2(0.87f, 0.79f));
-            var heroLayout = hero.AddComponent<VerticalLayoutGroup>();
-            heroLayout.padding = new RectOffset(32, 32, 18, 14);
-            heroLayout.spacing = 4;
-            AddInkLabel(hero.transform, "대박", 38, TextAlignmentOptions.Center);
-            AddPurpleBadge(hero.transform, "한방 베팅");
-            AddInkLabel(hero.transform, "최고 기록: 웨이브 48", 24, TextAlignmentOptions.Center);
-
-            AddUpgradeSection(panel.transform, "패시브: 베팅비율 강화", "2/6", 0.37f, new[]
-            {
-                "A|기본 베팅 비율|+2%",
-                "B|골드 베팅 비율|+4%",
-                "C|보석 베팅 비율|+3%"
-            }, "랭크업  60");
-            AddUpgradeSection(panel.transform, "능력: 사인 보너스", "1/6", 0.08f, new[]
-            {
-                "A|사인 등장 확률|+3%",
-                "B|사인 효과 증가|+6%",
-                "C|사인 지속 시간|+2초"
-            }, "랭크업  30");
-
-            AddSizedBottomNav(panel.transform, LobbyScreenCommanderUpgrade, 23);
-            return panel;
-        }
-
-*/
 
         private GameObject CreateLeaderboardMockup(Transform parent)
         {

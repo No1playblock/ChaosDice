@@ -29,6 +29,8 @@ namespace ChaosDice
             EnsureMainLobbyVisualV2();
             EnsureCommanderRosterVisualV2();
             EnsureCommanderDetailVisualV2();
+            RetrofitTowerUpgradeOverlayForEditor();
+            InvalidateChuruUiReferenceCache();
         }
     }
 }

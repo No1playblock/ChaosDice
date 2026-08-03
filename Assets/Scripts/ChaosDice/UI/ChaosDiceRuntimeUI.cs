@@ -125,6 +125,7 @@ namespace ChaosDice
         private Coroutine diceRollPresentationCoroutine;
         private bool restoredSavedCommanderSelection;
         private bool balanceUiInitialized;
+        private bool loggedMissingManager;
         private bool bootUiInitialized;
         private int pendingCommanderRunIndex = -1;
         private UiRefreshArea pendingRefreshAreas;
@@ -176,6 +177,7 @@ namespace ChaosDice
 
         private void OnDisable()
         {
+            loggedMissingManager = false;
             if (!Application.isPlaying)
             {
                 return;
@@ -210,6 +212,10 @@ namespace ChaosDice
                 yield break;
             }
 
+            ChuruWallet.Settle();
+            pendingRefreshAreas |= UiRefreshArea.LobbyCurrency | UiRefreshArea.Buttons;
+
+
             HandleBalanceLoaded();
             if (manager != null && manager.IsBootReady)
             {
@@ -232,7 +238,7 @@ namespace ChaosDice
             RefreshLobbySilverBellAmountLabels();
         }
 
-        private void LateUpdate()
+private void LateUpdate()
         {
             if (!Application.isPlaying)
             {
@@ -242,6 +248,7 @@ namespace ChaosDice
             RefreshCurrencyHudAnchorsIfNeeded();
             UpdateUltimateReadyPulse();
             UpdateNextWaveBadgePulse();
+            UpdateChuruUi();
             if (pendingRefreshAreas == UiRefreshArea.None)
             {
                 return;
@@ -343,7 +350,7 @@ namespace ChaosDice
 
             EnsureEventSystem();
             EnsureCanvasBuilt();
-            ApplyEditModePreview();
+            ApplyFreshBuildScreenPreview();
         }
 #endif
 
@@ -378,9 +385,6 @@ namespace ChaosDice
             commanderPanel = CreateMainLobbySizedPanel(root.transform);
             runPanel = CreateMainHudSizedPanel(root.transform);
             ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
-            EnsureInGameHudActionBar();
-            EnsureInGameHudZoneA();
-            EnsureInGameHudCurrencyBellCard();
             entityLayerPanel = CreateEntityLayerPanel(root.transform);
             EnsureCurrencyVfxLayer();
             diceOverlayPanel = CreateDiceOverlayPanel(root.transform);
@@ -463,6 +467,8 @@ namespace ChaosDice
             rulePanel = FindChild(canvas.transform, "RuleDraft");
             gameOverPanel = FindChild(canvas.transform, "GameOver");
             CacheMockupScreens();
+            InvalidateChuruUiReferenceCache();
+
             inGameProfileOverlayPanel = FindChild(canvas.transform, "InGameProfileOverlay");
             debugStatePanel = FindChild(canvas.transform, "DebugStateOverlay");
             debugStateText = FindFirstLabel(FindChild(debugStatePanel != null ? debugStatePanel.transform : null, "DebugStateText"));
@@ -572,20 +578,21 @@ namespace ChaosDice
                 }
             }
         }
-
-private void CacheBoardUpgradeUiReferences()
+        private void CacheBoardUpgradeUiReferences()
         {
-            EnsureBoardUpgradeUi();
+            // Authored board UI is the source of truth; cache only, with no creation, deletion, or geometry mutation.
+            CacheBoardUpgradeUiOnly();
         }
 
 
-        private void BindButtonActions()
+private void BindButtonActions()
         {
             if (canvas == null)
             {
                 return;
             }
 
+            CacheChuruUiReferences();
             ClearButtonCommandCache();
             var tags = canvas.GetComponentsInChildren<UiCommandTag>(true);
             for (var i = 0; i < tags.Length; i++)
@@ -605,11 +612,13 @@ private void CacheBoardUpgradeUiReferences()
                 CacheButtonCommand(tag.Command, button);
             }
 
+            BindChuruNapPopoverActions();
             if (diceStakeSlider != null)
             {
                 diceStakeSlider.onValueChanged.RemoveAllListeners();
                 diceStakeSlider.onValueChanged.AddListener(value => SetDiceStake(Mathf.RoundToInt(value), -1));
             }
+
             if (diceStakeInput != null)
             {
                 diceStakeInput.onEndEdit.RemoveAllListeners();
@@ -1283,11 +1292,17 @@ private void ConfigureEntityLayer()
 
             if (manager == null)
             {
-                ApplyEditModePreview();
+                if (!loggedMissingManager)
+                {
+                    loggedMissingManager = true;
+                    Debug.LogError("[ChaosDiceRuntimeUI] GameLoopManager reference is missing. Assign manager in Inspector; UI will not refresh.", this);
+                }
+
                 if ((areas & UiRefreshArea.Debug) != 0)
                 {
                     RefreshDebugState();
                 }
+
                 return;
             }
 
@@ -1309,6 +1324,8 @@ private void ConfigureEntityLayer()
             if ((areas & UiRefreshArea.LobbyCurrency) != 0)
             {
                 RefreshLobbySilverBellAmountLabels();
+                RefreshLobbyChuruAmountLabels();
+
             }
 
             if ((areas & UiRefreshArea.Run) != 0)
@@ -1387,7 +1404,11 @@ private void ConfigureEntityLayer()
             }
         }
 
-        private void ApplyEditModePreview()
+        /// <summary>
+        /// Applies visibility defaults only immediately after Build creates a brand-new canvas.
+        /// This must never run against an existing baked canvas.
+        /// </summary>
+        private void ApplyFreshBuildScreenPreview()
         {
             if (commanderPanel != null)
             {
@@ -1420,122 +1441,11 @@ private void ConfigureEntityLayer()
             }
 
             ApplyMockupScreenEditPreview();
-
-            if (commanderName != null)
-            {
-                commanderName.text = "\uB300\uBC15";
-            }
-
-            if (commanderStyleText != null)
-            {
-                commanderStyleText.text = "\uD55C\uBC29 \uBCA0\uD305";
-            }
-
-            if (commanderBestRecordText != null)
-            {
-                commanderBestRecordText.text = "\uCD5C\uACE0 \uAE30\uB85D: \uC6E8\uC774\uBE0C 48";
-            }
-
-            if (lobbySilverBellText != null)
-            {
-                lobbySilverBellText.text = "125,680";
-            }
-
-            if (commanderDetails != null)
-            {
-                commanderDetails.text = "\uD55C\uBC29 \uBCA0\uD305";
-            }
-
-            if (topText != null)
-            {
-                topText.text = "\uC900\uBE44  |  \uBCF4\uB4DC 0/8";
-            }
-
-            if (nextWaveText != null)
-            {
-                nextWaveText.text = "\u25B2";
-            }
-
-            if (phaseText != null)
-            {
-                phaseText.text = "\uAD81\uADF9\uAE30\n0/3";
-            }
-
-            if (waveText != null)
-            {
-                waveText.text = "W3";
-            }
-
-            if (goldText != null)
-            {
-                goldText.text = "100";
-            }
-
-            if (bellText != null)
-            {
-                bellText.text = "0";
-            }
-
-            if (baseText != null)
-            {
-                baseText.text = "\uAE30\uC9C0 HP 80/100";
-            }
-
-            if (baseHpFill != null)
-            {
-                baseHpFill.fillAmount = 0.8f;
-            }
-
-            if (boardText != null)
-            {
-                boardText.text = "\uB300\uBC15\n\uADDC\uCE59: -";
-            }
-
-            if (towerText != null)
-            {
-                towerText.text = "\uD0C0\uC6CC 0/25";
-            }
-
-            if (enemyText != null)
-            {
-                enemyText.text = "\uC801 0/0";
-            }
-
-            if (actionHintText != null)
-            {
-                actionHintText.text = "\uBF51\uAE30, \uB3C4\uBC15, \uC804\uD22C \uC2DC\uC791";
-            }
-
-            if (emptyBoardText != null)
-            {
-                emptyBoardText.gameObject.SetActive(true);
-            }
-
-            if (boardFullText != null)
-            {
-                boardFullText.gameObject.SetActive(false);
-            }
-
-            if (gambleText != null)
-            {
-                gambleText.text = "\uB3C4\uBC15 \uACB0\uACFC";
-            }
-
-            RefreshDiceOverlay();
-
-            for (var i = 0; i < gambleDiceImages.Length; i++)
-            {
-                if (gambleDiceImages[i] != null)
-                {
-                    gambleDiceImages[i].enabled = false;
-                }
-            }
-
-            RefreshDebugState();
         }
 
-        private void RefreshCommander()
+private void RefreshCommander()
         {
+            var churu = ChuruWallet.Settle();
             var commanders = GetCommanderProfiles();
             RestoreSavedCommanderSelection(commanders.Length);
             selectedCommanderIndex = Mathf.Clamp(selectedCommanderIndex, 0, commanders.Length - 1);
@@ -1566,19 +1476,29 @@ private void ConfigureEntityLayer()
                 lobbySilverBellText.text = GetSilverBellCount().ToString("N0");
             }
 
+            var nap = churu < ChuruConfig.RunCost && skin != null
+                ? skin.GetCommanderNapSprite(commander.CommanderId)
+                : null;
+            var heroic = skin != null ? skin.GetCommanderFullBodySprite(commander) : null;
+            var displayedFullBody = nap != null ? nap : heroic;
             if (commanderFullBodyImage != null)
             {
-                var fullBody = skin != null ? skin.GetCommanderFullBodySprite(commander) : null;
-                commanderFullBodyImage.sprite = fullBody != null ? fullBody : skin != null ? skin.IconCommanderUpgrade : null;
-                commanderFullBodyImage.color = fullBody != null ? Color.white : GetCommanderTint(selectedCommanderIndex);
+                commanderFullBodyImage.sprite = displayedFullBody != null
+                    ? displayedFullBody
+                    : skin != null ? skin.IconCommanderUpgrade : null;
+                commanderFullBodyImage.color = displayedFullBody != null
+                    ? Color.white
+                    : GetCommanderTint(selectedCommanderIndex);
                 commanderFullBodyImage.preserveAspect = true;
             }
 
             if (commanderFullBodyFallbackText != null)
             {
                 commanderFullBodyFallbackText.text = fullBodyLabel(commander);
-                commanderFullBodyFallbackText.gameObject.SetActive(skin == null || skin.GetCommanderFullBodySprite(commander) == null);
+                commanderFullBodyFallbackText.gameObject.SetActive(displayedFullBody == null);
             }
+
+            RefreshLobbyChuruAmountLabels();
         }
 
         private CommanderProfile[] GetCommanderProfiles()
@@ -2294,6 +2214,8 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
             SetButtonInteractable(UiCommand.StartWave, inPrep);
             SetButtonInteractable(UiCommand.HudSpeedToggle, manager.State == GameState.WaveCombat);
             SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
+            RefreshChuruStartButtonVisuals();
+
         }
 
         private void ChangeCommander(int delta)
@@ -2303,7 +2225,7 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
             RefreshCommander();
         }
 
-        private void StartSelectedCommanderRun()
+private void StartSelectedCommanderRun()
         {
             if (manager == null)
             {
@@ -2321,6 +2243,13 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
                 return;
             }
 
+            if (!ChuruWallet.TrySpendRunCost())
+            {
+                ShowChuruNapPopover();
+                return;
+            }
+
+            pendingRefreshAreas |= UiRefreshArea.LobbyCurrency | UiRefreshArea.Buttons;
             pendingCommanderRunIndex = selectedCommanderIndex;
 
             if (!manager.gameObject.activeSelf)

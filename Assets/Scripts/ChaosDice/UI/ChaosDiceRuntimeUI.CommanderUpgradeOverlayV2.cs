@@ -105,7 +105,7 @@ namespace ChaosDice
             var letter = ((char)('A' + index)).ToString();
             var branch = AddPixelPanel(parent, "BranchCard" + letter, 0, y, 900, 240.08f, Color.white, skin != null ? skin.CommanderOverlayV2BranchPanel : null);
             AddPixelImage(branch.transform, "Icon", null, -349.7f, 0, 137.4f, 137.4f, Color.white, true);
-            var badge = AddPixelPanel(branch.transform, "LetterBadge", -228, 76, 48, 48, new Color(0.841f, 0.842f, 0.576f), skin != null ? skin.CommanderOverlayV2BranchLetterBadge : null);
+            var badge = AddPixelPanel(branch.transform, "LetterBadge", -228, 76, 48, 48, Color.white, skin != null ? skin.CommanderOverlayV2BranchLetterBadge : null);
             AddPixelText(badge.transform, "Text", letter, 0, 0, 40, 40, 25.1f, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             AddPixelText(branch.transform, "Title", "갈래", 31, 75, 430, 54, 37, InkText(), TextAlignmentOptions.Left);
 
@@ -294,7 +294,7 @@ namespace ChaosDice
             if (GameLoopRequestBus.RequestCommanderBranchUpgrade(commanderDetailUpgradeIndex, branchId, cost, CommanderUpgradeV2BranchMaxRank))
             {
                 RefreshCommanderUpgradeV2BranchPipsImmediately(branchIndex, rank + 1);
-                EnsureCommanderUpgradeRoster(true);
+                EnsureCommanderUpgradeRoster();
                 BindButtonActions();
                 RefreshCommanderDetailUpgradeOverlay();
                 RefreshLobbySilverBellAmountLabels();
@@ -367,7 +367,7 @@ namespace ChaosDice
                 SetVisible(confirmation, false);
             }
 
-            EnsureCommanderUpgradeRoster(true);
+            EnsureCommanderUpgradeRoster();
             BindButtonActions();
             RefreshCommanderDetailUpgradeOverlay();
             RefreshLobbySilverBellAmountLabels();

@@ -22,6 +22,7 @@ namespace ChaosDice
 
             var changed = EnsureVisualMarkerV2(commanderPanel.transform, MainLobbyVisualV2MarkerName);
             var topBar = FindChild(commanderPanel.transform, "TopResourceBar");
+            topBar = topBar ?? FindChild(commanderPanel.transform, "TopNavBar");
             var bellSlot = FindChild(topBar != null ? topBar.transform : null, "SilverBellResourceSlot");
             changed |= RemoveTopResourceBarChromeV2(topBar);
             changed |= SetVisualImageColorV2(bellSlot, ChaosDiceUiPalette.PanelCream, true);
@@ -49,6 +50,8 @@ namespace ChaosDice
             }
 
             changed |= EnsureLobbyNotificationBadgeVisualV2(commanderPanel.transform);
+            changed |= EnsureLobbyProfileChipSize(commanderPanel.transform);
+            changed |= EnsureLobbyChuruChip(commanderPanel.transform);
             changed |= EnsureLobbySelectedPointerVisualV2(commanderPanel.transform);
             MarkLobbyVisualV2Dirty(changed);
         }
@@ -150,6 +153,7 @@ namespace ChaosDice
             }
 
             changed |= EnsureLobbySelectedPointerVisualV2(commanderUpgradePanel.transform);
+            changed |= EnsureLobbyChuruChip(commanderUpgradePanel.transform);
             MarkLobbyVisualV2Dirty(changed);
         }
 
@@ -228,7 +232,9 @@ namespace ChaosDice
 
                 changed |= SetVisualImageColorV2(branch, ChaosDiceUiPalette.PanelCream, true);
                 changed |= SetVisualTextColorV2(FindChild(branch.transform, "Title"), ChaosDiceUiPalette.TextBody);
-                changed |= SetVisualTextColorV2(FindChild(branch.transform, "LetterBadge"), ChaosDiceUiPalette.TextBody);
+                var letterBadge = FindChild(branch.transform, "LetterBadge");
+                changed |= SetVisualImageColorV2(letterBadge, Color.white, true);
+                changed |= SetVisualTextColorV2(letterBadge, ChaosDiceUiPalette.TextBody);
                 var description = FindChild(branch.transform, "Description");
                 changed |= SetVisualTextColorV2(description, ChaosDiceUiPalette.TextDisabled);
                 var next = FindChild(branch.transform, "NextValue");
@@ -339,7 +345,7 @@ namespace ChaosDice
             }
 
             var changed = false;
-            var badge = FindChild(portrait.transform, LobbyNotificationBadgeName);
+            var badge = FindChild(profile.transform, LobbyNotificationBadgeName);
             if (badge == null)
             {
                 badge = AddPixelPanel(portrait.transform, LobbyNotificationBadgeName, 0, 0, 56, 56,

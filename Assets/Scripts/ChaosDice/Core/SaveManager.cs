@@ -5,7 +5,7 @@ namespace ChaosDice
 {
     public static class SaveManager
     {
-        private const int CurrentSchemaVersion = 7;
+        private const int CurrentSchemaVersion = 8;
         private const int CommanderCount = 6;
         private const int TrackCount = 2;
         private const int BranchCount = 3;
@@ -33,6 +33,10 @@ namespace ChaosDice
         private const string KeyMetaGold = "ChaosDice.Save.MetaGold";
         private const string KeyGems = "ChaosDice.Save.Gems";
         private const string KeySilverBell = "ChaosDice.Save.SilverBell";
+        private const string KeyChuru = "ChaosDice.Save.Churu";
+        private const string KeyChuruNextRegenAt = "ChaosDice.Save.ChuruNextRegenAt";
+        private const string KeyChuruLastSavedAt = "ChaosDice.Save.ChuruLastSavedAt";
+
         private const string KeyPlayRecordPrefix = "ChaosDice.Save.PlayRecord";
 
         private const string LegacySelectedCommanderKey = "ChaosDice.SelectedCommander";
@@ -76,6 +80,12 @@ namespace ChaosDice
             {
                 MigrateCommanderHighScore();
             }
+
+            if (storedVersion < 8)
+            {
+                MigrateChuruGrant();
+            }
+
 
             if (storedVersion < CurrentSchemaVersion)
             {
@@ -281,6 +291,58 @@ namespace ChaosDice
             EnsureInitialized();
             return Mathf.Max(0, PlayerPrefs.GetInt(KeySilverBell, DefaultSilverBell));
         }
+
+public static int LoadChuru()
+        {
+            EnsureInitialized();
+            var value = PlayerPrefs.GetInt(KeyChuru, int.MinValue);
+            if (value >= 0)
+            {
+                return value;
+            }
+
+            PlayerPrefs.SetInt(KeyChuru, ChuruConfig.RecoveryBalance);
+            PlayerPrefs.Save();
+            return ChuruConfig.RecoveryBalance;
+        }
+
+        public static void SaveChuru(int value)
+        {
+            EnsureInitialized();
+            PlayerPrefs.SetInt(KeyChuru, Mathf.Max(0, value));
+            PlayerPrefs.Save();
+        }
+
+        public static long? LoadChuruNextRegenAt()
+        {
+            EnsureInitialized();
+            long value;
+            return long.TryParse(PlayerPrefs.GetString(KeyChuruNextRegenAt, string.Empty), out value)
+                ? value
+                : (long?)null;
+        }
+
+        public static void SaveChuruNextRegenAt(long? value)
+        {
+            EnsureInitialized();
+            PlayerPrefs.SetString(KeyChuruNextRegenAt, value.HasValue ? value.Value.ToString() : string.Empty);
+            PlayerPrefs.Save();
+        }
+
+        public static long LoadChuruLastSavedAt()
+        {
+            EnsureInitialized();
+            long value;
+            return long.TryParse(PlayerPrefs.GetString(KeyChuruLastSavedAt, string.Empty), out value) ? value : 0L;
+        }
+
+        public static void SaveChuruLastSavedAt(long value)
+        {
+            EnsureInitialized();
+            PlayerPrefs.SetString(KeyChuruLastSavedAt, Math.Max(0L, value).ToString());
+            PlayerPrefs.Save();
+        }
+
 
         public static bool TrySpendSilverBell(int amount)
         {
@@ -491,6 +553,20 @@ namespace ChaosDice
 
             PlayerPrefs.Save();
         }
+
+private static void MigrateChuruGrant()
+        {
+            if (PlayerPrefs.HasKey(KeyChuru))
+            {
+                return;
+            }
+
+            PlayerPrefs.SetInt(KeyChuru, ChuruConfig.NewPlayerGrant + ChuruConfig.NewPlayerBonus);
+            PlayerPrefs.SetString(KeyChuruNextRegenAt, string.Empty);
+            PlayerPrefs.SetString(KeyChuruLastSavedAt, string.Empty);
+            PlayerPrefs.Save();
+        }
+
 
         private static void CopyIntIfMissing(string sourceKey, string destinationKey)
         {
