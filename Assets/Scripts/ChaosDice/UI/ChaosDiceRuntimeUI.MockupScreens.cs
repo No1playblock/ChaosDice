@@ -1581,15 +1581,15 @@ namespace ChaosDice
             var row = AddPixelPanel(parent, $"Rank{rank}", 0, y, 958.88f, 180, ChaosDiceUiPalette.PanelCream, skin != null ? skin.LeaderboardRankRowPanel : null);
             if (rank == 1)
             {
-                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank1Icon : null, -386, 2, 88, 140, ChaosDiceUiPalette.MedalGold, true);
+                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank1Icon : null, -386, 2, 88, 140, Color.white, true);
             }
             else if (rank == 2)
             {
-                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank2Icon : null, -386, 2, 88, 140, ChaosDiceUiPalette.MedalSilver, true);
+                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank2Icon : null, -386, 2, 88, 140, Color.white, true);
             }
             else if (rank == 3)
             {
-                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank3Icon : null, -386, 2, 88, 140, ChaosDiceUiPalette.MedalBronze, true);
+                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank3Icon : null, -386, 2, 88, 140, Color.white, true);
             }
             else
             {
@@ -1707,7 +1707,7 @@ namespace ChaosDice
                     }
 
                     badge.sprite = badgeSprite;
-                    badge.color = badge.sprite != null ? LeaderboardMedalColor(rank) : new Color(1f, 1f, 1f, 0f);
+                    badge.color = badge.sprite != null ? Color.white : new Color(1f, 1f, 1f, 0f);
                 }
 
                 badgeObject.SetActive(rank <= 3);
