@@ -281,72 +281,49 @@ namespace ChaosDice
 
         public Sprite GetCommanderFullBodySprite(int index)
         {
-            if (CommanderFullBodies == null || index < 0 || index >= CommanderFullBodies.Length)
-            {
-                return null;
-            }
-
-            return CommanderFullBodies[index];
+            return GetCommanderSpriteAt(CommanderFullBodies, index);
         }
 
-public Sprite GetCommanderNapSprite(int index)
+        public Sprite GetCommanderNapSprite(int index)
         {
-            if (CommanderNapBodies == null || index < 0 || index >= CommanderNapBodies.Length)
-            {
-                return null;
-            }
-
-            return CommanderNapBodies[index];
+            return GetCommanderSpriteAt(CommanderNapBodies, index);
         }
-
 
         public Sprite GetCommanderFullBodySprite(CommanderProfile commander)
         {
-            if (commander == null)
-            {
-                return null;
-            }
-
-#if UNITY_EDITOR
-            var sprite = LoadCommanderSprite(commander.FullBodySpritePath);
-            if (sprite != null)
-            {
-                return sprite;
-            }
-#endif
-
-            
-
-
-return GetCommanderFullBodySprite(commander.CommanderId);
+            return commander == null
+                ? null
+                : ResolveCommanderSprite(commander.FullBodySpritePath, CommanderFullBodies, commander.CommanderId);
         }
 
         public Sprite GetCommanderPortraitSprite(int index)
         {
-            if (CommanderPortraits == null || index < 0 || index >= CommanderPortraits.Length)
-            {
-                return null;
-            }
-
-            return CommanderPortraits[index];
+            return GetCommanderSpriteAt(CommanderPortraits, index);
         }
 
         public Sprite GetCommanderPortraitSprite(CommanderProfile commander)
         {
-            if (commander == null)
-            {
-                return null;
-            }
+            return commander == null
+                ? null
+                : ResolveCommanderSprite(commander.PortraitSpritePath, CommanderPortraits, commander.CommanderId);
+        }
 
+        private static Sprite GetCommanderSpriteAt(Sprite[] sprites, int index)
+        {
+            return sprites != null && index >= 0 && index < sprites.Length ? sprites[index] : null;
+        }
+
+        private static Sprite ResolveCommanderSprite(string assetPath, Sprite[] fallbackSprites, int commanderId)
+        {
 #if UNITY_EDITOR
-            var sprite = LoadCommanderSprite(commander.PortraitSpritePath);
-            if (sprite != null)
+            var importedSprite = LoadSingleCommanderSprite(assetPath);
+            if (importedSprite != null)
             {
-                return sprite;
+                return importedSprite;
             }
 #endif
 
-            return GetCommanderPortraitSprite(commander.CommanderId);
+            return GetCommanderSpriteAt(fallbackSprites, commanderId);
         }
 
 #if UNITY_EDITOR
@@ -393,24 +370,24 @@ return GetCommanderFullBodySprite(commander.CommanderId);
             var commanders = ChaosDiceDefaults.CreateCommanders();
             EnsureSpriteArray(ref CommanderFullBodies, commanders.Length);
             EnsureSpriteArray(ref CommanderNapBodies, commanders.Length);
-
             EnsureSpriteArray(ref CommanderPortraits, commanders.Length);
+            EnsureSpriteArray(ref CommanderUpgradeFullBodies, commanders.Length);
+
             for (var i = 0; i < commanders.Length; i++)
             {
                 var commander = commanders[i];
-                CommanderFullBodies[i] = LoadCommanderSprite(commander.FullBodySpritePath) ?? CommanderFullBodies[i];
-                CommanderPortraits[i] = LoadCommanderSprite(commander.PortraitSpritePath) ?? CommanderPortraits[i];
+                var fullBodySprite = LoadSingleCommanderSprite(commander.FullBodySpritePath, true);
+                var portraitSprite = LoadSingleCommanderSprite(commander.PortraitSpritePath, true);
+
+                CommanderFullBodies[i] = fullBodySprite ?? CommanderFullBodies[i];
+                CommanderUpgradeFullBodies[i] = fullBodySprite ?? CommanderUpgradeFullBodies[i];
+                CommanderPortraits[i] = portraitSprite ?? CommanderPortraits[i];
             }
 
             CommanderUpgradeCardPanel = Load("Assets/Art/UIAssets/CommanderUpgrade/panel_commander_card_9slice.png", CommanderUpgradeCardPanel);
             CommanderUpgradeFeatureTagPanel = Load("Assets/Art/UIAssets/CommanderUpgrade/badge_upgrade_available_9slice.png", CommanderUpgradeFeatureTagPanel);
             CommanderUpgradeTitle = Load("Assets/Art/UIAssets/CommanderUpgrade/commander_upgrade_title.png", CommanderUpgradeTitle);
             CommanderUpgradeArrowBadge = Load("Assets/Art/UIAssets/CommanderUpgrade/icon_upgrade_arrow.png", CommanderUpgradeArrowBadge);
-            EnsureSpriteArray(ref CommanderUpgradeFullBodies, commanders.Length);
-            for (var i = 0; i < commanders.Length; i++)
-            {
-                CommanderUpgradeFullBodies[i] = LoadCommanderSprite(commanders[i].FullBodySpritePath) ?? CommanderUpgradeFullBodies[i];
-            }
 
             CommanderOverlayMainPanel = Load("Assets/Art/UIAssets/CommanderOverlayV2/panel_screen_9slice.png", CommanderOverlayMainPanel);
             CommanderOverlayMasteryBar = Load("Assets/Art/UIAssets/CommanderOverlayV2/panel_mastery_pill_9slice.png", CommanderOverlayMasteryBar);
@@ -448,7 +425,7 @@ return GetCommanderFullBodySprite(commander.CommanderId);
             InGameHudPortraitPanel = Load("Assets/Art/UIAssets/InGameHUD/portrait_panel_blank.png", InGameHudPortraitPanel);
             InGameHudCommanderPortraitRing = InGameHudCommanderPortraitRing != null
                 ? InGameHudCommanderPortraitRing
-                : LoadCommanderSprite("Assets/Art/UIAssets/InGameHUD/commander-portrait-border-gold-kakao-doodle.png");
+                : Load("Assets/Art/UIAssets/InGameHUD/commander-portrait-border-gold-kakao-doodle.png", InGameHudCommanderPortraitRing);
             InGameHudPortraitUltimateBackPanel = Load("Assets/Art/UIAssets/InGameHUD/portrait_ultimate_back_panel_blank.png", InGameHudPortraitUltimateBackPanel);
             InGameHudUltimatePanel = Load("Assets/Art/UIAssets/InGameHUD/ultimate_panel_blank.png", InGameHudUltimatePanel);
             InGameHudUltimateIcon = Load("Assets/Art/UIAssets/GameOveroverlay/title_paw_icon.png", InGameHudUltimateIcon);
@@ -614,7 +591,7 @@ return GetCommanderFullBodySprite(commander.CommanderId);
             InGameProfileReadyButton = Load("Assets/Art/UIAssets/InGameProfileOverlay/ready_button_blank.png", InGameProfileReadyButton);
             InGameProfileReadyInactiveButton = Load("Assets/Art/UIAssets/InGameProfileOverlay/ready_inactive_button_blank.png", InGameProfileReadyInactiveButton);
             InGameProfileRunPanel = Load("Assets/Art/UIAssets/InGameProfileOverlay/RunInfo/panel_sheet_9slice.png", InGameProfileRunPanel);
-            InGameProfileSelectedTabCheck = LoadCommanderSprite("Assets/Art/UIAssets/InGameProfileOverlay/selected_tab_bottom_border_check_v2_1091x148.png");
+            InGameProfileSelectedTabCheck = Load("Assets/Art/UIAssets/InGameProfileOverlay/selected_tab_bottom_border_check_v2_1091x148.png", InGameProfileSelectedTabCheck);
             InGameProfileTabInactive = Load("Assets/Art/UIAssets/InGameProfileOverlay/RunInfo/tab_normal_9slice.png", InGameProfileTabInactive);
             InGameProfileTabSelected = Load("Assets/Art/UIAssets/InGameProfileOverlay/RunInfo/tab_selected.png", InGameProfileTabSelected);
             InGameProfileUltimateIconBorder = Load("Assets/Art/UIAssets/InGameProfileOverlay/ultimate_icon_border.png", InGameProfileUltimateIconBorder);
@@ -684,47 +661,34 @@ return GetCommanderFullBodySprite(commander.CommanderId);
             return current != null ? current : AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        private static Sprite LoadCommanderSprite(string path)
+        private static Sprite LoadSingleCommanderSprite(string path, bool reportImportErrors = false)
         {
-
-            var expectedName = GetAssetNameWithoutExtension(path);
-            var assets = AssetDatabase.LoadAllAssetsAtPath(path);
-            for (var i = 0; i < assets.Length; i++)
+            if (string.IsNullOrWhiteSpace(path))
             {
-                var candidate = assets[i] as Sprite;
-                if (candidate != null && candidate.name == expectedName)
+                return null;
+            }
+
+            if (reportImportErrors)
+            {
+                var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (importer == null
+                    || importer.textureType != TextureImporterType.Sprite
+                    || importer.spriteImportMode != SpriteImportMode.Single)
                 {
-                    return candidate;
+                    Debug.LogError(
+                        "[ChaosDiceUiSkin] Commander image must use Texture Type 'Sprite (2D and UI)' "
+                        + "with Sprite Mode 'Single': " + path);
+                    return null;
                 }
             }
 
-            Sprite largestSprite = null;
-            var largestArea = 0f;
-            for (var i = 0; i < assets.Length; i++)
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sprite == null && reportImportErrors)
             {
-                var candidate = assets[i] as Sprite;
-                if (candidate == null)
-                {
-                    continue;
-                }
-
-                var area = candidate.rect.width * candidate.rect.height;
-                if (largestSprite == null || area > largestArea)
-                {
-                    largestSprite = candidate;
-                    largestArea = area;
-                }
+                Debug.LogError("[ChaosDiceUiSkin] Failed to load commander Sprite: " + path);
             }
 
-            return largestSprite != null ? largestSprite : AssetDatabase.LoadAssetAtPath<Sprite>(path);
-        }
-
-        private static string GetAssetNameWithoutExtension(string path)
-        {
-            var slashIndex = path.LastIndexOf('/');
-            var fileName = slashIndex >= 0 ? path.Substring(slashIndex + 1) : path;
-            var dotIndex = fileName.LastIndexOf('.');
-            return dotIndex >= 0 ? fileName.Substring(0, dotIndex) : fileName;
+            return sprite;
         }
 #endif
     }

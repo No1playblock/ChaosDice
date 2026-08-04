@@ -57,7 +57,7 @@ namespace ChaosDice
     internal static class CommanderDatabaseCsv
     {
         private const string RelativePath = "Balance/commander_database.csv";
-        private const string FullBodyPrefix = "Assets/Art/Commanders/FullBody/";
+        private const string FullBodyPrefix = "Assets/Art/newCommanders/";
         private const string PortraitPrefix = "Assets/Art/Commanders/Portrait/";
         private static StreamingAssetLoadState loadState;
         private static CommanderProfile[] loadedCommanders;
