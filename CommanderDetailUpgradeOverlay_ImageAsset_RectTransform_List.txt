@@ -1,0 +1,54 @@
+CommanderDetailUpgradeOverlay 하위 Image 에셋 - RectTransform 크기 목록
+
+대상 경로: ChaosDiceUI/ChaosDiceCanvas/Root/CommanderUpgrade/CommanderDetailUpgradeOverlay
+수집 범위: 대상 루트의 모든 자손(비활성 오브젝트 포함), 대상 루트 자체는 제외
+에셋 기준: UnityEngine.UI.Image.sprite (Inspector의 Source Image)
+크기 기준: RectTransform.rect.width x rect.height (Unity UI 단위)
+참고: 앵커/Stretch 설정을 확인할 수 있도록 sizeDelta도 함께 기록
+중복 처리: 같은 에셋이 여러 오브젝트/크기에서 사용된 경우 개별 행으로 유지
+
+하위 Image 컴포넌트 수: 118
+에셋 할당됨(목록 수): 40
+에셋 미할당(목록 제외): 78
+
+번호 | 오브젝트 경로 | 스프라이트 이름 | 에셋 경로 | Rect 크기(W x H) | sizeDelta(X x Y)
+001 | DetailUpgradeModal | panel_commander_card_9slice_0 | Assets/Art/UIAssets/CommanderUpgrade/panel_commander_card_9slice.png | 1000 x 1750 | -80 x -30
+002 | DetailUpgradeModal/CLOSE | button_close | Assets/Art/UIAssets/CommanderOverlayV2/button_close.png | 96 x 96 | 96 x 96
+003 | DetailUpgradeModal/MasteryInfo | panel_mastery_pill_9slice | Assets/Art/UIAssets/CommanderOverlayV2/panel_mastery_pill_9slice.png | 326.095 x 87.407 | 326.095 x 87.407
+004 | DetailUpgradeModal/MasteryInfo/PawIcon | icon_mastery_medallion | Assets/Art/UIAssets/CommanderOverlayV2/icon_mastery_medallion.png | 104 x 104 | 104 x 104
+005 | DetailUpgradeModal/TrackTabs/PASSIVE TAB | tab_passive_selected_9slice | Assets/Art/UIAssets/CommanderOverlayV2/tab_passive_selected_9slice.png | 426.61 x 158 | 426.61 x 158
+006 | DetailUpgradeModal/TrackTabs/PASSIVE TAB/UpgradeBadge | badge_upgrade_alert_9slice | Assets/Art/UIAssets/CommanderOverlayV2/badge_upgrade_alert_9slice.png | 123.077 x 52.3 | 123.077 x 52.3
+007 | DetailUpgradeModal/TrackTabs/ULTIMATE TAB | tab_ultimate_unselected_9slice | Assets/Art/UIAssets/CommanderOverlayV2/tab_ultimate_unselected_9slice.png | 427.76 x 158 | 427.76 x 158
+008 | DetailUpgradeModal/TrackTabs/ULTIMATE TAB/UpgradeBadge | badge_upgrade_alert_9slice | Assets/Art/UIAssets/CommanderOverlayV2/badge_upgrade_alert_9slice.png | 123.077 x 52.3 | 123.077 x 52.3
+009 | DetailUpgradeModal/TrackTitleRow/PawLeft | icon_paw | Assets/Art/UIAssets/CommanderOverlayV2/icon_paw.png | 58 x 58 | 58 x 58
+010 | DetailUpgradeModal/TrackTitleRow/PawRight | icon_paw | Assets/Art/UIAssets/CommanderOverlayV2/icon_paw.png | 58 x 58 | 58 x 58
+011 | DetailUpgradeModal/TrackInfo/ChargeBadge | panel_mastery_pill_9slice | Assets/Art/UIAssets/CommanderOverlayV2/panel_mastery_pill_9slice.png | 560 x 56 | 560 x 56
+012 | DetailUpgradeModal/BranchCardA | panel_upgrade_row_9slice | Assets/Art/UIAssets/CommanderOverlayV2/panel_upgrade_row_9slice.png | 880 x 200 | 880 x 200
+013 | DetailUpgradeModal/BranchCardA/TitleRow/Pips/Level1 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+014 | DetailUpgradeModal/BranchCardA/TitleRow/Pips/Level2 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+015 | DetailUpgradeModal/BranchCardA/TitleRow/Pips/Level3 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+016 | DetailUpgradeModal/BranchCardA/TitleRow/Pips/Level4 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+017 | DetailUpgradeModal/BranchCardA/TitleRow/Pips/Level5 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+018 | DetailUpgradeModal/BranchCardA/UPGRADE | button_upgrade_v2_9slice | Assets/Art/UIAssets/CommanderOverlayV2/button_upgrade_v2_9slice.png | 206.895 x 139.948 | 206.895 x 139.948
+019 | DetailUpgradeModal/BranchCardA/UPGRADE/SilverBellIcon | icon_currency_bell_0 | Assets/Art/UIAssets/Main/icon_currency_bell.png | 58 x 58 | 58 x 58
+020 | DetailUpgradeModal/BranchCardB | panel_upgrade_row_9slice | Assets/Art/UIAssets/CommanderOverlayV2/panel_upgrade_row_9slice.png | 880 x 200 | 880 x 200
+021 | DetailUpgradeModal/BranchCardB/TitleRow/Pips/Level1 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+022 | DetailUpgradeModal/BranchCardB/TitleRow/Pips/Level2 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+023 | DetailUpgradeModal/BranchCardB/TitleRow/Pips/Level3 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+024 | DetailUpgradeModal/BranchCardB/TitleRow/Pips/Level4 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+025 | DetailUpgradeModal/BranchCardB/TitleRow/Pips/Level5 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+026 | DetailUpgradeModal/BranchCardB/UPGRADE | button_upgrade_v2_9slice | Assets/Art/UIAssets/CommanderOverlayV2/button_upgrade_v2_9slice.png | 206.895 x 139.948 | 206.895 x 139.948
+027 | DetailUpgradeModal/BranchCardB/UPGRADE/SilverBellIcon | icon_currency_bell_0 | Assets/Art/UIAssets/Main/icon_currency_bell.png | 58 x 58 | 58 x 58
+028 | DetailUpgradeModal/BranchCardC | panel_upgrade_row_9slice | Assets/Art/UIAssets/CommanderOverlayV2/panel_upgrade_row_9slice.png | 880 x 200 | 880 x 200
+029 | DetailUpgradeModal/BranchCardC/TitleRow/Pips/Level1 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+030 | DetailUpgradeModal/BranchCardC/TitleRow/Pips/Level2 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+031 | DetailUpgradeModal/BranchCardC/TitleRow/Pips/Level3 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+032 | DetailUpgradeModal/BranchCardC/TitleRow/Pips/Level4 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+033 | DetailUpgradeModal/BranchCardC/TitleRow/Pips/Level5 | level_diamond_empty | Assets/Art/UIAssets/CommanderOverlayV2/level_diamond_empty.png | 30 x 30 | 30 x 30
+034 | DetailUpgradeModal/BranchCardC/UPGRADE | button_upgrade_v2_9slice | Assets/Art/UIAssets/CommanderOverlayV2/button_upgrade_v2_9slice.png | 206.895 x 139.948 | 206.895 x 139.948
+035 | DetailUpgradeModal/BranchCardC/UPGRADE/SilverBellIcon | icon_currency_bell_0 | Assets/Art/UIAssets/Main/icon_currency_bell.png | 58 x 58 | 58 x 58
+036 | DetailUpgradeModal/TRACK RESET | button_reset_9slice | Assets/Art/UIAssets/CommanderOverlayV2/button_reset_9slice.png | 650 x 100 | 650 x 100
+037 | DetailUpgradeModal/TRACK RESET/SilverBellIcon | icon_currency_bell_0 | Assets/Art/UIAssets/Main/icon_currency_bell.png | 58 x 58 | 58 x 58
+038 | DetailUpgradeModal/TrackResetConfirmation/Panel | panel_screen_9slice | Assets/Art/UIAssets/CommanderOverlayV2/panel_screen_9slice.png | 760 x 410 | 760 x 410
+039 | DetailUpgradeModal/TrackResetConfirmation/Panel/CANCEL | button_reset_9slice | Assets/Art/UIAssets/CommanderOverlayV2/button_reset_9slice.png | 280 x 82 | 280 x 82
+040 | DetailUpgradeModal/TrackResetConfirmation/Panel/CONFIRM | button_upgrade_v2_9slice | Assets/Art/UIAssets/CommanderOverlayV2/button_upgrade_v2_9slice.png | 280 x 82 | 280 x 82
