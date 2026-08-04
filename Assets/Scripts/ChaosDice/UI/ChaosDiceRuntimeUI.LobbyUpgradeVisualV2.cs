@@ -12,6 +12,7 @@ namespace ChaosDice
         private const string CommanderDetailVisualV2MarkerName = "_CommanderDetailVisualV2";
         private const string LobbyNotificationBadgeName = "ProfileNotificationBadge";
         private const string LobbySelectedPointerName = "ActivePointer";
+        private static readonly Color CommanderDetailSelectedTabColorV2 = new Color32(255, 246, 78, 255);
 
         private void EnsureMainLobbyVisualV2()
         {
@@ -221,6 +222,7 @@ namespace ChaosDice
                 var ultimate = FindChild(tabs.transform, "ULTIMATE TAB");
                 changed |= ApplyCommanderDetailTabVisualV2(passive, !commanderDetailUltimateTab);
                 changed |= ApplyCommanderDetailTabVisualV2(ultimate, commanderDetailUltimateTab);
+                changed |= UseSharedCommanderDetailTabSpriteV2(passive, ultimate);
                 changed |= SetVisualTextV2(passive, "PassiveTabProgress", "강화 " + passiveRank + "/" + CommanderUpgradeV2TrackMaxRank);
                 changed |= SetVisualTextV2(ultimate, "UltimateTabProgress", "강화 " + ultimateRank + "/" + CommanderUpgradeV2TrackMaxRank);
                 if (commander != null)
@@ -373,7 +375,7 @@ namespace ChaosDice
                 {
                     var image = AddPixelImage(pips.transform, "Level" + level,
                         skin != null ? skin.CommanderOverlayV2BranchPipOff : null,
-                        0f, 0f, pipSize, pipSize, ChaosDiceUiPalette.Ink, false);
+                        0f, 0f, pipSize, pipSize, Color.white, false);
                     pip = image.gameObject;
                     changed = true;
                 }
@@ -480,26 +482,56 @@ namespace ChaosDice
                 image = tab.AddComponent<Image>();
                 changed = true;
             }
+
             changed |= SetVisualColorV2(image,
-                active ? ChaosDiceUiPalette.PanelYellowSoft : ChaosDiceUiPalette.PanelBrownDeep);
-            changed |= SetVisualTextColorV2(tab,
-                active ? ChaosDiceUiPalette.TextBody : ChaosDiceUiPalette.TextOnDark);
-            changed |= EnsureVisualOutlineV2(tab, true, 6f);
+                active ? CommanderDetailSelectedTabColorV2 : Color.white);
+            changed |= RemoveVisualOutlineV2(tab);
 
             var badge = FindChild(tab.transform, "UpgradeBadge");
             if (badge != null)
             {
                 changed |= SetVisualColorV2(badge.GetComponent<Image>(), ChaosDiceUiPalette.BtnPrimaryCta);
-                changed |= SetVisualTextColorV2(badge, ChaosDiceUiPalette.TextBody);
+                changed |= SetVisualTextColorV2(badge, Color.white);
             }
 
             var frameName = tab.name == "PASSIVE TAB" ? "PassiveActiveFrame" : "UltimateActiveFrame";
             var frame = FindChild(tab.transform.parent, frameName);
-            if (frame != null && frame.activeSelf != active)
+            if (frame != null && frame.activeSelf)
             {
-                frame.SetActive(active);
+                frame.SetActive(false);
                 changed = true;
             }
+
+            return changed;
+        }
+
+        private static bool UseSharedCommanderDetailTabSpriteV2(GameObject passive, GameObject ultimate)
+        {
+            var passiveImage = passive != null ? passive.GetComponent<Image>() : null;
+            var ultimateImage = ultimate != null ? ultimate.GetComponent<Image>() : null;
+            if (passiveImage == null || ultimateImage == null)
+            {
+                return false;
+            }
+
+            var sharedSprite = passiveImage.sprite != null ? passiveImage.sprite : ultimateImage.sprite;
+            if (sharedSprite == null)
+            {
+                return false;
+            }
+
+            var changed = false;
+            if (passiveImage.sprite != sharedSprite)
+            {
+                passiveImage.sprite = sharedSprite;
+                changed = true;
+            }
+            if (ultimateImage.sprite != sharedSprite)
+            {
+                ultimateImage.sprite = sharedSprite;
+                changed = true;
+            }
+
             return changed;
         }
 
