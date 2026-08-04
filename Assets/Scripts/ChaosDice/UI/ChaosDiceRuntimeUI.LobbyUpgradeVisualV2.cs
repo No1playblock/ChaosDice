@@ -12,6 +12,7 @@ namespace ChaosDice
         private const string CommanderDetailVisualV2MarkerName = "_CommanderDetailVisualV2";
         private const string LobbyNotificationBadgeName = "ProfileNotificationBadge";
         private const string LobbySelectedPointerName = "ActivePointer";
+        private static readonly Color CommanderDetailSelectedTabColorV2 = new Color32(255, 246, 78, 255);
 
         private void EnsureMainLobbyVisualV2()
         {
@@ -201,12 +202,47 @@ namespace ChaosDice
             var tabs = FindChild(modal.transform, "TrackTabs");
             if (tabs != null)
             {
+                var tabsImage = tabs.GetComponent<Image>();
+                if (tabsImage != null)
+                {
+                    if (tabsImage.sprite != null)
+                    {
+                        tabsImage.sprite = null;
+                        changed = true;
+                    }
+                    changed |= SetVisualColorV2(tabsImage, Color.clear);
+                    if (tabsImage.raycastTarget)
+                    {
+                        tabsImage.raycastTarget = false;
+                        changed = true;
+                    }
+                }
+
                 var passive = FindChild(tabs.transform, "PASSIVE TAB");
                 var ultimate = FindChild(tabs.transform, "ULTIMATE TAB");
                 changed |= ApplyCommanderDetailTabVisualV2(passive, !commanderDetailUltimateTab);
                 changed |= ApplyCommanderDetailTabVisualV2(ultimate, commanderDetailUltimateTab);
+                changed |= UseSharedCommanderDetailTabSpriteV2(passive, ultimate);
                 changed |= SetVisualTextV2(passive, "PassiveTabProgress", "강화 " + passiveRank + "/" + CommanderUpgradeV2TrackMaxRank);
                 changed |= SetVisualTextV2(ultimate, "UltimateTabProgress", "강화 " + ultimateRank + "/" + CommanderUpgradeV2TrackMaxRank);
+                if (commander != null)
+                {
+                    var passiveBadge = FindChild(passive != null ? passive.transform : null, "UpgradeBadge");
+                    var passiveBadgeVisible = HasAffordableBranchV2(commander, false);
+                    if (passiveBadge != null && passiveBadge.activeSelf != passiveBadgeVisible)
+                    {
+                        passiveBadge.SetActive(passiveBadgeVisible);
+                        changed = true;
+                    }
+
+                    var ultimateBadge = FindChild(ultimate != null ? ultimate.transform : null, "UpgradeBadge");
+                    var ultimateBadgeVisible = HasAffordableBranchV2(commander, true);
+                    if (ultimateBadge != null && ultimateBadge.activeSelf != ultimateBadgeVisible)
+                    {
+                        ultimateBadge.SetActive(ultimateBadgeVisible);
+                        changed = true;
+                    }
+                }
             }
 
             var charge = FindChild(modal.transform, "ChargeBadge");
@@ -230,15 +266,31 @@ namespace ChaosDice
                     continue;
                 }
 
-                changed |= SetVisualImageColorV2(branch, ChaosDiceUiPalette.PanelCream, true);
+                changed |= SetVisualImageColorV2(branch, ChaosDiceUiPalette.PanelSunken, true);
                 changed |= SetVisualTextColorV2(FindChild(branch.transform, "Title"), ChaosDiceUiPalette.TextBody);
                 var letterBadge = FindChild(branch.transform, "LetterBadge");
-                changed |= SetVisualImageColorV2(letterBadge, Color.white, true);
-                changed |= SetVisualTextColorV2(letterBadge, ChaosDiceUiPalette.TextBody);
+                if (letterBadge != null)
+                {
+                    DestroyUiObject(letterBadge);
+                    changed = true;
+                }
+
+                var rank = GetDisplayedCommanderBranchRankV2(i);
                 var description = FindChild(branch.transform, "Description");
-                changed |= SetVisualTextColorV2(description, ChaosDiceUiPalette.TextDisabled);
+                changed |= SetVisualTextColorV2(description,
+                    rank == 0 ? ChaosDiceUiPalette.TextDisabled : ChaosDiceUiPalette.TextBody);
+
                 var next = FindChild(branch.transform, "NextValue");
-                changed |= SetVisualImageColorV2(next, ChaosDiceUiPalette.PanelSunken, true);
+                var nextImage = next != null ? next.GetComponent<Image>() : null;
+                if (nextImage != null)
+                {
+                    if (nextImage.sprite != null)
+                    {
+                        nextImage.sprite = null;
+                        changed = true;
+                    }
+                    changed |= SetVisualColorV2(nextImage, Color.clear);
+                }
                 changed |= SetVisualTextColorV2(next, ChaosDiceUiPalette.Brown);
                 var nextLabel = FindFirstLabel(FindChild(next != null ? next.transform : null, "Text"));
                 if (nextLabel != null && nextLabel.text.Contains("->"))
@@ -251,13 +303,18 @@ namespace ChaosDice
                 changed |= SetVisualImageColorV2(upgrade, ChaosDiceUiPalette.BtnPrimaryCta, true);
                 changed |= SetVisualTextColorV2(upgrade, ChaosDiceUiPalette.TextBody);
                 changed |= EnsureCommanderUpgradeV2RankPipCount(branch.transform);
-                SetCommanderUpgradeV2RankPips(branch.transform, GetDisplayedCommanderBranchRankV2(i));
+                SetCommanderUpgradeV2RankPips(branch.transform, rank);
             }
 
             var reset = FindChild(modal.transform, "TRACK RESET");
             changed |= SetVisualImageColorV2(reset, ChaosDiceUiPalette.PanelCream, true);
             changed |= SetVisualTextColorV2(reset, ChaosDiceUiPalette.TextBody);
-            changed |= SetVisualTextColorV2(FindChild(modal.transform, "ResetHint"), ChaosDiceUiPalette.TextSecondary);
+            var resetHint = FindChild(modal.transform, "ResetHint");
+            if (resetHint != null)
+            {
+                DestroyUiObject(resetHint);
+                changed = true;
+            }
 
             var resetConfirmation = FindChild(modal.transform, "TrackResetConfirmation");
             changed |= SetVisualColorV2(resetConfirmation != null ? resetConfirmation.GetComponent<Image>() : null, ChaosDiceUiPalette.Scrim);
@@ -304,8 +361,8 @@ namespace ChaosDice
                 }
             }
 
-            const float containerWidth = 170.31f;
-            const float spacing = 4f;
+            const float containerWidth = 182f;
+            const float spacing = 8f;
             var pipSize = Mathf.Min(34f,
                 (containerWidth - spacing * (CommanderUpgradeV2BranchMaxRank - 1)) / CommanderUpgradeV2BranchMaxRank);
             var totalWidth = pipSize * CommanderUpgradeV2BranchMaxRank + spacing * (CommanderUpgradeV2BranchMaxRank - 1);
@@ -318,7 +375,7 @@ namespace ChaosDice
                 {
                     var image = AddPixelImage(pips.transform, "Level" + level,
                         skin != null ? skin.CommanderOverlayV2BranchPipOff : null,
-                        0f, 0f, pipSize, pipSize, ChaosDiceUiPalette.Ink, false);
+                        0f, 0f, pipSize, pipSize, Color.white, false);
                     pip = image.gameObject;
                     changed = true;
                 }
@@ -425,11 +482,56 @@ namespace ChaosDice
                 image = tab.AddComponent<Image>();
                 changed = true;
             }
+
             changed |= SetVisualColorV2(image,
-                active ? ChaosDiceUiPalette.PanelYellowSoft : ChaosDiceUiPalette.PanelBrownDeep);
-            changed |= SetVisualTextColorV2(tab,
-                active ? ChaosDiceUiPalette.TextBody : ChaosDiceUiPalette.TextOnDark);
-            changed |= EnsureVisualOutlineV2(tab, active, 8f);
+                active ? CommanderDetailSelectedTabColorV2 : Color.white);
+            changed |= RemoveVisualOutlineV2(tab);
+
+            var badge = FindChild(tab.transform, "UpgradeBadge");
+            if (badge != null)
+            {
+                changed |= SetVisualColorV2(badge.GetComponent<Image>(), ChaosDiceUiPalette.BtnPrimaryCta);
+                changed |= SetVisualTextColorV2(badge, Color.white);
+            }
+
+            var frameName = tab.name == "PASSIVE TAB" ? "PassiveActiveFrame" : "UltimateActiveFrame";
+            var frame = FindChild(tab.transform.parent, frameName);
+            if (frame != null && frame.activeSelf)
+            {
+                frame.SetActive(false);
+                changed = true;
+            }
+
+            return changed;
+        }
+
+        private static bool UseSharedCommanderDetailTabSpriteV2(GameObject passive, GameObject ultimate)
+        {
+            var passiveImage = passive != null ? passive.GetComponent<Image>() : null;
+            var ultimateImage = ultimate != null ? ultimate.GetComponent<Image>() : null;
+            if (passiveImage == null || ultimateImage == null)
+            {
+                return false;
+            }
+
+            var sharedSprite = passiveImage.sprite != null ? passiveImage.sprite : ultimateImage.sprite;
+            if (sharedSprite == null)
+            {
+                return false;
+            }
+
+            var changed = false;
+            if (passiveImage.sprite != sharedSprite)
+            {
+                passiveImage.sprite = sharedSprite;
+                changed = true;
+            }
+            if (ultimateImage.sprite != sharedSprite)
+            {
+                ultimateImage.sprite = sharedSprite;
+                changed = true;
+            }
+
             return changed;
         }
 

@@ -34,67 +34,146 @@ namespace ChaosDice
 
             commanderIndex = Mathf.Clamp(commanderIndex, 0, profiles.Length - 1);
             var commander = profiles[commanderIndex];
-            var card = AddPixelPanel(parent, "DetailUpgradeModal", 0, 0, 984, 1840, ChaosDiceUiPalette.PanelCream, skin != null ? skin.CommanderOverlayMainPanel : null);
+            var card = AddPixelPanel(parent, "DetailUpgradeModal", 0, 0, 1080, 1920, ChaosDiceUiPalette.PanelCream, skin != null ? skin.CommanderOverlayMainPanel : null);
+            var cardRect = card.GetComponent<RectTransform>();
+            cardRect.anchorMin = Vector2.zero;
+            cardRect.anchorMax = Vector2.one;
+            cardRect.pivot = new Vector2(0.5f, 0.5f);
+            cardRect.offsetMin = new Vector2(40f, 42.04492f);
+            cardRect.offsetMax = new Vector2(-40f, 12.04492f);
             card.GetComponent<Image>().color = ChaosDiceUiPalette.PanelCream;
 
-            var close = AddPixelPanel(card.transform, "CLOSE", -408, 820, 106, 106, OrangeButton(), skin != null ? skin.CommanderOverlayCloseButton : null);
+            var close = AddPixelPanel(card.transform, "CLOSE", 0, 0, 96, 96, OrangeButton(), skin != null ? skin.CommanderOverlayCloseButton : null);
+            var closeRect = close.GetComponent<RectTransform>();
+            closeRect.anchorMin = Vector2.one;
+            closeRect.anchorMax = Vector2.one;
+            closeRect.pivot = new Vector2(0.5f, 0.5f);
+            closeRect.anchoredPosition = new Vector2(-85f, -82f);
             var closeButton = close.AddComponent<Button>();
             closeButton.targetGraphic = close.GetComponent<Image>();
             SetUiCommand(close, UiCommand.CloseOverlay);
             closeButton.onClick.AddListener(CloseCommanderDetailUpgradeOverlay);
 
-            AddPixelText(card.transform, "CommanderName", commander.DisplayName, 0, 814, 430, 94, 66, InkText(), TextAlignmentOptions.Center);
-            var currency = AddPixelPanel(card.transform, "SilverBellInfo", 326, 814, 286, 78, CreamButton(), skin != null ? skin.CommanderOverlayMasteryBar : null);
-            AddPixelImage(currency.transform, "Icon", skin != null ? skin.IconPermanentBell : null, -92, 0, 54, 58, Color.white, true);
-            AddPixelText(currency.transform, "Value", GetMetaSilverBellCount().ToString("N0"), 34, 0, 164, 58, 40, InkText(), TextAlignmentOptions.Center);
+            AddPixelText(card.transform, "CommanderName", commander.DisplayName, 0, 795.6906f, 351.8506f, 115.7212f, 102, InkText(), TextAlignmentOptions.Center);
 
-            AddPixelImage(card.transform, "CommanderFullBody", CommanderUpgradeFullBody(commander), -236, 575, 430, 500, Color.white, true);
-            AddPixelText(card.transform, "StyleTagline", GetCommanderStyle(commander), 230, 610, 390, 66, 38, InkText(), TextAlignmentOptions.Center);
-            var mastery = AddPixelPanel(card.transform, "MasteryInfo", 230, 515, 354, 92, ChaosDiceUiPalette.PanelBrownDeep, skin != null ? skin.CommanderOverlayMasteryBar : null);
+            var headerDivider = AddPixelPanel(card.transform, "HeaderDivider", 0, 735.83f, 969.9f, 4, ChaosDiceUiPalette.FrameWood, null);
+            headerDivider.GetComponent<Image>().color = ChaosDiceUiPalette.FrameWood;
+            headerDivider.GetComponent<Image>().raycastTarget = false;
+
+            AddPixelImage(card.transform, "CommanderFullBody", CommanderUpgradeFullBody(commander), -228.52f, 499.2635f, 342.9548f, 435.4729f, Color.white, true);
+            AddPixelText(card.transform, "StyleTagline", GetCommanderStyle(commander), 263, 597, 440, 80, 68, InkText(), TextAlignmentOptions.Center);
+            var mastery = AddPixelPanel(card.transform, "MasteryInfo", 255, 475, 326.095f, 87.4065f, ChaosDiceUiPalette.PanelBrownDeep, skin != null ? skin.CommanderOverlayMasteryBar : null);
             mastery.GetComponent<Image>().color = ChaosDiceUiPalette.PanelBrownDeep;
-            AddPixelText(mastery.transform, "Label", "숙련", -82, 0, 120, 62, 38, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
-            AddPixelText(mastery.transform, "Value", "0/" + CommanderUpgradeV2MasteryMaxRank, 75, 0, 160, 62, 46, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
+            var masteryPaw = skin != null && skin.CommanderOverlayPawDividerLeft != null
+                ? skin.CommanderOverlayPawDividerLeft
+                : skin != null ? skin.LeaderboardPawTitleIcon : null;
+            AddPixelImage(mastery.transform, "PawIcon", masteryPaw, -138.1f, 0, 104, 104, ChaosDiceUiPalette.TextOnDark, true);
+            AddPixelText(mastery.transform, "Label", "숙련", -42.9f, 0, 96, 64, 44, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
+            AddPixelText(mastery.transform, "Value", "0/" + CommanderUpgradeV2MasteryMaxRank, 87.1f, 0, 150, 64, 44, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
 
-            var passiveTrackPanel = skin != null && skin.CommanderOverlayV2PassiveTrackPanel != null
-                ? skin.CommanderOverlayV2PassiveTrackPanel
-                : skin != null ? skin.CommanderOverlayV2PassiveActiveTabs : null;
-            var tabs = AddPixelPanel(card.transform, "TrackTabs", 0, -259.02f, 984, 1231, Color.white, passiveTrackPanel);
-            var passiveHit = AddPixelPanel(tabs.transform, "PASSIVE TAB", -215, 514, 450, 150, ChaosDiceUiPalette.PanelYellowSoft, null);
+            var tabs = AddPixelPanel(card.transform, "TrackTabs", 0, 176, 966, 178, Color.clear, null);
+            tabs.GetComponent<Image>().raycastTarget = false;
+
+            var passiveHit = AddPixelPanel(tabs.transform, "PASSIVE TAB", -215.06f, 0, 426.61f, 158, CommanderDetailSelectedTabColorV2, null);
             var passiveButton = passiveHit.AddComponent<Button>();
             passiveButton.targetGraphic = passiveHit.GetComponent<Image>();
             SetUiCommand(passiveHit, UiCommand.TrackPassive);
             passiveButton.onClick.AddListener(() => SetCommanderDetailTrack(false));
-            AddPixelText(passiveHit.transform, "PassiveTabLabel", "패시브", 0, 22, 300, 58, 42, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            AddPixelText(passiveHit.transform, "PassiveTabProgress", "강화 0/" + CommanderUpgradeV2TrackMaxRank, 0, -34, 260, 48, 30, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            var ultimateHit = AddPixelPanel(tabs.transform, "ULTIMATE TAB", 225, 514, 450, 150, ChaosDiceUiPalette.PanelBrownDeep, null);
+            AddPixelText(passiveHit.transform, "PassiveTabLabel", "패시브", 0, 22, 300, 60, 52, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            AddPixelText(passiveHit.transform, "PassiveTabProgress", "강화 0/" + CommanderUpgradeV2TrackMaxRank, 0, -37, 300, 46, 38, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            var passiveBadge = AddPixelPanel(passiveHit.transform, "UpgradeBadge", 128, 66, 123.0768f, 52.3003f, ChaosDiceUiPalette.BtnPrimaryCta, null);
+            AddPixelText(passiveBadge.transform, "Text", "❗강화", 0, 0, 120, 46, 32, Color.white, TextAlignmentOptions.Center);
+
+            var ultimateHit = AddPixelPanel(tabs.transform, "ULTIMATE TAB", 213.88f, 0, 427.76f, 158, Color.white, null);
             var ultimateButton = ultimateHit.AddComponent<Button>();
             ultimateButton.targetGraphic = ultimateHit.GetComponent<Image>();
             SetUiCommand(ultimateHit, UiCommand.TrackUltimate);
             ultimateButton.onClick.AddListener(() => SetCommanderDetailTrack(true));
-            AddPixelText(ultimateHit.transform, "UltimateTabLabel", "궁극", 0, 14.7f, 300, 58, 42, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
-            AddPixelText(ultimateHit.transform, "UltimateTabProgress", "강화 0/" + CommanderUpgradeV2TrackMaxRank, 0, -41.3f, 260, 48, 30, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
+            AddPixelText(ultimateHit.transform, "UltimateTabLabel", "궁극", 0, 22, 300, 60, 52, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            AddPixelText(ultimateHit.transform, "UltimateTabProgress", "강화 0/" + CommanderUpgradeV2TrackMaxRank, 0, -37, 300, 46, 38, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            var ultimateBadge = AddPixelPanel(ultimateHit.transform, "UpgradeBadge", 128, 66, 123.0768f, 52.3003f, ChaosDiceUiPalette.BtnPrimaryCta, null);
+            AddPixelText(ultimateBadge.transform, "Text", "❗강화", 0, 0, 120, 46, 32, Color.white, TextAlignmentOptions.Center);
 
-            AddPixelText(card.transform, "TrackTitle", "어빌리티", 0, 204, 760, 66, 44, InkText(), TextAlignmentOptions.Center);
-            AddPixelText(card.transform, "TrackDescription", string.Empty, 0, 134, 830, 74, 29, InkText(), TextAlignmentOptions.Center);
-            var charge = AddPixelPanel(card.transform, "ChargeBadge", 0, 76, 510, 50, ChaosDiceUiPalette.PanelBrownDeep, skin != null ? skin.CommanderOverlayMasteryBar : null);
+            var titleRow = AddPixelPanel(card.transform, "TrackTitleRow", 0, 33, 700, 64, Color.clear, null);
+            titleRow.GetComponent<Image>().raycastTarget = false;
+            var titleRowLayout = titleRow.AddComponent<HorizontalLayoutGroup>();
+            titleRowLayout.childAlignment = TextAnchor.MiddleCenter;
+            titleRowLayout.spacing = 18;
+            titleRowLayout.childControlWidth = true;
+            titleRowLayout.childControlHeight = false;
+            titleRowLayout.childForceExpandWidth = false;
+            titleRowLayout.childForceExpandHeight = false;
+
+            var titlePawLeftSprite = skin != null && skin.CommanderOverlayPawDividerLeft != null
+                ? skin.CommanderOverlayPawDividerLeft
+                : skin != null ? skin.LeaderboardPawTitleIcon : null;
+            var titlePawLeft = AddPixelImage(titleRow.transform, "PawLeft", titlePawLeftSprite, 0, 0, 58, 58, ChaosDiceUiPalette.FrameWood, true);
+            var titlePawLeftLayout = titlePawLeft.gameObject.AddComponent<LayoutElement>();
+            titlePawLeftLayout.preferredWidth = 58;
+            titlePawLeftLayout.preferredHeight = 58;
+
+            var trackTitle = AddLabel(titleRow.transform, "어빌리티", 56, TextAlignmentOptions.Center);
+            trackTitle.gameObject.name = "TrackTitle";
+            trackTitle.color = ChaosDiceUiPalette.TextBody;
+            trackTitle.enableAutoSizing = true;
+            trackTitle.fontSizeMin = 30.8f;
+            trackTitle.fontSizeMax = 56;
+            trackTitle.enableWordWrapping = false;
+            var trackTitleLayout = trackTitle.GetComponent<LayoutElement>();
+            trackTitleLayout.preferredHeight = 64;
+            trackTitleLayout.flexibleWidth = 0;
+            var trackTitleFitter = trackTitle.gameObject.AddComponent<ContentSizeFitter>();
+            trackTitleFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            trackTitleFitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            var titlePawRightSprite = skin != null && skin.CommanderOverlayPawDividerRight != null
+                ? skin.CommanderOverlayPawDividerRight
+                : skin != null ? skin.LeaderboardPawTitleIcon : null;
+            var titlePawRight = AddPixelImage(titleRow.transform, "PawRight", titlePawRightSprite, 0, 0, 58, 58, ChaosDiceUiPalette.FrameWood, true);
+            var titlePawRightLayout = titlePawRight.gameObject.AddComponent<LayoutElement>();
+            titlePawRightLayout.preferredWidth = 58;
+            titlePawRightLayout.preferredHeight = 58;
+
+            var trackInfo = AddPixelPanel(card.transform, "TrackInfo", 0, -49.8737f, 800, 85.7473f, Color.clear, null);
+            trackInfo.GetComponent<Image>().raycastTarget = false;
+            var trackInfoLayout = trackInfo.AddComponent<VerticalLayoutGroup>();
+            trackInfoLayout.childAlignment = TextAnchor.MiddleCenter;
+            trackInfoLayout.spacing = 6;
+            trackInfoLayout.childControlWidth = true;
+            trackInfoLayout.childControlHeight = true;
+            trackInfoLayout.childForceExpandWidth = false;
+            trackInfoLayout.childForceExpandHeight = false;
+            var trackDescription = AddPixelText(trackInfo.transform, "TrackDescription", string.Empty, 0, 0, 800, 104, 38, InkText(), TextAlignmentOptions.Center);
+            var trackDescriptionLayout = trackDescription.transform.parent.gameObject.AddComponent<LayoutElement>();
+            trackDescriptionLayout.preferredWidth = 800;
+            trackDescriptionLayout.preferredHeight = 104;
+            var charge = AddPixelPanel(trackInfo.transform, "ChargeBadge", 0, 0, 560, 56, ChaosDiceUiPalette.PanelBrownDeep, skin != null ? skin.CommanderOverlayMasteryBar : null);
             charge.GetComponent<Image>().color = ChaosDiceUiPalette.PanelBrownDeep;
-            AddPixelText(charge.transform, "Text", commander.UltimateChargeDescription, 0, 0, 470, 40, 24, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
+            var chargeLayout = charge.AddComponent<LayoutElement>();
+            chargeLayout.preferredWidth = 560;
+            chargeLayout.preferredHeight = 56;
+            AddPixelText(charge.transform, "Text", commander.UltimateChargeDescription, 0, 0, 520, 46, 30, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
 
             for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
             {
-                AddCommanderUpgradeV2BranchCard(card.transform, i, -77.01312f - i * 250.50714f);
+                AddCommanderUpgradeV2BranchCard(card.transform, i, -204f - i * 205f);
             }
 
-            var reset = AddPixelPanel(card.transform, "TRACK RESET", 0, -876, 590, 86, ChaosDiceUiPalette.PanelCream, skin != null ? skin.CommanderOverlayV2ResetButton : null);
+            var reset = AddPixelPanel(card.transform, "TRACK RESET", 0, -784, 650, 100, ChaosDiceUiPalette.PanelCream, skin != null ? skin.CommanderOverlayV2ResetButton : null);
             reset.GetComponent<Image>().color = ChaosDiceUiPalette.PanelCream;
             var resetButton = reset.AddComponent<Button>();
             resetButton.targetGraphic = reset.GetComponent<Image>();
             SetUiCommand(reset, UiCommand.TrackResetOpen);
             resetButton.onClick.AddListener(OpenCommanderTrackResetConfirmation);
-            AddPixelText(reset.transform, "Text", "패시브 리셋", -54, 0, 300, 58, 35, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            AddPixelImage(reset.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, 143, 0, 48, 52, Color.white, true);
-            AddPixelText(reset.transform, "Cost", CommanderUpgradeV2ResetCost.ToString(), 205, 0, 70, 54, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            AddPixelText(card.transform, "ResetHint", "현재 트랙의 강화만 초기화됩니다.", 0, -922, 560, 38, 23, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+            var resetIcon = AddPixelText(reset.transform, "ResetIcon", "↻", -230, 0, 60, 60, 48, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            if (resetIcon.font == null || !resetIcon.font.HasCharacter('↻'))
+            {
+                SetVisible(resetIcon.transform.parent.gameObject, false);
+            }
+            AddPixelText(reset.transform, "Text", "패시브 리셋", -63, 0, 260, 60, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            AddPixelText(reset.transform, "Dot", "·", 76, 0, 24, 60, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            AddPixelImage(reset.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, 136, 0, 58, 58, Color.white, true);
+            AddPixelText(reset.transform, "Cost", CommanderUpgradeV2ResetCost.ToString(), 220, 0, 120, 54, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
 
             AddCommanderTrackResetConfirmation(card.transform);
             RefreshCommanderDetailUpgradeOverlayPartsV2(card.transform, commander);
@@ -103,31 +182,74 @@ namespace ChaosDice
         private void AddCommanderUpgradeV2BranchCard(Transform parent, int index, float y)
         {
             var letter = ((char)('A' + index)).ToString();
-            var branch = AddPixelPanel(parent, "BranchCard" + letter, 0, y, 900, 240.08f, Color.white, skin != null ? skin.CommanderOverlayV2BranchPanel : null);
-            AddPixelImage(branch.transform, "Icon", null, -349.7f, 0, 137.4f, 137.4f, Color.white, true);
-            var badge = AddPixelPanel(branch.transform, "LetterBadge", -228, 76, 48, 48, Color.white, skin != null ? skin.CommanderOverlayV2BranchLetterBadge : null);
-            AddPixelText(badge.transform, "Text", letter, 0, 0, 40, 40, 25.1f, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            AddPixelText(branch.transform, "Title", "갈래", 31, 75, 430, 54, 37, InkText(), TextAlignmentOptions.Left);
+            var branch = AddPixelPanel(parent, "BranchCard" + letter, 0, y, 880, 200, ChaosDiceUiPalette.PanelSunken, skin != null ? skin.CommanderOverlayV2BranchPanel : null);
+            branch.GetComponent<Image>().color = ChaosDiceUiPalette.PanelSunken;
+            AddPixelImage(branch.transform, "Icon", null, -338, 0, 147.25f, 147.2499f, Color.white, true);
+
+            var titleRow = AddPixelPanel(branch.transform, "TitleRow", -10.25f, 55.6f, 479.5f, 48, Color.clear, null);
+            titleRow.GetComponent<Image>().raycastTarget = false;
+            var titleRowLayout = titleRow.AddComponent<HorizontalLayoutGroup>();
+            titleRowLayout.childAlignment = TextAnchor.MiddleLeft;
+            titleRowLayout.spacing = 34;
+            titleRowLayout.childControlWidth = true;
+            titleRowLayout.childControlHeight = false;
+            titleRowLayout.childForceExpandWidth = false;
+            titleRowLayout.childForceExpandHeight = false;
+
+            var title = AddLabel(titleRow.transform, "갈래", 44, TextAlignmentOptions.Left);
+            title.gameObject.name = "Title";
+            title.color = ChaosDiceUiPalette.TextBody;
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 24.2f;
+            title.fontSizeMax = 44;
+            title.enableWordWrapping = false;
+            var titleLayout = title.GetComponent<LayoutElement>();
+            titleLayout.preferredHeight = 48;
+            titleLayout.flexibleWidth = 0;
+            var titleFitter = title.gameObject.AddComponent<ContentSizeFitter>();
+            titleFitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            titleFitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
 
             var pips = new GameObject("Pips", typeof(RectTransform));
-            pips.transform.SetParent(branch.transform, false);
-            Place(pips.GetComponent<RectTransform>(), 319.3f, 66, 170.31f, 52);
+            pips.transform.SetParent(titleRow.transform, false);
+            Place(pips.GetComponent<RectTransform>(), 0, 0, 182, 48);
+            var pipsLayout = pips.AddComponent<LayoutElement>();
+            pipsLayout.preferredWidth = 182;
+            pipsLayout.preferredHeight = 48;
             EnsureCommanderUpgradeV2RankPipCount(branch.transform);
 
-            AddPixelText(branch.transform, "Description", string.Empty, -48.0685f, 2.0705f, 407.863f, 75.86f, 27, InkText(), TextAlignmentOptions.TopLeft);
-            var next = AddPixelPanel(branch.transform, "NextValue", -117.79f, -70, 268.43f, 56, ChaosDiceUiPalette.PanelSunken, skin != null ? skin.CommanderOverlayV2BranchNextValuePanel : null);
-            next.GetComponent<Image>().color = ChaosDiceUiPalette.PanelSunken;
-            AddPixelText(next.transform, "Text", "해금 → 효과", 0, 0, 268.43f, 44, 27, ChaosDiceUiPalette.Brown, TextAlignmentOptions.Center);
-            var upgrade = AddPixelPanel(branch.transform, "UPGRADE", 293.04f, -57, 247.93f, 82, Color.white, skin != null ? skin.CommanderOverlayV2UpgradeButton : null);
+            var description = AddPixelText(branch.transform, "Description", string.Empty, -11, -2, 481, 78, 36, InkText(), TextAlignmentOptions.Left);
+            description.overflowMode = TextOverflowModes.Ellipsis;
+
+            var divider = AddPixelPanel(branch.transform, "Divider", -30, -47.5f, 450, 2, Color.clear, null);
+            divider.GetComponent<Image>().raycastTarget = false;
+            var dividerLayout = divider.AddComponent<HorizontalLayoutGroup>();
+            dividerLayout.childAlignment = TextAnchor.MiddleCenter;
+            dividerLayout.spacing = 8;
+            dividerLayout.childControlWidth = false;
+            dividerLayout.childControlHeight = false;
+            dividerLayout.childForceExpandWidth = false;
+            dividerLayout.childForceExpandHeight = false;
+            for (var dashIndex = 0; dashIndex < 20; dashIndex++)
+            {
+                var dash = AddPixelImage(divider.transform, "Dash" + dashIndex, null, 0, 0, 14, 2, ChaosDiceUiPalette.FrameWood, false);
+                dash.color = ChaosDiceUiPalette.FrameWood;
+            }
+
+            var next = AddPixelPanel(branch.transform, "NextValue", -27.5f, -68.6f, 445, 27.3789f, Color.clear, null);
+            next.GetComponent<Image>().raycastTarget = false;
+            AddPixelText(next.transform, "Text", "해금 → 효과", 0, 0, 445, 36, 34, ChaosDiceUiPalette.Brown, TextAlignmentOptions.Left);
+
+            var upgrade = AddPixelPanel(branch.transform, "UPGRADE", 316.6f, 0, 206.8951f, 139.9479f, Color.white, skin != null ? skin.CommanderOverlayV2UpgradeButton : null);
             var button = upgrade.AddComponent<Button>();
             button.targetGraphic = upgrade.GetComponent<Image>();
             SetUiCommand(upgrade, UiCommand.BranchUpgrade, index);
             var captured = index;
             button.onClick.AddListener(() => UpgradeCommanderDetailBranchV2(captured));
             upgrade.GetComponent<Image>().color = ChaosDiceUiPalette.BtnPrimaryCta;
-            var action = AddPixelText(upgrade.transform, "Action", "해금", -62.8f, 0, 112, 54, 32, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            AddPixelImage(upgrade.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, 36.2f, 0, 42, 48, Color.white, true);
-            var cost = AddPixelText(upgrade.transform, "Cost", MetaConstants.RankCost(1).ToString(), 86.2f, 0, 64, 50, 29, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            var action = AddPixelText(upgrade.transform, "Action", "해금", 0, 32, 180, 52, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            AddPixelImage(upgrade.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, -51, -23, 58, 58, Color.white, true);
+            var cost = AddPixelText(upgrade.transform, "Cost", MetaConstants.RankCost(1).ToString(), 34, -23, 112, 52, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             if (skin != null && skin.CommanderOverlayV2ButtonFontMaterial != null)
             {
                 action.fontSharedMaterial = skin.CommanderOverlayV2ButtonFontMaterial;
@@ -137,7 +259,7 @@ namespace ChaosDice
 
         private void AddCommanderTrackResetConfirmation(Transform parent)
         {
-            var overlay = AddPixelPanel(parent, "TrackResetConfirmation", 0, 0, 984, 1840, ChaosDiceUiPalette.Scrim, null);
+            var overlay = AddPixelPanel(parent, "TrackResetConfirmation", 0, 0, 1080, 1920, ChaosDiceUiPalette.Scrim, null);
             var panel = AddPixelPanel(overlay.transform, "Panel", 0, 0, 760, 410, ChaosDiceUiPalette.PanelCream, skin != null ? skin.CommanderOverlayMainPanel : null);
             panel.GetComponent<Image>().color = ChaosDiceUiPalette.PanelCream;
             AddPixelText(panel.transform, "Title", "트랙 강화를 초기화할까요?", 0, 112, 650, 68, 43, InkText(), TextAlignmentOptions.Center);
@@ -169,29 +291,20 @@ namespace ChaosDice
             SetChildImageSprite(modal, "CommanderFullBody", CommanderUpgradeFullBody(commander));
             SetChildLabelText(modal, "CommanderName", commander.DisplayName);
             SetChildLabelText(modal, "StyleTagline", GetCommanderStyle(commander));
-            SetInfoPillValue(modal, "SilverBellInfo", GetMetaSilverBellCount().ToString("N0"));
             SetInfoPillValue(modal, "MasteryInfo", (passiveRank + ultimateRank) + "/" + CommanderUpgradeV2MasteryMaxRank);
 
             var tabs = FindChild(modal, "TrackTabs");
             if (tabs != null)
             {
-                var image = tabs.GetComponent<Image>();
-                if (image != null)
-                {
-                    image.sprite = commanderDetailUltimateTab
-                        ? (skin != null && skin.CommanderOverlayV2UltimateTrackPanel != null
-                            ? skin.CommanderOverlayV2UltimateTrackPanel
-                            : skin != null ? skin.CommanderOverlayV2UltimateActiveTabs : null)
-                        : (skin != null && skin.CommanderOverlayV2PassiveTrackPanel != null
-                            ? skin.CommanderOverlayV2PassiveTrackPanel
-                            : skin != null ? skin.CommanderOverlayV2PassiveActiveTabs : null);
-                    image.color = Color.white;
-                }
-
                 SetChildLabelText(tabs.transform, "PassiveTabProgress", "강화 " + passiveRank + "/" + CommanderUpgradeV2TrackMaxRank);
                 SetChildLabelText(tabs.transform, "UltimateTabProgress", "강화 " + ultimateRank + "/" + CommanderUpgradeV2TrackMaxRank);
-                ApplyCommanderDetailTabVisualV2(FindChild(tabs.transform, "PASSIVE TAB"), !commanderDetailUltimateTab);
-                ApplyCommanderDetailTabVisualV2(FindChild(tabs.transform, "ULTIMATE TAB"), commanderDetailUltimateTab);
+                var passiveTab = FindChild(tabs.transform, "PASSIVE TAB");
+                var ultimateTab = FindChild(tabs.transform, "ULTIMATE TAB");
+                ApplyCommanderDetailTabVisualV2(passiveTab, !commanderDetailUltimateTab);
+                ApplyCommanderDetailTabVisualV2(ultimateTab, commanderDetailUltimateTab);
+                UseSharedCommanderDetailTabSpriteV2(passiveTab, ultimateTab);
+                SetVisible(FindChild(passiveTab != null ? passiveTab.transform : null, "UpgradeBadge"), HasAffordableBranchV2(commander, false));
+                SetVisible(FindChild(ultimateTab != null ? ultimateTab.transform : null, "UpgradeBadge"), HasAffordableBranchV2(commander, true));
             }
 
             SetChildLabelText(modal, "TrackTitle", GetCommanderAbilityNameV2(commander, commanderDetailUltimateTab));
@@ -223,6 +336,27 @@ namespace ChaosDice
                 }
             }
         }
+
+        private bool HasAffordableBranchV2(CommanderProfile commander, bool ultimate)
+        {
+            if (commander == null)
+            {
+                return false;
+            }
+
+            var bells = GetMetaSilverBellCount();
+            for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
+            {
+                var rank = GetCommanderBranchRank(commander, CommanderBranchIdV2(ultimate, i));
+                if (rank < CommanderUpgradeV2BranchMaxRank && bells >= MetaConstants.RankCost(rank + 1))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
 
         private void RefreshCommanderUpgradeV2BranchCard(Transform modal, CommanderProfile commander, int index, CommanderBranchDisplay data)
         {
@@ -426,7 +560,7 @@ namespace ChaosDice
                 var desiredSprite = skin == null
                     ? null
                     : isUnlocked ? skin.CommanderOverlayV2BranchPipOn : skin.CommanderOverlayV2BranchPipOff;
-                var desiredColor = isUnlocked ? ChaosDiceUiPalette.HighlightSelect : ChaosDiceUiPalette.Ink;
+                var desiredColor = isUnlocked ? CommanderDetailSelectedTabColorV2 : Color.white;
                 if (image.sprite != desiredSprite) image.sprite = desiredSprite;
                 if (image.color != desiredColor) image.color = desiredColor;
                 if (image.preserveAspect) image.preserveAspect = false;

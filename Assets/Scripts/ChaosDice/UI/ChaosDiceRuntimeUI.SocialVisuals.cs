@@ -262,17 +262,8 @@ namespace ChaosDice
             {
                 var row = FindChild(root, "Rank" + rank);
                 var badge = FindChild(row != null ? row.transform : null, "RankBadge");
-                SetSocialImage(badge, LeaderboardMedalColor(rank));
+                SetSocialImage(badge, Color.white);
             }
-        }
-
-        private static Color LeaderboardMedalColor(int rank)
-        {
-            return rank == 1
-                ? ChaosDiceUiPalette.MedalGold
-                : rank == 2
-                    ? ChaosDiceUiPalette.MedalSilver
-                    : ChaosDiceUiPalette.MedalBronze;
         }
 
         private void RetrofitLeaderboardBottomNav(Transform root)

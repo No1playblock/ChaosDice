@@ -518,8 +518,13 @@ namespace ChaosDice
 
         private GameObject CreateCommanderDetailUpgradeOverlay(Transform parent)
         {
-            var overlay = AddPixelPanel(parent, "CommanderDetailUpgradeOverlay", 0, 0, 1080, 1920, ChaosDiceUiPalette.Scrim, null);
-            Stretch(overlay.GetComponent<RectTransform>());
+            var overlay = AddPixelPanel(parent, "CommanderDetailUpgradeOverlay", 0, 0, 1080, 1780, ChaosDiceUiPalette.Scrim, null);
+            var overlayRect = overlay.GetComponent<RectTransform>();
+            overlayRect.anchorMin = new Vector2(0.5f, 0f);
+            overlayRect.anchorMax = new Vector2(0.5f, 0f);
+            overlayRect.pivot = new Vector2(0.5f, 0.5f);
+            overlayRect.anchoredPosition = new Vector2(0f, 890f);
+            overlayRect.sizeDelta = new Vector2(1080f, 1780f);
             var overlayImage = overlay.GetComponent<Image>();
             if (overlayImage != null)
             {
@@ -990,14 +995,7 @@ namespace ChaosDice
                 return;
             }
 
-            var expected = GetCommanderProfiles().Length;
-            var actual = CountCommanderUpgradeCards(content);
-            if (actual == expected)
-            {
-                return;
-            }
-
-            SyncCommanderUpgradeCards(content, expected);
+            SyncCommanderUpgradeCards(content, GetCommanderProfiles().Length);
         }
 
         private Transform FindCommanderUpgradeContent(Transform scrollRoot)
@@ -1057,12 +1055,30 @@ namespace ChaosDice
                 actual--;
             }
 
+            var commanders = GetCommanderProfiles();
+            for (var i = 0; i < content.childCount; i++)
+            {
+                var card = content.GetChild(i);
+                var tag = card.GetComponent<UiCommandTag>();
+                if (tag == null
+                    || tag.Command != UiCommand.CommanderCard
+                    || tag.Param < 0
+                    || tag.Param >= commanders.Length)
+                {
+                    continue;
+                }
+
+                SetChildImageSprite(
+                    card,
+                    "CharacterFullBody",
+                    CommanderUpgradeFullBody(commanders[tag.Param]));
+            }
+
             if (actual >= expected)
             {
                 return;
             }
 
-            var commanders = GetCommanderProfiles();
             for (var i = actual; i < expected && i < commanders.Length; i++)
             {
                 AddCommanderRosterCard(content, commanders[i], i);
@@ -1565,15 +1581,15 @@ namespace ChaosDice
             var row = AddPixelPanel(parent, $"Rank{rank}", 0, y, 958.88f, 180, ChaosDiceUiPalette.PanelCream, skin != null ? skin.LeaderboardRankRowPanel : null);
             if (rank == 1)
             {
-                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank1Icon : null, -386, 2, 88, 140, ChaosDiceUiPalette.MedalGold, true);
+                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank1Icon : null, -386, 2, 88, 140, Color.white, true);
             }
             else if (rank == 2)
             {
-                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank2Icon : null, -386, 2, 88, 140, ChaosDiceUiPalette.MedalSilver, true);
+                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank2Icon : null, -386, 2, 88, 140, Color.white, true);
             }
             else if (rank == 3)
             {
-                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank3Icon : null, -386, 2, 88, 140, ChaosDiceUiPalette.MedalBronze, true);
+                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank3Icon : null, -386, 2, 88, 140, Color.white, true);
             }
             else
             {
@@ -1691,7 +1707,7 @@ namespace ChaosDice
                     }
 
                     badge.sprite = badgeSprite;
-                    badge.color = badge.sprite != null ? LeaderboardMedalColor(rank) : new Color(1f, 1f, 1f, 0f);
+                    badge.color = badge.sprite != null ? Color.white : new Color(1f, 1f, 1f, 0f);
                 }
 
                 badgeObject.SetActive(rank <= 3);
