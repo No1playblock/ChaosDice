@@ -136,7 +136,7 @@ namespace ChaosDice
         private static string FormatChuruTimer(int seconds)
         {
             seconds = Mathf.Max(0, seconds);
-            return string.Format("△ {0}:{1:00}", seconds / 60, seconds % 60);
+            return string.Format("{0}:{1:00}", seconds / 60, seconds % 60);
         }
 
         private void UpdateChuruUi()
