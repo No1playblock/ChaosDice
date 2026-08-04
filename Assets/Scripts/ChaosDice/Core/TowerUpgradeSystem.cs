@@ -111,7 +111,7 @@ namespace ChaosDice
 
     public static class UpgradeTuning
     {
-        public const int BaseUpgradeCost = 40;
+        public const int BaseUpgradeCost = 96; // #29 F1 / #8 — 가격·효과 공통 2.2배 곡선의 골드당 파워 보존값.
         public const float TierScale = 2.2f;
         public const float BaseUpgradeEffect = 0.50f;
         public const float TradeoffGain = 1.4f;
