@@ -147,12 +147,6 @@ namespace ChaosDice
             var trackDescriptionLayout = trackDescription.transform.parent.gameObject.AddComponent<LayoutElement>();
             trackDescriptionLayout.preferredWidth = 800;
             trackDescriptionLayout.preferredHeight = 104;
-            var charge = AddPixelPanel(trackInfo.transform, "ChargeBadge", 0, 0, 560, 56, ChaosDiceUiPalette.PanelBrownDeep, skin != null ? skin.CommanderOverlayMasteryBar : null);
-            charge.GetComponent<Image>().color = ChaosDiceUiPalette.PanelBrownDeep;
-            var chargeLayout = charge.AddComponent<LayoutElement>();
-            chargeLayout.preferredWidth = 560;
-            chargeLayout.preferredHeight = 56;
-            AddPixelText(charge.transform, "Text", commander.UltimateChargeDescription, 0, 0, 520, 46, 30, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
 
             for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
             {
@@ -309,12 +303,6 @@ namespace ChaosDice
 
             SetChildLabelText(modal, "TrackTitle", GetCommanderAbilityNameV2(commander, commanderDetailUltimateTab));
             SetChildLabelText(modal, "TrackDescription", GetCommanderAbilityDescriptionV2(commander, commanderDetailUltimateTab));
-            var charge = FindChild(modal, "ChargeBadge");
-            if (charge != null)
-            {
-                SetChildLabelText(charge.transform, "Text", commander.UltimateChargeDescription);
-                SetVisible(charge, commanderDetailUltimateTab);
-            }
 
             var branches = GetCommanderBranchesV2(commander, commanderDetailUltimateTab);
             for (var i = 0; i < branches.Length; i++)

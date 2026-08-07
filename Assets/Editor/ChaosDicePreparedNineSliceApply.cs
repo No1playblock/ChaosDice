@@ -65,7 +65,6 @@ namespace ChaosDice.EditorTools
             Bind("Root/InGameProfileOverlay/RunInfoSheet/CommanderContent/PassiveBlock", RunInfo("info_card_9slice_850x218.png")),
             Bind("Root/InGameProfileOverlay/RunInfoSheet/CommanderContent/UltimateBlock", RunInfo("info_card_9slice_850x302.png")),
             Bind("Root/InGameProfileOverlay/RunInfoSheet/HandRecordContent/LifetimeSummary", RunInfo("info_card_9slice_900x1090.png")),
-            Bind("Root/InGameProfileOverlay/RunInfoSheet/CommanderContent/UltimateBlock/ChargeHint", RunInfo("info_card_9slice_320x46.png")),
             Bind("Root/InGameProfileOverlay/RunInfoSheet/CommanderContent/UltimateBlock/ProgressEmpty", RunInfo("progress_track_9slice_504x71.png")),
 
             Bind("Root/InGameProfileOverlay/RunInfoSheet/AugmentContent/AugmentSlot0/RarityChip", RunInfo("info_card_9slice_112x44.png")),

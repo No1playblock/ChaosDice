@@ -209,7 +209,6 @@ namespace ChaosDice
         public string PassiveDescription;
         public string UltimateName;
         public string UltimateDescription;
-        public string UltimateChargeDescription;
         public CommanderBranchDisplay[] PassiveBranches;
         public CommanderBranchDisplay[] UltimateBranches;
         public string FullBodySpritePath;

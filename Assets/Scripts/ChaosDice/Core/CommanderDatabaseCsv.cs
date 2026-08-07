@@ -22,7 +22,6 @@ namespace ChaosDice
         public string PassiveDescription;
         public string UltimateName;
         public string UltimateDescription;
-        public string UltimateChargeDescription;
         public CommanderBranchDisplay[] PassiveBranches;
         public CommanderBranchDisplay[] UltimateBranches;
         public string FullBodySpritePath;
@@ -45,7 +44,6 @@ namespace ChaosDice
                 PassiveDescription = PassiveDescription,
                 UltimateName = UltimateName,
                 UltimateDescription = UltimateDescription,
-                UltimateChargeDescription = UltimateChargeDescription,
                 PassiveBranches = PassiveBranches,
                 UltimateBranches = UltimateBranches,
                 FullBodySpritePath = FullBodySpritePath,
@@ -253,14 +251,12 @@ namespace ChaosDice
             row.PassiveDescription = TextValue(cells, header, "PassiveDescription", fallback != null ? fallback.PassiveDescription : row.PassiveSummary);
             row.UltimateName = TextValue(cells, header, "UltimateName", fallback != null ? fallback.UltimateName : string.Empty);
             row.UltimateDescription = TextValue(cells, header, "UltimateDescription", fallback != null ? fallback.UltimateDescription : row.UltimateSummary);
-            row.UltimateChargeDescription = TextValue(cells, header, "UltimateChargeDescription", fallback != null ? fallback.UltimateChargeDescription : string.Empty);
             row.PassiveBranches = ReadBranches(cells, header, "PassiveBranch", fallback != null ? fallback.PassiveBranches : null, line);
             row.UltimateBranches = ReadBranches(cells, header, "UltimateBranch", fallback != null ? fallback.UltimateBranches : null, line);
             if (string.IsNullOrWhiteSpace(row.PassiveName)
                 || string.IsNullOrWhiteSpace(row.PassiveDescription)
                 || string.IsNullOrWhiteSpace(row.UltimateName)
                 || string.IsNullOrWhiteSpace(row.UltimateDescription)
-                || string.IsNullOrWhiteSpace(row.UltimateChargeDescription)
                 || !HasCompleteBranches(row.PassiveBranches)
                 || !HasCompleteBranches(row.UltimateBranches))
             {

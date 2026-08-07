@@ -356,14 +356,6 @@ namespace ChaosDice
             {
                 SetImageFallback(ultimate, ChaosDiceUiPalette.PanelSunken);
                 SetTextColor(ultimate.transform, "Description", ChaosDiceUiPalette.TextSecondary);
-                var chargeHint = FindChild(ultimate.transform, "ChargeHint");
-                if (chargeHint != null)
-                {
-                    var image = GetOrAddComponent<Image>(chargeHint);
-                    image.color = ChaosDiceUiPalette.BtnBuild;
-                    image.raycastTarget = false;
-                    SetFirstLabelColor(chargeHint, ChaosDiceUiPalette.TextOnDark);
-                }
 
                 SetImageColor(ultimate.transform, "ProgressEmpty", ChaosDiceUiPalette.BgWallSlot);
                 for (var i = 0; i < CommanderAbilitySystem.UltimateChargeMax; i++)

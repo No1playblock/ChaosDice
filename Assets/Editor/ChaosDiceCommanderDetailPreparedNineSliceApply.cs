@@ -38,7 +38,6 @@ namespace ChaosDice.EditorTools
             Bind("DetailUpgradeModal/TrackTabs/PASSIVE TAB/UpgradeBadge", Detail("badge_upgrade_alert_9slice_123x52.png")),
             Bind("DetailUpgradeModal/TrackTabs/ULTIMATE TAB", Detail("tab_passive_selected_9slice_427x158.png")),
             Bind("DetailUpgradeModal/TrackTabs/ULTIMATE TAB/UpgradeBadge", Detail("badge_upgrade_alert_9slice_123x52.png")),
-            Bind("DetailUpgradeModal/TrackInfo/ChargeBadge", Detail("panel_mastery_pill_9slice_560x56.png")),
             Bind("DetailUpgradeModal/BranchCardA", Detail("panel_upgrade_row_9slice_880x200.png")),
             Bind("DetailUpgradeModal/BranchCardA/UPGRADE", Detail("button_upgrade_v2_9slice_207x140.png")),
             Bind("DetailUpgradeModal/BranchCardB", Detail("panel_upgrade_row_9slice_880x200.png")),

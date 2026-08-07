@@ -180,7 +180,6 @@ namespace ChaosDice
             AddPixelImage(ultimate.transform, "Icon", skin != null ? skin.RuleTierIconPlatinum : null, -340, 42, 112, 112, Color.white, true);
             AddPixelText(ultimate.transform, "Title", "궁극기", -60, 92, 540, 58, 38, InkText(), TextAlignmentOptions.Left);
             AddPixelText(ultimate.transform, "Description", string.Empty, -44, 29, 605, 66, 27, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
-            AddPixelText(ultimate.transform, "ChargeHint", "도박 " + CommanderAbilitySystem.UltimateChargeMax + "회로 충전", 178, 92, 320, 46, 24, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
             AddPixelPanel(ultimate.transform, "ProgressEmpty", -55, -92, 504, 48, ChaosDiceUiPalette.BgWallSlot, null);
             AddPixelText(ultimate.transform, "ProgressText", "0/" + CommanderAbilitySystem.UltimateChargeMax, 265, -92, 130, 52, 29, InkText(), TextAlignmentOptions.Center);
             var ready = AddPixelPanel(ultimate.transform, "ReadyState", 265, -92, 170, 64, ChaosDiceUiPalette.UltReady, skin != null ? skin.InGameProfileReadyButton : null);
@@ -334,7 +333,6 @@ namespace ChaosDice
                     PlaceNamed(ultimate.transform, "Icon", -340f, 42f, 112f, 112f);
                     PlaceNamed(ultimate.transform, "Title", -60f, 92f, 540f, 58f);
                     PlaceNamed(ultimate.transform, "Description", -44f, 29f, 605f, 66f);
-                    PlaceNamed(ultimate.transform, "ChargeHint", 178f, 92f, 320f, 46f);
                     PlaceNamed(ultimate.transform, "ProgressText", 265f, -92f, 130f, 52f);
                     PlaceNamed(ultimate.transform, "ReadyState", 265f, -92f, 170f, 64f);
                     EnsureUltimateChargeSegments(ultimate.transform);
@@ -839,10 +837,6 @@ namespace ChaosDice
             {
                 SetChildLabelText(ultimate.transform, "Title", "궁극기 · " + GetCommanderAbilityNameV2(commander, true));
                 SetChildLabelText(ultimate.transform, "Description", GetCommanderAbilityDescriptionV2(commander, true));
-                var chargeDescription = !string.IsNullOrWhiteSpace(commander.UltimateChargeDescription)
-                    ? commander.UltimateChargeDescription
-                    : "도박 " + CommanderAbilitySystem.UltimateChargeMax + "회로 충전";
-                SetChildLabelText(ultimate.transform, "ChargeHint", chargeDescription);
 
                 var charge = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateCharge : 0;
                 var max = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateChargeNeeded : CommanderAbilitySystem.UltimateChargeMax;

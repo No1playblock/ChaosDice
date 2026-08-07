@@ -9,9 +9,6 @@ namespace ChaosDice
         // 커맨더 GDD #7 F2. 궁극 게이지 만충 칸수 = 도박 정산 횟수.
         // ⚠️ 2026-07-25 12→8. 근거: 준비단계 원금 부족으로 12는 런당 1회밖에 못 터진다
         //    (balance-check-도박-하드캡-2026-07-25.md). 범위 6~20, 후퇴선 10.
-        //    이 값을 바꾸면 아래 두 곳의 플레이어 문안도 함께 고칠 것 — 숫자가 박혀 있다.
-        //    ① commander_database.csv 의 UltimateChargeDescription 6행
-        //    ② ChaosDiceRuntimeUI.CommanderUpgradeOverlayV2.cs 의 플레이스홀더 문안
         public const int UltimateChargeMax = 8;
         private const float ChargePerGamble = 1f;
         private const float BetSizePassiveCoeff = 0.0005f;
