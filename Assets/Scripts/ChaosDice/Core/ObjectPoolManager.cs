@@ -80,8 +80,12 @@ namespace ChaosDice
         public TowerAttackNotifyRelay AttackNotifyRelay;
         public TextMeshPro Label;
         public Image UiImage;
+        public Image UiBaseImage;
         public Image UiVisualImage;
         public RectTransform UiVisualRectTransform;
+        public TowerFaction TowerFaction;
+        public Sprite TowerIdleSprite;
+        public RuntimeAnimatorController TowerAnimatorController;
         public TextMeshProUGUI UiLabel;
         public RectTransform RectTransform;
 
@@ -267,6 +271,9 @@ namespace ChaosDice
         private readonly Queue<GameObject> combatImagePool = new Queue<GameObject>();
         private readonly Queue<GameObject> combatTextPool = new Queue<GameObject>();
         private readonly List<CombatVfxItem> activeCombatVfx = new List<CombatVfxItem>();
+        private GameObject alleyTowerPrefab;
+        private GameObject sniperTowerPrefab;
+        private GameObject witchTowerPrefab;
         private Sprite currencyGoldIcon;
         private Sprite currencyBellIcon;
         private Vector2 currencyGoldHudAnchor;
@@ -291,6 +298,9 @@ namespace ChaosDice
         private const float EnemyHealthBarHeight = 10f;
         private const float EnemyHealthBarHeadOffset = 12f;
         private static readonly int AttackTriggerHash = Animator.StringToHash("Attack");
+        private const string AlleyTowerPrefabResourcePath = "Towers/FactionPrefabs/AlleyTower";
+        private const string SniperTowerPrefabResourcePath = "Towers/FactionPrefabs/SniperTower";
+        private const string WitchTowerPrefabResourcePath = "Towers/FactionPrefabs/WitchTower";
         private static readonly Color TowerLevelLabelColor = new Color(1f, 0.92f, 0.08f, 1f);
 #if UNITY_EDITOR
         private const string TowerLevelFontMaterialPath = "Assets/Fonts/BMJUA_ttf Atlas Material_Outline.mat";
@@ -446,9 +456,34 @@ namespace ChaosDice
             EnsureEnemyHealthBarPool();
         }
 
-        public GameObject GetTowerView(Transform parent, string viewName)
+        public GameObject GetTowerView(Transform parent, string viewName, TowerFaction faction)
         {
-            return GetView(PooledViewKind.Tower, parent, viewName);
+            EnsureRoots();
+            var prefab = GetTowerPrefab(faction);
+            if (prefab == null)
+            {
+                return GetView(PooledViewKind.Tower, parent, viewName);
+            }
+
+            var view = Instantiate(prefab);
+            view.name = viewName;
+            view.transform.SetParent(activeUiRoot != null ? activeUiRoot : parent, false);
+            view.transform.localPosition = Vector3.zero;
+            view.transform.localRotation = Quaternion.identity;
+            view.transform.localScale = Vector3.one;
+
+            var prefabView = view.GetComponent<FactionTowerPrefabView>();
+            var pooled = prefabView != null ? prefabView.BindRuntime() : view.GetComponent<PooledView>();
+            if (pooled != null)
+            {
+                pooled.Kind = PooledViewKind.Tower;
+                pooled.TowerFaction = faction;
+                pooled.RectTransform = pooled.RectTransform != null ? pooled.RectTransform : view.GetComponent<RectTransform>();
+                pooled.AttackNotifyRelay?.ClearPendingHits();
+            }
+
+            view.SetActive(true);
+            return view;
         }
 
         public GameObject GetEnemyView(Transform parent, string viewName)
@@ -475,6 +510,13 @@ namespace ChaosDice
             var pooled = view.GetComponent<PooledView>();
             if (pooled == null)
             {
+                ChaosVisuals.DestroyView(view);
+                return;
+            }
+
+            if (pooled.Kind == PooledViewKind.Tower && pooled.UiBaseImage != null && pooled.TowerIdleSprite != null)
+            {
+                pooled.AttackNotifyRelay?.ClearPendingHits();
                 ChaosVisuals.DestroyView(view);
                 return;
             }
@@ -844,7 +886,7 @@ namespace ChaosDice
             }
 
             var pooled = towerView.GetComponent<PooledView>();
-            if (pooled == null || pooled.Animator == null || pooled.SpriteRenderer == null)
+            if (pooled == null || pooled.Animator == null || (pooled.SpriteRenderer == null && pooled.UiVisualImage == null))
             {
                 return;
             }
@@ -859,26 +901,33 @@ namespace ChaosDice
 
             if (faction != TowerFaction.Alley && faction != TowerFaction.Sniper && faction != TowerFaction.Witch)
             {
-                pooled.AttackNotifyRelay?.ClearPendingHits();
+                pooled.AttackNotifyRelay.ClearPendingHits();
                 pooled.Animator.runtimeAnimatorController = null;
                 pooled.Animator.enabled = false;
                 return;
             }
 
-            pooled.SpriteRenderer.sprite = GetTowerIdleSprite(faction) ?? pooled.SpriteRenderer.sprite;
-            if (pooled.UiVisualImage != null)
+            var idleSprite = pooled.TowerIdleSprite != null ? pooled.TowerIdleSprite : GetTowerIdleSprite(faction);
+            if (pooled.SpriteRenderer != null)
             {
-                pooled.UiVisualImage.sprite = pooled.SpriteRenderer.sprite;
-                pooled.UiVisualImage.color = pooled.SpriteRenderer.color;
-                pooled.UiVisualImage.enabled = pooled.SpriteRenderer.sprite != null;
+                pooled.SpriteRenderer.sprite = idleSprite != null ? idleSprite : pooled.SpriteRenderer.sprite;
             }
 
-            var controller = GetTowerAnimatorController(faction);
+            if (pooled.UiVisualImage != null)
+            {
+                pooled.UiVisualImage.sprite = idleSprite != null ? idleSprite : pooled.UiVisualImage.sprite;
+                pooled.UiVisualImage.color = Color.white;
+                pooled.UiVisualImage.enabled = pooled.UiVisualImage.sprite != null;
+            }
+
+            var controller = pooled.TowerAnimatorController != null
+                ? pooled.TowerAnimatorController
+                : GetTowerAnimatorController(faction);
             pooled.Animator.runtimeAnimatorController = controller;
             pooled.Animator.enabled = controller != null;
             if (pooled.Animator.enabled)
             {
-                pooled.AttackNotifyRelay?.ClearPendingHits();
+                pooled.AttackNotifyRelay.ClearPendingHits();
                 pooled.Animator.Play("Idle", 0, 0f);
             }
         }
@@ -929,6 +978,14 @@ namespace ChaosDice
 
         private void Prewarm(PooledViewKind kind, int count)
         {
+            if (kind == PooledViewKind.Tower
+                && GetTowerPrefab(TowerFaction.Alley) != null
+                && GetTowerPrefab(TowerFaction.Sniper) != null
+                && GetTowerPrefab(TowerFaction.Witch) != null)
+            {
+                return;
+            }
+
             count = Mathf.Max(0, count);
             for (var i = 0; i < count; i++)
             {
@@ -1408,12 +1465,26 @@ namespace ChaosDice
 
         public Sprite GetTowerIdleSprite(TowerFaction faction)
         {
+            var prefab = GetTowerPrefab(faction);
+            var prefabView = prefab != null ? prefab.GetComponent<FactionTowerPrefabView>() : null;
+            if (prefabView != null && prefabView.IdleSprite != null)
+            {
+                return prefabView.IdleSprite;
+            }
+
             var frames = GetTowerAttackFrames(faction);
             return frames != null && frames.Length > 0 ? frames[0] : null;
         }
 
         private RuntimeAnimatorController GetTowerAnimatorController(TowerFaction faction)
         {
+            var prefab = GetTowerPrefab(faction);
+            var prefabView = prefab != null ? prefab.GetComponent<FactionTowerPrefabView>() : null;
+            if (prefabView != null && prefabView.AnimatorController != null)
+            {
+                return prefabView.AnimatorController;
+            }
+
             switch (faction)
             {
                 case TowerFaction.Alley:
@@ -1422,6 +1493,22 @@ namespace ChaosDice
                     return witchAnimatorController;
                 default:
                     return sniperAnimatorController;
+            }
+        }
+
+        private GameObject GetTowerPrefab(TowerFaction faction)
+        {
+            switch (faction)
+            {
+                case TowerFaction.Alley:
+                    if (alleyTowerPrefab == null) alleyTowerPrefab = Resources.Load<GameObject>(AlleyTowerPrefabResourcePath);
+                    return alleyTowerPrefab;
+                case TowerFaction.Witch:
+                    if (witchTowerPrefab == null) witchTowerPrefab = Resources.Load<GameObject>(WitchTowerPrefabResourcePath);
+                    return witchTowerPrefab;
+                default:
+                    if (sniperTowerPrefab == null) sniperTowerPrefab = Resources.Load<GameObject>(SniperTowerPrefabResourcePath);
+                    return sniperTowerPrefab;
             }
         }
 
@@ -1451,7 +1538,9 @@ namespace ChaosDice
 
             if (animator.runtimeAnimatorController == null)
             {
-                animator.runtimeAnimatorController = GetTowerAnimatorController(faction);
+                animator.runtimeAnimatorController = pooled != null && pooled.TowerAnimatorController != null
+                    ? pooled.TowerAnimatorController
+                    : GetTowerAnimatorController(faction);
             }
 
             if (animator.runtimeAnimatorController == null)
@@ -1590,14 +1679,23 @@ namespace ChaosDice
         {
             while (ruleMarkerViews.Count <= index)
             {
-                var view = new GameObject("RuleBoardMarker", typeof(RectTransform), typeof(Image), typeof(TextMeshProUGUI));
+                var view = new GameObject("RuleBoardMarker", typeof(RectTransform), typeof(Image));
                 view.transform.SetParent(activeUiRoot, false);
                 var image = view.GetComponent<Image>();
                 image.raycastTarget = false;
                 image.preserveAspect = false;
-                var text = view.GetComponent<TextMeshProUGUI>();
+
+                var textView = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+                textView.transform.SetParent(view.transform, false);
+                var textRect = textView.GetComponent<RectTransform>();
+                textRect.anchorMin = Vector2.zero;
+                textRect.anchorMax = Vector2.one;
+                textRect.offsetMin = Vector2.zero;
+                textRect.offsetMax = Vector2.zero;
+                var text = textView.GetComponent<TextMeshProUGUI>();
                 text.raycastTarget = false;
                 text.alignment = TextAlignmentOptions.Center;
+                text.enabled = false;
                 ruleMarkerViews.Add(view);
             }
 
@@ -1618,7 +1716,7 @@ namespace ChaosDice
 
             var rect = marker.GetComponent<RectTransform>();
             var image = marker.GetComponent<Image>();
-            var text = marker.GetComponent<TextMeshProUGUI>();
+            var text = marker.GetComponentInChildren<TextMeshProUGUI>(true);
             if (rect != null)
             {
                 rect.anchoredPosition = position;
@@ -1650,7 +1748,7 @@ namespace ChaosDice
 
             var rect = marker.GetComponent<RectTransform>();
             var image = marker.GetComponent<Image>();
-            var text = marker.GetComponent<TextMeshProUGUI>();
+            var text = marker.GetComponentInChildren<TextMeshProUGUI>(true);
             if (rect != null)
             {
                 rect.anchoredPosition = position;

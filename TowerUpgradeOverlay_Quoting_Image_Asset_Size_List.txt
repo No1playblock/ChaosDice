@@ -1,0 +1,183 @@
+ChaosDice TowerUpgradeOverlay / Quoting 이미지 에셋 및 오브젝트 크기 목록
+======================================================================
+
+Hierarchy 경로:
+ChaosDiceUI/ChaosDiceCanvas/Root/MainHUD/TowerUpgradeOverlay/TowerUpgradeSheet/Quoting
+
+조회 범위: Quoting의 모든 하위 자식 오브젝트(비활성 포함)
+크기 기준: RectTransform.rect의 Width / Height
+비고: 이미지 에셋명이 '없음'인 항목은 Image 컴포넌트에 Sprite가 할당되지 않은 상태입니다.
+총 Image 오브젝트 수: 43개
+
+001. ChromeSection/DragHandle
+     이미지 에셋명: handle_grab
+     크기: 160 × 20
+     활성 상태(activeSelf): true
+002. ChromeSection/UPGRADE_CLOSE
+     이미지 에셋명: icon_close
+     크기: 104 × 104
+     활성 상태(activeSelf): true
+003. TowerSummarySection/TowerPortrait
+     이미지 에셋명: 없음
+     크기: 260 × 260
+     활성 상태(activeSelf): true
+004. TowerSummarySection/TierBadge
+     이미지 에셋명: chip_grade_yellow_9slice
+     크기: 148 × 58.49
+     활성 상태(activeSelf): true
+005. TowerSummarySection/PathChip
+     이미지 에셋명: chip_path_disabled_9slice
+     크기: 178 × 58.49
+     활성 상태(activeSelf): true
+006. AxisSection/PriceBox
+     이미지 에셋명: panel_price_box_9slice
+     크기: 352 × 379.12
+     활성 상태(activeSelf): true
+007. BoardRailSection/RailCell_0
+     이미지 에셋명: cell_price_normal_9slice
+     크기: 160 × 209.52
+     활성 상태(activeSelf): true
+008. BoardRailSection/RailCell_1
+     이미지 에셋명: cell_price_normal_9slice
+     크기: 160 × 209.52
+     활성 상태(activeSelf): true
+009. BoardRailSection/RailCell_2
+     이미지 에셋명: cell_price_normal_9slice
+     크기: 160 × 209.52
+     활성 상태(activeSelf): true
+010. BoardRailSection/RailCell_3
+     이미지 에셋명: cell_price_normal_9slice
+     크기: 160 × 209.52
+     활성 상태(activeSelf): true
+011. BoardRailSection/RailCell_4
+     이미지 에셋명: cell_price_normal_9slice
+     크기: 160 × 209.52
+     활성 상태(activeSelf): true
+012. BoardRailSection/RailCell_5
+     이미지 에셋명: cell_price_normal_9slice
+     크기: 160 × 209.52
+     활성 상태(activeSelf): true
+013. ActionSection/UPGRADE_PAY
+     이미지 에셋명: button_upgrade_blue_9slice
+     크기: 1000 × 160
+     활성 상태(activeSelf): true
+014. TowerSummarySection/TowerPortrait/PortraitImage
+     이미지 에셋명: portrait_sniper_cat
+     크기: 230 × 230
+     활성 상태(activeSelf): false
+015. AxisSection/Axis_0/AxisIcon_0
+     이미지 에셋명: icon_attack
+     크기: 56 × 56.12
+     활성 상태(activeSelf): true
+016. AxisSection/Axis_0/AxisTrack_0
+     이미지 에셋명: gauge_track_9slice
+     크기: 286 × 36.12
+     활성 상태(activeSelf): true
+017. AxisSection/Axis_1/AxisIcon_1
+     이미지 에셋명: icon_attack_speed
+     크기: 56 × 56.12
+     활성 상태(activeSelf): true
+018. AxisSection/Axis_1/AxisTrack_1
+     이미지 에셋명: gauge_track_9slice
+     크기: 286 × 36.12
+     활성 상태(activeSelf): true
+019. AxisSection/Axis_2/AxisIcon_2
+     이미지 에셋명: icon_range
+     크기: 56 × 56.12
+     활성 상태(activeSelf): true
+020. AxisSection/Axis_2/AxisTrack_2
+     이미지 에셋명: gauge_track_9slice
+     크기: 286 × 36.12
+     활성 상태(activeSelf): true
+021. AxisSection/Axis_3/AxisIcon_3
+     이미지 에셋명: icon_ricochet
+     크기: 56 × 56.12
+     활성 상태(activeSelf): true
+022. AxisSection/Axis_3/AxisTrack_3
+     이미지 에셋명: gauge_track_9slice
+     크기: 286 × 36.12
+     활성 상태(activeSelf): true
+023. AxisSection/PriceBox/BranchChip
+     이미지 에셋명: chip_branch_preview_yellow_9slice
+     크기: 260 × 68
+     활성 상태(activeSelf): true
+024. AxisSection/PriceBox/PriceValue
+     이미지 에셋명: 없음
+     크기: 267.89 × 92
+     활성 상태(activeSelf): true
+025. AxisSection/PriceBox/PriceDivider
+     이미지 에셋명: 없음
+     크기: 280 × 3
+     활성 상태(activeSelf): true
+026. BoardRailSection/RailCell_0/Portrait
+     이미지 에셋명: 없음
+     크기: 86.07 × 113.13
+     활성 상태(activeSelf): false
+027. BoardRailSection/RailCell_0/PriceCoin
+     이미지 에셋명: icon_coin_gold
+     크기: 44 × 43.52
+     활성 상태(activeSelf): false
+028. BoardRailSection/RailCell_1/Portrait
+     이미지 에셋명: 없음
+     크기: 86.07 × 113.13
+     활성 상태(activeSelf): false
+029. BoardRailSection/RailCell_1/PriceCoin
+     이미지 에셋명: icon_coin_gold
+     크기: 44 × 43.52
+     활성 상태(activeSelf): false
+030. BoardRailSection/RailCell_2/Portrait
+     이미지 에셋명: 없음
+     크기: 86.07 × 113.13
+     활성 상태(activeSelf): false
+031. BoardRailSection/RailCell_2/PriceCoin
+     이미지 에셋명: icon_coin_gold
+     크기: 44 × 43.52
+     활성 상태(activeSelf): false
+032. BoardRailSection/RailCell_3/Portrait
+     이미지 에셋명: 없음
+     크기: 86.07 × 113.13
+     활성 상태(activeSelf): false
+033. BoardRailSection/RailCell_3/PriceCoin
+     이미지 에셋명: icon_coin_gold
+     크기: 44 × 43.52
+     활성 상태(activeSelf): false
+034. BoardRailSection/RailCell_4/Portrait
+     이미지 에셋명: 없음
+     크기: 86.07 × 113.13
+     활성 상태(activeSelf): false
+035. BoardRailSection/RailCell_4/PriceCoin
+     이미지 에셋명: icon_coin_gold
+     크기: 44 × 43.52
+     활성 상태(activeSelf): false
+036. BoardRailSection/RailCell_5/Portrait
+     이미지 에셋명: 없음
+     크기: 86.07 × 113.13
+     활성 상태(activeSelf): false
+037. BoardRailSection/RailCell_5/PriceCoin
+     이미지 에셋명: icon_coin_gold
+     크기: 44 × 43.52
+     활성 상태(activeSelf): false
+038. AxisSection/Axis_0/AxisTrack_0/Fill
+     이미지 에셋명: gauge_fill_yellow_9slice
+     크기: 286 × 36.12
+     활성 상태(activeSelf): true
+039. AxisSection/Axis_1/AxisTrack_1/Fill
+     이미지 에셋명: gauge_fill_yellow_9slice
+     크기: 286 × 36.12
+     활성 상태(activeSelf): true
+040. AxisSection/Axis_2/AxisTrack_2/Fill
+     이미지 에셋명: gauge_fill_yellow_9slice
+     크기: 286 × 36.12
+     활성 상태(activeSelf): true
+041. AxisSection/Axis_3/AxisTrack_3/Fill
+     이미지 에셋명: gauge_fill_yellow_9slice
+     크기: 286 × 36.12
+     활성 상태(activeSelf): true
+042. AxisSection/PriceBox/BranchChip/BranchIcon
+     이미지 에셋명: icon_branch
+     크기: 56 × 50
+     활성 상태(activeSelf): true
+043. AxisSection/PriceBox/PriceValue/PriceCoin
+     이미지 에셋명: icon_coin_gold
+     크기: 82 × 82
+     활성 상태(activeSelf): true

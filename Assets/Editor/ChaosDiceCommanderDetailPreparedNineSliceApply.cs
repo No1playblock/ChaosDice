@@ -110,8 +110,6 @@ namespace ChaosDice.EditorTools
                 }
 
                 image.sprite = sprite;
-                image.type = Image.Type.Simple;
-                image.preserveAspect = false;
                 EditorUtility.SetDirty(image);
                 applied++;
             }
@@ -128,15 +126,10 @@ namespace ChaosDice.EditorTools
             }
 
             EditorSceneManager.MarkSceneDirty(scene);
-            if (!EditorSceneManager.SaveScene(scene))
-            {
-                Debug.LogError("Commander Detail 9-Sliced 에셋은 적용했지만 활성 씬 저장에 실패했습니다.");
-                return;
-            }
 
             Debug.Log(
                 $"Commander Detail 준비된 9-Sliced 적용 완료 — Image {applied}개, " +
-                $"PNG {Bindings.Select(binding => binding.AssetPath).Distinct().Count()}개, 대상 루트 {OverlayPath}, 씬 저장 {scene.path}");
+                $"PNG {Bindings.Select(binding => binding.AssetPath).Distinct().Count()}개, 대상 루트 {OverlayPath}, 씬(미저장) {scene.path}. 검토 후 직접 저장하세요.");
         }
 
         private static void ConfigureImportedTextures()

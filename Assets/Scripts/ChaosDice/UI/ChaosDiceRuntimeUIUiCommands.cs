@@ -111,10 +111,28 @@ namespace ChaosDice
                     button.onClick.AddListener(GameLoopRequestBus.RequestUpgradePayment);
                     break;
                 case UiCommand.UpgradeCard:
+                case UiCommand.UpgradeBranchSelect:
                     button.onClick.AddListener(() => GameLoopRequestBus.RequestUpgradeCard(param));
                     break;
                 case UiCommand.UpgradeClose:
                     button.onClick.AddListener(GameLoopRequestBus.RequestUpgradeClose);
+                    break;
+                case UiCommand.UpgradeSell:
+                    button.onClick.AddListener(GameLoopRequestBus.RequestUpgradeSell);
+                    break;
+                case UiCommand.UpgradeSellCancel:
+                    button.onClick.AddListener(GameLoopRequestBus.RequestUpgradeSellCancel);
+                    break;
+                case UiCommand.UpgradeSellConfirm:
+                    button.onClick.AddListener(() =>
+                    {
+                        if (!button.interactable) return;
+                        button.interactable = false;
+                        GameLoopRequestBus.RequestUpgradeSellConfirm();
+                    });
+                    break;
+                case UiCommand.UpgradeRailSlot:
+                    button.onClick.AddListener(() => GameLoopRequestBus.RequestUpgrade(param));
                     break;
                 case UiCommand.Ultimate:
                     button.onClick.AddListener(GameLoopRequestBus.RequestUltimate);
@@ -216,7 +234,11 @@ namespace ChaosDice
                     button.onClick.AddListener(ResetCommanderDetailTrackV2);
                     break;
                 case UiCommand.OpenProfile:
-                    button.onClick.AddListener(() => SetVisible(profileOverlayPanel, true));
+                    button.onClick.AddListener(() =>
+                    {
+                        RefreshProfileOverlay();
+                        SetVisible(profileOverlayPanel, true);
+                    });
                     break;
                 case UiCommand.OpenInGameProfile:
                     button.onClick.AddListener(OpenInGameProfileOverlay);

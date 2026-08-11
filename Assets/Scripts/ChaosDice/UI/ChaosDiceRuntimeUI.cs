@@ -136,9 +136,6 @@ namespace ChaosDice
             ResolveDependencies();
             if (!Application.isPlaying)
             {
-#if UNITY_EDITOR
-                EnsureEditModeCanvas();
-#endif
                 return;
             }
 
@@ -151,9 +148,6 @@ namespace ChaosDice
         {
             if (!Application.isPlaying)
             {
-#if UNITY_EDITOR
-                EnsureEditModeCanvas();
-#endif
                 return;
             }
 
@@ -249,6 +243,8 @@ private void LateUpdate()
             UpdateUltimateReadyPulse();
             UpdateNextWaveBadgePulse();
             UpdateChuruUi();
+            UpdateProfileOverlayInput();
+            UpdateTowerUpgradeSellInput();
             if (pendingRefreshAreas == UiRefreshArea.None)
             {
                 return;
@@ -259,20 +255,7 @@ private void LateUpdate()
             RefreshAreas(areas);
         }
 
-#if UNITY_EDITOR
-        private void Reset()
-        {
-            EditorApplication.delayCall += EnsureEditModeCanvas;
-        }
 
-        private void OnValidate()
-        {
-            if (!Application.isPlaying)
-            {
-                EditorApplication.delayCall += EnsureEditModeCanvas;
-            }
-        }
-#endif
 
         private void HandleBootCompleted()
         {
@@ -322,37 +305,15 @@ private void LateUpdate()
                 return;
             }
 
-            // Preserve hand-authored UGUI changes in the scene; missing markers are repaired without rebuilding the canvas.
-            EnsureCanvasVersionMarker(canvas.transform);
             CacheGeneratedReferences();
+            BindEntityLayerRuntimeReferences();
             if (Application.isPlaying && manager != null && manager.IsBootReady)
             {
                 BindButtonActions();
             }
         }
 
-#if UNITY_EDITOR
-        private void EnsureEditModeCanvas()
-        {
-            if (this == null || Application.isPlaying)
-            {
-                return;
-            }
 
-            ResolveDependencies();
-            canvas = canvas != null ? canvas : GetComponentInChildren<Canvas>(true);
-            if (canvas != null)
-            {
-                // Existing scene UGUI is user-authored state. This pass only caches references.
-                CacheGeneratedReferences();
-                return;
-            }
-
-            EnsureEventSystem();
-            EnsureCanvasBuilt();
-            ApplyFreshBuildScreenPreview();
-        }
-#endif
 
         private void Build()
         {
@@ -362,14 +323,12 @@ private void LateUpdate()
                 canvas = existingRoot.GetComponent<Canvas>();
                 if (canvas == null)
                 {
-                    canvas = existingRoot.gameObject.AddComponent<Canvas>();
-                    ConfigureCanvasInfrastructure(canvas);
+                    Debug.LogError("[ChaosDiceRuntimeUI] Existing ChaosDiceCanvas has no Canvas component. Fix the authored scene instead of repairing it at runtime.", existingRoot);
+                    return;
                 }
 
-                EnsureCanvasVersionMarker(existingRoot);
                 CacheGeneratedReferences();
-                ApplyEntityLayerOrder();
-                ConfigureEntityLayer();
+                BindEntityLayerRuntimeReferences();
                 return;
             }
 
@@ -398,7 +357,7 @@ private void LateUpdate()
             RetrofitSocialVisuals();
             CreateDebugStateOverlay(root.transform);
             ApplyEntityLayerOrder();
-            ConfigureEntityLayer();
+            BindEntityLayerRuntimeReferences();
         }
 
         private static void ConfigureCanvasInfrastructure(Canvas targetCanvas)
@@ -435,15 +394,7 @@ private void LateUpdate()
             marker.SetActive(false);
         }
 
-        private static void EnsureCanvasVersionMarker(Transform parent)
-        {
-            if (parent == null || parent.Find(CanvasVersionMarkerName) != null)
-            {
-                return;
-            }
 
-            CreateCanvasVersionMarker(parent);
-        }
 
         private void CacheGeneratedReferences()
         {
@@ -472,8 +423,6 @@ private void LateUpdate()
             inGameProfileOverlayPanel = FindChild(canvas.transform, "InGameProfileOverlay");
             debugStatePanel = FindChild(canvas.transform, "DebugStateOverlay");
             debugStateText = FindFirstLabel(FindChild(debugStatePanel != null ? debugStatePanel.transform : null, "DebugStateText"));
-            ConfigureEntityLayer();
-
             var commanderRoot = commanderPanel != null ? commanderPanel.transform : null;
             var commanderCard = FindChild(commanderRoot, "CommanderCard");
             commanderName = FindFirstLabel(FindChild(commanderRoot, "CharacterName")) ?? FindFirstLabel(commanderCard);
@@ -604,8 +553,6 @@ private void BindButtonActions()
                     continue;
                 }
 
-                EnsureSelectableHitTarget(button);
-
                 button.onClick.RemoveAllListeners();
                 button.onClick.AddListener(EmitUiTap);
                 BindCommand(button, tag.Command, tag.Param);
@@ -613,6 +560,7 @@ private void BindButtonActions()
             }
 
             BindChuruNapPopoverActions();
+            BindSettingsOverlayActions();
             if (diceStakeSlider != null)
             {
                 diceStakeSlider.onValueChanged.RemoveAllListeners();
@@ -885,17 +833,12 @@ private void BindButtonActions()
             placementAreaPanel.transform.SetAsFirstSibling();
         }
 
-private void ConfigureEntityLayer()
+        private void BindEntityLayerRuntimeReferences()
         {
             if (manager == null || manager.ObjectPool == null || entityLayerPanel == null)
             {
                 return;
             }
-
-            currencyVfxLayerPanel = FindChild(canvas != null ? canvas.transform : null, "CurrencyVfxLayer");
-            placementAreaPanel = FindChild(entityLayerPanel.transform, "TowerPlacementArea");
-            placementAreaImage = placementAreaPanel != null ? placementAreaPanel.GetComponent<Image>() : null;
-            baseBoundaryPanel = FindChild(entityLayerPanel.transform, "BaseBoundaryLine");
 
             manager.ObjectPool.SetUiRoot(entityLayerPanel.GetComponent<RectTransform>());
             manager.ObjectPool.SetCurrencyVfxRoot(
@@ -923,8 +866,6 @@ private void ConfigureEntityLayer()
             {
                 CreatePlacementAreaPanel(entityLayerPanel.transform);
             }
-
-            placementAreaPanel.transform.SetAsFirstSibling();
         }
 
         private void EnsureBaseBoundaryLinePanel()
@@ -988,7 +929,6 @@ private void ConfigureEntityLayer()
             var rect = baseBoundaryPanel.GetComponent<RectTransform>();
             rect.anchoredPosition = ObjectPoolManager.WorldToUiPosition(new Vector2(placementBounds.center.x, placementBounds.yMax));
             rect.sizeDelta = new Vector2(placementBounds.width * ObjectPoolManager.PixelsPerWorldUnit, 34f);
-            baseBoundaryPanel.transform.SetSiblingIndex(Mathf.Min(2, baseBoundaryPanel.transform.parent.childCount - 1));
             EnsureBaseBoundaryDashes();
             RefreshBaseBoundaryDashes(rect.sizeDelta.x);
         }
@@ -1186,8 +1126,6 @@ private void ConfigureEntityLayer()
                 $"Lobby:{ActiveStatus(commanderPanel)} HUD:{ActiveStatus(runPanel)} Entity:{ActiveStatus(entityLayerPanel)}\n" +
                 $"LB:{ActiveStatus(leaderboardPanel)} Content:{ActiveStatus(content)} Rows:{contentCount}\n" +
                 $"Dice:{ActiveStatus(diceOverlayPanel)} Rule:{ActiveStatus(rulePanel)} GameOver:{ActiveStatus(gameOverPanel)}";
-
-            debugStatePanel.transform.SetAsLastSibling();
         }
 
         private static string ActiveStatus(GameObject target)
@@ -1308,7 +1246,7 @@ private void ConfigureEntityLayer()
 
             if ((areas & UiRefreshArea.Hierarchy) != 0)
             {
-                ConfigureEntityLayer();
+                BindEntityLayerRuntimeReferences();
             }
 
             if ((areas & UiRefreshArea.Visibility) != 0)
@@ -1357,8 +1295,6 @@ private void ConfigureEntityLayer()
             {
                 RefreshDebugState();
             }
-
-            EnsureSettingsOverlayTopmost();
         }
 
         private void RefreshRuntimeVisibility()
@@ -1396,13 +1332,7 @@ private void ConfigureEntityLayer()
             ApplyMockupScreenRuntimeVisibility(manager.State);
         }
 
-        private void EnsureSettingsOverlayTopmost()
-        {
-            if (settingsOverlayPanel != null && settingsOverlayPanel.activeSelf)
-            {
-                settingsOverlayPanel.transform.SetAsLastSibling();
-            }
-        }
+
 
         /// <summary>
         /// Applies visibility defaults only immediately after Build creates a brand-new canvas.
@@ -2519,10 +2449,21 @@ private void CommitDiceStakeInput(string value)
             return true;
         }
 
-        private void ConfirmDiceOverlay()
+private void ConfirmDiceOverlay()
         {
-            if (!overlayRollStarted && !TryStartDiceRoll())
+            if (!overlayRollStarted && !TryStartDiceRoll()) return;
+
+            if (manager != null && manager.Gamble != null)
             {
+                manager.Gamble.SetManualHolds(overlayHeldDice);
+            }
+
+            if (manager != null && manager.Gamble != null && overlayPrepRerolls <= 0
+                && manager.Gamble.TryReviveManual(manager.CommanderAbility))
+            {
+                overlayPrepRerolls = manager.Gamble.ManualFreeRerollsRemaining;
+                if (diceOverlayHintText != null) diceOverlayHintText.text = "재기! 주사위를 다시 굴릴 수 있습니다";
+                RefreshDiceOverlay();
                 return;
             }
 
@@ -2530,15 +2471,8 @@ private void CommitDiceStakeInput(string value)
             var result = GameLoopRequestBus.RequestOpenGambleResolve(overlayStake);
             ShowGamble(result);
             overlayRollStarted = false;
-            if (diceOverlayPanel != null)
-            {
-                diceOverlayPanel.SetActive(false);
-            }
-
-            for (var i = 0; i < overlayDiceHighlightGroups.Length; i++)
-            {
-                overlayDiceHighlightGroups[i] = 0;
-            }
+            if (diceOverlayPanel != null) diceOverlayPanel.SetActive(false);
+            for (var i = 0; i < overlayDiceHighlightGroups.Length; i++) overlayDiceHighlightGroups[i] = 0;
         }
 
         private void ToggleOverlayDie(int index)

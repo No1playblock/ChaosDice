@@ -286,7 +286,6 @@ namespace ChaosDice
             }
 
             churuNapPopover.SetActive(true);
-            churuNapPopover.transform.SetAsLastSibling();
         }
 
         private void HideChuruNapPopover()

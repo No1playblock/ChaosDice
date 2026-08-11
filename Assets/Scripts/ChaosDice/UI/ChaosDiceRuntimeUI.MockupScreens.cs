@@ -1875,81 +1875,168 @@ namespace ChaosDice
         private GameObject CreateProfileOverlayMockup(Transform parent)
         {
             var overlay = CreateDimOverlay("ProfileOverlay", parent);
-            var profileCard = AddPixelPanel(overlay.transform, "ProfileCard", 0, 0, 805, 1050, ChaosDiceUiPalette.PanelCream, skin != null ? skin.ProfileBasePanel : null);
-            AddPixelImage(profileCard.transform, "TitlePawLeft", skin != null ? skin.ProfilePawIcon : null, -185, 426, 52, 52, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
-            AddPixelText(profileCard.transform, "Title", "\uD504\uB85C\uD544", 0, 426, 380, 104, 58, InkText(), TextAlignmentOptions.Center);
-            AddPixelImage(profileCard.transform, "TitlePawRight", skin != null ? skin.ProfilePawIcon : null, 185, 426, 52, 52, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
+            var overlayButton = overlay.AddComponent<Button>();
+            overlayButton.targetGraphic = overlay.GetComponent<Image>();
+            SetUiCommand(overlay, UiCommand.CloseOverlay);
+            BuildProfileOverlayMockupContents(overlay.transform);
+            return overlay;
+        }
 
-            var profileClose = AddPixelPanel(profileCard.transform, "CLOSE", 328, 430, 104, 104, ChaosDiceUiPalette.PanelCream, skin != null ? skin.ProfileCloseButton : null);
+        private void BuildProfileOverlayMockupContents(Transform overlay)
+        {
+            var profileCard = AddPixelPanel(overlay, "ProfileCard", 0f, 0f, 751f, 1392f, Color.white, skin != null ? skin.ProfileBasePanel : null);
+            var headerSection = AddProfileSection(profileCard.transform, "HeaderSection");
+            var identitySection = AddProfileSection(profileCard.transform, "IdentitySection");
+            var friendCodeSection = AddProfileSection(profileCard.transform, "FriendCodeSection");
+            var statsSection = AddProfileSection(profileCard.transform, "StatsSection");
+            var menuSection = AddProfileSection(profileCard.transform, "MenuSection");
+
+            var title = AddPixelText(headerSection, "Title", "\uB0B4 \uD504\uB85C\uD544", 0f, 628f, 420f, 82f, 54f, InkText(), TextAlignmentOptions.Center);
+            ConfigureProfileText(title, 54f);
+
+            var profileClose = AddPixelPanel(headerSection, "CLOSE", 314f, 626f, 58f, 58f, Color.white, skin != null ? skin.ProfileCloseButton : null);
             var profileCloseButton = profileClose.AddComponent<Button>();
             profileCloseButton.targetGraphic = profileClose.GetComponent<Image>();
             SetUiCommand(profileClose, UiCommand.CloseOverlay);
 
-            AddPixelImage(profileCard.transform, "PortraitImage", skin != null ? skin.GetCommanderPortraitSprite(0) : null, -215, 248, 190, 190, Color.white, true);
-            AddPixelImage(profileCard.transform, "ProfileImageCirclePanel", skin != null ? skin.ProfileImageCirclePanel : null, -215, 248, 212, 212, Color.white, true);
-            AddPixelText(profileCard.transform, "Name", "\uB0E5\uB0E5\uC2A4\uD0C0", 72, 285, 290, 78, 46, InkText(), TextAlignmentOptions.Left);
-            var profileEdit = AddPixelPanel(profileCard.transform, "EDIT NAME", 245, 286, 78, 78, ChaosDiceUiPalette.BtnDisabled, skin != null ? skin.ProfileEditPencilButton : null);
+            AddPixelImage(identitySection, "AvatarBackplate", skin != null ? skin.ProfileImageCirclePanel : null, 0f, 406f, 342f, 352f, Color.white, true);
+            AddPixelImage(identitySection, "AvatarCatCaptain", skin != null ? skin.ProfileAvatarCaptain : null, 0f, 406f, 267f, 352f, Color.white, true);
+
+            var record = SaveManager.LoadPlayRecord();
+            var profileName = AddPixelText(identitySection, "Name", ProfileDisplayName(), -42f, 190f, 390f, 84f, 58f, InkText(), TextAlignmentOptions.Center);
+            ConfigureProfileText(profileName, 58f);
+
+            var profileEdit = AddPixelPanel(identitySection, "EDIT NAME", 204f, 190f, 74f, 74f, Color.white, skin != null ? skin.ProfileEditPencilButton : null);
             var profileEditButton = profileEdit.AddComponent<Button>();
             profileEditButton.targetGraphic = profileEdit.GetComponent<Image>();
-            profileEditButton.interactable = false;
             SetUiCommand(profileEdit, UiCommand.None);
+            profileEditButton.interactable = false;
+            AddPixelImage(profileEdit.transform, "Icon", skin != null ? skin.ProfileEditIcon : null, 0f, 0f, 43f, 43f, Color.white, true);
+            AddProfileDivider(identitySection, "NameFriendCodeDivider", skin != null ? skin.ProfileNameFriendCodeDivider : null, 128f, 668f, 6f);
 
-            AddPixelImage(profileCard.transform, "IdIcon", skin != null ? skin.ProfileIdIcon : null, -2, 205, 52, 42, Color.white, true);
-            AddPixelText(profileCard.transform, "IdText", "#20240515", 112, 204, 240, 48, 28, InkText(), TextAlignmentOptions.Left);
+            var friendCodeLabel = AddPixelText(friendCodeSection, "FriendCodeLabel", "\uCE5C\uAD6C \uCF54\uB4DC \u00B7 \uB2E4\uC74C \uC5C5\uB370\uC774\uD2B8\uC5D0 \uC5F4\uB824\uC694", -246f, 82f, 540f, 54f, 34f, InkText(), TextAlignmentOptions.Left);
+            ConfigureProfileText(friendCodeLabel, 34f);
 
-            AddPixelImage(profileCard.transform, "FriendCodePawLeft", skin != null ? skin.ProfilePawIcon : null, -128, 98, 34, 34, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
-            AddPixelText(profileCard.transform, "FriendCodeLabel", "\uCE5C\uAD6C \uCF54\uB4DC", 0, 98, 260, 54, 32, InkText(), TextAlignmentOptions.Center);
-            AddPixelImage(profileCard.transform, "FriendCodePawRight", skin != null ? skin.ProfilePawIcon : null, 128, 98, 34, 34, new Color(0.79f, 0.63f, 0.40f, 0.90f), true);
+            var friendCode = AddPixelText(friendCodeSection, "FriendCode", "\uC900\uBE44 \uC911", -125f, 18f, 430f, 78f, 52f, ChaosDiceUiPalette.TextDisabled, TextAlignmentOptions.Left);
+            ConfigureProfileText(friendCode, 52f);
+            friendCode.characterSpacing = 2f;
 
-            var profileCodePanel = AddPixelPanel(profileCard.transform, "FriendCodePanel", 0, 20, 700, 110, ChaosDiceUiPalette.PanelSunken, skin != null ? skin.ProfileFriendCodePanel : null);
-            AddPixelText(profileCodePanel.transform, "CodeText", "K7P9-X2MQ", -125, 0, 420, 82, 46, InkText(), TextAlignmentOptions.Center);
-            AddProfileIconButton(profileCodePanel.transform, "COPY", "\uBCF5\uC0AC", skin != null ? skin.ProfileCopyButton : null, 220, 0, 104, 76, 29, Color.white, UiCommand.CloseOverlay);
-            AddProfileIconButton(profileCodePanel.transform, "SHARE", "\uACF5\uC720", skin != null ? skin.ProfileShareButton : null, 330, 0, 104, 76, 29, Color.white, UiCommand.CloseOverlay);
+            var copyButton = AddProfileIconButton(friendCodeSection, "COPY", "\uBCF5\uC0AC", skin != null ? skin.ProfileCopyButton : null, 158f, 18f, 112f, 78f, 33f, new Color(1f, 0.96f, 0.86f, 1f));
+            copyButton.interactable = false;
+            var shareButton = AddProfileIconButton(friendCodeSection, "SHARE", "\uACF5\uC720", skin != null ? skin.ProfileShareButton : null, 286f, 18f, 112f, 78f, 33f, new Color(1f, 0.96f, 0.86f, 1f));
+            var shareColors = shareButton.colors;
+            shareColors.disabledColor = Color.white;
+            shareButton.colors = shareColors;
+            shareButton.interactable = false;
+            AddProfileDivider(friendCodeSection, "FriendCodeStatsDivider", skin != null ? skin.ProfileNameFriendCodeDivider : null, -64f, 668f, 6f);
 
-            AddProfileStatRow(profileCard.transform, "BestWaveRow", skin != null ? skin.ProfileHighestWavePanel : null, skin != null ? skin.ProfileHighestWaveIcon : null, "\uCD5C\uACE0 \uC6E8\uC774\uBE0C", SaveManager.LoadHighScore().ToString(), -104);
-            AddProfileStatRow(profileCard.transform, "TotalPlayRow", skin != null ? skin.ProfileHighestWavePanel : null, skin != null ? skin.ProfileTotalPlayIcon : null, "\uCD1D \uD50C\uB808\uC774", "137\uD68C", -214);
-            AddProfileStatRow(profileCard.transform, "CumulativeKillsRow", skin != null ? skin.ProfileHighestWavePanel : null, skin != null ? skin.ProfileCumulativeKillsIcon : null, "\uB204\uC801 \uCC98\uCE58", "24,910", -324);
+            var statsTitle = AddPixelText(statsSection, "StatsTitle", "\uD1B5\uC0B0 \uAE30\uB85D", 0f, -114f, 300f, 62f, 41f, InkText(), TextAlignmentOptions.Center);
+            ConfigureProfileText(statsTitle, 41f);
 
-            var profileSettings = AddPixelPanel(profileCard.transform, "SETTINGS", 0, -452, 500, 100, CreamButton(), skin != null ? skin.ProfileSettingsButton : null);
-            var profileSettingsButton = profileSettings.AddComponent<Button>();
-            profileSettingsButton.targetGraphic = profileSettings.GetComponent<Image>();
-            SetUiCommand(profileSettings, UiCommand.SettingsOpen);
-            AddPixelImage(profileSettings.transform, "Icon", skin != null ? skin.ProfileSettingsIcon : null, -115, 0, 58, 58, ChaosDiceUiPalette.Ink, true);
-            AddPixelText(profileSettings.transform, "Text", "\uC124\uC815", 48, 0, 210, 74, 42, InkText(), TextAlignmentOptions.Center);
-            return overlay;
-            var card = CreateCreamCard("ProfileCard", overlay.transform, new Vector2(0.13f, 0.18f), new Vector2(0.87f, 0.70f));
-            AddAnchoredLabel(card.transform, "Title", "프로필", new Vector2(0.18f, 0.84f), new Vector2(0.82f, 0.97f), 50, TextAlignmentOptions.Center, InkText());
-            MakeMockupButton(card.transform, "CLOSE", "X", new Vector2(0.86f, 0.86f), new Vector2(0.96f, 0.97f), OrangeButton(), UiCommand.CloseOverlay);
-            AddIconBox(card.transform, new Vector2(0.08f, 0.60f), new Vector2(0.33f, 0.80f));
-            AddAnchoredLabel(card.transform, "Name", "냥냥스타", new Vector2(0.38f, 0.70f), new Vector2(0.72f, 0.79f), 34, TextAlignmentOptions.Left, InkText());
-            MakeMockupButton(card.transform, "PROFILE", string.Empty, new Vector2(0.75f, 0.70f), new Vector2(0.86f, 0.79f), new Color(0.96f, 0.82f, 0.56f, 1f), UiCommand.OpenProfile);
-            AddAnchoredLabel(card.transform, "Id", "ID  #20240515", new Vector2(0.38f, 0.60f), new Vector2(0.82f, 0.68f), 22, TextAlignmentOptions.Left, InkText());
-            AddAnchoredLabel(card.transform, "FriendCodeLabel", "친구 코드", new Vector2(0.14f, 0.51f), new Vector2(0.86f, 0.57f), 26, TextAlignmentOptions.Center, InkText());
-            AddCodeRow(card.transform, new Vector2(0.08f, 0.42f), new Vector2(0.92f, 0.51f));
-            AddInfoRow(card.transform, "최고 웨이브", "48", 0.34f);
-            AddInfoRow(card.transform, "총 플레이", "137회", 0.25f);
-            AddInfoRow(card.transform, "누적 처치", "24,910", 0.16f);
-            MakeMockupButton(card.transform, "OPTIONS", "설정", new Vector2(0.26f, 0.04f), new Vector2(0.74f, 0.13f), new Color(0.98f, 0.88f, 0.66f, 1f), UiCommand.CloseOverlay);
-            return overlay;
+            AddProfileStatRow(statsSection, "BestWaveRow", skin != null ? skin.ProfileHighestWaveIcon : null, "\uCD5C\uACE0 \uC6E8\uC774\uBE0C", FormatProfileNumber(SaveManager.LoadHighScore()), -181f);
+            AddProfileDivider(statsSection, "BestWaveDivider", skin != null ? skin.ProfileStatDivider : null, -222f, 650f, 4f);
+            AddProfileStatRow(statsSection, "TotalPlayRow", skin != null ? skin.ProfileTotalPlayIcon : null, "\uCD1D \uD50C\uB808\uC774", FormatProfileNumber(record.TotalRuns) + "\uD310", -263f);
+            AddProfileDivider(statsSection, "TotalPlayDivider", skin != null ? skin.ProfileStatDivider : null, -304f, 650f, 4f);
+            AddProfileStatRow(statsSection, "CumulativeKillsRow", skin != null ? skin.ProfileCumulativeKillsIcon : null, "\uB204\uC801 \uCC98\uCE58", FormatProfileNumber(record.TotalKills), -345f);
+            AddProfileDivider(statsSection, "CumulativeKillsDivider", skin != null ? skin.ProfileStatDivider : null, -386f, 650f, 4f);
+            AddProfileStatRow(statsSection, "YachuCountRow", skin != null ? skin.ProfileYachuCountIcon : null, "\uC57C\uCD94 \uD1B5\uC0B0", FormatProfileNumber(record.YachtCount) + "\uD68C", -427f);
+            AddProfileDivider(statsSection, "StatsMenuDivider", skin != null ? skin.ProfileNameFriendCodeDivider : null, -470f, 668f, 6f);
+
+            AddProfileMenuRow(menuSection, "MAILBOX", "\uC6B0\uD3B8\uD568", skin != null ? skin.ProfileMailboxIcon : null, -526f, UiCommand.None, false);
+            AddProfileDivider(menuSection, "MailboxSettingsDivider", skin != null ? skin.ProfileStatDivider : null, -575f, 650f, 4f);
+            AddProfileMenuRow(menuSection, "SETTINGS", "\uC124\uC815", skin != null ? skin.ProfileSettingsIcon : null, -625f, UiCommand.SettingsOpen, false);
         }
 
-        private void AddProfileStatRow(Transform parent, string name, Sprite rowSprite, Sprite icon, string label, string value, float y)
+        private static Transform AddProfileSection(Transform parent, string name)
         {
-            var row = AddPixelPanel(parent, name, 0, y, 700, 92, ChaosDiceUiPalette.PanelSunken, rowSprite);
-            AddPixelImage(row.transform, "Icon", icon, -280, 0, 66, 66, ChaosDiceUiPalette.PanelBrownDeep, true);
-            AddPixelText(row.transform, "Label", label, -105, 0, 310, 60, 34, InkText(), TextAlignmentOptions.Left);
-            AddPixelText(row.transform, "Value", value, 260, 0, 145, 64, 38, InkText(), TextAlignmentOptions.Right);
+            var sectionObject = new GameObject(name, typeof(RectTransform));
+            sectionObject.layer = parent.gameObject.layer;
+
+            var sectionRect = sectionObject.GetComponent<RectTransform>();
+            sectionRect.SetParent(parent, false);
+            sectionRect.anchorMin = Vector2.zero;
+            sectionRect.anchorMax = Vector2.one;
+            sectionRect.offsetMin = Vector2.zero;
+            sectionRect.offsetMax = Vector2.zero;
+            sectionRect.localScale = Vector3.one;
+            return sectionRect;
+        }
+
+
+
+        private void AddProfileStatRow(Transform parent, string name, Sprite icon, string label, string value, float y)
+        {
+            var row = AddPixelPanel(parent, name, 0f, y, 668f, 76f, new Color(0f, 0f, 0f, 0f), null);
+            AddPixelImage(row.transform, "Icon", icon, -284f, 0f, 72f, 64f, Color.white, true);
+            var labelText = AddPixelText(row.transform, "Label", label, -22f, 0f, 350f, 64f, 35f, InkText(), TextAlignmentOptions.Left);
+            ConfigureProfileText(labelText, 35f);
+            var valueText = AddPixelText(row.transform, "Value", value, 260f, 0f, 150f, 64f, 40f, InkText(), TextAlignmentOptions.Right);
+            ConfigureProfileText(valueText, 40f);
         }
 
         private Button AddProfileIconButton(Transform parent, string commandName, string display, Sprite buttonSprite, float x, float y, float width, float height, float fontSize, Color textColor, UiCommand command = UiCommand.None, int param = 0)
         {
             var buttonObject = AddPixelPanel(parent, commandName, x, y, width, height, Color.white, buttonSprite);
+            var buttonImage = buttonObject.GetComponent<Image>();
+            if (buttonImage != null && buttonImage.sprite != null && buttonImage.sprite.border.sqrMagnitude > 0f)
+            {
+                buttonImage.type = Image.Type.Sliced;
+            }
+
             var button = buttonObject.AddComponent<Button>();
-            button.targetGraphic = buttonObject.GetComponent<Image>();
+            button.targetGraphic = buttonImage;
             SetUiCommand(buttonObject, command, param);
-            AddPixelText(buttonObject.transform, "Text", display, 0, -18, width - 10f, height * 0.45f, fontSize, textColor, TextAlignmentOptions.Center);
+            var label = AddPixelText(buttonObject.transform, "Text", display, 0f, 0f, width - 12f, height - 8f, fontSize, textColor, TextAlignmentOptions.Center);
+            ConfigureProfileText(label, fontSize);
             return button;
         }
+
+        private void AddProfileMenuRow(Transform parent, string name, string label, Sprite icon, float y, UiCommand command, bool showNotification)
+        {
+            var row = AddPixelPanel(parent, name, 0f, y, 668f, 92f, new Color(0f, 0f, 0f, 0f), null);
+            var button = row.AddComponent<Button>();
+            button.targetGraphic = row.GetComponent<Image>();
+            SetUiCommand(row, command);
+            AddPixelImage(row.transform, "Icon", icon, -285f, 0f, 76f, 70f, Color.white, true);
+            var labelText = AddPixelText(row.transform, "Label", label, -52f, 0f, 360f, 72f, 42f, InkText(), TextAlignmentOptions.Left);
+            ConfigureProfileText(labelText, 42f);
+
+            if (showNotification)
+            {
+                AddPixelImage(row.transform, "NotificationBadge", skin != null ? skin.ProfileNotificationBadge : null, 235f, 0f, 60f, 60f, Color.white, true);
+                var badgeText = AddPixelText(row.transform, "NotificationCount", "3", 235f, 0f, 48f, 54f, 34f, Color.white, TextAlignmentOptions.Center);
+                ConfigureProfileText(badgeText, 34f);
+            }
+
+            AddPixelImage(row.transform, "Chevron", skin != null ? skin.ProfileChevronRight : null, 306f, 0f, 30f, 54f, Color.white, true);
+        }
+
+        private void AddProfileDivider(Transform parent, string name, Sprite sprite, float y, float width, float height)
+        {
+            AddPixelImage(parent, name, sprite, 0f, y, width, height, Color.white, false);
+        }
+
+        private static void ConfigureProfileText(TextMeshProUGUI text, float size)
+        {
+            if (text == null)
+            {
+                return;
+            }
+
+            text.enableAutoSizing = false;
+            text.fontSize = size;
+            text.fontSizeMin = size;
+            text.fontSizeMax = size;
+            text.fontStyle = FontStyles.Bold;
+            text.enableWordWrapping = false;
+            text.overflowMode = TextOverflowModes.Overflow;
+        }
+
+
+
+
+
+
 
         private GameObject CreateFriendAddMockup(Transform parent)
         {

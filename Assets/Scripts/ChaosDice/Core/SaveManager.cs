@@ -381,6 +381,8 @@ public static int LoadChuru()
             record.HighTierCount = PlayerPrefs.HasKey(PlayRecordKey("HighTierCount"))
                 ? Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("HighTierCount"), 0))
                 : CalculateHighTierCount(record.CumulativeHandCounts);
+            record.TotalRuns = Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("TotalRuns"), 0));
+            record.TotalKills = Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("TotalKills"), 0));
             record.EnsureCounts();
             return record;
         }
@@ -404,6 +406,8 @@ public static int LoadChuru()
             PlayerPrefs.SetInt(PlayRecordKey("HighestPayoutHand"), (int)PlayRecord.ClampHandRank(record.HighestPayoutHand));
             PlayerPrefs.SetInt(PlayRecordKey("YachtCount"), Mathf.Max(0, record.YachtCount));
             PlayerPrefs.SetInt(PlayRecordKey("HighTierCount"), Mathf.Max(0, record.HighTierCount));
+            PlayerPrefs.SetInt(PlayRecordKey("TotalRuns"), Mathf.Max(0, record.TotalRuns));
+            PlayerPrefs.SetInt(PlayRecordKey("TotalKills"), Mathf.Max(0, record.TotalKills));
             if (flushToDisk)
             {
                 PlayerPrefs.Save();

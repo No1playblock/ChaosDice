@@ -6,31 +6,59 @@ namespace ChaosDice
 {
     public sealed class TowerAttackNotifyRelay : MonoBehaviour
     {
+        private const float FallbackHitDelay = 0.25f;
         private readonly Queue<Action> pendingHits = new Queue<Action>();
+        private float fallbackDelayRemaining;
 
         public bool HasPendingHit => pendingHits.Count > 0;
 
-        public void QueueHit(Action hitHandler)
+public void QueueHit(Action hitHandler)
         {
-            if (hitHandler != null)
+            if (hitHandler == null)
             {
-                pendingHits.Enqueue(hitHandler);
+                return;
+            }
+
+            var wasEmpty = pendingHits.Count == 0;
+            pendingHits.Enqueue(hitHandler);
+            if (wasEmpty)
+            {
+                fallbackDelayRemaining = FallbackHitDelay;
             }
         }
 
         // Called by an Animation Event on the tower's Attack clip.
-        public void NotifyAttackHit()
+public void NotifyAttackHit()
         {
-            if (pendingHits.Count > 0)
+            if (pendingHits.Count == 0)
             {
-                pendingHits.Dequeue()?.Invoke();
+                return;
+            }
+
+            pendingHits.Dequeue()?.Invoke();
+            fallbackDelayRemaining = pendingHits.Count > 0 ? FallbackHitDelay : 0f;
+        }
+
+public void ClearPendingHits()
+        {
+            pendingHits.Clear();
+            fallbackDelayRemaining = 0f;
+        }
+
+private void Update()
+        {
+            if (pendingHits.Count == 0)
+            {
+                return;
+            }
+
+            fallbackDelayRemaining -= Time.deltaTime;
+            if (fallbackDelayRemaining <= 0f)
+            {
+                NotifyAttackHit();
             }
         }
 
-        public void ClearPendingHits()
-        {
-            pendingHits.Clear();
-        }
 
         private void OnDisable()
         {

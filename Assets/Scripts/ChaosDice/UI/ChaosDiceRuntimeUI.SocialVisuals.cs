@@ -22,7 +22,8 @@ namespace ChaosDice
         {
             "BestWaveRow",
             "TotalPlayRow",
-            "CumulativeKillsRow"
+            "CumulativeKillsRow",
+            "YachuCountRow"
         };
 
         private void RetrofitSocialVisuals()
@@ -325,9 +326,9 @@ namespace ChaosDice
             ConfigureDisabledSocialEntry(edit);
 
             SetSocialText(FindChild(card != null ? card.transform : null, "FriendCodeLabel"), ChaosDiceUiPalette.TextSecondary);
-            var friendCode = FindChild(card != null ? card.transform : null, "FriendCodePanel");
+            var friendCode = FindChild(card != null ? card.transform : null, "FriendCodeSection");
             SetSocialImage(friendCode, ChaosDiceUiPalette.PanelSunken);
-            SetSocialText(FindChild(friendCode != null ? friendCode.transform : null, "CodeText"), ChaosDiceUiPalette.TextDisabled);
+            SetSocialText(FindChild(friendCode != null ? friendCode.transform : null, "FriendCode"), ChaosDiceUiPalette.TextDisabled);
             foreach (var commandName in new[] { "COPY", "SHARE" })
             {
                 ConfigureDisabledSocialEntry(FindChild(friendCode != null ? friendCode.transform : null, commandName));
@@ -346,6 +347,13 @@ namespace ChaosDice
             SetSocialImage(settings, ChaosDiceUiPalette.PanelSunken);
             SetSocialImage(FindChild(settings != null ? settings.transform : null, "Icon"), ChaosDiceUiPalette.Ink);
             SetSocialText(settings, ChaosDiceUiPalette.TextBody);
+
+            var mailbox = FindChild(card != null ? card.transform : null, "MAILBOX");
+            SetSocialImage(mailbox, ChaosDiceUiPalette.PanelSunken);
+            SetSocialImage(FindChild(mailbox != null ? mailbox.transform : null, "Icon"), ChaosDiceUiPalette.Ink);
+            SetSocialText(mailbox, ChaosDiceUiPalette.TextBody);
+            ConfigureDisabledSocialEntry(mailbox);
+
 
             DisableTransparentStructuralImages(root, root.gameObject);
             MakeSocialImagesOpaque(root, root.gameObject);

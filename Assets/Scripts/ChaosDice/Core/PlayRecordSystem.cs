@@ -69,12 +69,26 @@ namespace ChaosDice
             EnsureLoaded();
             runLog.Reset();
             runActive = true;
+            playRecord.TotalRuns = SafeIncrement(playRecord.TotalRuns);
+            dirty = true;
+            SaveManager.SavePlayRecord(playRecord, false);
             Changed?.Invoke();
         }
 
-        public void EndRun()
+        public void EndRun(int runKills)
         {
+            if (!runActive)
+            {
+                return;
+            }
+
+
             runActive = false;
+            EnsureLoaded();
+            playRecord.TotalKills = SafeAdd(playRecord.TotalKills, runKills);
+            dirty = true;
+            Flush();
+            Changed?.Invoke();
         }
 
         public void Flush()
@@ -171,6 +185,14 @@ namespace ChaosDice
         private static int SafeIncrement(int value)
         {
             return value >= int.MaxValue ? int.MaxValue : Mathf.Max(0, value) + 1;
+        }
+
+        private static int SafeAdd(int a, int b)
+        {
+            var left = Mathf.Max(0, a);
+            var right = Mathf.Max(0, b);
+            var sum = (long)left + right;
+            return sum >= int.MaxValue ? int.MaxValue : (int)sum;
         }
     }
 }

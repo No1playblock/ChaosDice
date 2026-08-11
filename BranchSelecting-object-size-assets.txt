@@ -1,0 +1,72 @@
+BranchSelecting 하위 오브젝트 크기 및 연결 에셋 목록
+=====================================================
+
+기준
+- 대상 씬: Assets/Scenes/SampleScene.unity
+- 크기 단위: RectTransform의 현재 가로 x 세로
+- BranchCard_0과 BranchCard_1은 크기와 에셋 구성이 동일하여 공통으로 표기
+- TMP가 자동 생성한 TMP SubMeshUI 자식은 별도 디자인 에셋이 아니므로 제외
+
+
+[BranchCard_0 / BranchCard_1 공통]
+
+하위 경로                         | 크기       | 연결 에셋
+----------------------------------|------------|---------------------------
+BranchCard                        | 486 x 736  | card_branch_9slice_0
+BranchTag                         | 434 x 52   | 없음
+BranchTag/Label                   | 434 x 52   | BMJUA_ttf SDF
+BranchTitle                       | 434 x 44   | 없음
+BranchTitle/Label                 | 434 x 44   | BMJUA_ttf SDF
+BranchIllustration                | 434 x 238  | 스프라이트 없음
+BranchEffect                      | 434 x 96   | 없음
+BranchEffect/Label                | 438 x 72   | BMJUA_ttf SDF
+Divider                           | 434 x 4    | 스프라이트 없음
+EyeIcon                           | 40 x 40    | icon_eye_0
+VisibleChange                     | 374 x 44   | 없음
+VisibleChange/Label               | 374 x 44   | BMJUA_ttf SDF
+
+
+[BranchSelecting 공통 오브젝트]
+
+경로                              | 크기       | 연결 에셋
+----------------------------------|------------|-------------------------------
+PaidCaption                       | 1000 x 34  | 없음
+PaidCaption/Label                 | 1000 x 34  | BMJUA_ttf SDF
+StateDragHandle                   | 160 x 20   | handle_grab_0
+StatePortrait                     | 170 x 170  | 스프라이트 없음
+StateHeaderTitle                  | 620 x 60   | 없음
+StateHeaderTitle/Label            | 620 x 60   | BMJUA_ttf SDF
+StateHeaderStatus                 | 300 x 44   | 없음
+StateHeaderStatus/Label           | 300 x 44   | BMJUA_ttf SDF
+StateTierBadge                    | 148 x 58   | 스프라이트 없음
+StateTierBadge/Text               | 148 x 48   | 없음
+StateTierBadge/Text/Label         | 148 x 48   | BMJUA_ttf SDF
+WarningBanner                     | 1000 x 80  | banner_lock_warning_9slice_0
+WarningBanner/Warning             | 840 x 56   | 없음
+WarningBanner/Warning/Label       | 840 x 56   | BMJUA_ttf SDF
+WarningBanner/WarningIcon         | 44 x 40    | icon_warning_0
+WarningBanner/LockIcon            | 36 x 46    | icon_lock_0
+
+
+[주요 에셋 경로]
+
+card_branch_9slice_0
+  Assets/Art/UIAssets/towerUpgrade/card_branch_9slice.png
+
+handle_grab_0
+  Assets/Art/UIAssets/towerUpgrade/handle_grab.png
+
+banner_lock_warning_9slice_0
+  Assets/Art/UIAssets/towerUpgrade/banner_lock_warning_9slice.png
+
+icon_eye_0
+  Assets/Art/UIAssets/towerUpgrade/icon_eye.png
+
+icon_warning_0
+  Assets/Art/UIAssets/towerUpgrade/icon_warning.png
+
+icon_lock_0
+  Assets/Art/UIAssets/towerUpgrade/icon_lock.png
+
+BMJUA_ttf SDF
+  Assets/Fonts/BMJUA_ttf SDF.asset

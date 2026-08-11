@@ -156,7 +156,6 @@ namespace ChaosDice
                 AddPixelImage(slot.transform, "Icon", skin != null ? skin.RuleTierIconSilver : null, -315, 0, 132, 132, Color.white, true);
                 AddPixelText(slot.transform, "Plus", "+", -350, 0, 120, 120, 64, new Color(0.78f, 0.52f, 0.16f), TextAlignmentOptions.Center);
                 AddPixelText(slot.transform, "Name", "W" + WaveSystem.RuleDraftWaves[i] + "에 획득", -17, 49, 430, 56, 36, InkText(), TextAlignmentOptions.Left);
-                AddPixelText(slot.transform, "Meta", string.Empty, 258, 49, 230, 48, 25, Color.clear, TextAlignmentOptions.Center);
                 AddPixelText(slot.transform, "Description", string.Empty, 16.5f, -36, 497, 74, 27, InkText(), TextAlignmentOptions.Left);
             }
             AddPixelText(parent, "Footer", "읽기 전용 - 증강은 드래프트에서 획득", 0, -520, 700, 48, 26, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
@@ -570,7 +569,6 @@ namespace ChaosDice
                 PlaceNamed(slot.transform, "Icon", -315f, 0f, 132f, 132f);
                 PlaceNamed(slot.transform, "Plus", -350f, 0f, 120f, 120f);
                 PlaceNamed(slot.transform, "Name", -17f, 49f, 430f, 56f);
-                PlaceNamed(slot.transform, "Meta", 258f, 49f, 230f, 48f);
                 PlaceNamed(slot.transform, "Description", 16.5f, -36f, 497f, 74f);
             }
         }
@@ -628,7 +626,6 @@ namespace ChaosDice
             RefreshInGameProfileOverlayData();
             SetInGameProfileTab(0);
             SetVisible(inGameProfileOverlayPanel, true);
-            inGameProfileOverlayPanel.transform.SetAsLastSibling();
         }
 
         private void CloseInGameProfileOverlay()
@@ -654,7 +651,8 @@ namespace ChaosDice
             var buttonRoot = FindChild(inGameProfileOverlayPanel.transform, name);
             if (buttonRoot == null) return;
             var selected = inGameProfileTab == tab;
-            ApplyInGameProfileTabGeometry(buttonRoot, name, selected, buttonRoot.GetComponent<RectTransform>().anchoredPosition.x);
+            var x = tab == 0 ? -302f : tab == 1 ? 0f : 302f;
+            ApplyInGameProfileTabGeometry(buttonRoot, name, selected, x);
             var image = buttonRoot.GetComponent<Image>();
             if (image != null)
             {
@@ -666,10 +664,8 @@ namespace ChaosDice
                     : new Color(0.9411765f, 0.89411765f, 0.84705883f, 1f);
             }
 
-            SetVisible(EnsureInGameProfileSelectedCheck(buttonRoot, name), selected);
+            SetVisible(FindChild(buttonRoot.transform.parent, GetInGameProfileSelectedCheckName(name)), selected);
             SetVisible(FindChild(inGameProfileOverlayPanel.transform, GetInGameProfileSelectedPointerName(name)), selected);
-            var label = FindFirstLabel(FindChild(buttonRoot.transform, "Label"));
-            if (label != null) label.color = ChaosDiceUiPalette.TextBody;
         }
 
         private static string GetInGameProfileSelectedCheckName(string tabName)
@@ -790,10 +786,6 @@ namespace ChaosDice
                 SetVisible(FindChild(slot.transform, "RarityChip"), filled);
                 SetVisible(FindChild(slot.transform, "BranchChip"), filled);
                 SetVisible(FindChild(slot.transform, "NextWaveChip"), isNext);
-                SetVisible(FindChild(slot.transform, "DashedOutlineTop"), !filled);
-                SetVisible(FindChild(slot.transform, "DashedOutlineBottom"), !filled);
-                SetVisible(FindChild(slot.transform, "DashedOutlineLeft"), !filled);
-                SetVisible(FindChild(slot.transform, "DashedOutlineRight"), !filled);
 
                 if (filled)
                 {
@@ -901,12 +893,7 @@ namespace ChaosDice
                 var image = bar != null ? bar.GetComponent<Image>() : null;
                 if (image != null)
                 {
-                    var barSprite = skin != null ? skin.InGameProfileHandRecordBarFill : null;
-                    if (barSprite != null) image.sprite = barSprite;
-                    image.type = Image.Type.Sliced;
-                    image.fillCenter = true;
                     image.color = HandBarColor(rank);
-                    image.raycastTarget = false;
                     bar.SetActive(value > 0);
                     if (value > 0)
                     {

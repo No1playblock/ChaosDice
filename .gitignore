@@ -37,6 +37,7 @@ ExportedObj/
 # === Agent / tooling local state (do not commit) ===
 .claude/
 .codex/
+/tmp/
 
 # === OS / editor junk ===
 .DS_Store

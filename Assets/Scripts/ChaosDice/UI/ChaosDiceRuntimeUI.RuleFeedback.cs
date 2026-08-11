@@ -457,9 +457,9 @@ namespace ChaosDice
                 ruleFeedbackLayer = new GameObject("RuleFeedbackLayer", typeof(RectTransform));
                 ruleFeedbackLayer.transform.SetParent(canvas.transform, false);
                 Stretch(ruleFeedbackLayer.GetComponent<RectTransform>());
+                ruleFeedbackLayer.transform.SetAsLastSibling();
             }
 
-            ruleFeedbackLayer.transform.SetAsLastSibling();
             EnsureRuleFeedbackPoolRoot();
             if (Application.isPlaying)
             {

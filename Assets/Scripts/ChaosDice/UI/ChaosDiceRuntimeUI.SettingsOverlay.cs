@@ -263,8 +263,6 @@ namespace ChaosDice
 
             settingsBgmSlider = FindChild(settingsOverlayPanel.transform, "SettingsBgmSlider")?.GetComponent<Slider>();
             settingsSfxSlider = FindChild(settingsOverlayPanel.transform, "SettingsSfxSlider")?.GetComponent<Slider>();
-            EnsureSelectableHitTarget(settingsBgmSlider);
-            EnsureSelectableHitTarget(settingsSfxSlider);
             settingsBgmValueText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "SettingsBgmValue"));
             settingsSfxValueText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "SettingsSfxValue"));
             settingsAccountStatusText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "AccountStatus"));
@@ -277,7 +275,10 @@ namespace ChaosDice
             settingsLogoutButton = FindChild(settingsOverlayPanel.transform, "SETTINGS_LOGOUT")?.GetComponent<Button>();
             settingsResetButton = FindChild(settingsOverlayPanel.transform, "SETTINGS_RESET")?.GetComponent<Button>();
             settingsResetConfirmation = FindChild(settingsOverlayPanel.transform, "SettingsResetConfirmation");
+        }
 
+        private void BindSettingsOverlayActions()
+        {
             if (settingsBgmSlider != null)
             {
                 settingsBgmSlider.onValueChanged.RemoveAllListeners();
@@ -295,6 +296,7 @@ namespace ChaosDice
         {
             settingsOpenedFromPause = fromPause;
             CacheSettingsOverlayReferences();
+            BindSettingsOverlayActions();
             settingsGameSpeed = manager != null ? manager.GameSpeed : SaveManager.LoadGameSpeed();
             settingsReducedMotion = SaveManager.LoadReducedMotion();
             if (settingsBgmSlider != null)
@@ -310,7 +312,6 @@ namespace ChaosDice
             RefreshSettingsOverlayState();
             if (settingsOverlayPanel != null)
             {
-                settingsOverlayPanel.transform.SetAsLastSibling();
                 settingsOverlayPanel.SetActive(true);
             }
         }
