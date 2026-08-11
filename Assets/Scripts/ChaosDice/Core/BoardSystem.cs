@@ -7,7 +7,6 @@ namespace ChaosDice
 {
     public enum DropResult
     {
-        Sold,
         Swapped,
         Moved,
         Cancelled
@@ -87,7 +86,6 @@ namespace ChaosDice
             new Vector2(-2.531f, 0f), new Vector2(-1.519f, 0f), new Vector2(-0.506f, 0f),
             new Vector2(0.506f, 0f), new Vector2(1.519f, 0f), new Vector2(2.531f, 0f)
         };
-        [SerializeField] private Rect removeZoneWorldBounds = new Rect(-1.5f, -5.25f, 3f, 0.75f);
         [SerializeField] private float slotSnapRadius = 0.5f;
         [SerializeField] private Sprite alleyTowerSprite;
         [SerializeField] private Sprite sniperTowerSprite;
@@ -103,7 +101,6 @@ namespace ChaosDice
         private TowerDefinition[] definitions;
         private int nextTowerId = 1;
         private int upgradingSlot = -1;
-        private TowerInstance sellPreviewTower;
 
         public static event Action Changed;
         public static event Action<TowerInstance> TowerSpawned;
@@ -115,9 +112,6 @@ namespace ChaosDice
         public int Capacity => SlotLayout.Count;
         public bool IsFull => Count == SlotLayout.Count;
         public int UpgradingSlot => upgradingSlot;
-        public Rect RemoveZoneWorldBounds => removeZoneWorldBounds;
-        public int SellPreviewInvested => sellPreviewTower != null ? sellPreviewTower.TotalInvested : 0;
-        public int SellPreviewRefund => GetSellRefund(sellPreviewTower);
 
         private void Awake()
         {
@@ -241,15 +235,16 @@ namespace ChaosDice
             return Mathf.FloorToInt(UpgradeTuning.SellRefundRate * Mathf.Max(0, tower.TotalInvested));
         }
 
+        public bool TrySellTower(int towerId)
+        {
+            return SellTower(FindTower(towerId));
+        }
+
+
         public DropResult ResolveDrop(int towerId, Vector2 dropWorldPosition)
         {
             var tower = FindTower(towerId);
             if (tower == null || upgradingSlot == tower.Slot) return DropResult.Cancelled;
-
-            if (removeZoneWorldBounds.Contains(dropWorldPosition))
-            {
-                return SellTower(tower) ? DropResult.Sold : DropResult.Cancelled;
-            }
 
             var targetSlot = SlotLayout.SlotAtWorld(dropWorldPosition, slotSnapRadius);
             if (!targetSlot.HasValue || targetSlot.Value == tower.Slot) return DropResult.Cancelled;
@@ -354,7 +349,7 @@ namespace ChaosDice
         private void CreateTowerView(TowerInstance tower)
         {
             var view = objectPool != null
-                ? objectPool.GetTowerView(transform, $"Tower_{tower.Faction}_{tower.Id}")
+                ? objectPool.GetTowerView(transform, $"Tower_{tower.Faction}_{tower.Id}", tower.Faction)
                 : new GameObject($"Tower_{tower.Faction}_{tower.Id}");
             if (objectPool == null)
             {
@@ -429,7 +424,6 @@ namespace ChaosDice
             var tower = FindTowerByView(view != null ? view.gameObject : null);
             if (tower != null && tower.Slot != upgradingSlot)
             {
-                sellPreviewTower = tower;
                 ShowRangeForTower(tower);
                 Changed?.Invoke();
             }
@@ -444,7 +438,6 @@ namespace ChaosDice
         private void HandleTowerDragEnded(PooledView view)
         {
             objectPool?.HideTowerRange();
-            sellPreviewTower = null;
             Changed?.Invoke();
         }
 

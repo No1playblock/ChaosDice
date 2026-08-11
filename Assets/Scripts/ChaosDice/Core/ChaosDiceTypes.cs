@@ -209,7 +209,6 @@ namespace ChaosDice
         public string PassiveDescription;
         public string UltimateName;
         public string UltimateDescription;
-        public string UltimateChargeDescription;
         public CommanderBranchDisplay[] PassiveBranches;
         public CommanderBranchDisplay[] UltimateBranches;
         public string FullBodySpritePath;
@@ -220,6 +219,7 @@ namespace ChaosDice
     {
         public YahtzeeRank Rank;
         public int Stake;
+        public int BalanceBeforeStake;
         public int Payout;
         public int Refund;
         public int[] Dice;
@@ -303,6 +303,8 @@ namespace ChaosDice
         public int YachtCount;
         public int HighTierCount;
 
+        public int TotalRuns;
+        public int TotalKills;
         public void EnsureCounts()
         {
             if (CumulativeHandCounts == null || CumulativeHandCounts.Length != RunHandLog.RankCount)
@@ -314,6 +316,8 @@ namespace ChaosDice
             HighestPayout = Mathf.Max(0, HighestPayout);
             YachtCount = Mathf.Max(0, YachtCount);
             HighTierCount = Mathf.Max(0, HighTierCount);
+            TotalRuns = Mathf.Max(0, TotalRuns);
+            TotalKills = Mathf.Max(0, TotalKills);
             HighestPayoutHand = ClampHandRank(HighestPayoutHand);
         }
 
@@ -327,7 +331,9 @@ namespace ChaosDice
                 HighestPayout = HighestPayout,
                 HighestPayoutHand = HighestPayoutHand,
                 YachtCount = YachtCount,
-                HighTierCount = HighTierCount
+                HighTierCount = HighTierCount,
+                TotalRuns = TotalRuns,
+                TotalKills = TotalKills
             };
         }
 
@@ -354,7 +360,7 @@ namespace ChaosDice
 
         private static CommanderProfile CreateCommander(int commanderId, string id, string displayName, CommanderArchetype archetype, string styleLabel, string passiveSummary, string ultimateSummary, string passiveAbilityId, string ultimateAbilityId, string fullBodyFileName, string portraitFileName)
         {
-            return new CommanderProfile
+            var profile = new CommanderProfile
             {
                 CommanderId = commanderId,
                 Id = id,
@@ -368,7 +374,92 @@ namespace ChaosDice
                 FullBodySpritePath = "Assets/Art/newCommanders/" + fullBodyFileName,
                 PortraitSpritePath = "Assets/Art/Commanders/Portrait/" + portraitFileName
             };
+            ApplyCommanderFallbackBranches(profile);
+            return profile;
         }
+
+private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
+        {
+            switch (profile.Archetype)
+            {
+                case CommanderArchetype.BetSize:
+                    profile.PassiveBranches = Branches(
+                        Values("최대 +0.084", "최대 +0.088", "최대 +0.093", "최대 +0.097", "최대 +0.101"),
+                        Values("올인 시 +0.013칸", "올인 시 +0.025칸", "올인 시 +0.038칸", "올인 시 +0.051칸", "올인 시 +0.064칸"),
+                        Values("베팅×0.004", "베팅×0.007", "베팅×0.011", "베팅×0.014", "베팅×0.018"));
+                    profile.UltimateBranches = Branches(
+                        Values("×1.87", "×1.94", "×2.01", "×2.08", "×2.15"),
+                        Values("게이지 0.020 환급", "게이지 0.040 환급", "게이지 0.062 환급", "게이지 0.085 환급", "게이지 0.105 환급"),
+                        Values("확률 6%", "확률 13%", "확률 19%", "확률 25%", "확률 32%"));
+                    break;
+                case CommanderArchetype.ExtraRoll:
+                    profile.PassiveBranches = Branches(
+                        Values("74%", "79%", "83%", "88%", "92%"),
+                        Values("+0.30칸", "+0.62칸", "+0.92칸", "+1.23칸", "+1.54칸"),
+                        Values("20%", "40%", "59%", "79%", "99%"));
+                    profile.UltimateBranches = Branches(
+                        Values("2.21회", "2.43회", "2.64회", "2.85회", "3.06회"),
+                        Values("남긴 1개당 +0.12", "남긴 1개당 +0.25", "남긴 1개당 +0.37", "남긴 1개당 +0.50", "남긴 1개당 +0.62"),
+                        Values("확률 5%", "확률 10%", "확률 15%", "확률 21%", "확률 26%"));
+                    break;
+                case CommanderArchetype.Jackpot:
+                    profile.PassiveBranches = Branches(
+                        Values("+0.33", "+0.35", "+0.38", "+0.41", "+0.43"),
+                        Values("+0.30칸", "+0.62칸", "+0.95칸", "+1.26칸", "+1.58칸"),
+                        Values("베팅×0.15", "베팅×0.29", "베팅×0.43", "베팅×0.58", "베팅×0.72"));
+                    profile.UltimateBranches = Branches(
+                        Values("+1.10단계", "+1.20단계", "+1.30단계", "+1.40단계", "+1.49단계"),
+                        Values("환급 0.07", "환급 0.14", "환급 0.22", "환급 0.29", "환급 0.36"),
+                        Values("확률 0.7%", "확률 1.3%", "확률 2.0%", "확률 2.6%", "확률 3.3%"));
+                    break;
+                case CommanderArchetype.Downside:
+                    profile.PassiveBranches = Branches(
+                        Values("환급 22%", "환급 24%", "환급 26%", "환급 28%", "환급 30%"),
+                        Values("손실100당 +0.04칸", "손실100당 +0.08칸", "손실100당 +0.11칸", "손실100당 +0.15칸", "손실100당 +0.19칸"),
+                        Values("+1.0%/연패", "+1.9%/연패", "+2.9%/연패", "+3.8%/연패", "+4.8%/연패"));
+                    profile.UltimateBranches = Branches(
+                        Values("베팅×0.11 하한", "베팅×0.23 하한", "베팅×0.34 하한", "베팅×0.46 하한", "베팅×0.57 하한"),
+                        Values("게이지 14% 환급", "게이지 28% 환급", "게이지 42% 환급", "게이지 56% 환급", "게이지 70% 환급"),
+                        Values("확률 4%", "확률 7%", "확률 11%", "확률 14%", "확률 18%"));
+                    break;
+                case CommanderArchetype.DiceCraft:
+                    profile.PassiveBranches = Branches(
+                        Values("확률 22.35%", "확률 22.70%", "확률 23.05%", "확률 23.40%", "확률 23.75%"),
+                        Values("6 하나당 +0.018", "6 하나당 +0.035", "6 하나당 +0.053", "6 하나당 +0.071", "6 하나당 +0.088"),
+                        Values("확률 5%", "확률 10%", "확률 15%", "확률 20%", "확률 25%"));
+                    profile.UltimateBranches = Branches(
+                        Values("확률 38.9%", "확률 39.8%", "확률 40.6%", "확률 41.5%", "확률 42.4%"),
+                        Values("게이지 0.18", "게이지 0.35", "게이지 0.53", "게이지 0.71", "게이지 0.88"),
+                        Values("+0.7%", "+1.4%", "+2.1%", "+2.8%", "+3.5%"));
+                    break;
+                case CommanderArchetype.Combo:
+                    profile.PassiveBranches = Branches(
+                        Values("+7.4%", "+7.7%", "+8.1%", "+8.4%", "+8.8%"),
+                        Values("승리당 +0.04", "승리당 +0.09", "승리당 +0.13", "승리당 +0.17", "승리당 +0.21"),
+                        Values("확률 4%", "확률 9%", "확률 13%", "확률 17%", "확률 21%"));
+                    profile.UltimateBranches = Branches(
+                        Values("+5.20단계", "+5.40단계", "+5.65단계", "+5.85단계", "+6.05단계"),
+                        Values("게이지 0.15 환급", "게이지 0.30 환급", "게이지 0.45 환급", "게이지 0.57 환급", "게이지 0.71 환급"),
+                        Values("확률 4%", "확률 7%", "확률 11%", "확률 14%", "확률 18%"));
+                    break;
+            }
+        }
+
+        private static CommanderBranchDisplay[] Branches(string[] a, string[] b, string[] c)
+        {
+            return new[]
+            {
+                new CommanderBranchDisplay("A", string.Empty, string.Empty, a),
+                new CommanderBranchDisplay("B", string.Empty, string.Empty, b),
+                new CommanderBranchDisplay("C", string.Empty, string.Empty, c)
+            };
+        }
+
+        private static string[] Values(string rank1, string rank2, string rank3, string rank4, string rank5)
+        {
+            return new[] { rank1, rank2, rank3, rank4, rank5 };
+        }
+
 
         public static WaveDefinition CreateWave(int waveNumber)
         {

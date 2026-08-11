@@ -22,7 +22,6 @@ namespace ChaosDice
         public string PassiveDescription;
         public string UltimateName;
         public string UltimateDescription;
-        public string UltimateChargeDescription;
         public CommanderBranchDisplay[] PassiveBranches;
         public CommanderBranchDisplay[] UltimateBranches;
         public string FullBodySpritePath;
@@ -45,7 +44,6 @@ namespace ChaosDice
                 PassiveDescription = PassiveDescription,
                 UltimateName = UltimateName,
                 UltimateDescription = UltimateDescription,
-                UltimateChargeDescription = UltimateChargeDescription,
                 PassiveBranches = PassiveBranches,
                 UltimateBranches = UltimateBranches,
                 FullBodySpritePath = FullBodySpritePath,
@@ -253,14 +251,12 @@ namespace ChaosDice
             row.PassiveDescription = TextValue(cells, header, "PassiveDescription", fallback != null ? fallback.PassiveDescription : row.PassiveSummary);
             row.UltimateName = TextValue(cells, header, "UltimateName", fallback != null ? fallback.UltimateName : string.Empty);
             row.UltimateDescription = TextValue(cells, header, "UltimateDescription", fallback != null ? fallback.UltimateDescription : row.UltimateSummary);
-            row.UltimateChargeDescription = TextValue(cells, header, "UltimateChargeDescription", fallback != null ? fallback.UltimateChargeDescription : string.Empty);
             row.PassiveBranches = ReadBranches(cells, header, "PassiveBranch", fallback != null ? fallback.PassiveBranches : null, line);
             row.UltimateBranches = ReadBranches(cells, header, "UltimateBranch", fallback != null ? fallback.UltimateBranches : null, line);
             if (string.IsNullOrWhiteSpace(row.PassiveName)
                 || string.IsNullOrWhiteSpace(row.PassiveDescription)
                 || string.IsNullOrWhiteSpace(row.UltimateName)
                 || string.IsNullOrWhiteSpace(row.UltimateDescription)
-                || string.IsNullOrWhiteSpace(row.UltimateChargeDescription)
                 || !HasCompleteBranches(row.PassiveBranches)
                 || !HasCompleteBranches(row.UltimateBranches))
             {
@@ -288,7 +284,7 @@ namespace ChaosDice
                     || string.IsNullOrWhiteSpace(branch.Description)
                     || string.IsNullOrWhiteSpace(branch.Icon)
                     || branch.Values == null
-                    || branch.Values.Length != 3)
+                    || branch.Values.Length != MetaConstants.MAX_RANK)
                 {
                     return false;
                 }
@@ -340,11 +336,13 @@ namespace ChaosDice
                 return fallback;
             }
 
-            // Branch columns use: Name|Description|Icon|Rank1|Rank2|Rank3.
+            // Branch columns use: Name|Description|Icon|Rank1|Rank2|Rank3|Rank4|Rank5.
             var parts = serialized.Split(new[] { '|' }, StringSplitOptions.None);
-            if (parts.Length < 6)
+            if (parts.Length < 8)
             {
-                Debug.LogError("[CommanderDatabaseCsv] '" + RelativePath + "' line " + line + " has invalid " + column + ". Expected Name|Description|Icon|Rank1|Rank2|Rank3.");
+                Debug.LogError("[CommanderDatabaseCsv] '" + RelativePath + "' line " + line
+                    + " has invalid " + column
+                    + ". Expected Name|Description|Icon|Rank1|Rank2|Rank3|Rank4|Rank5.");
                 return fallback;
             }
 
@@ -352,7 +350,8 @@ namespace ChaosDice
                 NormalizeLineBreaks(parts[0].Trim()),
                 NormalizeLineBreaks(parts[1].Trim()),
                 parts[2].Trim(),
-                new[] { parts[3].Trim(), parts[4].Trim(), parts[5].Trim() });
+                new[] { parts[3].Trim(), parts[4].Trim(), parts[5].Trim(),
+                        parts[6].Trim(), parts[7].Trim() });
         }
 
         private static string TextValue(List<string> cells, Dictionary<string, int> header, string column, string fallback)

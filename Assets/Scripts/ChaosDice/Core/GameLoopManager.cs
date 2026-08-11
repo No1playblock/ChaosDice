@@ -88,6 +88,9 @@ namespace ChaosDice
         public static event Action UpgradePaymentRequested;
         public static event Action<int> UpgradeCardSelected;
         public static event Action UpgradeCloseRequested;
+        public static event Action UpgradeSellRequested;
+        public static event Action UpgradeSellCancelRequested;
+        public static event Action UpgradeSellConfirmRequested;
         public static event Action StartWaveRequested;
         public static event Action<GambleResolutionRequest> GambleRequested;
         public static event Action<GambleStakeRequest> GambleStakeSpendRequested;
@@ -113,11 +116,14 @@ namespace ChaosDice
         public static void RequestUpgradePayment() => UpgradePaymentRequested?.Invoke();
         public static void RequestUpgradeCard(int cardIndex) => UpgradeCardSelected?.Invoke(cardIndex);
         public static void RequestUpgradeClose() => UpgradeCloseRequested?.Invoke();
+        public static void RequestUpgradeSell() => UpgradeSellRequested?.Invoke();
+        public static void RequestUpgradeSellCancel() => UpgradeSellCancelRequested?.Invoke();
+        public static void RequestUpgradeSellConfirm() => UpgradeSellConfirmRequested?.Invoke();
         public static void RequestStartWave() => StartWaveRequested?.Invoke();
         public static void RequestUltimate() => UltimateRequested?.Invoke();
         public static void RequestRuleChoice(int index) => RuleChoiceRequested?.Invoke(index);
 
-        public static bool RequestCommanderBranchUpgrade(int commanderIndex, string branchId, int silverBellCost, int maxRank = 6)
+        public static bool RequestCommanderBranchUpgrade(int commanderIndex, string branchId, int silverBellCost, int maxRank = MetaConstants.MAX_RANK)
         {
             var request = new CommanderBranchUpgradeRequest(commanderIndex, branchId, silverBellCost, maxRank);
             CommanderBranchUpgradeRequested?.Invoke(request);
@@ -280,6 +286,9 @@ namespace ChaosDice
             GameLoopRequestBus.UpgradePaymentRequested += HandleUpgradePaymentRequested;
             GameLoopRequestBus.UpgradeCardSelected += HandleUpgradeCardSelected;
             GameLoopRequestBus.UpgradeCloseRequested += HandleUpgradeCloseRequested;
+            GameLoopRequestBus.UpgradeSellRequested += HandleUpgradeSellRequested;
+            GameLoopRequestBus.UpgradeSellCancelRequested += HandleUpgradeSellCancelRequested;
+            GameLoopRequestBus.UpgradeSellConfirmRequested += HandleUpgradeSellConfirmRequested;
             GameLoopRequestBus.StartWaveRequested += StartWave;
             GameLoopRequestBus.GambleRequested += HandleGambleRequested;
             GameLoopRequestBus.GambleStakeSpendRequested += HandleGambleStakeSpendRequested;
@@ -323,6 +332,9 @@ namespace ChaosDice
             GameLoopRequestBus.UpgradePaymentRequested -= HandleUpgradePaymentRequested;
             GameLoopRequestBus.UpgradeCardSelected -= HandleUpgradeCardSelected;
             GameLoopRequestBus.UpgradeCloseRequested -= HandleUpgradeCloseRequested;
+            GameLoopRequestBus.UpgradeSellRequested -= HandleUpgradeSellRequested;
+            GameLoopRequestBus.UpgradeSellCancelRequested -= HandleUpgradeSellCancelRequested;
+            GameLoopRequestBus.UpgradeSellConfirmRequested -= HandleUpgradeSellConfirmRequested;
             GameLoopRequestBus.StartWaveRequested -= StartWave;
             GameLoopRequestBus.GambleRequested -= HandleGambleRequested;
             GameLoopRequestBus.GambleStakeSpendRequested -= HandleGambleStakeSpendRequested;
@@ -348,6 +360,17 @@ namespace ChaosDice
         private void HandleUpgradePaymentRequested() => upgrades?.ConfirmPayment();
         private void HandleUpgradeCardSelected(int index) => upgrades?.SelectOption(index);
         private void HandleUpgradeCloseRequested() => upgrades?.CancelQuote();
+        private void HandleUpgradeSellRequested()
+        {
+            if (upgrades != null && upgrades.BeginSell()) NotifyBoardChanged();
+        }
+private void HandleUpgradeSellCancelRequested()
+        {
+            if (upgrades == null || upgrades.Phase != UpgradePhase.Selling) return;
+            upgrades.CancelSell();
+            NotifyBoardChanged();
+        }
+        private void HandleUpgradeSellConfirmRequested() => upgrades?.ConfirmSell();
         private void HandleGambleRequested(GambleResolutionRequest request) => request.Result = GambleGold(request.Stake);
         private void HandleGambleStakeSpendRequested(GambleStakeRequest request) => request.Succeeded = TrySpendGambleStake(request.Stake);
         private void HandleGambleChargeRequested(GambleChargeRequest request)
@@ -362,12 +385,12 @@ namespace ChaosDice
         }
 
         private void HandleOpenGambleResolveRequested(GambleResolutionRequest request) => request.Result = ResolveOpenGamble(request.Stake);
-        private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
+private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
         {
             request.FreeRerolls = 2
                                   + (commanderAbility != null ? commanderAbility.ConsumeFreeRerollsForGamble() : 0)
                                   + (rules != null ? rules.PrepRerollBonus : 0);
-            gamble?.BeginManualRoll(commanderAbility);
+            gamble?.BeginManualRoll(commanderAbility, request.FreeRerolls);
         }
 
         private void HandleManualGambleRerollRequested(bool[] heldDice) => gamble?.RerollManual(heldDice);
@@ -416,8 +439,7 @@ namespace ChaosDice
             ResumeGame();
             if (State != GameState.CommanderSelect && playRecord != null)
             {
-                playRecord.Flush();
-                playRecord.EndRun();
+                playRecord.EndRun(score != null ? score.Kills : 0);
             }
 
             SelectedCommander = null;
@@ -496,7 +518,7 @@ namespace ChaosDice
             NotifySnapshot(GameSnapshotChange.GameSpeed);
         }
 
-        public bool TryUpgradeCommanderBranch(int commanderIndex, string branchId, int silverBellCost, int maxRank = 6)
+        public bool TryUpgradeCommanderBranch(int commanderIndex, string branchId, int silverBellCost, int maxRank = MetaConstants.MAX_RANK)
         {
             if (commanders == null || commanders.Length == 0 || meta == null)
             {
@@ -575,6 +597,7 @@ namespace ChaosDice
                 return null;
             }
 
+            var balanceBeforeStake = economy.Gold;
             if (!economy.TrySpendGold(stake))
             {
                 return null;
@@ -586,6 +609,7 @@ namespace ChaosDice
                 return null;
             }
 
+            gamble.SetSettlementBalanceBeforeStake(balanceBeforeStake);
             var result = gamble.Resolve(stake, SelectedCommander, commanderAbility, rules, currentWave, GetTowerRollCost(), GetBossBounty(currentWave));
             if (result == null)
             {
@@ -642,6 +666,7 @@ namespace ChaosDice
                 return null;
             }
 
+            gamble.SetSettlementBalanceBeforeStake(economy.Gold + stake);
             var result = gamble.ResolveManual(stake, SelectedCommander, commanderAbility, rules, currentWave, GetTowerRollCost(), GetBossBounty(currentWave));
             if (result == null)
             {
@@ -822,6 +847,14 @@ namespace ChaosDice
 
         private void HandleWaveCleared(WaveDefinition waveDefinition)
         {
+            // The final leaking enemy can empty the wave in the same frame that it
+            // destroys the base. BaseHPSystem.Destroyed transitions to GameOver
+            // first; do not let the subsequent WaveCleared event overwrite it.
+            if (State == GameState.GameOver)
+            {
+                return;
+            }
+
             economyFrame.Reset();
             if (rules != null)
             {
@@ -894,8 +927,7 @@ namespace ChaosDice
                 wavesSurvived);
             if (playRecord != null)
             {
-                playRecord.Flush();
-                playRecord.EndRun();
+                playRecord.EndRun(score != null ? score.Kills : 0);
             }
 
             // 그 판에 드롭된 은방울은 GameOver에도 유지된다 (#19 E7) — 여기서 디스크 확정

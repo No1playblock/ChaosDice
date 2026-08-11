@@ -156,7 +156,6 @@ namespace ChaosDice
                 AddPixelImage(slot.transform, "Icon", skin != null ? skin.RuleTierIconSilver : null, -315, 0, 132, 132, Color.white, true);
                 AddPixelText(slot.transform, "Plus", "+", -350, 0, 120, 120, 64, new Color(0.78f, 0.52f, 0.16f), TextAlignmentOptions.Center);
                 AddPixelText(slot.transform, "Name", "W" + WaveSystem.RuleDraftWaves[i] + "에 획득", -17, 49, 430, 56, 36, InkText(), TextAlignmentOptions.Left);
-                AddPixelText(slot.transform, "Meta", string.Empty, 258, 49, 230, 48, 25, Color.clear, TextAlignmentOptions.Center);
                 AddPixelText(slot.transform, "Description", string.Empty, 16.5f, -36, 497, 74, 27, InkText(), TextAlignmentOptions.Left);
             }
             AddPixelText(parent, "Footer", "읽기 전용 - 증강은 드래프트에서 획득", 0, -520, 700, 48, 26, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
@@ -180,7 +179,6 @@ namespace ChaosDice
             AddPixelImage(ultimate.transform, "Icon", skin != null ? skin.RuleTierIconPlatinum : null, -340, 42, 112, 112, Color.white, true);
             AddPixelText(ultimate.transform, "Title", "궁극기", -60, 92, 540, 58, 38, InkText(), TextAlignmentOptions.Left);
             AddPixelText(ultimate.transform, "Description", string.Empty, -44, 29, 605, 66, 27, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
-            AddPixelText(ultimate.transform, "ChargeHint", "도박 " + CommanderAbilitySystem.UltimateChargeMax + "회로 충전", 178, 92, 320, 46, 24, ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
             AddPixelPanel(ultimate.transform, "ProgressEmpty", -55, -92, 504, 48, ChaosDiceUiPalette.BgWallSlot, null);
             AddPixelText(ultimate.transform, "ProgressText", "0/" + CommanderAbilitySystem.UltimateChargeMax, 265, -92, 130, 52, 29, InkText(), TextAlignmentOptions.Center);
             var ready = AddPixelPanel(ultimate.transform, "ReadyState", 265, -92, 170, 64, ChaosDiceUiPalette.UltReady, skin != null ? skin.InGameProfileReadyButton : null);
@@ -334,7 +332,6 @@ namespace ChaosDice
                     PlaceNamed(ultimate.transform, "Icon", -340f, 42f, 112f, 112f);
                     PlaceNamed(ultimate.transform, "Title", -60f, 92f, 540f, 58f);
                     PlaceNamed(ultimate.transform, "Description", -44f, 29f, 605f, 66f);
-                    PlaceNamed(ultimate.transform, "ChargeHint", 178f, 92f, 320f, 46f);
                     PlaceNamed(ultimate.transform, "ProgressText", 265f, -92f, 130f, 52f);
                     PlaceNamed(ultimate.transform, "ReadyState", 265f, -92f, 170f, 64f);
                     EnsureUltimateChargeSegments(ultimate.transform);
@@ -572,7 +569,6 @@ namespace ChaosDice
                 PlaceNamed(slot.transform, "Icon", -315f, 0f, 132f, 132f);
                 PlaceNamed(slot.transform, "Plus", -350f, 0f, 120f, 120f);
                 PlaceNamed(slot.transform, "Name", -17f, 49f, 430f, 56f);
-                PlaceNamed(slot.transform, "Meta", 258f, 49f, 230f, 48f);
                 PlaceNamed(slot.transform, "Description", 16.5f, -36f, 497f, 74f);
             }
         }
@@ -630,7 +626,6 @@ namespace ChaosDice
             RefreshInGameProfileOverlayData();
             SetInGameProfileTab(0);
             SetVisible(inGameProfileOverlayPanel, true);
-            inGameProfileOverlayPanel.transform.SetAsLastSibling();
         }
 
         private void CloseInGameProfileOverlay()
@@ -656,7 +651,8 @@ namespace ChaosDice
             var buttonRoot = FindChild(inGameProfileOverlayPanel.transform, name);
             if (buttonRoot == null) return;
             var selected = inGameProfileTab == tab;
-            ApplyInGameProfileTabGeometry(buttonRoot, name, selected, buttonRoot.GetComponent<RectTransform>().anchoredPosition.x);
+            var x = tab == 0 ? -302f : tab == 1 ? 0f : 302f;
+            ApplyInGameProfileTabGeometry(buttonRoot, name, selected, x);
             var image = buttonRoot.GetComponent<Image>();
             if (image != null)
             {
@@ -668,10 +664,8 @@ namespace ChaosDice
                     : new Color(0.9411765f, 0.89411765f, 0.84705883f, 1f);
             }
 
-            SetVisible(EnsureInGameProfileSelectedCheck(buttonRoot, name), selected);
+            SetVisible(FindChild(buttonRoot.transform.parent, GetInGameProfileSelectedCheckName(name)), selected);
             SetVisible(FindChild(inGameProfileOverlayPanel.transform, GetInGameProfileSelectedPointerName(name)), selected);
-            var label = FindFirstLabel(FindChild(buttonRoot.transform, "Label"));
-            if (label != null) label.color = ChaosDiceUiPalette.TextBody;
         }
 
         private static string GetInGameProfileSelectedCheckName(string tabName)
@@ -792,10 +786,6 @@ namespace ChaosDice
                 SetVisible(FindChild(slot.transform, "RarityChip"), filled);
                 SetVisible(FindChild(slot.transform, "BranchChip"), filled);
                 SetVisible(FindChild(slot.transform, "NextWaveChip"), isNext);
-                SetVisible(FindChild(slot.transform, "DashedOutlineTop"), !filled);
-                SetVisible(FindChild(slot.transform, "DashedOutlineBottom"), !filled);
-                SetVisible(FindChild(slot.transform, "DashedOutlineLeft"), !filled);
-                SetVisible(FindChild(slot.transform, "DashedOutlineRight"), !filled);
 
                 if (filled)
                 {
@@ -839,10 +829,6 @@ namespace ChaosDice
             {
                 SetChildLabelText(ultimate.transform, "Title", "궁극기 · " + GetCommanderAbilityNameV2(commander, true));
                 SetChildLabelText(ultimate.transform, "Description", GetCommanderAbilityDescriptionV2(commander, true));
-                var chargeDescription = !string.IsNullOrWhiteSpace(commander.UltimateChargeDescription)
-                    ? commander.UltimateChargeDescription
-                    : "도박 " + CommanderAbilitySystem.UltimateChargeMax + "회로 충전";
-                SetChildLabelText(ultimate.transform, "ChargeHint", chargeDescription);
 
                 var charge = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateCharge : 0;
                 var max = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateChargeNeeded : CommanderAbilitySystem.UltimateChargeMax;
@@ -907,12 +893,7 @@ namespace ChaosDice
                 var image = bar != null ? bar.GetComponent<Image>() : null;
                 if (image != null)
                 {
-                    var barSprite = skin != null ? skin.InGameProfileHandRecordBarFill : null;
-                    if (barSprite != null) image.sprite = barSprite;
-                    image.type = Image.Type.Sliced;
-                    image.fillCenter = true;
                     image.color = HandBarColor(rank);
-                    image.raycastTarget = false;
                     bar.SetActive(value > 0);
                     if (value > 0)
                     {

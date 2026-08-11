@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using ChaosDice;
 using UnityEditor;
@@ -72,11 +72,6 @@ namespace ChaosDice.Editor
 
             Undo.CollapseUndoOperations(undoGroup);
             EditorSceneManager.MarkSceneDirty(scene);
-            if (!EditorSceneManager.SaveScene(scene))
-            {
-                Debug.LogError("UiCommandTagBackfill: 씬 저장에 실패했습니다.");
-                return;
-            }
 
             Debug.Log($"UiCommandTagBackfill: 누락 {added}개를 추가해 전체 {buttons.Count}개 버튼을 태그했습니다. None={unmapped.Count}. 다시 실행하지 마세요.\n" + string.Join("\n", unmapped));
         }

@@ -65,7 +65,6 @@ namespace ChaosDice.EditorTools
             Bind("Root/InGameProfileOverlay/RunInfoSheet/CommanderContent/PassiveBlock", RunInfo("info_card_9slice_850x218.png")),
             Bind("Root/InGameProfileOverlay/RunInfoSheet/CommanderContent/UltimateBlock", RunInfo("info_card_9slice_850x302.png")),
             Bind("Root/InGameProfileOverlay/RunInfoSheet/HandRecordContent/LifetimeSummary", RunInfo("info_card_9slice_900x1090.png")),
-            Bind("Root/InGameProfileOverlay/RunInfoSheet/CommanderContent/UltimateBlock/ChargeHint", RunInfo("info_card_9slice_320x46.png")),
             Bind("Root/InGameProfileOverlay/RunInfoSheet/CommanderContent/UltimateBlock/ProgressEmpty", RunInfo("progress_track_9slice_504x71.png")),
 
             Bind("Root/InGameProfileOverlay/RunInfoSheet/AugmentContent/AugmentSlot0/RarityChip", RunInfo("info_card_9slice_112x44.png")),
@@ -178,8 +177,6 @@ namespace ChaosDice.EditorTools
 
                 Undo.RecordObject(image, "Apply prepared 9-sliced sprite");
                 image.sprite = sprite;
-                image.type = Image.Type.Simple;
-                image.preserveAspect = false;
                 EditorUtility.SetDirty(image);
                 applied++;
             }
@@ -197,15 +194,9 @@ namespace ChaosDice.EditorTools
                 return;
             }
 
-            if (!EditorSceneManager.SaveScene(scene))
-            {
-                Debug.LogError("9-Sliced 에셋은 적용했지만 활성 씬 저장에 실패했습니다.");
-                return;
-            }
-
             Debug.Log(
                 $"준비된 9-Sliced 에셋 적용 완료 — Image {applied}개, PNG {Bindings.Select(binding => binding.AssetPath).Distinct().Count()}개, " +
-                $"씬 저장: {scene.path}");
+                $"씬(미저장): {scene.path}. 검토 후 직접 저장하세요.");
         }
 
         private static void ConfigureImportedTextures()

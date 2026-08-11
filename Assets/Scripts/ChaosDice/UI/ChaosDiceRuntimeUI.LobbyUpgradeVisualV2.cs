@@ -245,19 +245,6 @@ namespace ChaosDice
                 }
             }
 
-            var charge = FindChild(modal.transform, "ChargeBadge");
-            changed |= SetVisualImageColorV2(charge, ChaosDiceUiPalette.PanelBrownDeep, true);
-            changed |= SetVisualTextColorV2(charge, ChaosDiceUiPalette.TextOnDark);
-            if (charge != null && charge.activeSelf != commanderDetailUltimateTab)
-            {
-                charge.SetActive(commanderDetailUltimateTab);
-                changed = true;
-            }
-            if (commander != null)
-            {
-                changed |= SetVisualTextV2(charge, "Text", commander.UltimateChargeDescription);
-            }
-
             for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
             {
                 var branch = FindChild(modal.transform, "BranchCard" + (char)('A' + i));

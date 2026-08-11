@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,25 +9,26 @@ namespace ChaosDice
         // 커맨더 GDD #7 F2. 궁극 게이지 만충 칸수 = 도박 정산 횟수.
         // ⚠️ 2026-07-25 12→8. 근거: 준비단계 원금 부족으로 12는 런당 1회밖에 못 터진다
         //    (balance-check-도박-하드캡-2026-07-25.md). 범위 6~20, 후퇴선 10.
-        //    이 값을 바꾸면 아래 두 곳의 플레이어 문안도 함께 고칠 것 — 숫자가 박혀 있다.
-        //    ① commander_database.csv 의 UltimateChargeDescription 6행
-        //    ② ChaosDiceRuntimeUI.CommanderUpgradeOverlayV2.cs 의 플레이스홀더 문안
         public const int UltimateChargeMax = 8;
         private const float ChargePerGamble = 1f;
-        private const float BetSizePassiveCoeff = 0.0005f;
-        private const float BetSizePassiveCap = 0.5f;
-        private const float BetSizeUltimateMultiplier = 3f;
-        private const int OttugiUltimateRerolls = 5;
+        private const float BetSizeRatioCoeff = 0.08f;
+        private const float BetSizeUltimateMultiplier = 1.8f;
+        private const float OttugiTriggerTier = 0.1f;
+        private const float OttugiTriggerP = 0.70f;
+        private const int OttugiUltimateRerolls = 2;
         private const int LuckyUltimateRankSteps = 1;
         private const float LuckyPassiveBonus = 0.3f;
         private const float NojangPassiveRefundRate = 0.2f;
         private const float NojangUltimateRefundRate = 1f;
+        public const float BetSizeVaultBonus = 0.60f;
+        public const int OttugiReviveRerolls = 2;
+        public const float NojangReversalMult = 2.0f;
+        public const float BeongaeStormMult = 2.0f;
         public const int JANGGO_LOAD_FACE = 6;
-        public const float JANGGO_BIAS_P = 0.24f;
-        public const float JANGGO_ULT_P = 0.50f;
-        private const float BeongaeComboStep = 0.04f;
-        private const float BeongaeComboCap = 0.12f;
-        private const float BeongaeOverdriveBonus = 0.30f;
+        public const float JANGGO_BIAS_P = 0.22f;
+        public const float JANGGO_ULT_P = 0.38f;
+        private const float BeongaeStreakStep = 0.07f;
+        private const int BeongaeUltSurge = 5;
 
         private static readonly string[] BranchIds =
         {
@@ -48,9 +49,13 @@ namespace ChaosDice
         private float ultimateCharge;
         private int comboStreak;
         private int lossStreak;
-        private bool overdriveActive;
-        private float overdriveBonus = BeongaeOverdriveBonus;
+        private float betSizeLossCarry;
         private bool ultimatePendingResolution;
+        private bool pendingLuckyUltimateRefund;
+        private bool pendingOttugiRevive;
+        private bool pendingOttugiReviveUsed;
+        private bool pendingBeongaeStorm;
+        private int pendingComboIncrement;
         private GameState currentGameState = GameState.CommanderSelect;
 
         public static event Action Changed;
@@ -61,8 +66,8 @@ namespace ChaosDice
         public bool IsUltimateReady => ultimateCharge >= UltimateChargeMax;
         public CommanderProfile Commander => commander;
         public int ComboStreak => comboStreak;
-        public bool IsOverdriveActive => overdriveActive;
-        public bool HasPendingSettlementEffect => pendingPayoutMultiplierUses > 0 || pendingRankLadderUses > 0 || pendingLossGuard || pendingFreeRerolls > 0 || pendingJanggoUltimateBias || pendingJanggoCarryBias > 0f || overdriveActive;
+        public bool IsOverdriveActive => false;
+        public bool HasPendingSettlementEffect => pendingPayoutMultiplierUses > 0 || pendingRankLadderUses > 0 || pendingLossGuard || pendingFreeRerolls > 0 || pendingJanggoUltimateBias || pendingJanggoCarryBias > 0f || pendingLuckyUltimateRefund || pendingOttugiRevive || pendingBeongaeStorm;
 
         public void Configure(CommanderProfile profile, MetaProgressionManager meta = null)
         {
@@ -72,7 +77,7 @@ namespace ChaosDice
             for (var i = 0; i < BranchIds.Length; i++)
             {
                 branchRanks[BranchIds[i]] = profile != null && meta != null
-                    ? Mathf.Clamp(meta.GetCommanderBranchRank(profile.Id, BranchIds[i]), 0, 3)
+                    ? Mathf.Clamp(meta.GetCommanderBranchRank(profile.Id, BranchIds[i]), 0, MetaConstants.MAX_RANK)
                     : 0;
             }
 
@@ -104,7 +109,7 @@ namespace ChaosDice
             AddCharge(ChargePerGamble);
         }
 
-        public bool ActivateUltimate(EconomySystem economy, YahtzeeGambleSystem gamble)
+public bool ActivateUltimate(EconomySystem economy, YahtzeeGambleSystem gamble)
         {
             if (!CanActivateUltimate(gamble))
             {
@@ -112,32 +117,34 @@ namespace ChaosDice
             }
 
             var chargeRefund = 0f;
-
             switch (commander.Archetype)
             {
                 case CommanderArchetype.BetSize:
-                    pendingPayoutMultiplierUses++;
-                    pendingPayoutMultiplier = GetRankedValue("ultimate_a", BetSizeUltimateMultiplier, 3.3f, 3.6f, 4f);
-                    chargeRefund = UltimateChargeMax * GetRankedValue("ultimate_b", 0f, 0.15f, 0.25f, 0.35f);
+                    pendingPayoutMultiplierUses = 1;
+                    pendingPayoutMultiplier = GetRankedValue("ultimate_a", BetSizeUltimateMultiplier, 1.87f, 1.94f, 2.01f, 2.08f, 2.15f);
+                    chargeRefund = UltimateChargeMax * GetRankedValue("ultimate_b", 0f, 0.020f, 0.040f, 0.062f, 0.085f, 0.105f);
                     break;
                 case CommanderArchetype.ExtraRoll:
-                    pendingFreeRerolls += Mathf.RoundToInt(GetRankedValue("ultimate_a", OttugiUltimateRerolls, 6f, 7f, 8f));
+                    pendingFreeRerolls += gamble.RollExpectedCount(GetRankedValue("ultimate_a", OttugiUltimateRerolls, 2.21f, 2.43f, 2.64f, 2.85f, 3.06f));
+                    pendingOttugiRevive = true;
+                    pendingOttugiReviveUsed = false;
                     break;
                 case CommanderArchetype.Jackpot:
-                    pendingRankLadderSteps = Mathf.RoundToInt(GetRankedValue("ultimate_a", LuckyUltimateRankSteps, 2f, 2f, 3f));
-                    pendingRankLadderUses += Mathf.RoundToInt(GetRankedValue("ultimate_b", 1f, 2f, 3f, 4f));
+                    pendingRankLadderSteps = gamble.RollExpectedCount(GetRankedValue("ultimate_a", LuckyUltimateRankSteps, 1.10f, 1.20f, 1.30f, 1.40f, 1.49f));
+                    pendingRankLadderUses = 1;
+                    pendingLuckyUltimateRefund = true;
                     break;
                 case CommanderArchetype.Downside:
                     pendingLossGuard = true;
                     break;
                 case CommanderArchetype.DiceCraft:
                     pendingJanggoUltimateBias = true;
-                    chargeRefund = GetRankedValue("ultimate_b", 0f, 2f, 3f, 4f);
+                    chargeRefund = GetRankedValue("ultimate_b", 0f, 0.18f, 0.35f, 0.53f, 0.71f, 0.88f);
                     break;
                 case CommanderArchetype.Combo:
-                    overdriveActive = true;
-                    overdriveBonus = GetRankedValue("ultimate_a", BeongaeOverdriveBonus, 0.35f, 0.40f, 0.50f);
-                    chargeRefund = GetRankedValue("ultimate_b", 0f, 2f, 3f, 4f);
+                    comboStreak += gamble.RollExpectedCount(GetRankedValue("ultimate_a", BeongaeUltSurge, 5.20f, 5.40f, 5.65f, 5.85f, 6.05f));
+                    chargeRefund = GetRankedValue("ultimate_b", 0f, 0.15f, 0.30f, 0.45f, 0.57f, 0.71f);
+                    pendingBeongaeStorm = gamble.RollChance(GetRankedValue("ultimate_c", 0f, 0.04f, 0.07f, 0.11f, 0.14f, 0.18f));
                     break;
             }
 
@@ -192,13 +199,13 @@ namespace ChaosDice
                 return;
             }
 
-            var probability = GetRankedValue("passive_a", JANGGO_BIAS_P, 0.245f, 0.248f, 0.250f);
+            var probability = GetRankedValue("passive_a", JANGGO_BIAS_P, 0.2235f, 0.2270f, 0.2305f, 0.2340f, 0.2375f);
             var changed = false;
             if (pendingJanggoUltimateBias)
             {
-                probability = GetRankedValue("ultimate_a", JANGGO_ULT_P, 0.52f, 0.54f, 0.55f);
+                probability = GetRankedValue("ultimate_a", JANGGO_ULT_P, 0.389f, 0.398f, 0.406f, 0.415f, 0.424f);
                 pendingJanggoUltimateBias = false;
-                pendingJanggoCarryBias = GetRankedValue("ultimate_c", 0f, 0.03f, 0.05f, 0.07f);
+                pendingJanggoCarryBias = GetRankedValue("ultimate_c", 0f, 0.007f, 0.014f, 0.021f, 0.028f, 0.035f);
                 changed = true;
             }
             else if (pendingJanggoCarryBias > 0f)
@@ -212,110 +219,184 @@ namespace ChaosDice
             if (changed) Changed?.Invoke();
         }
 
-        public int GetJanggoNoSixReliefRerolls()
+public int GetJanggoNoSixReliefRerolls()
         {
-            if (commander == null || commander.Archetype != CommanderArchetype.DiceCraft)
-            {
-                return 0;
-            }
-
-            return Mathf.RoundToInt(GetRankedValue("passive_c", 0f, 1f, 1f, 2f));
+            return 0;
         }
 
-        public int GetRecoveryAttemptCount()
+public int GetRecoveryAttemptCount()
         {
-            if (commander == null || commander.Archetype != CommanderArchetype.ExtraRoll)
-            {
-                return 0;
-            }
-
-            return Mathf.RoundToInt(GetRankedValue("passive_b", 1f, 2f, 3f, 4f));
+            return commander != null && commander.Archetype == CommanderArchetype.ExtraRoll ? 1 : 0;
         }
 
-        public YahtzeeRank GetRecoveryTriggerRank()
+public YahtzeeRank GetRecoveryTriggerRank()
         {
-            if (commander == null || commander.Archetype != CommanderArchetype.ExtraRoll)
-            {
-                return YahtzeeRank.None;
-            }
-
-            return (YahtzeeRank)Mathf.RoundToInt(GetRankedValue("passive_c", (float)YahtzeeRank.None, (float)YahtzeeRank.None, (float)YahtzeeRank.OnePair, (float)YahtzeeRank.TwoPair));
+            return commander != null && commander.Archetype == CommanderArchetype.ExtraRoll
+                ? YahtzeeRank.OnePair
+                : YahtzeeRank.None;
         }
 
         public int GetRecoveryLowFaceThreshold()
         {
-            if (commander == null || commander.Archetype != CommanderArchetype.ExtraRoll)
-            {
-                return 0;
-            }
-
-            return Mathf.RoundToInt(GetRankedValue("passive_a", 0f, 1f, 2f, 3f));
+            return 0;
         }
 
-        public void ApplyPreSettlementModifiers(GambleResult result)
+public float GetRecoveryTriggerProbability()
+        {
+            if (commander == null || commander.Archetype != CommanderArchetype.ExtraRoll) return 0f;
+            return GetRankedValue("passive_a", OttugiTriggerP, 0.74f, 0.79f, 0.83f, 0.88f, 0.92f);
+        }
+
+public bool ShouldTriggerRecovery(YahtzeeRank rank, YahtzeeGambleSystem gamble)
+        {
+            if (gamble == null || commander == null || commander.Archetype != CommanderArchetype.ExtraRoll) return false;
+            var chance = GetRecoveryTriggerProbability();
+            if (rank == YahtzeeRank.TwoPair)
+            {
+                chance *= GetRankedValue("passive_c", 0f, 0.20f, 0.40f, 0.59f, 0.79f, 0.99f);
+            }
+            else if (rank > YahtzeeRank.OnePair)
+            {
+                return false;
+            }
+
+            return gamble.RollChance(chance);
+        }
+
+        public void NotifyRecoveryTriggered()
+        {
+            if (commander == null || commander.Archetype != CommanderArchetype.ExtraRoll) return;
+            AddCharge(GetRankedValue("passive_b", 0f, 0.30f, 0.62f, 0.92f, 1.23f, 1.54f));
+        }
+
+        public bool TryGrantOttugiRevive(YahtzeeRank rank, YahtzeeGambleSystem gamble)
+        {
+            if (!pendingOttugiRevive || pendingOttugiReviveUsed || rank > YahtzeeRank.OnePair || gamble == null) return false;
+            pendingOttugiReviveUsed = true;
+            var granted = gamble.RollChance(GetRankedValue("ultimate_c", 0f, 0.05f, 0.10f, 0.15f, 0.21f, 0.26f));
+            if (granted) Changed?.Invoke();
+            return granted;
+        }
+
+        public float GetJanggoSwapProbability()
+        {
+            return commander != null && commander.Archetype == CommanderArchetype.DiceCraft
+                ? GetRankedValue("passive_c", 0f, 0.05f, 0.10f, 0.15f, 0.20f, 0.25f)
+                : 0f;
+        }
+
+
+
+
+
+
+
+
+
+public void ApplyPreSettlementModifiers(GambleResult result, YahtzeeGambleSystem gamble = null)
         {
             if (commander == null || result == null || commander.Archetype != CommanderArchetype.Jackpot || pendingRankLadderUses <= 0)
             {
                 return;
             }
 
-            result.Rank = PromoteRank(result.Rank, pendingRankLadderSteps);
+            var goldenChance = GetRankedValue("ultimate_c", 0f, 0.007f, 0.013f, 0.020f, 0.026f, 0.033f);
+            var goldenLadder = result.Rank != YahtzeeRank.None && gamble != null && gamble.RollChance(goldenChance);
+            result.Rank = goldenLadder ? YahtzeeRank.Yahtzee : PromoteRank(result.Rank, pendingRankLadderSteps);
             result.Pattern = YahtzeeGambleSystem.GetPatternName(result.Rank);
             result.Multiplier = YahtzeeGambleSystem.GetMultiplier(result.Rank);
             result.Payout = Mathf.RoundToInt(result.Stake * result.Multiplier);
-            pendingRankLadderUses--;
-            if (pendingRankLadderUses <= 0)
-            {
-                pendingRankLadderSteps = 0;
-            }
-
+            pendingRankLadderUses = 0;
+            pendingRankLadderSteps = 0;
             Changed?.Invoke();
         }
 
-        public void ApplySettlementModifiers(GambleResult result)
+public void ApplySettlementModifiers(GambleResult result, YahtzeeGambleSystem gamble = null, int unusedFreeRerolls = 0)
         {
-            if (commander == null || result == null)
-            {
-                return;
-            }
+            if (commander == null || result == null) return;
 
             var changed = ApplyPassive(result);
-            if (commander.Archetype == CommanderArchetype.DiceCraft)
-            {
-                var chargeRank = GetBranchRank("passive_b");
-                var threshold = chargeRank >= 3 ? 3 : 4;
-                var sixCount = CountFace(result.Dice, JANGGO_LOAD_FACE);
-                if (chargeRank > 0 && sixCount >= threshold)
-                {
-                    AddCharge(GetRankedValue("passive_b", 0f, 1f, 2f, 2f), false);
-                    changed = true;
-                }
-            }
-
             switch (commander.Archetype)
             {
-                case CommanderArchetype.BetSize when pendingPayoutMultiplierUses > 0:
-                    result.Payout = Mathf.RoundToInt(result.Payout * pendingPayoutMultiplier);
-                    pendingPayoutMultiplierUses--;
+                case CommanderArchetype.BetSize:
+                    var balance = result.BalanceBeforeStake;
+                    var ratio = balance > 0 ? Mathf.Clamp01(result.Stake / (float)balance) : 0f;
+                    AddCharge(ratio * GetRankedValue("passive_b", 0f, 0.013f, 0.025f, 0.038f, 0.051f, 0.064f), false);
+                    if (pendingPayoutMultiplierUses > 0)
+                    {
+                        if (YahtzeeGambleSystem.GetMultiplier(result.Rank) >= 1f)
+                        {
+                            result.Payout = Mathf.RoundToInt(result.Payout * pendingPayoutMultiplier);
+                            if (gamble != null && gamble.RollChance(GetRankedValue("ultimate_c", 0f, 0.06f, 0.13f, 0.19f, 0.25f, 0.32f)))
+                            {
+                                result.Payout += Mathf.RoundToInt(result.Stake * BetSizeVaultBonus);
+                            }
+                        }
+
+                        pendingPayoutMultiplierUses = 0;
+                    }
+
                     changed = true;
                     break;
+
+                case CommanderArchetype.ExtraRoll:
+                    if (ultimatePendingResolution)
+                    {
+                        AddCharge(unusedFreeRerolls * GetRankedValue("ultimate_b", 0f, 0.12f, 0.25f, 0.37f, 0.50f, 0.62f), false);
+                    }
+
+                    pendingOttugiRevive = false;
+                    break;
+
+                case CommanderArchetype.Jackpot:
+                    if (pendingLuckyUltimateRefund)
+                    {
+                        var weight = GetLuckyTierWeight(result.Rank);
+                        AddCharge(weight * GetRankedValue("ultimate_b", 0f, 0.07f, 0.14f, 0.22f, 0.29f, 0.36f), false);
+                        pendingLuckyUltimateRefund = false;
+                        changed = true;
+                    }
+
+                    break;
+
                 case CommanderArchetype.Downside when pendingLossGuard:
-                    var wasLoss = result.Payout < result.Stake;
-                    ApplyRefund(result, NojangUltimateRefundRate);
+                    var rawLoss = Mathf.Max(0, result.Stake - result.Payout);
+                    var baseReturn = result.Payout + result.Refund;
+                    var profitFloor = result.Stake + Mathf.RoundToInt(result.Stake * GetRankedValue("ultimate_a", 0f, 0.11f, 0.23f, 0.34f, 0.46f, 0.57f));
+                    var reversal = rawLoss;
+                    if (rawLoss > 0 && gamble != null && gamble.RollChance(GetRankedValue("ultimate_c", 0f, 0.04f, 0.07f, 0.11f, 0.14f, 0.18f)))
+                    {
+                        reversal = Mathf.RoundToInt(rawLoss * NojangReversalMult);
+                    }
+
+                    var targetReturn = Mathf.Max(baseReturn, Mathf.Max(profitFloor, result.Payout + reversal));
+                    result.Refund = Mathf.Max(0, targetReturn - result.Payout);
+                    if (rawLoss > 0)
+                    {
+                        AddCharge(UltimateChargeMax * GetRankedValue("ultimate_b", 0f, 0.14f, 0.28f, 0.42f, 0.56f, 0.70f), false);
+                    }
+
                     pendingLossGuard = false;
-                    if (wasLoss)
-                    {
-                        AddCharge(UltimateChargeMax * GetRankedValue("ultimate_b", 0f, 0.50f, 0.65f, 0.80f), false);
-                    }
-                    else
-                    {
-                        var profitFloorRate = GetRankedValue("ultimate_a", 0f, 0.10f, 0.20f, 0.30f);
-                        if (profitFloorRate > 0f)
-                        {
-                            result.Payout = Mathf.Max(result.Payout, result.Stake + Mathf.RoundToInt(result.Stake * profitFloorRate));
-                        }
-                    }
                     changed = true;
+                    break;
+
+                case CommanderArchetype.DiceCraft:
+                    var sixCount = CountFace(result.Dice, JANGGO_LOAD_FACE);
+                    AddCharge(sixCount * GetRankedValue("passive_b", 0f, 0.018f, 0.035f, 0.053f, 0.071f, 0.088f), false);
+                    changed = sixCount > 0 || changed;
+                    break;
+
+                case CommanderArchetype.Combo:
+                    var won = YahtzeeGambleSystem.GetMultiplier(result.Rank) >= 1f;
+                    pendingComboIncrement = won
+                        ? (gamble != null && gamble.RollChance(GetRankedValue("passive_c", 0f, 0.04f, 0.09f, 0.13f, 0.17f, 0.21f)) ? 2 : 1)
+                        : 0;
+                    if (won)
+                    {
+                        AddCharge(GetRankedValue("passive_b", 0f, 0.04f, 0.09f, 0.13f, 0.17f, 0.21f), false);
+                    }
+
+                    pendingBeongaeStorm = false;
                     break;
             }
 
@@ -323,18 +404,30 @@ namespace ChaosDice
             if (changed) Changed?.Invoke();
         }
 
-        public GambleResult PreviewSettlement(int stake, YahtzeeRank rank, RuleDraftSystem rules, IReadOnlyList<int> diceValues = null)
+private static float GetLuckyTierWeight(YahtzeeRank rank)
+        {
+            switch (rank)
+            {
+                case YahtzeeRank.FullHouse: return 0.4f;
+                case YahtzeeRank.FourOfAKind: return 0.7f;
+                case YahtzeeRank.Straight: return 1.0f;
+                case YahtzeeRank.Yahtzee: return 1.5f;
+                default: return 0f;
+            }
+        }
+
+
+public GambleResult PreviewSettlement(int stake, YahtzeeRank rank, RuleDraftSystem rules, IReadOnlyList<int> diceValues = null, int balanceBeforeStake = 0)
         {
             stake = Mathf.Max(1, stake);
-            var previewRank = commander != null
-                && commander.Archetype == CommanderArchetype.Jackpot
-                && pendingRankLadderUses > 0
-                    ? PromoteRank(rank, pendingRankLadderSteps)
-                    : rank;
+            var previewRank = commander != null && commander.Archetype == CommanderArchetype.Jackpot && pendingRankLadderUses > 0
+                ? PromoteRank(rank, pendingRankLadderSteps)
+                : rank;
             var result = new GambleResult
             {
                 Rank = previewRank,
                 Stake = stake,
+                BalanceBeforeStake = Mathf.Max(stake, balanceBeforeStake),
                 Pattern = YahtzeeGambleSystem.GetPatternName(previewRank),
                 Multiplier = YahtzeeGambleSystem.GetMultiplier(previewRank),
                 Payout = YahtzeeGambleSystem.CalculatePayout(stake, previewRank),
@@ -349,96 +442,113 @@ namespace ChaosDice
             }
 
             ApplyPassive(result);
-            if (commander.Archetype == CommanderArchetype.BetSize && pendingPayoutMultiplierUses > 0)
+            if (commander.Archetype == CommanderArchetype.BetSize && pendingPayoutMultiplierUses > 0
+                && YahtzeeGambleSystem.GetMultiplier(result.Rank) >= 1f)
             {
                 result.Payout = Mathf.RoundToInt(result.Payout * pendingPayoutMultiplier);
             }
             else if (commander.Archetype == CommanderArchetype.Downside && pendingLossGuard)
             {
-                var wasLoss = result.Payout < result.Stake;
-                ApplyRefund(result, NojangUltimateRefundRate);
-                if (!wasLoss)
-                {
-                    var profitFloorRate = GetRankedValue("ultimate_a", 0f, 0.10f, 0.20f, 0.30f);
-                    result.Payout = Mathf.Max(result.Payout, result.Stake + Mathf.RoundToInt(result.Stake * profitFloorRate));
-                }
+                var profitFloor = result.Stake + Mathf.RoundToInt(result.Stake * GetRankedValue("ultimate_a", 0f, 0.11f, 0.23f, 0.34f, 0.46f, 0.57f));
+                result.Refund = Mathf.Max(result.Refund, profitFloor - result.Payout);
             }
 
             UpdateDisplayedMultiplier(result);
             return result;
         }
 
-        private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
+private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
         {
-            if (ultimatePendingResolution && commander != null && commander.Archetype != CommanderArchetype.Combo)
-            {
-                ultimatePendingResolution = false;
-            }
-
             var bonusCharge = 0f;
             if (commander != null)
             {
                 switch (commander.Archetype)
                 {
-                    case CommanderArchetype.BetSize:
-                        bonusCharge = Mathf.Floor(stake / 100f) * GetRankedValue("passive_b", 0f, 0.10f, 0.15f, 0.20f);
-                        break;
                     case CommanderArchetype.Jackpot when rank == YahtzeeRank.FourOfAKind || rank == YahtzeeRank.Yahtzee:
-                        bonusCharge = GetRankedValue("passive_b", 0f, 2f, 3f, 4f);
-                        if (rank == YahtzeeRank.Yahtzee) bonusCharge *= 1.5f;
+                        bonusCharge = GetRankedValue("passive_b", 0f, 0.30f, 0.62f, 0.95f, 1.26f, 1.58f);
                         break;
                     case CommanderArchetype.Downside:
+                        // The ultimate's full loss refund intentionally ends the loss streak:
+                        // when payout reaches the stake, the player did not lose gold on that gamble.
                         if (payout < stake)
                         {
-                            bonusCharge = Mathf.Floor((stake - payout) / 100f) * GetRankedValue("passive_b", 0f, 0.10f, 0.15f, 0.20f);
+                            bonusCharge = ((stake - payout) / 100f) * GetRankedValue("passive_b", 0f, 0.04f, 0.08f, 0.11f, 0.15f, 0.19f);
                             lossStreak++;
                         }
                         else
                         {
                             lossStreak = 0;
                         }
+
                         break;
                     case CommanderArchetype.Combo:
-                        var comboChargeRank = GetBranchRank("passive_b");
-                        var threshold = comboChargeRank >= 3 ? 1 : 2;
-                        if (comboChargeRank > 0 && comboStreak >= threshold)
+                        // Judge the result from the base rank multiplier, before comboFactor is applied.
+                        // Using payout here creates feedback where a high streak turns a losing rank into a win.
+                        if (pendingComboIncrement > 0)
                         {
-                            bonusCharge = GetRankedValue("passive_b", 0f, 1f, 2f, 2f);
+                            comboStreak += pendingComboIncrement;
                         }
-                        comboStreak++;
+                        else if (YahtzeeGambleSystem.GetMultiplier(rank) >= 1f)
+                        {
+                            comboStreak++;
+                        }
+                        else
+                        {
+                            comboStreak = 0;
+                        }
+
+                        pendingComboIncrement = 0;
                         break;
                 }
             }
 
+            ultimatePendingResolution = false;
             AddCharge(ChargePerGamble + bonusCharge);
         }
 
-        private bool ApplyPassive(GambleResult result)
+private bool ApplyPassive(GambleResult result)
         {
             switch (commander.Archetype)
             {
-                case CommanderArchetype.BetSize when result.Payout > 0:
-                    var coeff = GetRankedValue("passive_a", BetSizePassiveCoeff, 0.00065f, 0.0008f, 0.001f);
-                    AddPayoutMultiplier(result, Mathf.Min(BetSizePassiveCap, coeff * Mathf.Max(0, result.Stake)));
-                    return true;
+                case CommanderArchetype.BetSize:
+                    var rankMultiplier = YahtzeeGambleSystem.GetMultiplier(result.Rank);
+                    var carryRate = GetRankedValue("passive_c", 0f, 0.004f, 0.007f, 0.011f, 0.014f, 0.018f);
+                    if (rankMultiplier < 1f)
+                    {
+                        betSizeLossCarry += result.Stake * carryRate;
+                        return carryRate > 0f;
+                    }
+
+                    var effectiveStake = result.Stake + Mathf.RoundToInt(betSizeLossCarry);
+                    betSizeLossCarry = 0f;
+                    var balanceBeforeStake = Mathf.Max(result.Stake, result.BalanceBeforeStake);
+                    var ratio = Mathf.Clamp01(result.Stake / (float)balanceBeforeStake);
+                    var coeff = GetRankedValue("passive_a", BetSizeRatioCoeff, 0.084f, 0.088f, 0.093f, 0.097f, 0.101f);
+                    var bonus = coeff * ratio;
+                    result.Payout = Mathf.RoundToInt(effectiveStake * (rankMultiplier + bonus));
+                    return bonus > 0f || effectiveStake != result.Stake;
+
                 case CommanderArchetype.Jackpot when result.Rank == YahtzeeRank.Yahtzee || result.Rank == YahtzeeRank.FourOfAKind:
-                    AddPayoutMultiplier(result, GetRankedValue("passive_a", LuckyPassiveBonus, 0.4f, 0.5f, 0.6f));
+                    AddPayoutMultiplier(result, GetRankedValue("passive_a", LuckyPassiveBonus, 0.33f, 0.35f, 0.38f, 0.41f, 0.43f));
                     if (result.Rank == YahtzeeRank.Yahtzee)
                     {
-                        result.Payout += Mathf.RoundToInt(result.Stake * GetRankedValue("passive_c", 0f, 0.3f, 0.5f, 0.7f));
+                        result.Payout += Mathf.RoundToInt(result.Stake * GetRankedValue("passive_c", 0f, 0.15f, 0.29f, 0.43f, 0.58f, 0.72f));
                     }
+
                     return true;
+
                 case CommanderArchetype.Downside:
-                    var refundRate = GetRankedValue("passive_a", NojangPassiveRefundRate, 0.27f, 0.33f, 0.40f);
-                    var streakBonus = lossStreak * GetRankedValue("passive_c", 0f, 0.03f, 0.05f, 0.07f);
-                    ApplyRefund(result, Mathf.Min(0.55f, refundRate + streakBonus));
+                    var refundRate = GetRankedValue("passive_a", NojangPassiveRefundRate, 0.22f, 0.24f, 0.26f, 0.28f, 0.30f);
+                    var streakBonus = lossStreak * GetRankedValue("passive_c", 0f, 0.010f, 0.019f, 0.029f, 0.038f, 0.048f);
+                    ApplyRefund(result, refundRate + streakBonus);
                     return result.Payout < result.Stake;
+
                 case CommanderArchetype.Combo when result.Payout > 0:
-                    var step = GetRankedValue("passive_a", BeongaeComboStep, 0.05f, 0.06f, 0.08f);
-                    var cap = GetRankedValue("passive_c", BeongaeComboCap, 0.16f, 0.20f, 0.24f);
-                    var bonus = overdriveActive ? overdriveBonus : Mathf.Min(cap, step * comboStreak);
-                    result.Payout = Mathf.RoundToInt(result.Payout * (1f + bonus));
-                    return bonus > 0f;
+                    var step = GetRankedValue("passive_a", BeongaeStreakStep, 0.074f, 0.077f, 0.081f, 0.084f, 0.088f);
+                    var comboBonus = step * comboStreak * (pendingBeongaeStorm ? BeongaeStormMult : 1f);
+                    result.Payout = Mathf.RoundToInt(result.Payout * (1f + comboBonus));
+                    return comboBonus > 0f;
+
                 default:
                     return false;
             }
@@ -456,22 +566,9 @@ namespace ChaosDice
                 return;
             }
 
-            if (state != GameState.WaveCombat)
-            {
-                return;
-            }
-
-            if (commander != null && commander.Archetype == CommanderArchetype.Combo)
+            if (state == GameState.WaveCombat && commander != null && commander.Archetype == CommanderArchetype.Combo)
             {
                 ultimatePendingResolution = false;
-            }
-
-            if (comboStreak != 0 || overdriveActive)
-            {
-                comboStreak = 0;
-                overdriveActive = false;
-                overdriveBonus = BeongaeOverdriveBonus;
-                Changed?.Invoke();
             }
         }
 
@@ -494,16 +591,25 @@ namespace ChaosDice
 
         private int GetBranchRank(string branchId)
         {
-            return branchRanks.TryGetValue(branchId, out var rank) ? Mathf.Clamp(rank, 0, 3) : 0;
+            return branchRanks.TryGetValue(branchId, out var rank) ? Mathf.Clamp(rank, 0, MetaConstants.MAX_RANK) : 0;
         }
 
-        private float GetRankedValue(string branchId, float baseValue, float rank1, float rank2, float rank3)
+        private float GetRankedValue(
+            string branchId,
+            float baseValue,
+            float rank1,
+            float rank2,
+            float rank3,
+            float rank4,
+            float rank5)
         {
             switch (GetBranchRank(branchId))
             {
                 case 1: return rank1;
                 case 2: return rank2;
                 case 3: return rank3;
+                case 4: return rank4;
+                case 5: return rank5;
                 default: return baseValue;
             }
         }
@@ -584,8 +690,12 @@ namespace ChaosDice
             pendingFreeRerolls = 0;
             pendingJanggoUltimateBias = false;
             pendingJanggoCarryBias = 0f;
-            overdriveActive = false;
-            overdriveBonus = BeongaeOverdriveBonus;
+            pendingLuckyUltimateRefund = false;
+            pendingOttugiRevive = false;
+            pendingOttugiReviveUsed = false;
+            pendingBeongaeStorm = false;
+            pendingComboIncrement = 0;
+            betSizeLossCarry = 0f;
             ultimatePendingResolution = false;
         }
     }

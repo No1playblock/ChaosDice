@@ -11,6 +11,31 @@ namespace ChaosDice
         private const string InGameHudActionBarMarkerName = "_ActionBar5SlotRadial_v1";
         private const string InGameHudZoneAMarkerName = "_HudZoneA5Elements_v1";
 
+        internal readonly struct HudActionSlot
+        {
+            public HudActionSlot(string name, float x, float width, float height)
+            {
+                Name = name;
+                X = x;
+                Width = width;
+                Height = height;
+            }
+
+            public readonly string Name;
+            public readonly float X;
+            public readonly float Width;
+            public readonly float Height;
+        }
+
+        internal static readonly HudActionSlot[] InGameHudActionSlots =
+        {
+            new HudActionSlot("PortraitImage", -440f, 140f, 140f),
+            new HudActionSlot("ROLL TOWER", -240f, 180f, 144f),
+            new HudActionSlot("START WAVE", 0f, 200f, 150f),
+            new HudActionSlot("GAMBLE 40", 210f, 120f, 120f),
+            new HudActionSlot("ULTIMATE", 430f, 160f, 160f),
+        };
+
         private GameObject CreateMainLobbySizedPanel(Transform parent)
         {
             var panel = CreatePanel("MainLobby", parent, new Color(0f, 0f, 0f, 0f));
@@ -260,33 +285,38 @@ namespace ChaosDice
 
         private void BuildInGameHudActionBar(Transform actionBar)
         {
+            var portraitSlot = InGameHudActionSlots[0];
+            var drawSlot = InGameHudActionSlots[1];
+            var startSlot = InGameHudActionSlots[2];
+            var gambleSlot = InGameHudActionSlots[3];
+            var ultimateSlot = InGameHudActionSlots[4];
             commanderPortraitImage = AddPixelImage(actionBar, "PortraitImage",
-                skin != null ? skin.GetCommanderPortraitSprite(0) : null, -440, 0, 140, 140, Color.white, true);
+                skin != null ? skin.GetCommanderPortraitSprite(0) : null, portraitSlot.X, 0, portraitSlot.Width, portraitSlot.Height, Color.white, true);
             var portraitBorder = AddPixelImage(commanderPortraitImage.transform, "PortraitBorder",
                 skin != null ? skin.InGameHudCommanderPortraitRing : null, 0, 0, 154, 154, Color.white, true);
             var profileButton = portraitBorder.gameObject.AddComponent<Button>();
             profileButton.targetGraphic = portraitBorder;
             SetUiCommand(portraitBorder.gameObject, UiCommand.OpenInGameProfile);
 
-            var drawButton = AddHudActionButton(actionBar, "ROLL TOWER", -240, 0, 150, 150,
+            var drawButton = AddHudActionButton(actionBar, drawSlot.Name, drawSlot.X, 0, drawSlot.Width, drawSlot.Height,
                 new Color(0.95f, 0.62f, 0.08f, 1f), skin != null ? skin.InGameHudDrawButton : null, UiCommand.RollTower);
             AddPixelImage(drawButton.transform, "DrawIcon", skin != null ? skin.InGameHudDrawIcon : null, 0, 32, 76, 68, Color.white, true);
-            AddPixelText(drawButton.transform, "DrawLabel", "\uD0C0\uC6CC \uC0DD\uC131", 0, -13, 118, 38, 27, Color.white, TextAlignmentOptions.Center);
+            AddPixelText(drawButton.transform, "DrawLabel", "\uD0C0\uC6CC \uC0DD\uC131", 0, -13, 140, 38, 27, Color.white, TextAlignmentOptions.Center);
             AddPixelPanel(drawButton.transform, "DrawCostPanel", 0, -51, 108, 34, new Color(0.36f, 0.20f, 0.05f, 0.72f), skin != null ? skin.InGameHudDrawCostPanel : null);
             AddPixelImage(drawButton.transform, "DrawCostIcon", skin != null ? skin.InGameHudGoldIcon : null, -29, -51, 23, 23, Color.white, true);
             AddPixelText(drawButton.transform, "DrawCostText", string.Empty, 15, -51, 62, 28, 21, CreamText(), TextAlignmentOptions.Center);
 
-            var gambleButton = AddHudActionButton(actionBar, "GAMBLE 40", -35, 0, 150, 150,
+            var gambleButton = AddHudActionButton(actionBar, gambleSlot.Name, gambleSlot.X, 0, gambleSlot.Width, gambleSlot.Height,
                 new Color(0.42f, 0.16f, 0.70f, 1f), skin != null ? skin.InGameHudGambleButton : null, UiCommand.OpenGamble);
-            AddPixelImage(gambleButton.transform, "GambleIcon", skin != null ? skin.InGameHudGambleIcon : null, 0, 27, 78, 63, Color.white, true);
-            AddPixelText(gambleButton.transform, "GambleLabel", "\uB3C4\uBC15", 0, -29, 120, 42, 29, Color.white, TextAlignmentOptions.Center);
+            AddPixelImage(gambleButton.transform, "GambleIcon", skin != null ? skin.InGameHudGambleIcon : null, 0, 20, 62, 50, Color.white, true);
+            AddPixelText(gambleButton.transform, "GambleLabel", "\uB3C4\uBC15", 0, -34, 108, 32, 22, Color.white, TextAlignmentOptions.Center);
 
-            var startButton = AddHudActionButton(actionBar, "START WAVE", 195, 0, 200, 160,
+            var startButton = AddHudActionButton(actionBar, startSlot.Name, startSlot.X, 0, startSlot.Width, startSlot.Height,
                 new Color(0.96f, 0.62f, 0.08f, 1f), skin != null ? skin.InGameHudBattleStartButton : null, UiCommand.StartWave);
             AddPixelImage(startButton.transform, "BattleStartIcon", skin != null ? skin.InGameHudBattleStartIcon : null, 0, 32, 76, 72, Color.white, true);
             AddPixelText(startButton.transform, "BattleStartLabel", "\uC804\uD22C \uC2DC\uC791", 0, -36, 170, 52, 30, CreamText(), TextAlignmentOptions.Center);
 
-            var ultimateButton = AddHudActionButton(actionBar, "ULTIMATE", 430, 0, 160, 160,
+            var ultimateButton = AddHudActionButton(actionBar, ultimateSlot.Name, ultimateSlot.X, 0, ultimateSlot.Width, ultimateSlot.Height,
                 new Color(1f, 1f, 1f, 0.001f), skin != null ? skin.InGameHudUltimatePanel : null, UiCommand.Ultimate);
 
             ultimateRingBackground = AddPixelImage(ultimateButton.transform, "UltimateRingBackground",

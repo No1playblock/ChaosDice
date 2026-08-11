@@ -46,6 +46,7 @@ namespace ChaosDice
         {
             RetrofitDiceOverlayVisuals();
             RetrofitRunInfoVisuals();
+            RetrofitInGameHudActionBarLayout();
             RetrofitUltimateRingVisuals();
         }
 
@@ -309,7 +310,6 @@ namespace ChaosDice
                 if (slot == null) continue;
                 SetImageFallback(slot, ChaosDiceUiPalette.PanelSunken);
                 SetTextColor(slot.transform, "Plus", ChaosDiceUiPalette.TextDisabled);
-                EnsureDashedSlotOutline(slot.transform, ChaosDiceUiPalette.TextDisabled);
                 EnsureAugmentChip(slot.transform, "RarityChip", 176f, 52f, 112f,
                     ChaosDiceUiPalette.RaritySilver, "실버");
                 EnsureAugmentChip(slot.transform, "BranchChip", 316f, 52f, 132f,
@@ -356,14 +356,6 @@ namespace ChaosDice
             {
                 SetImageFallback(ultimate, ChaosDiceUiPalette.PanelSunken);
                 SetTextColor(ultimate.transform, "Description", ChaosDiceUiPalette.TextSecondary);
-                var chargeHint = FindChild(ultimate.transform, "ChargeHint");
-                if (chargeHint != null)
-                {
-                    var image = GetOrAddComponent<Image>(chargeHint);
-                    image.color = ChaosDiceUiPalette.BtnBuild;
-                    image.raycastTarget = false;
-                    SetFirstLabelColor(chargeHint, ChaosDiceUiPalette.TextOnDark);
-                }
 
                 SetImageColor(ultimate.transform, "ProgressEmpty", ChaosDiceUiPalette.BgWallSlot);
                 for (var i = 0; i < CommanderAbilitySystem.UltimateChargeMax; i++)
@@ -437,6 +429,64 @@ namespace ChaosDice
                 SetTextColor(summary.transform, "RunWave", ChaosDiceUiPalette.TextSecondary);
             }
             SetTextColor(root.transform, "EmptyState", ChaosDiceUiPalette.TextDisabled);
+        }
+
+        private void RetrofitInGameHudActionBarLayout()
+        {
+            var actionBar = FindChild(runPanel != null ? runPanel.transform : null, "Buttons");
+            if (actionBar == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < InGameHudActionSlots.Length; i++)
+            {
+                var slot = InGameHudActionSlots[i];
+                var target = FindChild(actionBar.transform, slot.Name);
+                if (target == null)
+                {
+                    continue;
+                }
+
+                Place(target.GetComponent<RectTransform>(), slot.X, 0f, slot.Width, slot.Height);
+            }
+
+            RetrofitInGameHudActionBarChildren(actionBar.transform);
+        }
+
+        private static void RetrofitInGameHudActionBarChildren(Transform actionBar)
+        {
+            var drawButton = FindChild(actionBar, "ROLL TOWER");
+            PlaceChild(drawButton != null ? drawButton.transform : null, "DrawLabel", 0f, -13f, 140f, 38f);
+
+            var gambleButton = FindChild(actionBar, "GAMBLE 40");
+            var gambleRoot = gambleButton != null ? gambleButton.transform : null;
+            PlaceChild(gambleRoot, "GambleIcon", 0f, 20f, 62f, 50f);
+            PlaceChild(gambleRoot, "GambleLabel", 0f, -34f, 108f, 32f);
+            SetChildFontSize(gambleRoot, "GambleLabel", 22f);
+        }
+
+        private static void PlaceChild(Transform parent, string childName, float x, float y, float width, float height)
+        {
+            var child = FindChild(parent, childName);
+            if (child != null)
+            {
+                Place(child.GetComponent<RectTransform>(), x, y, width, height);
+            }
+        }
+
+        private static void SetChildFontSize(Transform parent, string childName, float fontSize)
+        {
+            var child = FindChild(parent, childName);
+            var label = FindFirstLabel(child);
+            if (label == null)
+            {
+                return;
+            }
+
+            label.fontSize = fontSize;
+            label.fontSizeMin = Mathf.Max(12f, fontSize * 0.55f);
+            label.fontSizeMax = fontSize;
         }
 
         private void RetrofitUltimateRingVisuals()
@@ -618,21 +668,7 @@ namespace ChaosDice
             outline.useGraphicAlpha = false;
         }
 
-        private void EnsureDashedSlotOutline(Transform slot, Color color)
-        {
-            var width = slot.GetComponent<RectTransform>() != null
-                ? slot.GetComponent<RectTransform>().rect.width - 36f
-                : 810f;
-            var top = EnsureText(slot, "DashedOutlineTop", "- - - - - - - - - - - - - - - -",
-                0f, 83f, width, 24f, 18f, color, TextAlignmentOptions.Center);
-            var bottom = EnsureText(slot, "DashedOutlineBottom", "- - - - - - - - - - - - - - - -",
-                0f, -83f, width, 24f, 18f, color, TextAlignmentOptions.Center);
-            var left = EnsureText(slot, "DashedOutlineLeft", "|\n|\n|",
-                -410f, 0f, 24f, 130f, 18f, color, TextAlignmentOptions.Center);
-            var right = EnsureText(slot, "DashedOutlineRight", "|\n|\n|",
-                410f, 0f, 24f, 130f, 18f, color, TextAlignmentOptions.Center);
-            top.raycastTarget = bottom.raycastTarget = left.raycastTarget = right.raycastTarget = false;
-        }
+
 
         private void EnsureAugmentChip(
             Transform slot,

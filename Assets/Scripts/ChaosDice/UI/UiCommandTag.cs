@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace ChaosDice
 {
@@ -43,6 +43,11 @@ namespace ChaosDice
 
         CloseOverlay,
         HudSpeedToggle,
+        UpgradeRailSlot,
+        UpgradeBranchSelect,
+        UpgradeSell,
+        UpgradeSellCancel,
+        UpgradeSellConfirm,
     }
 
     [DisallowMultipleComponent]
