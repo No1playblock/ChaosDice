@@ -704,7 +704,7 @@ private void Update()
             {
                 var enemy = enemies[i];
                 var metric = enemy.Position.y;
-                if (IsWithinReach(enemy.Position.y, range)
+                if (IsWithinReach(enemy.Position, range)
                     && (targetFarthest ? metric > bestMetric : metric < bestMetric))
                 {
                     best = enemy;
@@ -721,10 +721,17 @@ private void Update()
             return upgradedRange * (rules != null ? rules.TowerRangeMultiplier : 1f);
         }
 
-        private bool IsWithinReach(float enemyY, float range)
+        private bool IsWithinReach(Vector2 enemyPosition, float range)
         {
             var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
-            return enemyY <= boundaryY + Mathf.Max(0f, range);
+            var depth = enemyPosition.y - boundaryY;
+            if (depth < 0f)
+            {
+                return false;
+            }
+
+            var radius = Mathf.Max(0f, range);
+            return enemyPosition.x * enemyPosition.x + depth * depth <= radius * radius;
         }
 
 private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime target)
@@ -891,7 +898,7 @@ private List<EnemyRuntime> BuildPierceCandidates(
                     var enemy = enemies[i];
                     if (enemy != null
                         && Mathf.Abs(enemy.Position.x - primary.Position.x) < 0.62f
-                        && IsWithinReach(enemy.Position.y, range))
+                        && IsWithinReach(enemy.Position, range))
                     {
                         result.Add(enemy);
                     }
@@ -905,7 +912,7 @@ private List<EnemyRuntime> BuildPierceCandidates(
             for (var aimIndex = 0; aimIndex < enemies.Count; aimIndex++)
             {
                 var aim = enemies[aimIndex];
-                if (aim == null || aim.Id == excludedAimTargetId || !IsWithinReach(aim.Position.y, range))
+                if (aim == null || aim.Id == excludedAimTargetId || !IsWithinReach(aim.Position, range))
                 {
                     continue;
                 }
@@ -921,7 +928,7 @@ private List<EnemyRuntime> BuildPierceCandidates(
                 for (var enemyIndex = 0; enemyIndex < enemies.Count; enemyIndex++)
                 {
                     var enemy = enemies[enemyIndex];
-                    if (enemy == null || !IsWithinReach(enemy.Position.y, range))
+                    if (enemy == null || !IsWithinReach(enemy.Position, range))
                     {
                         continue;
                     }
@@ -964,7 +971,7 @@ private EnemyRuntime FindAlternateTarget(EnemyRuntime primary, float range)
             for (var i = 0; i < enemies.Count; i++)
             {
                 var enemy = enemies[i];
-                if (enemy == null || enemy == primary || !IsWithinReach(enemy.Position.y, range))
+                if (enemy == null || enemy == primary || !IsWithinReach(enemy.Position, range))
                 {
                     continue;
                 }

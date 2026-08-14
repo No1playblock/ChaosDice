@@ -16,6 +16,7 @@ namespace ChaosDice
     {
         public const int Count = 6;
         private static Vector2 origin = new Vector2(0f, -3.2f);
+        private static readonly Vector2[] worldPositions = new Vector2[Count];
         private static readonly Vector2[] offsets =
         {
             new Vector2(-2.531f, 0f), new Vector2(-1.519f, 0f), new Vector2(-0.506f, 0f),
@@ -30,8 +31,34 @@ namespace ChaosDice
                 return;
             }
 
-            for (var i = 0; i < Count; i++) offsets[i] = slotOffsets[i];
+            for (var i = 0; i < Count; i++)
+            {
+                offsets[i] = slotOffsets[i];
+                worldPositions[i] = origin + offsets[i];
+            }
         }
+
+        public static bool ConfigureWorldPositions(IReadOnlyList<Vector2> positions)
+        {
+            if (positions == null || positions.Count != Count)
+            {
+                return false;
+            }
+
+            var changed = false;
+            for (var i = 0; i < Count; i++)
+            {
+                if ((worldPositions[i] - positions[i]).sqrMagnitude > 0.000001f)
+                {
+                    changed = true;
+                }
+
+                worldPositions[i] = positions[i];
+            }
+
+            return changed;
+        }
+
 
         public static BoardPosition PositionOf(int slot)
         {
@@ -51,7 +78,7 @@ namespace ChaosDice
 
         public static Vector2 WorldOf(int slot)
         {
-            return origin + offsets[Mathf.Clamp(slot, 0, Count - 1)];
+            return worldPositions[Mathf.Clamp(slot, 0, Count - 1)];
         }
 
         public static int? SlotAtWorld(Vector2 worldPosition, float maxDistance)
@@ -101,6 +128,7 @@ namespace ChaosDice
         private TowerDefinition[] definitions;
         private int nextTowerId = 1;
         private int upgradingSlot = -1;
+        private float upgradeStartRange;
 
         public static event Action Changed;
         public static event Action<TowerInstance> TowerSpawned;
@@ -199,6 +227,29 @@ namespace ChaosDice
             return tower != null ? SlotLayout.WorldOf(tower.Slot) : Vector2.zero;
         }
 
+        public bool ConfigureSlotWorldPositions(IReadOnlyList<Vector2> worldPositions)
+        {
+            if (worldPositions == null || worldPositions.Count != SlotLayout.Count)
+            {
+                Debug.LogError($"[BoardSystem] Tower slot layout requires exactly {SlotLayout.Count} positions.", this);
+                return false;
+            }
+
+            if (!SlotLayout.ConfigureWorldPositions(worldPositions))
+            {
+                return true;
+            }
+
+            for (var i = 0; i < towers.Count; i++)
+            {
+                RefreshTowerView(towers[i]);
+            }
+
+            Changed?.Invoke();
+            return true;
+        }
+
+
         public Rect GetPlacementWorldBounds()
         {
             var min = SlotLayout.WorldOf(0);
@@ -276,6 +327,7 @@ namespace ChaosDice
         {
             if (upgradingSlot >= 0 || GetTowerAtSlot(slot) == null) return false;
             upgradingSlot = slot;
+            upgradeStartRange = GetTowerRange(slots[slot]);
             objectPool?.SetViewSelected(slots[slot].View, true);
             Changed?.Invoke();
             return true;
@@ -300,6 +352,21 @@ namespace ChaosDice
 
             upgradingSlot = -1;
             Changed?.Invoke();
+            if (confirmed && tower != null)
+            {
+                var upgradedRange = GetTowerRange(tower);
+                if (!Mathf.Approximately(upgradeStartRange, upgradedRange))
+                {
+                    objectPool?.PlayTowerRangeTransition(
+                        GetBaseBoundaryY(),
+                        upgradeStartRange,
+                        upgradedRange,
+                        WaveSystem.DefaultLaneHalfWidth,
+                        GetLaneLength());
+                }
+            }
+
+            upgradeStartRange = 0f;
         }
 
         private void EnsureSlotLayout()
@@ -461,10 +528,22 @@ namespace ChaosDice
                 return;
             }
 
-            var range = UpgradeTuning.TowerRange(definition.Range, tower.Upgrade)
-                        * (rules != null ? rules.TowerRangeMultiplier : 1f);
-            objectPool?.ShowTowerRangeBand(GetBaseBoundaryY(), Mathf.Min(range, GetLaneLength()), WaveSystem.DefaultLaneHalfWidth);
+            objectPool?.ShowTowerRangeSemicircle(
+                GetBaseBoundaryY(),
+                GetTowerRange(tower),
+                WaveSystem.DefaultLaneHalfWidth,
+                GetLaneLength());
         }
+
+        private float GetTowerRange(TowerInstance tower)
+        {
+            var towerDefinition = GetDefinition(tower);
+            return towerDefinition == null
+                ? 0f
+                : UpgradeTuning.TowerRange(towerDefinition.Range, tower.Upgrade)
+                  * (rules != null ? rules.TowerRangeMultiplier : 1f);
+        }
+
 
         private TowerInstance FindTower(int towerId)
         {
