@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: de42da936db779e44b5326fadf2972e2
+guid: a344789ee9e7cb6479d199ec842c4ab6
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 2433152336268005233
-    second: ResumeButton_0
+      213: 5957241946984069012
+    second: panel_resume_660x135_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -113,13 +113,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: ResumeButton_0
+      name: panel_resume_660x135_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 1665
-        height: 471
+        width: 660
+        height: 135
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 17f8aaf882b44c120800000000000000
-      internalID: 2433152336268005233
+      spriteID: 497ba0becff5ca250800000000000000
+      internalID: 5957241946984069012
       vertices: []
       indices: 
       edges: []
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      ResumeButton_0: 2433152336268005233
+      panel_resume_660x135_0: 5957241946984069012
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

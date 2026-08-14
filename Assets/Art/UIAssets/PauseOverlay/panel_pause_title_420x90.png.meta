@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 8f283247ca5865c4eb4f8730fdb962bb
+guid: f15c05d0f91234549b84829025ab2769
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 8778018607499906158
-    second: RestartIcon_Simple_0
+      213: 6098048201743610365
+    second: panel_pause_title_420x90_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -113,13 +113,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: RestartIcon_Simple_0
+      name: panel_pause_title_420x90_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 730
-        height: 839
+        width: 420
+        height: 90
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: e6c0dc36a69c1d970800000000000000
-      internalID: 8778018607499906158
+      spriteID: df13328d78e90a450800000000000000
+      internalID: 6098048201743610365
       vertices: []
       indices: 
       edges: []
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      RestartIcon_Simple_0: 8778018607499906158
+      panel_pause_title_420x90_0: 6098048201743610365
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

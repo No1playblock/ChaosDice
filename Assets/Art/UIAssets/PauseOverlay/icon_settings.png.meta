@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 9786595be727c9b47ab8a7486fe5dc19
+guid: eb8aab96440efb148a4a95fd1267f7d0
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -3377932753344288291
-    second: RestartIcon_0
+      213: -461434991869414348
+    second: icon_settings_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -46,7 +46,7 @@ TextureImporter:
   nPOTScale: 0
   lightmap: 0
   compressionQuality: 50
-  spriteMode: 2
+  spriteMode: 1
   spriteExtrude: 1
   spriteMeshType: 1
   alignment: 0
@@ -113,13 +113,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: RestartIcon_0
+      name: icon_settings_0
       rect:
         serializedVersion: 2
-        x: 0
-        y: 0
-        width: 836
-        height: 884
+        x: 2
+        y: 2
+        width: 251
+        height: 252
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: dd9a1c1de0c2f11d0800000000000000
-      internalID: -3377932753344288291
+      spriteID: 43430b6d157a899f0800000000000000
+      internalID: -461434991869414348
       vertices: []
       indices: 
       edges: []
@@ -138,7 +138,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: 
+    spriteID: 5e97eb03825dee720800000000000000
     internalID: 0
     vertices: []
     indices: 
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      RestartIcon_0: -3377932753344288291
+      icon_settings_0: -461434991869414348
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
