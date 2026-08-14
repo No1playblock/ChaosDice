@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -158,6 +158,7 @@ namespace ChaosDice
         public EnemyDefinition Definition;
         public float Hp;
         public Vector2 Position;
+        public float AnimPhase;
         public GameObject View;
     }
 

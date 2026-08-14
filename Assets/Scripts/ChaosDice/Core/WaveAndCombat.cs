@@ -53,14 +53,18 @@ namespace ChaosDice
         [SerializeField] private float spawnY = DefaultSpawnY;
         [SerializeField] private float baseY = 0f;
         [SerializeField, Range(0f, 1f)] private float baseProximityStart = 0.8f;
+        private const int EnemyWalkFrameCount = 8;
+
         [SerializeField] private Sprite enemySprite;
-        [SerializeField] private Sprite pigeonSprite;
-        [SerializeField] private Sprite squirrelSprite;
-        [SerializeField] private Sprite raccoonSprite;
-        [SerializeField] private Sprite foxSprite;
+        [SerializeField] private Sprite[] pigeonWalkSprites = new Sprite[EnemyWalkFrameCount];
+        [SerializeField] private Sprite[] squirrelWalkSprites = new Sprite[EnemyWalkFrameCount];
+        [SerializeField] private Sprite[] raccoonWalkSprites = new Sprite[EnemyWalkFrameCount];
+        [SerializeField] private Sprite[] foxWalkSprites = new Sprite[EnemyWalkFrameCount];
         [SerializeField] private ObjectPoolManager objectPool;
         [SerializeField] private BoardSystem board;
         [SerializeField] private RuleDraftSystem rules;
+        [SerializeField] private RectTransform baseBoundaryLine;
+        [SerializeField] private RectTransform entityLayerRoot;
 
         private readonly List<EnemyRuntime> enemies = new List<EnemyRuntime>();
         private readonly List<EnemyRuntime> healthBarCandidates = new List<EnemyRuntime>(EnemyHealthBarCapacity);
@@ -69,6 +73,8 @@ namespace ChaosDice
         private int spawned;
         private int nextEnemyId = 1;
         private bool running;
+        private float cachedBaseBoundaryY;
+        private bool hasCachedBaseBoundary;
 
         public static event Action Changed;
         public static event Action<EnemyRuntime> EnemyKilled;
@@ -76,6 +82,51 @@ namespace ChaosDice
         public static event Action<WaveDefinition> WaveCleared;
         public static event Action<WaveSystem, int, int> SpawnProgressed;
         public static event Action<int> RoundBoundaryReached;
+
+        private void Awake()
+        {
+            LoadEnemyWalkSprites(ref pigeonWalkSprites, "pigeon");
+            LoadEnemyWalkSprites(ref squirrelWalkSprites, "squirrel");
+            LoadEnemyWalkSprites(ref raccoonWalkSprites, "raccoon");
+            LoadEnemyWalkSprites(ref foxWalkSprites, "fox");
+        }
+
+        private void Start()
+        {
+            CacheBaseBoundaryPosition();
+        }
+
+        public bool CacheBaseBoundaryPosition()
+        {
+            if (baseBoundaryLine == null || entityLayerRoot == null)
+            {
+                Debug.LogError("[WaveSystem] BaseBoundaryLine and EntityLayer root must be assigned before the game starts.", this);
+                return false;
+            }
+
+            var uiPosition = entityLayerRoot.InverseTransformPoint(baseBoundaryLine.position);
+            cachedBaseBoundaryY = ObjectPoolManager.UiToWorldPosition(uiPosition).y;
+            hasCachedBaseBoundary = true;
+            return true;
+        }
+
+
+
+        private static void LoadEnemyWalkSprites(ref Sprite[] frames, string resourceName)
+        {
+            if (frames == null || frames.Length != EnemyWalkFrameCount)
+            {
+                frames = new Sprite[EnemyWalkFrameCount];
+            }
+
+            for (var i = 0; i < frames.Length; i++)
+            {
+                if (frames[i] == null)
+                {
+                    frames[i] = Resources.Load<Sprite>($"EnemyWalk/{resourceName}/enemy_{resourceName}_walk_f{i + 1:00}");
+                }
+            }
+        }
 
         public IReadOnlyList<EnemyRuntime> Enemies => enemies;
         public bool IsRunning => running;
@@ -185,7 +236,7 @@ namespace ChaosDice
             {
                 var enemy = enemies[i];
                 enemy.Position += Vector2.down * enemy.Definition.MoveSpeed * LaneSpeedBase * GetWorldLaneLength() * Time.deltaTime;
-                var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
+                var boundaryY = GetBaseBoundaryY();
                 var laneLength = Mathf.Max(0.01f, spawnY - boundaryY);
                 var progress = Mathf.Clamp01((spawnY - enemy.Position.y) / laneLength);
                 if (progress >= baseProximityStart)
@@ -206,7 +257,7 @@ namespace ChaosDice
                 }
             }
 
-            RefreshEnemyViews();
+            RefreshEnemyViews(true);
 
             if (spawned >= currentWave.SpawnQueue.Length && enemies.Count == 0)
             {
@@ -226,7 +277,8 @@ namespace ChaosDice
                 Id = nextEnemyId++,
                 Definition = definition,
                 Hp = definition.MaxHp,
-                Position = CreateSpawnPosition()
+                Position = CreateSpawnPosition(),
+                AnimPhase = UnityEngine.Random.value * EnemyWalkFrameCount
             };
             enemies.Add(enemy);
             spawned++;
@@ -252,19 +304,19 @@ namespace ChaosDice
                 return false;
             }
 
-            if (board != null)
-            {
-                return enemy.Position.y <= board.GetBaseBoundaryY();
-            }
-
-            return enemy.Position.y <= baseY;
+            return enemy.Position.y <= GetBaseBoundaryY();
         }
 
         private float GetWorldLaneLength()
         {
-            var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
-            return Mathf.Max(0.01f, Mathf.Abs(spawnY - boundaryY));
+            return Mathf.Max(0.01f, Mathf.Abs(spawnY - GetBaseBoundaryY()));
         }
+
+        private float GetBaseBoundaryY()
+        {
+            return hasCachedBaseBoundary ? cachedBaseBoundaryY : baseY;
+        }
+
 
         private void KillEnemy(EnemyRuntime enemy)
         {
@@ -320,7 +372,8 @@ namespace ChaosDice
                 return;
             }
 
-            var authoredSprite = GetEnemySprite(enemy.Definition.Archetype);
+            var frameIndex = Mathf.FloorToInt(enemy.AnimPhase) % EnemyWalkFrameCount;
+            var authoredSprite = GetEnemySprite(enemy.Definition.Archetype, frameIndex);
             var sprite = authoredSprite != null ? authoredSprite : ChaosVisuals.EnemySprite;
             var color = authoredSprite != null ? Color.white : enemy.Definition.Color;
             var visualHeight = GetEnemyVisualHeight(enemy.Definition.Archetype);
@@ -351,12 +404,17 @@ namespace ChaosDice
             }
         }
 
-        private void RefreshEnemyViews()
+        private void RefreshEnemyViews(bool advanceWalkAnimation = false)
         {
             healthBarCandidates.Clear();
             for (var i = 0; i < enemies.Count; i++)
             {
                 var enemy = enemies[i];
+                if (advanceWalkAnimation)
+                {
+                    var animationFps = Mathf.Clamp(12f * enemy.Definition.MoveSpeed, 6f, 20f);
+                    enemy.AnimPhase = Mathf.Repeat(enemy.AnimPhase + animationFps * Time.deltaTime, EnemyWalkFrameCount);
+                }
                 ApplyEnemyView(enemy);
                 if (objectPool == null || !ShouldShowEnemyHealthBar(enemy))
                 {
@@ -428,26 +486,31 @@ namespace ChaosDice
             return Mathf.Max(48f, EnemyHealthBarBaseWidth * multiplier);
         }
 
-        private Sprite GetEnemySprite(EnemyArchetype archetype)
+        private Sprite GetEnemySprite(EnemyArchetype archetype, int frameIndex)
         {
-            Sprite sprite;
+            var frames = GetEnemyWalkSprites(archetype);
+            var clampedIndex = Mathf.Clamp(frameIndex, 0, EnemyWalkFrameCount - 1);
+            if (frames != null && clampedIndex < frames.Length && frames[clampedIndex] != null)
+            {
+                return frames[clampedIndex];
+            }
+
+            return enemySprite;
+        }
+
+        private Sprite[] GetEnemyWalkSprites(EnemyArchetype archetype)
+        {
             switch (archetype)
             {
                 case EnemyArchetype.Runner:
-                    sprite = squirrelSprite;
-                    break;
+                    return squirrelWalkSprites;
                 case EnemyArchetype.Brute:
-                    sprite = raccoonSprite;
-                    break;
+                    return raccoonWalkSprites;
                 case EnemyArchetype.Boss:
-                    sprite = foxSprite;
-                    break;
+                    return foxWalkSprites;
                 default:
-                    sprite = pigeonSprite;
-                    break;
+                    return pigeonWalkSprites;
             }
-
-            return sprite != null ? sprite : enemySprite;
         }
 
         private static float GetEnemyVisualHeight(EnemyArchetype archetype)
