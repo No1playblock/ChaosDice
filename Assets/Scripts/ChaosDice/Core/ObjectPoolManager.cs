@@ -291,6 +291,15 @@ namespace ChaosDice
         private RectTransform dismissSurface;
         private Image dismissSurfaceImage;
         private RectTransform rangeIndicator;
+        private RectTransform rangeIndicatorDisc;
+        private bool rangeTransitionActive;
+        private float rangeTransitionElapsed;
+        private float rangeTransitionDuration;
+        private float rangeTransitionBoundaryY;
+        private float rangeTransitionFrom;
+        private float rangeTransitionTo;
+        private float rangeTransitionLaneHalfWidth;
+        private float rangeTransitionLaneLength;
         private Image rangeIndicatorImage;
         private Action dismissHandler;
         private const string RangeDismissSurfaceName = "TowerRangeDismissSurface";
@@ -423,6 +432,7 @@ namespace ChaosDice
         private void Update()
         {
             UpdateCombatVfx(Time.deltaTime);
+            UpdateTowerRangeTransition(Time.unscaledDeltaTime);
         }
 
         public void SetUiRoot(RectTransform uiRoot)
@@ -444,6 +454,8 @@ namespace ChaosDice
             dismissSurface = null;
             dismissSurfaceImage = null;
             rangeIndicator = null;
+            rangeIndicatorDisc = null;
+            rangeTransitionActive = false;
             rangeIndicatorImage = null;
             ClearCombatVfx();
             ClearRuleMarkers();
@@ -704,28 +716,101 @@ namespace ChaosDice
             enemyHealthBarPool.Enqueue(widget);
         }
 
-        public void ShowTowerRangeBand(float boundaryY, float range, float laneHalfWidth)
+        public void ShowTowerRangeSemicircle(float boundaryY, float range, float laneHalfWidth, float laneLength)
         {
-            if (activeUiRoot == null || range <= 0f || laneHalfWidth <= 0f)
+            rangeTransitionActive = false;
+            ApplyTowerRangeSemicircle(boundaryY, range, laneHalfWidth, laneLength);
+        }
+
+        public void PlayTowerRangeTransition(
+            float boundaryY,
+            float fromRange,
+            float toRange,
+            float laneHalfWidth,
+            float laneLength,
+            float duration = 0.35f)
+        {
+            if (activeUiRoot == null
+                || fromRange <= 0f
+                || toRange <= 0f
+                || laneHalfWidth <= 0f
+                || laneLength <= 0f)
             {
                 return;
             }
 
-            EnsureRangeIndicator();
-            rangeIndicator.gameObject.SetActive(true);
-            rangeIndicator.anchoredPosition = WorldToUiPosition(new Vector2(0f, boundaryY + range * 0.5f));
-            rangeIndicator.sizeDelta = WorldToUiPosition(new Vector2(laneHalfWidth * 2f, range));
-            var desiredIndex = dismissSurface != null ? Mathf.Min(2, activeUiRoot.childCount - 1) : Mathf.Min(1, activeUiRoot.childCount - 1);
-            rangeIndicator.SetSiblingIndex(desiredIndex);
+            rangeTransitionBoundaryY = boundaryY;
+            rangeTransitionFrom = fromRange;
+            rangeTransitionTo = toRange;
+            rangeTransitionLaneHalfWidth = laneHalfWidth;
+            rangeTransitionLaneLength = laneLength;
+            rangeTransitionElapsed = 0f;
+            rangeTransitionDuration = Mathf.Max(0.01f, duration);
+            rangeTransitionActive = true;
+            ApplyTowerRangeSemicircle(boundaryY, fromRange, laneHalfWidth, laneLength);
         }
+
 
         public void HideTowerRange()
         {
+            rangeTransitionActive = false;
             if (rangeIndicator != null)
             {
                 rangeIndicator.gameObject.SetActive(false);
             }
         }
+
+        private void UpdateTowerRangeTransition(float unscaledDeltaTime)
+        {
+            if (!rangeTransitionActive)
+            {
+                return;
+            }
+
+            rangeTransitionElapsed += Mathf.Max(0f, unscaledDeltaTime);
+            var progress = Mathf.Clamp01(rangeTransitionElapsed / rangeTransitionDuration);
+            ApplyTowerRangeSemicircle(
+                rangeTransitionBoundaryY,
+                Mathf.Lerp(rangeTransitionFrom, rangeTransitionTo, progress),
+                rangeTransitionLaneHalfWidth,
+                rangeTransitionLaneLength);
+            if (progress >= 1f)
+            {
+                rangeTransitionActive = false;
+                if (rangeIndicator != null)
+                {
+                    rangeIndicator.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void ApplyTowerRangeSemicircle(float boundaryY, float range, float laneHalfWidth, float laneLength)
+        {
+            if (activeUiRoot == null || range <= 0f || laneHalfWidth <= 0f || laneLength <= 0f)
+            {
+                return;
+            }
+
+            EnsureRangeIndicator();
+            var maskPosition = WorldToUiPosition(new Vector2(0f, boundaryY + laneLength * 0.5f));
+            var diameter = range * 2f * PixelsPerWorldUnit;
+            rangeIndicator.gameObject.SetActive(true);
+            rangeIndicator.anchoredPosition = maskPosition;
+            rangeIndicator.sizeDelta = new Vector2(
+                Mathf.Max(activeUiRoot.rect.width, diameter),
+                laneLength * PixelsPerWorldUnit);
+
+            var discCenter = WorldToUiPosition(new Vector2(0f, boundaryY));
+            rangeIndicatorDisc.anchoredPosition = discCenter - maskPosition;
+            rangeIndicatorDisc.sizeDelta = new Vector2(diameter, diameter);
+
+            var desiredIndex = dismissSurface != null
+                ? Mathf.Min(2, activeUiRoot.childCount - 1)
+                : Mathf.Min(1, activeUiRoot.childCount - 1);
+            rangeIndicator.SetSiblingIndex(desiredIndex);
+        }
+
+
 
         public void RefreshRuleBoardMarkers(RuleDraftSystem rules, BoardSystem board, WaveSystem wave)
         {
@@ -1267,20 +1352,52 @@ namespace ChaosDice
 
         private void EnsureRangeIndicator()
         {
-            if (rangeIndicator != null)
+            if (rangeIndicator != null && rangeIndicatorDisc != null)
             {
                 return;
             }
+            for (var i = 0; i < activeUiRoot.childCount; i++)
+            {
+                var child = activeUiRoot.GetChild(i);
+                if (child.name != "TowerRangeMask")
+                {
+                    continue;
+                }
 
-            var go = new GameObject("TowerRangeIndicator", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(activeUiRoot, false);
-            rangeIndicator = go.GetComponent<RectTransform>();
-            rangeIndicatorImage = go.GetComponent<Image>();
-            rangeIndicatorImage.sprite = ChaosVisuals.SquareSprite;
+                var existingDisc = child.Find("TowerRangeDisc") as RectTransform;
+                if (existingDisc == null || child.GetComponent<RectMask2D>() == null)
+                {
+                    continue;
+                }
+
+                rangeIndicator = child as RectTransform;
+                rangeIndicatorDisc = existingDisc;
+                rangeIndicatorImage = existingDisc.GetComponent<Image>();
+                if (rangeIndicator != null && rangeIndicatorImage != null)
+                {
+                    return;
+                }
+            }
+
+            var maskObject = new GameObject("TowerRangeMask", typeof(RectTransform), typeof(RectMask2D));
+            maskObject.transform.SetParent(activeUiRoot, false);
+            rangeIndicator = maskObject.GetComponent<RectTransform>();
+            rangeIndicator.anchorMin = new Vector2(0.5f, 0.5f);
+            rangeIndicator.anchorMax = new Vector2(0.5f, 0.5f);
+            rangeIndicator.pivot = new Vector2(0.5f, 0.5f);
+
+            var discObject = new GameObject("TowerRangeDisc", typeof(RectTransform), typeof(Image));
+            discObject.transform.SetParent(rangeIndicator, false);
+            rangeIndicatorDisc = discObject.GetComponent<RectTransform>();
+            rangeIndicatorDisc.anchorMin = new Vector2(0.5f, 0.5f);
+            rangeIndicatorDisc.anchorMax = new Vector2(0.5f, 0.5f);
+            rangeIndicatorDisc.pivot = new Vector2(0.5f, 0.5f);
+            rangeIndicatorImage = discObject.GetComponent<Image>();
+            rangeIndicatorImage.sprite = ChaosVisuals.CircleSprite;
             rangeIndicatorImage.color = new Color(0.2f, 0.75f, 1f, 0.22f);
             rangeIndicatorImage.raycastTarget = false;
             rangeIndicatorImage.preserveAspect = false;
-            go.SetActive(false);
+            maskObject.SetActive(false);
         }
 
         private void EnsureDismissSurface()

@@ -271,7 +271,7 @@ namespace ChaosDice
                     button.onClick.AddListener(ResumeFromPauseOverlay);
                     break;
                 case UiCommand.HudSpeedToggle:
-                    button.onClick.AddListener(() => SetSettingsGameSpeed(settingsGameSpeed >= 2 ? 1 : 2));
+                    button.onClick.AddListener(() => SetSettingsGameSpeed(CurrentGameSpeed() >= 2 ? 1 : 2));
                     break;
                 case UiCommand.SettingsOpen:
                     button.onClick.AddListener(() => OpenSettingsOverlay(IsChildOf(button.transform, pauseOverlayPanel != null ? pauseOverlayPanel.transform : null)));

@@ -37,8 +37,8 @@ namespace ChaosDice
 
         private const string CanvasVersionMarkerName = "_GameOverWaveSplit_v1";
 
-        // 12 authored spin frames at 24 fps form one 0.5-second loop.
-        private const int DICE_SPIN_FPS = 24;
+        // 12 authored spin frames at 48 fps form one 0.25-second loop.
+        private const int DICE_SPIN_FPS = 48;
         // UX tuning knob: match the 0.60-second SFX_Dice_Roll clip (GDD F6).
         private const float DICE_ROLL_DURATION = 0.60f;
         private const float DICE_LAND_STAGGER = 0.07f;
@@ -1202,6 +1202,12 @@ private void BindButtonActions()
                 areas |= UiRefreshArea.Commander | UiRefreshArea.LobbyCurrency | UiRefreshArea.Profile;
             }
 
+
+
+            if ((changes & GameSnapshotChange.GameSpeed) != 0)
+            {
+                areas |= UiRefreshArea.Run;
+            }
             if ((changes & GameSnapshotChange.PlayRecord) != 0)
             {
                 areas |= UiRefreshArea.Profile;
@@ -2142,7 +2148,7 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
                     ? $"도박 {gamble.GamblesLeftThisWave}/{gamble.MaxGamblesPerWaveValue}"
                     : "도박");
             SetButtonInteractable(UiCommand.StartWave, inPrep);
-            SetButtonInteractable(UiCommand.HudSpeedToggle, manager.State == GameState.WaveCombat);
+            SetButtonInteractable(UiCommand.HudSpeedToggle, inRun);
             SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
             RefreshChuruStartButtonVisuals();
 

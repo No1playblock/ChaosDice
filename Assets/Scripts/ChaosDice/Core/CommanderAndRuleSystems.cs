@@ -930,7 +930,8 @@ private bool ApplyPassive(GambleResult result)
                 return false;
             }
 
-            var replacement = DrawSameTierRule(index, currentDraftTier);
+            var currentRuleId = currentChoices[index].RuleId;
+            var replacement = DrawSameTierRule(index, currentDraftTier, currentRuleId);
             if (replacement == null)
             {
                 return false;
@@ -1337,20 +1338,23 @@ private bool ApplyPassive(GambleResult result)
             return roll < goldWeight ? RuleTier.Gold : RuleTier.Platinum;
         }
 
-        private RuleDefinition DrawSameTierRule(int slotIndex, RuleTier tier)
+        private RuleDefinition DrawSameTierRule(int slotIndex, RuleTier tier, int excludedRuleId = -1)
         {
-            var pool = BuildEligiblePool(slotIndex, tier);
+            var pool = BuildEligiblePool(slotIndex, tier, excludedRuleId);
             return pool.Count > 0 ? pool[UnityEngine.Random.Range(0, pool.Count)] : null;
         }
 
-        private List<RuleDefinition> BuildEligiblePool(int slotIndex, RuleTier? requiredTier)
+        private List<RuleDefinition> BuildEligiblePool(int slotIndex, RuleTier? requiredTier, int excludedRuleId = -1)
         {
             var pool = new List<RuleDefinition>();
             var rules = AllRules;
             for (var i = 0; i < rules.Length; i++)
             {
                 var rule = rules[i];
-                if (rule == null || IsActive(rule.RuleId) || requiredTier.HasValue && rule.Tier != requiredTier.Value)
+                if (rule == null
+                    || rule.RuleId == excludedRuleId
+                    || IsActive(rule.RuleId)
+                    || requiredTier.HasValue && rule.Tier != requiredTier.Value)
                 {
                     continue;
                 }

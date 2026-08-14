@@ -211,6 +211,37 @@ public static bool IsRangeCardRetired(TowerInstance tower, float baseRange, floa
                    && (!rangeSaturated || CardGainAxis(cardId) != AxisKind.R);
         }
 
+        public static List<int> EligibleCardIds(bool rangeSaturated)
+        {
+            var eligible = new List<int>(CardCount);
+            for (var cardId = 0; cardId < CardCount; cardId++)
+            {
+                if (IsCardEligible(cardId, rangeSaturated))
+                {
+                    eligible.Add(cardId);
+                }
+            }
+
+            return eligible;
+        }
+
+        public static int[] DrawCardIds(List<int> candidates, int count, System.Func<int, int> pickBelow)
+        {
+            var pool = new List<int>(candidates);
+            var take = Mathf.Min(count, pool.Count);
+            var drawn = new int[take];
+            for (var i = 0; i < take; i++)
+            {
+                var index = pickBelow(pool.Count);
+                drawn[i] = pool[index];
+                pool.RemoveAt(index);
+            }
+
+            return drawn;
+        }
+
+
+
         // TODO(balance): OQ1 - 세 진영의 M 해석은 같은 기대 출력 배수를 목표로 한다.
         public static float ExpectedMultiOutput(UpgradeState state)
         {
@@ -639,23 +670,15 @@ public bool ConfirmPayment()
             var definition = board != null ? board.GetDefinition(tower) : null;
             var saturated = board != null && definition != null
                             && UpgradeTuning.IsRangeCardRetired(tower, definition.Range, board.GetLaneLength());
-            var pureCandidates = new List<int>(UpgradeTuning.PureCardCount);
-            var tradeoffCandidates = new List<int>(UpgradeTuning.TradeoffCardCount);
-            for (var id = 0; id < UpgradeTuning.CardCount; id++)
+            var candidates = UpgradeTuning.EligibleCardIds(saturated);
+            var drawn = UpgradeTuning.DrawCardIds(
+                candidates,
+                PresentedCardCount,
+                upperExclusive => UnityEngine.Random.Range(0, upperExclusive));
+            for (var i = 0; i < drawn.Length; i++)
             {
-                if (!UpgradeTuning.IsCardEligible(id, saturated)) continue;
-                if (id < UpgradeTuning.PureCardCount) pureCandidates.Add(id);
-                else tradeoffCandidates.Add(id);
+                options[i] = CreateCard(drawn[i], tier);
             }
-
-            var pureIndex = UnityEngine.Random.Range(0, pureCandidates.Count);
-            options[0] = CreateCard(pureCandidates[pureIndex], tier);
-            var firstIndex = UnityEngine.Random.Range(0, tradeoffCandidates.Count);
-            var firstTradeoff = tradeoffCandidates[firstIndex];
-            tradeoffCandidates.RemoveAt(firstIndex);
-            var secondTradeoff = tradeoffCandidates[UnityEngine.Random.Range(0, tradeoffCandidates.Count)];
-            options[1] = CreateCard(firstTradeoff, tier);
-            options[2] = CreateCard(secondTradeoff, tier);
         }
 
 private static UpgradeOption CreateCard(int id, int tier)
