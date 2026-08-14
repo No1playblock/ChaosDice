@@ -369,7 +369,7 @@ namespace ChaosDice
             var definition = GetDefinition(tower);
             var color = factionSprite != null ? Color.white : definition != null ? definition.Color : Color.white;
             var height = 0.90f;
-            var labelText = tower.Tier > 0 ? tower.Tier.ToString() : string.Empty;
+            var labelText = $"Lv{tower.Tier + 1}";
             if (objectPool != null)
             {
                 objectPool.ApplyView(tower.View, sprite, color, labelText, GetTowerWorldPosition(tower), height, 3.2f, 20);
@@ -393,7 +393,7 @@ namespace ChaosDice
                 labelObject.transform.localPosition = new Vector3(0f, 0f, -0.1f);
                 label = labelObject.AddComponent<TextMeshPro>();
             }
-            label.gameObject.SetActive(tower.Tier > 0);
+            label.gameObject.SetActive(true);
             label.alignment = TextAlignmentOptions.Center;
             label.fontSize = 3.2f;
             label.color = new Color(1f, 0.92f, 0.08f, 1f);
