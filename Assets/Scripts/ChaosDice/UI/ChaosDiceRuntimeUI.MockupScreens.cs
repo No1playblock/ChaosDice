@@ -1068,10 +1068,15 @@ namespace ChaosDice
                     continue;
                 }
 
+                var commander = commanders[tag.Param];
                 SetChildImageSprite(
                     card,
                     "CharacterFullBody",
-                    CommanderUpgradeFullBody(commanders[tag.Param]));
+                    CommanderUpgradeFullBody(commander));
+                SetChildLabelText(
+                    card,
+                    "ProgressText",
+                    GetCommanderUpgradeRank(commander) + "/" + CommanderUpgradeV2MasteryMaxRank);
             }
 
             if (actual >= expected)
