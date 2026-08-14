@@ -18,15 +18,17 @@ namespace ChaosDice
         private TextMeshProUGUI settingsPauseRestrictionText;
         private Image settingsBgmIcon;
         private Image settingsSfxIcon;
-        private Image settingsSpeedSelection;
+        private Image settingsSpeedTabsBackground;
         private Image settingsMotionTrack;
-        private RectTransform settingsMotionKnob;
+        private TextMeshProUGUI settingsMotionStateText;
+        private RectTransform settingsMotionStateRect;
         private Button settingsLogoutButton;
         private Button settingsResetButton;
         private GameObject settingsResetConfirmation;
         private bool settingsOpenedFromPause;
         private bool settingsReducedMotion;
         private int settingsGameSpeed = 1;
+        private static readonly Color SettingsMotionOffColor = new Color32(0xCF, 0xC6, 0xB8, 0xFF);
 
         private GameObject CreateSettingsOverlay(Transform parent)
         {
@@ -199,8 +201,7 @@ namespace ChaosDice
         {
             AddPixelImage(parent, "BattleSpeedIcon", skin != null ? skin.SettingsBattleSpeedIcon : null, -405, y, 88, 88, Color.white, true);
             AddPixelText(parent, "BattleSpeedLabel", "전투 배속", -250, y, 250, 70, 40, InkText(), TextAlignmentOptions.Left);
-            AddPixelImage(parent, "SpeedTabsBackground", skin != null ? skin.SettingsTabUnselectedDouble : null, 240, y, 430, 80, ChaosDiceUiPalette.PanelSunken, false);
-            settingsSpeedSelection = AddPixelImage(parent, "SettingsSpeedSelection", skin != null ? skin.SettingsTabSelected : null, 132, y, 215, 80, ChaosDiceUiPalette.HighlightSelect, false);
+            settingsSpeedTabsBackground = AddPixelImage(parent, "SpeedTabsBackground", skin != null ? skin.SettingsTabUnselectedDouble : null, 240, y, 430, 80, Color.white, false);
             MakeTransparentSettingsButton(parent, "SETTINGS_SPEED_1", 132, y, 215, 90);
             MakeTransparentSettingsButton(parent, "SETTINGS_SPEED_2", 348, y, 215, 90);
             AddPixelText(parent, "Speed1Label", "1x", 132, y, 150, 62, 38, InkText(), TextAlignmentOptions.Center);
@@ -212,14 +213,13 @@ namespace ChaosDice
             AddPixelImage(parent, "MotionIcon", skin != null ? skin.SettingsMotionReductionIcon : null, -405, y, 88, 88, Color.white, true);
             AddPixelText(parent, "MotionLabel", "모션 감소", -250, y + 18, 250, 58, 40, InkText(), TextAlignmentOptions.Left);
             AddPixelText(parent, "MotionDescription", "강한 연출을 줄입니다", -215, y - 28, 320, 42, 25, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
-            AddPixelText(parent, "MotionState", "OFF", 190, y, 130, 58, 35, InkText(), TextAlignmentOptions.Center);
-            var toggle = AddPixelPanel(parent, "SETTINGS_MOTION_TOGGLE", 350, y, 170, 76, ChaosDiceUiPalette.BgWallSlot, skin != null ? skin.SettingsToggleTrackOff : null);
+            var toggle = AddPixelPanel(parent, "SETTINGS_MOTION_TOGGLE", 350, y, 170, 76, SettingsMotionOffColor, skin != null ? skin.SettingsToggleTrackOff : null);
             var toggleButton = toggle.AddComponent<Button>();
             toggleButton.targetGraphic = toggle.GetComponent<Image>();
             SetUiCommand(toggle, UiCommand.SettingsMotionToggle);
             settingsMotionTrack = toggle.GetComponent<Image>();
-            var knob = AddPixelImage(toggle.transform, "SettingsMotionKnob", skin != null ? skin.SettingsToggleKnob : null, -43, 0, 70, 70, ChaosDiceUiPalette.PanelCream, true);
-            settingsMotionKnob = knob.rectTransform;
+            settingsMotionStateText = AddPixelText(toggle.transform, "Text (TMP)", "OFF", 43.6f, 0, 100, 58, 35, InkText(), TextAlignmentOptions.Center);
+            settingsMotionStateRect = settingsMotionStateText.rectTransform;
         }
 
         private void AddSettingsLegalRow(Transform parent, string commandName, string label, Sprite icon, float y)
@@ -269,9 +269,12 @@ namespace ChaosDice
             settingsPauseRestrictionText = FindFirstLabel(FindChild(settingsOverlayPanel.transform, "PauseRestriction"));
             settingsBgmIcon = FindChild(settingsOverlayPanel.transform, "SettingsBgmIcon")?.GetComponent<Image>();
             settingsSfxIcon = FindChild(settingsOverlayPanel.transform, "SettingsSfxIcon")?.GetComponent<Image>();
-            settingsSpeedSelection = FindChild(settingsOverlayPanel.transform, "SettingsSpeedSelection")?.GetComponent<Image>();
-            settingsMotionTrack = FindChild(settingsOverlayPanel.transform, "SETTINGS_MOTION_TOGGLE")?.GetComponent<Image>();
-            settingsMotionKnob = FindChild(settingsOverlayPanel.transform, "SettingsMotionKnob")?.GetComponent<RectTransform>();
+            settingsSpeedTabsBackground = FindChild(settingsOverlayPanel.transform, "SpeedTabsBackground")?.GetComponent<Image>();
+            var motionToggle = FindChild(settingsOverlayPanel.transform, "SETTINGS_MOTION_TOGGLE");
+            settingsMotionTrack = motionToggle?.GetComponent<Image>();
+            settingsMotionStateText = FindFirstLabel(FindChild(motionToggle != null ? motionToggle.transform : null, "Text (TMP)"))
+                ?? FindFirstLabel(FindChild(settingsOverlayPanel.transform, "MotionState"));
+            settingsMotionStateRect = settingsMotionStateText != null ? settingsMotionStateText.rectTransform : null;
             settingsLogoutButton = FindChild(settingsOverlayPanel.transform, "SETTINGS_LOGOUT")?.GetComponent<Button>();
             settingsResetButton = FindChild(settingsOverlayPanel.transform, "SETTINGS_RESET")?.GetComponent<Button>();
             settingsResetConfirmation = FindChild(settingsOverlayPanel.transform, "SettingsResetConfirmation");
@@ -356,7 +359,7 @@ namespace ChaosDice
                 SaveManager.SaveGameSpeed(settingsGameSpeed);
             }
 
-            RefreshSettingsOverlayState();
+            RefreshGameSpeedUi();
         }
 
         private void ToggleSettingsReducedMotion()
@@ -393,32 +396,8 @@ namespace ChaosDice
         private void RefreshSettingsOverlayState()
         {
             RefreshSettingsVolumeState();
-            if (settingsSpeedSelection != null)
-            {
-                var position = settingsSpeedSelection.rectTransform.anchoredPosition;
-                position.x = settingsGameSpeed >= 2 ? 348f : 132f;
-                settingsSpeedSelection.rectTransform.anchoredPosition = position;
-            }
-
-            if (settingsMotionTrack != null)
-            {
-                settingsMotionTrack.sprite = settingsReducedMotion
-                    ? skin != null ? skin.SettingsToggleTrackOn : null
-                    : skin != null ? skin.SettingsToggleTrackOff : null;
-            }
-
-            if (settingsMotionKnob != null)
-            {
-                var position = settingsMotionKnob.anchoredPosition;
-                position.x = settingsReducedMotion ? 43f : -43f;
-                settingsMotionKnob.anchoredPosition = position;
-            }
-
-            var motionState = FindFirstLabel(FindChild(settingsOverlayPanel != null ? settingsOverlayPanel.transform : null, "MotionState"));
-            if (motionState != null)
-            {
-                motionState.text = settingsReducedMotion ? "ON" : "OFF";
-            }
+            RefreshGameSpeedUi();
+            RefreshSettingsMotionState();
 
             if (settingsLogoutButton != null)
             {
@@ -438,6 +417,52 @@ namespace ChaosDice
             if (settingsAccountStatusText != null)
             {
                 settingsAccountStatusText.text = SaveManager.LoadGpgsSignedIn() ? "냥냥이 - 로그인됨" : "냥냥이 - 로그인되지 않음";
+            }
+        }
+
+        private int CurrentGameSpeed()
+        {
+            var currentSpeed = manager != null ? manager.GameSpeed : settingsGameSpeed;
+            return currentSpeed >= 2 ? 2 : 1;
+        }
+
+        private void RefreshGameSpeedUi()
+        {
+            settingsGameSpeed = CurrentGameSpeed();
+            if (hudSpeedLabel != null)
+            {
+                hudSpeedLabel.text = settingsGameSpeed + "x";
+            }
+
+            if (settingsSpeedTabsBackground != null && skin != null)
+            {
+                settingsSpeedTabsBackground.sprite = settingsGameSpeed >= 2
+                    ? skin.SettingsTabSelected
+                    : skin.SettingsTabUnselectedDouble;
+                settingsSpeedTabsBackground.color = Color.white;
+            }
+        }
+
+        private void RefreshSettingsMotionState()
+        {
+            if (settingsMotionTrack != null)
+            {
+                settingsMotionTrack.sprite = settingsReducedMotion
+                    ? skin != null ? skin.SettingsToggleTrackOn : null
+                    : skin != null ? skin.SettingsToggleTrackOff : null;
+                settingsMotionTrack.color = settingsReducedMotion ? Color.white : SettingsMotionOffColor;
+            }
+
+            if (settingsMotionStateText != null)
+            {
+                settingsMotionStateText.text = settingsReducedMotion ? "ON" : "OFF";
+            }
+
+            if (settingsMotionStateRect != null)
+            {
+                var position = settingsMotionStateRect.anchoredPosition;
+                position.x = settingsReducedMotion ? -41f : 43.6f;
+                settingsMotionStateRect.anchoredPosition = position;
             }
         }
 

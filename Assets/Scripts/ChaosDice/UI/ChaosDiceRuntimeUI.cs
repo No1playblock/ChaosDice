@@ -1202,6 +1202,12 @@ private void BindButtonActions()
                 areas |= UiRefreshArea.Commander | UiRefreshArea.LobbyCurrency | UiRefreshArea.Profile;
             }
 
+
+
+            if ((changes & GameSnapshotChange.GameSpeed) != 0)
+            {
+                areas |= UiRefreshArea.Run;
+            }
             if ((changes & GameSnapshotChange.PlayRecord) != 0)
             {
                 areas |= UiRefreshArea.Profile;
@@ -2142,7 +2148,7 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
                     ? $"도박 {gamble.GamblesLeftThisWave}/{gamble.MaxGamblesPerWaveValue}"
                     : "도박");
             SetButtonInteractable(UiCommand.StartWave, inPrep);
-            SetButtonInteractable(UiCommand.HudSpeedToggle, manager.State == GameState.WaveCombat);
+            SetButtonInteractable(UiCommand.HudSpeedToggle, inRun);
             SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
             RefreshChuruStartButtonVisuals();
 

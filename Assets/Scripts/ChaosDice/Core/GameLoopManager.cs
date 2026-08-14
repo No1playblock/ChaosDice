@@ -949,7 +949,7 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         private static bool UsesBattleSpeed(GameState state)
         {
-            return state == GameState.PrepPhase || state == GameState.WaveCombat;
+            return state == GameState.WaveCombat;
         }
 
         private static void NotifyEconomyChanged() => NotifySnapshot(GameSnapshotChange.Economy);
