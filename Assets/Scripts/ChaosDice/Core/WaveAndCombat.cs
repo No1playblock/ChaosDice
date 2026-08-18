@@ -18,6 +18,9 @@ namespace ChaosDice
         internal const float MaxDepth = 1f;
         internal const float LaneSpeedBase = 0.085f;
         internal const float BaseSpawnInterval = 0.8f;
+        private const float HIT_FLASH_DURATION = 0.12f;
+        private static readonly Color HIT_FLASH_COLOR = new Color32(0xD8, 0x20, 0x00, 0xFF);
+        private const float HIT_FLASH_STRENGTH = 0.85f;
 
         public static IReadOnlyList<int> RuleDraftWaves => RuleDraftWaveSchedule;
 
@@ -59,7 +62,7 @@ namespace ChaosDice
         [SerializeField] private Sprite[] pigeonWalkSprites = new Sprite[EnemyWalkFrameCount];
         [SerializeField] private Sprite[] squirrelWalkSprites = new Sprite[EnemyWalkFrameCount];
         [SerializeField] private Sprite[] raccoonWalkSprites = new Sprite[EnemyWalkFrameCount];
-        [SerializeField] private Sprite[] foxWalkSprites = new Sprite[EnemyWalkFrameCount];
+        [SerializeField] private Sprite[] coyoteWalkSprites = new Sprite[EnemyWalkFrameCount];
         [SerializeField] private ObjectPoolManager objectPool;
         [SerializeField] private BoardSystem board;
         [SerializeField] private RuleDraftSystem rules;
@@ -88,7 +91,10 @@ namespace ChaosDice
             LoadEnemyWalkSprites(ref pigeonWalkSprites, "pigeon");
             LoadEnemyWalkSprites(ref squirrelWalkSprites, "squirrel");
             LoadEnemyWalkSprites(ref raccoonWalkSprites, "raccoon");
-            LoadEnemyWalkSprites(ref foxWalkSprites, "fox");
+            // TODO(coyote-art): 워크 8프레임 재생성(지시서 §B) 후 "coyote"로 교체하고
+            //                   Assets/Resources/EnemyWalk/fox/ → coyote/ 폴더·파일 리네임(§A-3).
+            //                   지금 로드되는 8프레임은 폐기 예정인 구 이족 여우 아트다.
+            LoadEnemyWalkSprites(ref coyoteWalkSprites, "fox");
         }
 
         private void Start()
@@ -205,13 +211,15 @@ namespace ChaosDice
                 return false;
             }
 
-            enemy.Hp -= Mathf.Max(0f, damage);
+            var appliedDamage = Mathf.Max(0f, damage);
+            enemy.Hp -= appliedDamage;
             if (enemy.Hp <= 0f)
             {
                 KillEnemy(enemy);
             }
             else
             {
+                if (appliedDamage > 0f) enemy.HitFlashRemaining = HIT_FLASH_DURATION;
                 RefreshEnemyViews();
             }
 
@@ -376,6 +384,12 @@ namespace ChaosDice
             var authoredSprite = GetEnemySprite(enemy.Definition.Archetype, frameIndex);
             var sprite = authoredSprite != null ? authoredSprite : ChaosVisuals.EnemySprite;
             var color = authoredSprite != null ? Color.white : enemy.Definition.Color;
+            if (enemy.HitFlashRemaining > 0f)
+            {
+                var t = Mathf.Clamp01(enemy.HitFlashRemaining / HIT_FLASH_DURATION);
+                var strength = HIT_FLASH_STRENGTH * (SaveManager.LoadReducedMotion() ? 0.5f : 1f);
+                color = Color.Lerp(color, HIT_FLASH_COLOR, strength * t);
+            }
             var visualHeight = GetEnemyVisualHeight(enemy.Definition.Archetype);
             if (objectPool != null)
             {
@@ -414,6 +428,7 @@ namespace ChaosDice
                 {
                     var animationFps = Mathf.Clamp(12f * enemy.Definition.MoveSpeed, 6f, 20f);
                     enemy.AnimPhase = Mathf.Repeat(enemy.AnimPhase + animationFps * Time.deltaTime, EnemyWalkFrameCount);
+                    enemy.HitFlashRemaining = Mathf.Max(0f, enemy.HitFlashRemaining - Time.deltaTime);
                 }
                 ApplyEnemyView(enemy);
                 if (objectPool == null || !ShouldShowEnemyHealthBar(enemy))
@@ -507,7 +522,7 @@ namespace ChaosDice
                 case EnemyArchetype.Brute:
                     return raccoonWalkSprites;
                 case EnemyArchetype.Boss:
-                    return foxWalkSprites;
+                    return coyoteWalkSprites;
                 default:
                     return pigeonWalkSprites;
             }
@@ -572,6 +587,14 @@ namespace ChaosDice
             public float Damage;
             public Vector2 HitPosition;
             public int SourceTowerId;
+            public int CritStacks;
+            public bool CanCarryDamage;
+            public bool IsPierceImpact;
+            public int PierceVariant;
+            public int ShotIndex;
+            public float VisualDelay;
+            public bool IsSpreadSecondary;
+            public bool EmitSpreadRipple;
             public float EmberDamageRatio;
             public float EmberDuration;
             public int EmberRuleId;
@@ -583,6 +606,14 @@ namespace ChaosDice
             public float DotTickInterval;
         }
 
+        private struct PendingHit
+        {
+            public AttackHit Hit;
+            public float Delay;
+            public int HitIndex;
+            public int HitCount;
+        }
+
         private struct AlleyStackState
         {
             public int LastTargetId;
@@ -590,7 +621,7 @@ namespace ChaosDice
         }
 
 
-private sealed class AreaDotField
+        internal sealed class AreaDotField
         {
             public TowerDefinition Definition;
             public TowerInstance SourceTower;
@@ -606,9 +637,12 @@ private sealed class AreaDotField
         }
 
         private readonly List<AreaDotField> activeAreaDotFields = new List<AreaDotField>();
+        private readonly List<PendingHit> pendingHits = new List<PendingHit>();
         private readonly Dictionary<int, AlleyStackState> alleyStackStates = new Dictionary<int, AlleyStackState>();
         private readonly List<EnemyRuntime> areaTargets = new List<EnemyRuntime>(24);
         private readonly RuleAttackFrame attackFrame = new RuleAttackFrame();
+
+        internal IReadOnlyList<AreaDotField> ActiveAreaDotFields => activeAreaDotFields;
 
         public void Configure(BoardSystem boardSystem, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem, ObjectPoolManager poolManager)
         {
@@ -623,6 +657,7 @@ private sealed class AreaDotField
             rules = ruleSystem;
             economy = economySystem;
             objectPool = poolManager;
+            objectPool?.SetAreaDotFieldSource(this);
         }
 
         public void Configure(BoardSystem boardSystem, WaveSystem waveSystem, ScoreSystem scoreSystem, RuleDraftSystem ruleSystem)
@@ -633,6 +668,7 @@ private sealed class AreaDotField
 private void OnDisable()
         {
             activeAreaDotFields.Clear();
+            pendingHits.Clear();
             alleyStackStates.Clear();
         }
 
@@ -646,10 +682,12 @@ private void Update()
             if (!wave.IsRunning)
             {
                 activeAreaDotFields.Clear();
+                pendingHits.Clear();
                 alleyStackStates.Clear();
                 return;
             }
 
+            UpdatePendingHits(Time.deltaTime);
             UpdateAreaDotFields(Time.deltaTime);
             rules?.AdvanceRuleDots(Time.deltaTime, this);
 
@@ -739,6 +777,8 @@ private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime 
             var towerPosition = board.GetTowerWorldPosition(tower);
             var targetPosition = target.Position;
             var hits = new List<AttackHit>();
+            var projectileTargets = new List<Vector2>(20);
+            var projectileContinuesPastTarget = new List<bool>(20);
             var areaRadius = 0f;
             Action resolveAttack;
 
@@ -788,6 +828,14 @@ private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime 
 
                     var hitsThisLine = Mathf.Min(pierceCount, candidates.Count);
                     totalPrimaryHits += hitsThisLine;
+                    if (hitsThisLine > 0)
+                    {
+                        projectileTargets.Add(candidates[hitsThisLine - 1].Position);
+                        projectileContinuesPastTarget.Add(nativePierce && ShouldSniperProjectileContinue(hitsThisLine, pierceCount));
+                    }
+                    var endpointDistance = hitsThisLine > 0
+                        ? Vector2.Distance(towerPosition, candidates[hitsThisLine - 1].Position)
+                        : 0f;
                     for (var i = 0; i < hitsThisLine; i++)
                     {
                         var enemy = candidates[i];
@@ -800,7 +848,8 @@ private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime 
                             nativePierce,
                             false,
                             out var emberRatio,
-                            out var emberDuration);
+                            out var emberDuration,
+                            out var critStacks);
                         if (nativePierce)
                         {
                             damage *= UpgradeTuning.SniperPierceDamageScaleForHits(
@@ -813,11 +862,12 @@ private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime 
                             damage *= rules.PierceDamageMultiplier;
                         }
 
-                        AddAttackHit(hits, tower.Id, enemy, damage, emberRatio, emberDuration, attackFrame.EmberRuleId);
-                        if (nativePierce)
-                        {
-                            GameCueBus.Emit(CueKind.PierceHit, enemy.Position, variant: i);
-                        }
+                        var distanceRatio = endpointDistance > 0.0001f
+                            ? Mathf.Clamp01(Vector2.Distance(towerPosition, enemy.Position) / endpointDistance)
+                            : 1f;
+                        AddAttackHit(hits, tower.Id, enemy, damage, emberRatio, emberDuration, attackFrame.EmberRuleId,
+                            nativePierce, i, line,
+                            ObjectPoolManager.PROJECTILE_FLIGHT_TIME * distanceRatio + line * ObjectPoolManager.MULTISHOT_STAGGER, critStacks);
                     }
                 }
 
@@ -844,6 +894,8 @@ private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime 
                     var shotTarget = tower.Upgrade.HasBranch(2) && shot % 2 == 1
                         ? FindAlternateTarget(target, GetTowerRange(tower, definition))
                         : target;
+                    projectileTargets.Add(shotTarget.Position);
+                    projectileContinuesPastTarget.Add(false);
                     var damage = CalculateDamage(
                         tower,
                         definition,
@@ -853,13 +905,17 @@ private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime 
                         false,
                         false,
                         out var emberRatio,
-                        out var emberDuration) * shotDamageScale;
+                        out var emberDuration,
+                        out var critStacks) * shotDamageScale;
                     if (tower.Upgrade.HasBranch(2))
                     {
                         damage *= UpgradeTuning.BranchPowerRatio;
                     }
                     damage *= GetAlleyStackDamageMultiplier(tower, shotTarget);
-                    AddAttackHit(hits, tower.Id, shotTarget, damage, emberRatio, emberDuration, attackFrame.EmberRuleId);
+                    AddAttackHit(hits, tower.Id, shotTarget, damage, emberRatio, emberDuration, attackFrame.EmberRuleId,
+                        shotIndex: shot,
+                        visualDelay: ObjectPoolManager.PROJECTILE_FLIGHT_TIME + shot * ObjectPoolManager.MULTISHOT_STAGGER,
+                        critStacks: critStacks);
                 }
                 AppendSpreadHits(hits, shotCount);
                 resolveAttack = () => ApplyAttackHits(hits);
@@ -867,7 +923,8 @@ private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime 
 
             if (objectPool != null)
             {
-                objectPool.PlayTowerAttack(tower.Faction, towerPosition, targetPosition, areaRadius, tower.View, resolveAttack);
+                objectPool.PlayTowerAttack(tower.Faction, towerPosition, targetPosition, projectileTargets,
+                    projectileContinuesPastTarget, areaRadius, tower.View, resolveAttack);
             }
             else
             {
@@ -996,6 +1053,7 @@ private EnemyRuntime FindAlternateTarget(EnemyRuntime primary, float range)
             bool isDot,
             out float emberRatio,
             out float emberDuration,
+            out int critStacks,
             float baseDamageOverride = -1f)
         {
             var baseDamage = baseDamageOverride >= 0f ? baseDamageOverride : definition.Damage;
@@ -1027,7 +1085,7 @@ private EnemyRuntime FindAlternateTarget(EnemyRuntime primary, float range)
                 critMultiplier += Mathf.Max(0f, rules.TowerCritMultiplierAdd + runtimeMods.TowerCritMultiplierAdd);
             }
 
-            var critStacks = UpgradeTuning.CriticalStackCount(critChance, UnityEngine.Random.value);
+            critStacks = UpgradeTuning.CriticalStackCount(critChance, UnityEngine.Random.value);
             var isCrit = critStacks > 0;
             if (isCrit)
             {
@@ -1069,10 +1127,10 @@ private EnemyRuntime FindAlternateTarget(EnemyRuntime primary, float range)
 
             var towerPosition = board.GetTowerWorldPosition(tower);
             var range = Mathf.Max(float.Epsilon, GetTowerRange(tower, definition));
-            var boundaryY = board != null ? board.GetBaseBoundaryY() : baseY;
-            var normalizedDistance = enemy != null
-                ? Mathf.Clamp01(Mathf.Max(0f, enemy.Position.y - boundaryY) / range)
-                : 0f;
+            // Rule 12 is authored as Always, but its value is tower-specific. The attack
+            // frame evaluates it from the final augmented/branched radius and canonical lane length.
+            var laneLength = board != null ? Mathf.Max(float.Epsilon, board.GetLaneLength()) : range;
+            var normalizedDistance = range / laneLength;
             attackFrame.Reset();
             var args = new RuleTriggerArgs(
                 sourceId: tower.Id,
@@ -1208,6 +1266,7 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                     true,
                     out var emberRatio,
                     out var emberDuration,
+                    out _,
                     field.Definition.DotTickDamage) * densityMultiplier * Mathf.Max(0f, field.DamageScale);
                 ApplyDamageNow(new AttackHit
                 {
@@ -1215,6 +1274,7 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                     Damage = damage,
                     HitPosition = enemy.Position,
                     SourceTowerId = field.SourceTowerId,
+                    CritStacks = 0,
                     EmberDamageRatio = emberRatio,
                     EmberDuration = emberDuration,
                     IsDot = true,
@@ -1231,7 +1291,9 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
             return depthComparison != 0 ? depthComparison : left.Id.CompareTo(right.Id);
         }
 
-        private static void AddAttackHit(List<AttackHit> hits, int sourceTowerId, EnemyRuntime enemy, float damage, float emberRatio, float emberDuration, int emberRuleId)
+        private static void AddAttackHit(List<AttackHit> hits, int sourceTowerId, EnemyRuntime enemy, float damage, float emberRatio,
+            float emberDuration, int emberRuleId, bool isPierceImpact = false, int pierceVariant = 0,
+            int shotIndex = 0, float visualDelay = 0f, int critStacks = 0)
         {
             if (hits == null || enemy == null)
             {
@@ -1244,6 +1306,12 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                 Damage = damage,
                 HitPosition = enemy.Position,
                 SourceTowerId = sourceTowerId,
+                CanCarryDamage = true,
+                IsPierceImpact = isPierceImpact,
+                PierceVariant = pierceVariant,
+                ShotIndex = Mathf.Max(0, shotIndex),
+                VisualDelay = Mathf.Max(0f, visualDelay),
+                CritStacks = Mathf.Max(0, critStacks),
                 EmberDamageRatio = emberRatio,
                 EmberDuration = emberDuration,
                 EmberRuleId = emberRuleId
@@ -1257,19 +1325,102 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                 return;
             }
 
+            var hitCount = hits.Count;
             for (var i = 0; i < hits.Count; i++)
             {
                 var hit = hits[i];
+                if (hit.VisualDelay > 0f)
+                {
+                    var delay = hit.VisualDelay;
+                    hit.VisualDelay = 0f;
+                    pendingHits.Add(new PendingHit
+                    {
+                        Hit = hit,
+                        Delay = delay,
+                        HitIndex = i + 1,
+                        HitCount = hitCount
+                    });
+                    continue;
+                }
+
+                ApplyOneHit(hit, i + 1, hitCount);
+            }
+        }
+
+        private void ApplyOneHit(in AttackHit hit, int hitIndex, int hitCount)
+        {
+            if (hit.CanCarryDamage)
+            {
+                ApplyAttackHitWithCarry(hit, hitIndex, hitCount);
+            }
+            else
+            {
                 ApplyDamageNow(hit);
             }
         }
 
-        private void ApplyDamageNow(in AttackHit hit)
+        private void UpdatePendingHits(float deltaTime)
+        {
+            if (pendingHits.Count == 0) return;
+            if (wave == null || !wave.IsRunning)
+            {
+                pendingHits.Clear();
+                return;
+            }
+
+            deltaTime = Mathf.Max(0f, deltaTime);
+            for (var i = pendingHits.Count - 1; i >= 0; i--)
+            {
+                var pending = pendingHits[i];
+                pending.Delay -= deltaTime;
+                if (pending.Delay > 0f)
+                {
+                    pendingHits[i] = pending;
+                    continue;
+                }
+
+                pendingHits.RemoveAt(i);
+                ApplyOneHit(pending.Hit, pending.HitIndex, pending.HitCount);
+            }
+        }
+
+        private void ApplyAttackHitWithCarry(in AttackHit originalHit, int hitIndex, int hitCount)
+        {
+            var enemy = originalHit.Enemy;
+            if (rules == null || wave == null || enemy == null || !wave.ContainsEnemy(enemy))
+            {
+                return;
+            }
+
+            var hit = originalHit;
+            attackFrame.Reset();
+            var args = new RuleTriggerArgs(
+                sourceId: hit.SourceTowerId,
+                targetId: enemy.Id,
+                worldPosition: hit.HitPosition,
+                enemyHpRatio: enemy.Definition != null && enemy.Definition.MaxHp > 0f ? enemy.Hp / enemy.Definition.MaxHp : 0f,
+                hitIndex: hitIndex,
+                hitCount: hitCount,
+                time: Time.time,
+                attackFrame: attackFrame);
+            rules.FireAttackHitBefore(args);
+            hit.Damage = Mathf.Max(0f, hit.Damage + attackFrame.BonusDamage);
+            var hpBefore = Mathf.Max(0f, enemy.Hp);
+            if (!ApplyDamageNow(hit))
+            {
+                return;
+            }
+
+            attackFrame.OverkillDamage = Mathf.Max(0f, hit.Damage - hpBefore);
+            rules.FireAttackHitAfter(args);
+        }
+
+        private bool ApplyDamageNow(in AttackHit hit)
         {
             var enemy = hit.Enemy;
             if (wave == null || enemy == null)
             {
-                return;
+                return false;
             }
 
             var killed = hit.Damage >= enemy.Hp;
@@ -1289,10 +1440,40 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
 
             if (!wave.DamageEnemy(enemy, hit.Damage))
             {
-                return;
+                return false;
             }
 
-            objectPool?.ShowDamageNumber(hit.HitPosition, hit.Damage);
+            var sourceTower = FindTower(hit.SourceTowerId);
+            var sourceFaction = sourceTower != null ? sourceTower.Faction : TowerFaction.Witch;
+            if (!hit.IsSpreadSecondary)
+            {
+                if (hit.IsPierceImpact)
+                {
+                    GameCueBus.Emit(CueKind.PierceHit, hit.HitPosition, variant: hit.PierceVariant);
+                    objectPool?.ShowTowerHitImpact(hit.HitPosition, TowerImpactVfxKind.Pierce,
+                        sourceFaction, hit.VisualDelay, hit.CritStacks);
+                }
+                else
+                {
+                    var sourceDefinition = sourceTower != null && board != null ? board.GetDefinition(sourceTower) : null;
+                    var isSplash = hit.IsDot || sourceFaction == TowerFaction.Witch
+                        || (sourceDefinition != null && sourceDefinition.AttackType == TowerAttackType.AreaDoT);
+                    objectPool?.ShowTowerHitImpact(hit.HitPosition,
+                        isSplash ? TowerImpactVfxKind.Splash : TowerImpactVfxKind.Shard,
+                        sourceFaction,
+                        hit.VisualDelay, hit.CritStacks);
+                }
+            }
+            if (hit.EmitSpreadRipple)
+            {
+                objectPool?.ShowSpreadRipple(hit.HitPosition, GetAreaBaselineRadius(), sourceFaction,
+                    hit.VisualDelay);
+            }
+            if (hit.CritStacks > 0)
+            {
+                GameCueBus.Emit(CueKind.TowerCrit, hit.HitPosition, magnitude: hit.CritStacks);
+            }
+            objectPool?.ShowDamageNumber(hit.HitPosition, hit.Damage, hit.VisualDelay, hit.CritStacks);
             score?.RegisterDamage(hit.Damage);
 
             if (!killed && hit.EmberDamageRatio > 0f && hit.EmberDuration > 0f && rules != null)
@@ -1313,13 +1494,13 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
 
             if (!killed)
             {
-                return;
+                return true;
             }
             TrySpawnDerivedAreaDot(hit);
             TryChainSniperExplosion(hit);
             if (rules == null)
             {
-                return;
+                return true;
             }
 
             if (attackFrame.PandemicRequested)
@@ -1335,6 +1516,8 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
             {
                 rules.RemoveEnemyRuleEntries(enemy.Id);
             }
+
+            return true;
         }
 
         public bool ProcessRuleDotTick(in RuleDotState dot)
@@ -1359,6 +1542,7 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                 Damage = Mathf.Max(0f, damage),
                 HitPosition = enemy.Position,
                 SourceTowerId = dot.SourceTowerId,
+                CritStacks = 0,
                 IsDot = true,
                 DotRuleId = dot.RuleId,
                 DotChainDepth = dot.ChainDepth,
@@ -1396,6 +1580,9 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                     Damage = endpoint.Damage * UpgradeTuning.SniperExplosionDamageScale * (tower.Upgrade.HasBranch(11) ? UpgradeTuning.SniperWideExplosionDamageScale : 1f),
                     HitPosition = enemy.Position,
                     SourceTowerId = tower.Id,
+                    CritStacks = endpoint.CritStacks,
+                    ShotIndex = endpoint.ShotIndex,
+                    VisualDelay = endpoint.VisualDelay,
                     EmberDamageRatio = endpoint.EmberDamageRatio,
                     EmberDuration = endpoint.EmberDuration,
                     EmberRuleId = endpoint.EmberRuleId,
@@ -1439,6 +1626,7 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                     Damage = source.Damage,
                     HitPosition = enemy.Position,
                     SourceTowerId = source.SourceTowerId,
+                    CritStacks = source.CritStacks,
                     BranchExplosionDepth = source.BranchExplosionDepth + 1
                 });
             }
@@ -1484,9 +1672,11 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
             var radiusSq = radius * radius;
             var enemies = wave.Enemies;
             var originalCount = Mathf.Min(primaryCount, hits.Count);
-            for (var i = 0; i < originalCount && hits.Count < 20; i++)
+            for (var i = 0; i < originalCount; i++)
             {
                 var primary = hits[i];
+                primary.EmitSpreadRipple = true;
+                hits[i] = primary;
                 for (var j = 0; j < enemies.Count && hits.Count < 20; j++)
                 {
                     var enemy = enemies[j];
@@ -1501,6 +1691,10 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                         Damage = primary.Damage * rules.SpreadDamageRatio,
                         HitPosition = enemy.Position,
                         SourceTowerId = primary.SourceTowerId,
+                        CritStacks = 0,
+                        ShotIndex = primary.ShotIndex,
+                        VisualDelay = primary.VisualDelay,
+                        IsSpreadSecondary = true,
                         EmberDamageRatio = primary.EmberDamageRatio,
                         EmberDuration = primary.EmberDuration,
                         EmberRuleId = primary.EmberRuleId
@@ -1636,7 +1830,7 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
             return null;
         }
 
-        private float GetAreaBaselineRadius()
+        public float GetAreaBaselineRadius()
         {
             var areaDefinition = board != null ? board.GetDefinition(TowerFaction.Witch) : null;
             return areaDefinition != null ? Mathf.Max(0f, areaDefinition.SplashRadius) : 0f;
@@ -1688,6 +1882,12 @@ private float GetAlleyStackDamageMultiplier(TowerInstance tower, EnemyRuntime en
             state.LastTargetId = enemy.Id;
             alleyStackStates[tower.Id] = state;
             return Mathf.Max(0f, 1f + UpgradeTuning.StackGain * state.Stacks);
+        }
+
+
+internal static bool ShouldSniperProjectileContinue(int hitsThisLine, int pierceCount)
+        {
+            return hitsThisLine > 0 && hitsThisLine < pierceCount;
         }
 }
 }

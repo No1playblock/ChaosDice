@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -159,6 +159,7 @@ namespace ChaosDice
         public float Hp;
         public Vector2 Position;
         public float AnimPhase;
+        public float HitFlashRemaining;
         public GameObject View;
     }
 
@@ -734,6 +735,7 @@ private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
         private static Sprite squareSprite;
         private static Sprite enemySprite;
         private static Sprite circleSprite;
+        private static Sprite dangerVignetteSprite;
 
         public static Sprite SquareSprite
         {
@@ -845,5 +847,46 @@ private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
                 UnityEngine.Object.DestroyImmediate(view);
             }
         }
-    }
+    
+
+public static Sprite DangerVignetteSprite
+        {
+            get
+            {
+                if (dangerVignetteSprite != null)
+                {
+                    return dangerVignetteSprite;
+                }
+
+                const int size = 64;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                {
+                    name = "DangerVignetteTexture",
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp,
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+                var pixels = new Color32[size * size];
+                var center = (size - 1) * 0.5f;
+                var radius = size * 0.5f;
+                for (var y = 0; y < size; y++)
+                {
+                    for (var x = 0; x < size; x++)
+                    {
+                        var distance = Vector2.Distance(new Vector2(x, y), new Vector2(center, center)) / radius;
+                        var edge = Mathf.InverseLerp(0.45f, 1f, distance);
+                        var alpha = Mathf.SmoothStep(0f, 1f, edge);
+                        pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                    }
+                }
+
+                texture.SetPixels32(pixels);
+                texture.Apply(false, false);
+                dangerVignetteSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+                dangerVignetteSprite.name = "DangerVignetteSprite";
+                dangerVignetteSprite.hideFlags = HideFlags.HideAndDontSave;
+                return dangerVignetteSprite;
+            }
+        }
+}
 }

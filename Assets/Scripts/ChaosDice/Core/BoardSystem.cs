@@ -207,6 +207,15 @@ namespace ChaosDice
             return true;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public bool DebugPlaceTower(TowerFaction faction)
+        {
+            if (!TryFindEmptySlot(out var slot)) return false;
+            AddTower(faction, slot, 0);
+            return true;
+        }
+#endif
+
         public TowerInstance GetTowerAtSlot(int slot)
         {
             return slot >= 0 && slot < slots.Length ? slots[slot] : null;
@@ -344,6 +353,7 @@ namespace ChaosDice
                     tower.Tier++;
                     tower.TotalInvested += Mathf.Max(0, paidCost);
                     RefreshTowerView(tower);
+                    objectPool?.PlayTierBadgePulse(tower.View);
                     TowerUpgraded?.Invoke(tower);
                 }
 

@@ -158,6 +158,7 @@ namespace ChaosDice
             GameLoopManager.OnSnapshotChanged += HandleSnapshotChanged;
             GameLoopManager.OnBootCompleted += HandleBootCompleted;
             BindRuleFeedbackEvents();
+            BindScreenVfxEvents();
             if (BalanceDatabaseBootstrap.IsLoaded)
             {
                 HandleBalanceLoaded();
@@ -178,11 +179,13 @@ namespace ChaosDice
             }
 
             CancelDiceRollPresentation();
+            CancelScreenVfx();
 
             GameLoopManager.OnStateChanged -= HandleStateChanged;
             GameLoopManager.OnSnapshotChanged -= HandleSnapshotChanged;
             GameLoopManager.OnBootCompleted -= HandleBootCompleted;
             UnbindRuleFeedbackEvents();
+            UnbindScreenVfxEvents();
             balanceUiInitialized = false;
             bootUiInitialized = false;
             pendingCommanderRunIndex = -1;
@@ -241,6 +244,11 @@ private void LateUpdate()
 
             RefreshCurrencyHudAnchorsIfNeeded();
             UpdateUltimateReadyPulse();
+            UpdateDangerVignette();
+            if (manager != null && manager.IsPaused)
+            {
+                CancelScreenVfx();
+            }
             UpdateNextWaveBadgePulse();
             UpdateChuruUi();
             UpdateProfileOverlayInput();
@@ -305,7 +313,10 @@ private void LateUpdate()
                 return;
             }
 
+            ConfigureCanvasRenderMode(canvas);
             CacheGeneratedReferences();
+            EnsureScreenVfxLayers();
+            ApplyEntityLayerOrder();
             BindEntityLayerRuntimeReferences();
             if (Application.isPlaying && manager != null && manager.IsBootReady)
             {
@@ -346,6 +357,7 @@ private void LateUpdate()
             ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
             entityLayerPanel = CreateEntityLayerPanel(root.transform);
             EnsureCurrencyVfxLayer();
+            EnsureScreenVfxLayers();
             diceOverlayPanel = CreateDiceOverlayPanel(root.transform);
             rulePanel = CreateRuleSizedPanel(root.transform);
             gameOverPanel = CreateGameOverSizedPanel(root.transform);
@@ -367,10 +379,8 @@ private void LateUpdate()
                 return;
             }
 
-            targetCanvas.renderMode = RenderMode.ScreenSpaceCamera;
-            targetCanvas.worldCamera = Camera.main;
-            targetCanvas.planeDistance = 1f;
-            targetCanvas.sortingOrder = 50;
+            ConfigureCanvasRenderMode(targetCanvas);
+            targetCanvas.sortingOrder = 0;
 
             var scaler = targetCanvas.GetComponent<CanvasScaler>();
             if (scaler == null)
@@ -386,6 +396,30 @@ private void LateUpdate()
                 targetCanvas.gameObject.AddComponent<GraphicRaycaster>();
             }
         }
+
+        private static void ConfigureCanvasRenderMode(Canvas targetCanvas)
+        {
+            if (targetCanvas == null)
+            {
+                return;
+            }
+
+            var mainCamera = Camera.main;
+            if (mainCamera == null)
+            {
+                targetCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                targetCanvas.worldCamera = null;
+                return;
+            }
+
+            targetCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+            targetCanvas.worldCamera = mainCamera;
+            targetCanvas.planeDistance = 1f;
+            targetCanvas.overrideSorting = false;
+            targetCanvas.sortingLayerName = "Default";
+            targetCanvas.sortingOrder = 0;
+        }
+
 
         private static void CreateCanvasVersionMarker(Transform parent)
         {
@@ -1002,59 +1036,53 @@ private void BindButtonActions()
             }
         }
 
-        private void ApplyEntityLayerOrder()
+private void ApplyEntityLayerOrder()
         {
-            if (entityLayerPanel != null)
+            if (!Application.isPlaying)
             {
-                entityLayerPanel.transform.SetAsLastSibling();
+                return;
             }
 
-            // Gameplay entities and their full-screen interaction surfaces must stay
-            // below the HUD so TowerPlacementArea/TowerRangeDismissSurface cannot
-            // intercept action-bar and stepper pointer events.
-            if (runPanel != null)
-            {
-                runPanel.transform.SetAsLastSibling();
-            }
+            ConfigureLayerCanvas(entityLayerPanel, 20, true);
+            ConfigureLayerCanvas(runPanel, 40, true);
+            ConfigureLayerCanvas(dangerVignetteLayerPanel, 44, false);
+            ConfigureLayerCanvas(currencyVfxLayerPanel, 45, false);
 
-            if (currencyVfxLayerPanel != null)
-            {
-                currencyVfxLayerPanel.transform.SetAsLastSibling();
-            }
-
+            // Gameplay entities and their full-screen interaction surfaces remain below
+            // the HUD so TowerPlacementArea/TowerRangeDismissSurface cannot intercept
+            // action-bar and stepper pointer events. Overlay canvases remain above both.
             ConfigureMainHudRaycastPassThrough();
-
-            if (rulePanel != null)
-            {
-                rulePanel.transform.SetAsLastSibling();
-            }
-
-            if (gameOverPanel != null)
-            {
-                gameOverPanel.transform.SetAsLastSibling();
-            }
-
-            if (diceOverlayPanel != null)
-            {
-                diceOverlayPanel.transform.SetAsLastSibling();
-            }
-
-            if (mockupDiceOverlayPanel != null)
-            {
-                mockupDiceOverlayPanel.transform.SetAsLastSibling();
-            }
-
-            if (pauseOverlayPanel != null)
-            {
-                pauseOverlayPanel.transform.SetAsLastSibling();
-            }
-
-            if (debugStatePanel != null)
-            {
-                debugStatePanel.transform.SetAsLastSibling();
-            }
-
+            ConfigureLayerCanvas(rulePanel, 50, true);
+            ConfigureLayerCanvas(gameOverPanel, 51, true);
+            ConfigureLayerCanvas(diceOverlayPanel, 52, true);
+            ConfigureLayerCanvas(mockupDiceOverlayPanel, 52, true);
+            ConfigureLayerCanvas(pauseOverlayPanel, 53, true);
+            ConfigureLayerCanvas(screenVfxLayerPanel, 54, false);
         }
+
+private static void ConfigureLayerCanvas(GameObject layer, int sortingOrder, bool requiresRaycaster)
+        {
+            if (layer == null)
+            {
+                return;
+            }
+
+            var layerCanvas = layer.GetComponent<Canvas>();
+            if (layerCanvas == null)
+            {
+                layerCanvas = layer.AddComponent<Canvas>();
+            }
+
+            layerCanvas.overrideSorting = true;
+            layerCanvas.sortingLayerName = "Default";
+            layerCanvas.sortingOrder = sortingOrder;
+
+            if (requiresRaycaster && layer.GetComponent<GraphicRaycaster>() == null)
+            {
+                layer.AddComponent<GraphicRaycaster>();
+            }
+        }
+
 
         private void EnsureDebugStateOverlay()
         {
@@ -1333,6 +1361,11 @@ private void BindButtonActions()
             if (gameOverPanel != null)
             {
                 gameOverPanel.SetActive(manager.State == GameState.GameOver);
+            }
+
+            if (manager.State == GameState.GameOver)
+            {
+                CancelScreenVfx();
             }
 
             ApplyMockupScreenRuntimeVisibility(manager.State);
@@ -1664,7 +1697,7 @@ private void RefreshCommander()
             {
                 var hpRatio = manager.BaseHp.MaxHp > 0 ? Mathf.Clamp01((float)manager.BaseHp.Hp / manager.BaseHp.MaxHp) : 0f;
                 baseHpFill.fillAmount = hpRatio;
-                baseHpFill.color = hpRatio < 0.3f ? new Color(1f, 0.34f, 0.28f, 0.95f) : new Color(0.30f, 0.84f, 0.52f, 0.92f);
+                baseHpFill.color = hpRatio <= BASE_HP_DANGER_THRESHOLD ? DangerRed : new Color(0.30f, 0.84f, 0.52f, 0.92f);
             }
 
             if (boardText != null)
