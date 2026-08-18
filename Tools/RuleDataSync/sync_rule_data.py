@@ -162,7 +162,9 @@ def parse_icon_slugs(text: str, rules: Mapping[int, GddRule]) -> Dict[int, str]:
 
 def parse_explicit_max_stacks(text: str) -> Dict[int, int]:
     result: Dict[int, int] = {}
-    row_pattern = re.compile(r"^\|\s*`[^`]+`\s*\((\d+)\)\s*\|(.+)\|\s*$")
+    # Scripted behavior rows may bold the whole key/id cell (for recently
+    # revalued rules), so accept both `Key` (25) and **`Key` (25)**.
+    row_pattern = re.compile(r"^\|\s*(?:\*\*)?`[^`]+`\s*\((\d+)\)(?:\*\*)?[^|]*\|(.+)\|\s*$")
     stack_pattern = re.compile(r"`MaxStacks\s*=\s*(\d+)`")
     for line in text.splitlines():
         row = row_pattern.match(line)
@@ -569,7 +571,7 @@ def main(argv: Sequence[str]) -> int:
             raise ValueError("CommanderAndRuleSystems.cs fallback block is not synchronized; run without --check")
     else:
         csv_path.write_text(expected_csv, encoding="utf-8", newline="")
-        csharp_path.write_text(expected_csharp, encoding="utf-8-sig", newline="")
+        csharp_path.write_text(expected_csharp, encoding="utf-8", newline="")
 
     validate(rules, slugs, tel_kinds, visual_markers, board_markers, synergy_tags, rows, expected_csharp)
     print("Rule data sync OK: 72 CSV rows, 72 C# rows, tiers 19/28/25, empty BehaviorKey IDs 4/5/6/40/43/63.")

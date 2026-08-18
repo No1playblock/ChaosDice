@@ -38,28 +38,27 @@ namespace ChaosDice
         }
     }
 
-    public sealed class WinStreakBehavior : RuleBehaviorBase, IRulePayoutSettlementBehavior
+    public sealed class HandEchoBehavior : RuleBehaviorBase, IRulePayoutSettlementBehavior
     {
-        public override string Key => "WinStreak";
+        public override string Key => "HandEcho";
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (args.PayoutFrame == null) return;
+            if (context.Rule == null || args.PayoutFrame == null) return;
             var entry = context.Runtime.Get(context.Rule.RuleId);
-            if (args.Amount > 0)
+            // StackCount is intentionally reused as the previous hand-tier slot, not a stack count.
+            var previousTier = entry.StackCount;
+            if (args.HandTier != 0 && args.HandTier == previousTier)
             {
-                var maximum = context.Rule.MaxStacks > 0 ? context.Rule.MaxStacks : Mathf.RoundToInt(context.Rule.EffectParam);
-                var next = entry.StackCount + 1;
-                entry.StackCount = maximum > 0 && next > maximum ? maximum : next;
-                args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue * entry.StackCount;
-                context.EmitTel(args.WorldPosition, entry.StackCount);
-            }
-            else
-            {
-                entry.StackCount = 0;
+                args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue;
+                context.EmitTel(Vector2.zero, args.HandTier);
             }
 
-            if (args.CommitState) context.Runtime.Set(context.Rule.RuleId, entry);
+            if (args.CommitState)
+            {
+                entry.StackCount = args.HandTier;
+                context.Runtime.Set(context.Rule.RuleId, entry);
+            }
         }
     }
 
