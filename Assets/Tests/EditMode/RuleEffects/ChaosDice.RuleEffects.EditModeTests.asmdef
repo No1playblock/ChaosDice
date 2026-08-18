@@ -1,0 +1,21 @@
+{
+  "name": "ChaosDice.RuleEffects.EditModeTests",
+  "rootNamespace": "ChaosDice.Tests",
+  "references": [
+    "ChaosDice.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "noEngineReferences": false
+}
