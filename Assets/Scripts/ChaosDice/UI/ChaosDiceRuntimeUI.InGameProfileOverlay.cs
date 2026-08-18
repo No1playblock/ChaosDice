@@ -77,6 +77,7 @@ namespace ChaosDice
         {
             var overlay = CreatePanel("InGameProfileOverlay", parent, new Color(0f, 0f, 0f, 0f));
             Stretch(overlay.GetComponent<RectTransform>());
+            ConfigureLayerCanvas(overlay, 52, true);
 
             var dim = AddPixelPanel(overlay.transform, "RUN INFO DIM", 0, 0, 1080, 1920, new Color(0.01f, 0.01f, 0.02f, 0.55f), null);
             Stretch(dim.GetComponent<RectTransform>());
