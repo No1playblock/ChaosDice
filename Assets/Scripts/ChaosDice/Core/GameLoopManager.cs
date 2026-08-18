@@ -772,6 +772,21 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
             }
             return State == GameState.WaveCombat && wave != null && wave.DebugCompleteWave();
         }
+
+        public bool DebugPlaceTower(TowerFaction faction)
+        {
+            return board != null && board.DebugPlaceTower(faction);
+        }
+
+        public bool DebugRevokeRule(int ruleId)
+        {
+            return rules != null && rules.DebugRevokeRuleById(ruleId);
+        }
+
+        public void DebugClearRules()
+        {
+            if (rules != null) rules.DebugClearRules();
+        }
 #endif
 
         public void ActivateUltimate()
