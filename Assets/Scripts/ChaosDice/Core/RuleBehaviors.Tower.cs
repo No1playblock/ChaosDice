@@ -158,34 +158,61 @@ namespace ChaosDice
         }
     }
 
-    public sealed class PierceRampBehavior : RuleBehaviorBase
+    public sealed class OverpenetrateBehavior : RuleBehaviorBase, IRuleAttackResolutionBehavior
     {
-        public override string Key => "PierceRamp";
+        public override string Key => "Overpenetrate";
 
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
+        public void BeforeAttackHit(RuleContext context, RuleTriggerArgs args)
         {
-            if (context.Rule == null || args.AttackFrame == null || args.HitIndex <= 1)
+            var rule = context.Rule;
+            if (rule == null || args.AttackFrame == null || args.SourceId == 0)
             {
                 return;
             }
 
-            args.AttackFrame.DamageMultiplier *= 1f + context.Rule.EffectValue * (args.HitIndex - 1);
-            context.EmitConfiguredTel(args.WorldPosition, args.HitIndex);
+            var entry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId);
+            var carry = Mathf.Max(0f, entry.CarryDamage);
+            if (carry <= 0f)
+            {
+                return;
+            }
+
+            args.AttackFrame.BonusDamage += carry;
+            entry.CarryDamage = 0f;
+            context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, entry);
+        }
+
+        public void AfterAttackHit(RuleContext context, RuleTriggerArgs args)
+        {
+            var rule = context.Rule;
+            if (rule == null || args.AttackFrame == null || args.SourceId == 0
+                || rule.EffectValue <= 0f || args.AttackFrame.OverkillDamage <= 0f)
+            {
+                return;
+            }
+
+            var entry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId);
+            entry.CarryDamage = args.AttackFrame.OverkillDamage * rule.EffectValue;
+            entry.ResetFlags |= RuleRuntimeReset.OnWaveEnd;
+            context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, entry);
+            context.EmitConfiguredTel(args.WorldPosition, entry.CarryDamage);
         }
     }
 
-    public sealed class SnipeBehavior : RuleBehaviorBase
+    public sealed class SnipeBehavior : RuleBehaviorBase, IRulePerTowerAttackBehavior
     {
         public override string Key => "Snipe";
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (context.Rule == null || args.AttackFrame == null)
+            if (context.Rule == null || args.AttackFrame == null || args.NormalizedDistance <= 0f)
             {
                 return;
             }
 
-            args.AttackFrame.DamageMultiplier *= 1f + context.Rule.EffectValue * Mathf.Clamp01(args.NormalizedDistance);
+            // Rule 12 is authored as Always, but this ratio is tower-specific. TowerCombat
+            // supplies final tower range / BoardSystem.GetLaneLength() through the attack frame.
+            args.AttackFrame.DamageMultiplier *= 1f + context.Rule.EffectValue * args.NormalizedDistance;
             context.EmitConfiguredTel(args.WorldPosition, args.NormalizedDistance);
         }
     }

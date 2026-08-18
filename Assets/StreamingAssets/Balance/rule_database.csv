@@ -6,28 +6,28 @@ RuleId,RuleName,IconId,Tier,Domain,SynergyTag,Trigger,Condition,ConditionParam,E
 5,쌍격,doubleclaw,Gold,Tower,Rapid,OnTowerAttack,None,0,DoubleAttackChance,0.25,0,Flat,0,,타워가 25% 확률로 한 번 더 때린다.,false,None,None
 6,처형타,execute,Platinum,Tower,Rapid,OnTowerAttack,EnemyHpBelow,0.12,Execute,1.0,0,Flat,0,,체력이 12% 아래로 떨어진 적은 타워에 맞는 즉시 처치된다.,false,None,None
 7,광란,frenzy,Platinum,Tower,Rapid,OnTowerAttack,None,0,Scripted,1.30,1.0,Multiplier,0,Frenzy,"치명타가 터진 타워는 1초 동안 공격 속도가 30% 빨라지고, 효과는 겹쳐 쌓인다.",false,None,None
-8,망원조준,scope,Silver,Tower,Pierce,Always,None,0,Scripted,1.15,0,Multiplier,0,LongScope,사거리가 늘고 타워가 가장 먼 적부터 노린다.,false,None,None
+8,망원조준,scope,Silver,Tower,Pierce,Always,None,0,Scripted,1.15,0,Multiplier,0,LongScope,타워의 사거리가 늘어 적을 더 일찍 잡는다.,false,None,None
 9,강타,heavyshot,Silver,Tower,Pierce,Always,None,0,Scripted,1.20,0.90,Multiplier,0,HeavyShot,모든 타워의 피해가 20% 오르는 대신 공격 속도가 10% 느려진다.,false,None,None
 10,정밀사격,precision,Gold,Tower,Pierce,OnTowerAttack,None,0,Scripted,0.2,0,Flat,5,CritRamp,치명타를 낼수록 다음 치명타가 더 세진다.,false,None,None
-11,관통의지,pierceramp,Gold,Tower,Pierce,OnTowerAttack,None,0,Scripted,0.12,0,Flat,0,PierceRamp,한 발이 여러 적을 꿰뚫으면 스쳐 간 적 하나당 피해가 12%씩 커진다.,false,None,None
-12,저격안,longsight,Gold,Tower,Pierce,OnTowerAttack,None,0,Scripted,0.40,0,Flat,0,Snipe,"타워에서 멀리 있는 적일수록 더 아프게 맞아, 피해가 최대 40%까지 커진다.",false,None,None
+11,과관통,overpenetrate,Gold,Tower,Pierce,OnTowerAttack,None,0,Scripted,0.50,0,Flat,0,Overpenetrate,적을 처치하고 남은 피해의 절반이 다음 적에게 이어진다.,false,None,None
+12,저격안,longsight,Gold,Tower,Pierce,Always,None,0,Scripted,0.40,0,Flat,0,Snipe,사거리가 넓은 타워일수록 더 아프게 때린다.,false,None,None
 13,관통탄,pierceround,Platinum,Tower,Pierce,Always,None,0,Scripted,0.50,0,Flat,0,PiercePlus,모든 공격이 적 하나를 더 꿰뚫는다. 원래 관통하던 타워는 피해가 50% 늘어난다.,false,None,None
-14,일점집중,focusfire,Platinum,Tower,Pierce,Always,None,0,Scripted,1.80,0.60,Multiplier,0,FocusFire,모든 타워의 피해가 80% 오르는 대신 공격 속도가 40% 느려진다.,false,None,None
+14,일점집중,focusfire,Platinum,Tower,Pierce,Always,None,0,Scripted,1.80,0.70,Multiplier,0,FocusFire,모든 타워의 피해가 80% 오르는 대신 공격 속도가 30% 느려진다.,false,None,None
 15,불씨,ember,Silver,Tower,Area,OnTowerAttack,None,0,Scripted,0.05,3.0,Multiplier,0,Ember,타워에 맞은 적은 3초 동안 불타며 피해의 5%씩 지속 피해를 입는다.,true,DotAura,None
 16,넓은반경,radius,Silver,Tower,Area,Always,None,0,Scripted,1.20,0.02,Multiplier,0,WideRadius,장판이 넓어지고 적이 몰릴수록 더 아프게 터진다.,true,AreaRing,None
 17,맹독,venom,Gold,Tower,Area,Always,None,0,Scripted,1.40,0,Multiplier,0,DotAmp,모든 지속 피해가 40% 더 아프게 들어간다.,true,DotAura,None
-18,확산,spread,Gold,Tower,Area,Always,None,0,Scripted,0.05,0,Flat,0,Spread,"단일 타워도 주변 적에게 5%의 피해를 흘리고, 광역 타워는 반경이 넓어진다.",true,AreaRing,None
+18,확산,spread,Gold,Tower,Area,Always,None,0,Scripted,0.05,0,Flat,0,Spread,"단일 타워도 맞은 적 주변에 5%의 피해를 흘리고, 광역 타워는 반경이 넓어진다.",true,AreaRing,None
 19,다수성,multikill,Gold,Tower,Area,OnTowerAttack,None,0,Scripted,0.05,0,Flat,0,Multikill,한 번의 공격이 여러 적을 때리면 맞은 적 하나당 그 공격의 피해가 5%씩 커진다.,false,None,None
 20,저주,curse,Platinum,Tower,Area,OnTowerAttack,None,0,Scripted,1.20,0,Multiplier,0,Curse,지속 피해에 걸린 적은 모든 공격을 20% 더 아프게 받는다.,true,Curse,None
 21,지옥불,hellfire,Platinum,Tower,Area,Always,None,0,Scripted,0.012,0,Flat,0,Hellfire,모든 지속 피해에 적 최대 체력의 1.2%가 초당 추가로 얹힌다.,true,DotAura,None
 22,대역병,pandemic,Platinum,Tower,Area,OnEnemyKilled,None,0,Scripted,1.40,1.30,Multiplier,5,Pandemic,"지속 피해의 반경이 40%, 피해가 30% 커지고 지속 피해로 죽은 적은 병을 옮긴다.",true,DotAura,None
 23,알뜰상인,refund,Silver,Gold,Board,Always,None,0,Scripted,0.50,0,Flat,0,ThriftyMerchant,타워를 팔수록 그 웨이브 환급률이 더 올라간다.,false,None,None
 24,되감기,luckyhand,Silver,Tower,Board,OnTowerUpgraded,None,0,Scripted,0.25,0,Flat,0,UpgradeRewind,강화 카드의 깎이는 효과가 25% 확률로 적용되지 않는다.,false,None,None
-25,단련,mergemastery,Gold,Tower,Board,OnTowerUpgraded,None,0,Scripted,1.05,30,Multiplier,30,UpgradeMastery,타워를 강화할 때마다 그 타워의 피해가 5%씩 영구히 오른다. 최대 30번까지 쌓인다.,false,None,None
+25,단련,mergemastery,Gold,Tower,Board,OnTowerUpgraded,None,0,Scripted,1.06,20,Multiplier,20,UpgradeMastery,타워를 강화할 때마다 그 타워의 피해가 6%씩 영구히 오른다. 최대 20번 쌓인다.,false,None,None
 26,양산형,massproduce,Gold,Gold,Board,OnTowerRoll,None,0,Scripted,0.03,0,Multiplier,0,MassProduce,타워를 뽑을수록 다음 뽑기가 싸진다.,false,None,None
-27,한마음,clonecat,Gold,Tower,Board,OnTowerUpgraded,None,0,Scripted,1.03,8,Multiplier,0,OneHeart,처음 강화하는 타워마다 모든 타워의 공격 속도가 3%씩 오른다. 최대 8번까지 쌓인다.,false,None,None
+27,한마음,clonecat,Gold,Tower,Board,OnTowerUpgraded,None,0,Scripted,1.04,6,Multiplier,6,OneHeart,처음 강화하는 타워마다 모든 타워의 공격 속도가 4%씩 오른다. 최대 6번까지 쌓인다.,false,None,None
 28,양갈래,goldenhand,Platinum,Tower,Board,OnTowerUpgraded,None,0,Scripted,1,0,Flat,0,TwinBranch,갈래를 고를 때 고르지 않은 쪽도 함께 얻는다.,false,None,None
-29,보드초월,transcend,Platinum,Tower,Board,OnTowerUpgraded,None,0,Scripted,1.02,0,Multiplier,0,BoardTranscend,"타워를 강화할 때마다 모든 타워의 피해가 2%씩 영구히 오르며, 상한이 없다.",false,None,None
+29,보드초월,transcend,Platinum,Tower,Board,OnTowerUpgraded,None,0,Scripted,1.013,0,Multiplier,0,BoardTranscend,"타워를 강화할 때마다 모든 타워의 피해가 1.3%씩 영구히 오르며, 상한이 없다.",false,None,None
 30,불씨주사위,emberdie,Silver,Yacht,Dice,OnDiceRoll,None,0,Scripted,0.05,6,Flat,0,EmberDie,6이 나온 수만큼 다음 웨이브 동안 타워 공격이 적을 불태운다.,false,None,Status
 31,연금주사위,goldpip,Silver,Yacht,Dice,OnDiceRoll,None,0,Scripted,1,1,Flat,0,GoldPip,1이 나온 주사위는 골드로 바뀐다.,false,None,Gold
 32,주사위축복,dicebless,Gold,Yacht,Dice,OnDiceRoll,None,0,Scripted,0.02,0,Flat,0,DiceBless,굴린 눈이 높을수록 다음 웨이브 동안 모든 타워가 세진다.,false,None,Empower
@@ -38,19 +38,19 @@ RuleId,RuleName,IconId,Tier,Domain,SynergyTag,Trigger,Condition,ConditionParam,E
 37,잭팟주사위,jackpotdie,Platinum,Yacht,Dice,OnDiceRoll,HandTierAtLeast,3,Scripted,1,0,Flat,0,JackpotDie,같은 눈이 세 개 이상이면 다음 웨이브에 무료 타워를 받는다.,false,None,Spawn
 38,페어수집,handgrade,Silver,Yacht,Hand,OnPayout,HandTierAtLeast,1,Scripted,0.02,0,Flat,0,HandGrade,맞힌 족보의 등급이 높을수록 보너스 골드를 받는다.,false,None,Gold
 39,식스러버,sixlover,Silver,Yacht,Hand,OnPayout,None,0,Scripted,0.05,6,Flat,0,SixLover,족보에 들어간 6 하나당 배당이 5%p 오른다.,false,None,Payout
-40,풀하우스왕,fullhouse,Gold,Yacht,Hand,OnPayout,HandTierIs,4,PayoutMultModTier,2.00,4,Multiplier,0,,풀하우스를 맞히면 배당이 +100% 터진다.,false,None,None
+40,풀하우스왕,fullhouse,Gold,Yacht,Hand,OnPayout,HandTierIs,4,PayoutMultModTier,1.60,4,Multiplier,0,,풀하우스를 맞히면 배당이 +60% 터진다.,false,None,None
 41,스트보상,straight,Gold,Yacht,Hand,OnDiceRoll,HandTierIs,6,Scripted,2,1,Flat,0,StraightReward,스트레이트를 맞히면 골드와 함께 무료 타워 한 기를 받는다.,false,None,Spawn
-42,트리플특화,triple,Gold,Yacht,Hand,OnPayout,HandTierAtLeast,3,Scripted,0.10,0,Flat,0,TripleScale,트리플 이상은 족보가 높을수록 배당이 크게 뛴다.,false,None,Payout
-43,포카인드,fourkind,Platinum,Yacht,Hand,OnPayout,HandTierIs,5,PayoutMultModTier,2.00,5,Multiplier,0,,포카인드를 맞히면 배당이 +100% 오른다.,false,None,None
+42,트리플특화,triple,Gold,Yacht,Hand,OnPayout,HandTierAtLeast,3,Scripted,0.07,0,Flat,0,TripleScale,트리플 이상은 족보가 높을수록 배당이 크게 뛴다.,false,None,Payout
+43,포카인드,fourkind,Platinum,Yacht,Hand,OnPayout,HandTierIs,5,PayoutMultModTier,1.70,5,Multiplier,0,,포카인드를 맞히면 배당이 +70% 오른다.,false,None,None
 44,야추광,yachtmania,Platinum,Yacht,Hand,OnPayout,HandTierIs,7,Scripted,3.00,1,Multiplier,0,YachtMania,야추를 맞히면 배당이 +200% 오르고 보스급 골드가 쏟아진다.,false,None,Payout
-45,완벽한손,perfecthand,Platinum,Yacht,Hand,OnDiceRoll,None,0,Scripted,1,0,Flat,0,PerfectHand,족보를 한 단계 위로 쳐준다. 원페어는 투페어로 정산된다.,false,None,Payout
+45,일확천금,jackpotorbust,Platinum,Yacht,Hand,OnPayout,None,0,Scripted,0.55,0,Flat,0,JackpotOrBust,트리플 이하는 한 푼도 못 받는 대신 포카인드 이상이면 배당이 55% 오른다.,false,None,Payout
 46,큰손,jackpot,Silver,Gold,Payout,OnPayout,None,0,Scripted,2.00,0.10,Multiplier,0,Jackpot,배당을 받을 때 낮은 확률로 두 배가 된다.,false,None,Payout
 47,결전베팅,bossbet,Silver,Gold,Payout,OnPayout,WaveIsBoss,0,Scripted,1.50,0,Multiplier,0,BossBet,보스가 오는 웨이브의 도박은 배당이 +50% 오른다.,false,None,Payout
-48,잭팟사냥,jackpothunt,Gold,Gold,Payout,OnPayout,HandTierAtLeast,5,Scripted,3.00,0,Multiplier,0,JackpotHunt,포카인드 이상을 맞히면 배당이 +200% 치솟는다.,false,None,Payout
-49,연승보너스,winstreak,Gold,Gold,Payout,OnPayout,None,0,Scripted,0.10,5,Flat,5,WinStreak,"도박에서 이길 때마다 배당이 10%씩 최대 5번 쌓이고, 한 번 잃으면 초기화된다.",false,ConditionalToast,None
+48,잭팟사냥,jackpothunt,Gold,Gold,Payout,OnPayout,HandTierAtLeast,5,Scripted,1.35,0,Multiplier,0,JackpotHunt,포카인드 이상을 맞히면 배당이 +35% 치솟는다.,false,None,Payout
+49,판박이,handecho,Gold,Gold,Payout,OnPayout,None,0,Scripted,1.00,0,Flat,5,HandEcho,같은 족보를 연달아 맞히면 배당이 두 배가 된다.,false,ConditionalToast,None
 50,복리,interest,Gold,Gold,Payout,OnWaveClear,None,0,InterestRate,0.05,0,Flat,0,Interest,웨이브를 클리어할 때마다 갖고 있는 골드의 5%를 이자로 받는다.,false,None,None
-51,개시잭팟,openingjackpot,Platinum,Gold,Payout,OnPayout,None,0,Scripted,1.50,5,Multiplier,0,OpeningJackpot,라운드의 첫 도박은 배당이 +50% 크게 오른다.,false,None,Payout
-52,대박,megajackpot,Platinum,Gold,Payout,OnPayout,None,0,Scripted,10.0,0.03,Multiplier,0,MegaJackpot,배당을 받을 때 아주 드물게 어마어마한 잭팟이 터진다.,false,None,Payout
+51,개시잭팟,openingjackpot,Platinum,Gold,Payout,OnPayout,None,0,Scripted,1.50,5,Multiplier,0,OpeningJackpot,다섯 웨이브마다 첫 도박은 배당이 +50% 오른다.,false,None,Payout
+52,돈벼락,megajackpot,Platinum,Gold,Payout,OnPayout,None,0,Scripted,15.0,0.015,Multiplier,0,MegaJackpot,배당을 받을 때 아주 드물게 어마어마한 잭팟이 터진다.,false,None,Payout
 53,잭팟러시,jackpotrush,Platinum,Gold,Payout,OnPayout,None,0,Scripted,0.50,0,Flat,0,JackpotRush,가진 골드 중 크게 걸수록 배당이 더 크게 부풀어 오른다.,false,None,None
 54,연쇄사냥,killstreak,Silver,Gold,Economy,OnEnemyKilled,None,0,Scripted,0.10,2.0,Multiplier,5,KillStreak,적을 연속 처치할수록 받는 골드가 최대 50%까지 커진다.,false,None,None
 55,폭탄세일,firesale,Silver,Gold,Economy,Passive,None,0,Scripted,0.40,0.20,Multiplier,0,FireSale,뽑기를 참을수록 다음 뽑기가 최대 40%까지 싸진다.,false,None,None

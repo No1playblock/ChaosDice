@@ -274,19 +274,23 @@ namespace ChaosDice
         }
     }
 
-    public sealed class PerfectHandBehavior : RuleBehaviorBase, IRuleDicePreprocessor
+    public sealed class JackpotOrBustBehavior : RuleBehaviorBase, IRulePayoutSettlementBehavior
     {
-        public override string Key => "PerfectHand";
+        public override string Key => "JackpotOrBust";
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (context.Rule == null || args.DiceRollFrame == null) return;
-            var yahtzee = (int)YahtzeeRank.Yahtzee;
-            if (args.DiceRollFrame.HandTier < yahtzee)
+            if (args.PayoutFrame == null || context.Rule == null) return;
+            var tier = args.HandTier;
+            if (tier <= 3)
             {
-                args.DiceRollFrame.HandTier += Mathf.RoundToInt(context.Rule.EffectValue);
+                args.PayoutFrame.BustMultiplier = 0f;
             }
-            context.EmitTel(Vector2.zero, args.DiceRollFrame.HandTier);
+            else if (tier >= 5)
+            {
+                args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue;
+            }
+            context.EmitTel(Vector2.zero, tier);
         }
     }
 

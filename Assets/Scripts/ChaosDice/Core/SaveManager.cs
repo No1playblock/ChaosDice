@@ -45,6 +45,8 @@ namespace ChaosDice
         private static readonly string PreviousSilverBellKeyTail = new string(new[] { (char)83, (char)104, (char)97, (char)114, (char)100, (char)115 });
         private static readonly string PreviousSilverBellSaveKey = "ChaosDice.Save." + PreviousSilverBellKeyTail;
         private static readonly string PreviousSilverBellMetaKey = "ChaosDice.Meta." + PreviousSilverBellKeyTail;
+        private static bool hasCachedReducedMotion;
+        private static bool cachedReducedMotion;
 
         private static readonly string[] CommanderIds =
         {
@@ -186,12 +188,21 @@ namespace ChaosDice
             EnsureInitialized();
             PlayerPrefs.SetInt(KeyReducedMotion, value ? 1 : 0);
             PlayerPrefs.Save();
+            cachedReducedMotion = value;
+            hasCachedReducedMotion = true;
         }
 
         public static bool LoadReducedMotion()
         {
+            if (hasCachedReducedMotion)
+            {
+                return cachedReducedMotion;
+            }
+
             EnsureInitialized();
-            return PlayerPrefs.GetInt(KeyReducedMotion, DefaultReducedMotion ? 1 : 0) == 1;
+            cachedReducedMotion = PlayerPrefs.GetInt(KeyReducedMotion, DefaultReducedMotion ? 1 : 0) == 1;
+            hasCachedReducedMotion = true;
+            return cachedReducedMotion;
         }
 
         public static void SaveLastCommander(int index)

@@ -149,6 +149,7 @@ namespace ChaosDice
         public float DamageMultiplier;
         public float DamageTakenMultiplier;
         public float AttackSpeedMultiplier;
+        public float CarryDamage;
         public float CritChanceAdd;
         public float CritMultiplierAdd;
         public RuleRuntimeReset ResetFlags;
@@ -335,6 +336,20 @@ namespace ChaosDice
 
                 entry.ActiveValue = 0f;
                 entries[ruleId] = entry;
+            }
+
+            removalKeys.Clear();
+            foreach (var pair in entityEntries)
+            {
+                if ((pair.Value.ResetFlags & RuleRuntimeReset.OnWaveEnd) != 0)
+                {
+                    removalKeys.Add(pair.Key);
+                }
+            }
+
+            for (var i = 0; i < removalKeys.Count; i++)
+            {
+                entityEntries.Remove(removalKeys[i]);
             }
         }
 
@@ -525,6 +540,8 @@ namespace ChaosDice
     public sealed class RuleAttackFrame
     {
         public float DamageMultiplier { get; set; } = 1f;
+        public float BonusDamage { get; set; }
+        public float OverkillDamage { get; set; }
         public float EmberDamageRatio { get; set; }
         public float EmberDuration { get; set; }
         public int EmberRuleId { get; set; }
@@ -534,6 +551,8 @@ namespace ChaosDice
         public void Reset()
         {
             DamageMultiplier = 1f;
+            BonusDamage = 0f;
+            OverkillDamage = 0f;
             EmberDamageRatio = 0f;
             EmberDuration = 0f;
             EmberRuleId = 0;
@@ -598,6 +617,7 @@ namespace ChaosDice
 
         public float PayoutBonusSum { get; set; }
         public float SpikeMultiplier { get; set; } = 1f;
+        public float BustMultiplier { get; set; } = 1f;
         public int GoldReward { get; set; }
         public int BossBounty { get; private set; }
 
@@ -607,6 +627,7 @@ namespace ChaosDice
             previewMode = preview;
             PayoutBonusSum = 0f;
             SpikeMultiplier = 1f;
+            BustMultiplier = 1f;
             GoldReward = 0;
             BossBounty = bossBounty;
         }
@@ -838,6 +859,16 @@ namespace ChaosDice
     {
     }
 
+    public interface IRulePerTowerAttackBehavior
+    {
+    }
+
+    public interface IRuleAttackResolutionBehavior
+    {
+        void BeforeAttackHit(RuleContext context, RuleTriggerArgs args);
+        void AfterAttackHit(RuleContext context, RuleTriggerArgs args);
+    }
+
     public interface IRulePayoutResolvedBehavior
     {
         void OnPayoutResolved(RuleContext context, RuleTriggerArgs args);
@@ -900,6 +931,7 @@ namespace ChaosDice
         private readonly List<RuleBinding> modifierBindings = new List<RuleBinding>(72);
         private readonly List<RuleBinding> dicePreprocessorBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> payoutSettlementBindings = new List<RuleBinding>(8);
+        private readonly List<RuleBinding> attackResolutionBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> payoutResolvedBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> enemyNearBaseBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> baseLethalBindings = new List<RuleBinding>(2);
@@ -935,6 +967,7 @@ namespace ChaosDice
             modifierBindings.Clear();
             dicePreprocessorBindings.Clear();
             payoutSettlementBindings.Clear();
+            attackResolutionBindings.Clear();
             payoutResolvedBindings.Clear();
             enemyNearBaseBindings.Clear();
             baseLethalBindings.Clear();
@@ -971,9 +1004,17 @@ namespace ChaosDice
 
                 var binding = new RuleBinding(rule, behavior);
                 triggerBuckets[bucketIndex].Add(binding);
+                // Snipe is authored as Always because it depends on a tower attribute,
+                // but the current modifier path has no per-tower Always evaluation.
+                // Evaluate explicit per-tower behaviors when an attack frame supplies the final range.
+                if (rule.Trigger == RuleTrigger.Always && behavior is IRulePerTowerAttackBehavior)
+                {
+                    triggerBuckets[(int)RuleTrigger.OnTowerAttack].Add(binding);
+                }
                 modifierBindings.Add(binding);
                 if (behavior is IRuleDicePreprocessor) dicePreprocessorBindings.Add(binding);
                 if (behavior is IRulePayoutSettlementBehavior) payoutSettlementBindings.Add(binding);
+                if (behavior is IRuleAttackResolutionBehavior) attackResolutionBindings.Add(binding);
                 if (behavior is IRulePayoutResolvedBehavior) payoutResolvedBindings.Add(binding);
                 if (behavior is IRuleEnemyNearBaseBehavior) enemyNearBaseBindings.Add(binding);
                 if (behavior is IRuleBaseLethalBehavior) baseLethalBindings.Add(binding);
@@ -1055,6 +1096,26 @@ namespace ChaosDice
                 {
                     binding.Behavior.OnTrigger(new RuleContext(binding.Rule, runtimeState), args);
                 }
+            }
+        }
+
+        public void FireAttackHitBefore(in RuleTriggerArgs args)
+        {
+            for (var i = 0; i < attackResolutionBindings.Count; i++)
+            {
+                var binding = attackResolutionBindings[i];
+                ((IRuleAttackResolutionBehavior)binding.Behavior).BeforeAttackHit(
+                    new RuleContext(binding.Rule, runtimeState), args);
+            }
+        }
+
+        public void FireAttackHitAfter(in RuleTriggerArgs args)
+        {
+            for (var i = 0; i < attackResolutionBindings.Count; i++)
+            {
+                var binding = attackResolutionBindings[i];
+                ((IRuleAttackResolutionBehavior)binding.Behavior).AfterAttackHit(
+                    new RuleContext(binding.Rule, runtimeState), args);
             }
         }
 
@@ -1148,6 +1209,7 @@ namespace ChaosDice
             modifierBindings.Clear();
             dicePreprocessorBindings.Clear();
             payoutSettlementBindings.Clear();
+            attackResolutionBindings.Clear();
             payoutResolvedBindings.Clear();
             enemyNearBaseBindings.Clear();
             baseLethalBindings.Clear();
@@ -1241,7 +1303,7 @@ namespace ChaosDice
                 new LongScopeBehavior(),
                 new CritRampBehavior(),
                 new HeavyShotBehavior(),
-                new PierceRampBehavior(),
+                new OverpenetrateBehavior(),
                 new SnipeBehavior(),
                 new PiercePlusBehavior(),
                 new FocusFireBehavior(),
@@ -1273,9 +1335,9 @@ namespace ChaosDice
                 new TripleScaleBehavior(),
                 new StraightRewardBehavior(),
                 new YachtManiaBehavior(),
-                new PerfectHandBehavior(),
+                new JackpotOrBustBehavior(),
                 new BossBetBehavior(),
-                new WinStreakBehavior(),
+                new HandEchoBehavior(),
                 new InterestBehavior(),
                 new OpeningJackpotBehavior(),
                 new JackpotRushBehavior(),

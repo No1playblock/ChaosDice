@@ -9,6 +9,7 @@ namespace ChaosDice
         public TowerFaction Faction;
         public Image BaseImage;
         public Image CatImage;
+        public RectTransform MuzzleAnchor;
         public Animator CatAnimator;
         public TowerAttackNotifyRelay AttackNotifyRelay;
         public TextMeshProUGUI TierLabel;
@@ -24,6 +25,7 @@ namespace ChaosDice
             pooled.UiBaseImage = BaseImage;
             pooled.UiVisualImage = CatImage;
             pooled.UiVisualRectTransform = CatImage != null ? CatImage.rectTransform : null;
+            pooled.MuzzleAnchor = MuzzleAnchor;
             pooled.VisualRoot = CatImage != null ? CatImage.transform : transform;
             pooled.Animator = CatAnimator;
             pooled.AttackNotifyRelay = AttackNotifyRelay;

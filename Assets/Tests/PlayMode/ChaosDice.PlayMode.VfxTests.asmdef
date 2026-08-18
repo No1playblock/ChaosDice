@@ -1,0 +1,15 @@
+{
+  "name": "ChaosDice.PlayMode.VfxTests",
+  "rootNamespace": "ChaosDice.Tests",
+  "references": ["ChaosDice.Core"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "noEngineReferences": false
+}

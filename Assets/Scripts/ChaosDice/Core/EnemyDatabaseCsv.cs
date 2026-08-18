@@ -237,7 +237,7 @@ namespace ChaosDice
                 case EnemyArchetype.Brute:
                     return "Chaos Raccoon";
                 case EnemyArchetype.Boss:
-                    return "Chaos Fox Boss";
+                    return "Chaos Coyote Boss";
                 default:
                     return "Chaos Pigeon";
             }

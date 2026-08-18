@@ -212,6 +212,17 @@ internal static class FactionTowerPrefabBuilder
         return controller;
     }
 
+    private static Vector2 GetMuzzleAnchorNormalized(TowerFaction faction)
+    {
+        switch (faction)
+        {
+            case TowerFaction.Alley: return new Vector2(0.5021f, 0.7108f);
+            case TowerFaction.Sniper: return new Vector2(0.5208f, 0.9875f);
+            case TowerFaction.Witch: return new Vector2(0.4913f, 0.6258f);
+            default: return new Vector2(0.5f, 0.5f);
+        }
+    }
+
     private static void CreatePrefab(
         string path,
         string name,
@@ -259,6 +270,14 @@ internal static class FactionTowerPrefabBuilder
             animator.runtimeAnimatorController = controller;
             var relay = catObject.GetComponent<TowerAttackNotifyRelay>();
 
+            var muzzleObject = new GameObject("MuzzleAnchor", typeof(RectTransform));
+            muzzleObject.transform.SetParent(catObject.transform, false);
+            var muzzleRect = muzzleObject.GetComponent<RectTransform>();
+            muzzleRect.pivot = new Vector2(0.5f, 0.5f);
+            muzzleRect.anchorMin = muzzleRect.anchorMax = GetMuzzleAnchorNormalized(faction);
+            muzzleRect.anchoredPosition = Vector2.zero;
+            muzzleRect.sizeDelta = Vector2.zero;
+
             var labelObject = new GameObject("Label", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
             labelObject.transform.SetParent(root.transform, false);
             var labelRect = labelObject.GetComponent<RectTransform>();
@@ -278,6 +297,7 @@ internal static class FactionTowerPrefabBuilder
             prefabView.CatImage = catImage;
             prefabView.CatAnimator = animator;
             prefabView.AttackNotifyRelay = relay;
+            prefabView.MuzzleAnchor = muzzleRect;
             prefabView.TierLabel = label;
             prefabView.IdleSprite = idleSprite;
             prefabView.AnimatorController = controller;

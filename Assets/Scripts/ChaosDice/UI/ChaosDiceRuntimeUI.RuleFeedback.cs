@@ -460,6 +460,9 @@ namespace ChaosDice
                 ruleFeedbackLayer.transform.SetAsLastSibling();
             }
 
+            // Feedback renders above modal canvases without participating in raycasts.
+            ConfigureLayerCanvas(ruleFeedbackLayer, 60, false);
+
             EnsureRuleFeedbackPoolRoot();
             if (Application.isPlaying)
             {

@@ -25,7 +25,8 @@ namespace ChaosDice
         UltimateActivate,
         DraftOpen,
         RuleSelect,
-        UiTap
+        UiTap,
+        TowerCrit
     }
 
     public readonly struct GameCueSignal

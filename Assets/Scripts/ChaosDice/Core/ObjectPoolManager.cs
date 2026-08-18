@@ -61,6 +61,57 @@ namespace ChaosDice
         public bool Arc;
         public bool Fade;
         public CurrencyVfxKind CurrencyKind;
+        public bool TwoLeg;
+        public Vector2 LegBreak;
+        public Vector2 LegBreakControl;
+        public float LegBreakDuration;
+    }
+
+    internal sealed class FieldVfxItem
+    {
+        public GameObject View;
+        public ParticleSystem ParticleSystem;
+        public TowerCombat.AreaDotField Field;
+        public float FadeRemaining;
+        public float LastAlpha;
+        public float LastSize;
+        public readonly ParticleSystem.Particle[] ParticleBuffer = new ParticleSystem.Particle[1];
+    }
+
+    internal enum TowerImpactVfxKind
+    {
+        Shard,
+        Pierce,
+        Splash
+    }
+
+    internal struct PendingProjectileVfx
+    {
+        public ParticleSystem ParticleSystem;
+        public Vector2 Start;
+        public Vector2 End;
+        public Color Color;
+        public float Size;
+        public float Delay;
+        public float Duration;
+        public bool Rotate;
+    }
+
+    internal struct PendingImpactVfx
+    {
+        public ParticleSystem ParticleSystem;
+        public Vector2 Position;
+        public Color Color;
+        public float Size;
+        public float Lifetime;
+        public float Delay;
+    }
+
+    internal sealed class TierBadgePulseItem
+    {
+        public GameObject View;
+        public Transform LabelTransform;
+        public float Elapsed;
     }
 
     internal sealed class EnemyHealthBarWidget
@@ -83,6 +134,7 @@ namespace ChaosDice
         public Image UiBaseImage;
         public Image UiVisualImage;
         public RectTransform UiVisualRectTransform;
+        public RectTransform MuzzleAnchor;
         public TowerFaction TowerFaction;
         public Sprite TowerIdleSprite;
         public RuntimeAnimatorController TowerAnimatorController;
@@ -242,15 +294,81 @@ namespace ChaosDice
     public sealed class ObjectPoolManager : MonoBehaviour
     {
         private const string InactiveRootName = "InactivePooledViews";
+        private const float RULE_DOT_AURA_ALPHA = 0.35f;
         private const float DamageNumberSpawnRadius = 64f;
+        private const string CombatDamageTextPrefabResourcePath = "Combat/CombatDamageText";
+        private const string CombatVfxImagePrefabResourcePath = "Combat/CombatVfxImage";
+        private const string EnemyHpBarPrefabResourcePath = "Combat/EnemyHpBar";
+        private const string RuleBoardMarkerPrefabResourcePath = "Combat/RuleBoardMarker";
+        private const float DAMAGE_NUM_LAYOUT_REFERENCE_SIZE = 34f;
+        private const float CRIT_NUM_SCALE = 1.6f;
+        private const float CRIT_NUM_SCALE_STACKED = 2.4f;
+        private static readonly Color DAMAGE_NUM_COLOR = new Color(1f, 0.95f, 0.72f, 1f);
+        private static readonly Color CRIT_NUM_COLOR = new Color32(0xD8, 0x20, 0x00, 0xFF);
+        private static readonly Vector2 DAMAGE_NUM_BASE_BOX_SIZE = new Vector2(132f, 64f);
         private static readonly Vector2 DamageNumberBaseOffset = new Vector2(0f, 46f);
         internal const float CURRENCY_COALESCE_WINDOW = 0.16f;
-        internal const int CURRENCY_DROP_MAX_ACTIVE = 12;
+        internal const int CURRENCY_DROP_MAX_ACTIVE = 24;
         internal const float CURRENCY_FLIGHT_DURATION = 1f;
         internal const float CURRENCY_ARC_HEIGHT = 150f;
         internal const float CURRENCY_MIN_FLIGHT = 120f;
+        internal const int COIN_COUNT_MIN = 3;
+        internal const int COIN_COUNT_MAX = 6;
+        internal const int COIN_AMOUNT_STEP = 20;
+        internal const float COIN_HOP_DURATION = 0.28f;
+        internal const float COIN_HOP_HEIGHT = 62f;
+        internal const float COIN_SCATTER_X = 46f;
+        internal const float COIN_SCATTER_FALL = 18f;
+        internal const float COIN_STAGGER = 0.035f;
+        private static readonly Vector2 COIN_ICON_SIZE = new Vector2(38f, 40f);
         private const float CurrencyBellArcHeight = 190f;
         private const float CurrencyBellDurationMultiplier = 1.15f;
+        internal const float FIELD_BASE_ALPHA = 0.55f;
+        internal const float FIELD_TICK_PULSE = 0.06f;
+        internal const float FIELD_FADE_OUT = 0.16f;
+        internal const int FIELD_SORTING_ORDER = 15;
+        internal const int COMBAT_PARTICLE_SORTING_ORDER = 25;
+        private const int CRIT_PARTICLE_SORTING_ORDER = COMBAT_PARTICLE_SORTING_ORDER - 1;
+        internal const float BULLET_TRAIL_LIFETIME = 0.22f;
+        internal const float BULLET_TRAIL_WIDTH = 0.32f;
+        
+        internal const float UPGRADE_VFX_DURATION = 0.3f;
+        internal const float SPAWN_ANIM_SEC = 0.3f;
+        internal const float UPGRADE_GLOW_DELAY = 0.06f;
+        internal const float BADGE_PULSE_DURATION = 0.2f;
+        internal const float BADGE_PULSE_SCALE = 1.35f;
+        internal const float CURSE_MARK_SIZE = 54f;
+        private static readonly Color CurseMarkColor = new Color32(0x6B, 0x3F, 0xA0, 0xEB);
+
+        private const string WitchPersistentFieldPrefabResourcePath = "Combat/WitchPersistentField";
+        private const string FieldVfxRootName = "TowerFieldVfxRoot";
+        internal const float PROJECTILE_FLIGHT_TIME = 0.15f;
+        internal const float SNIPER_SCREEN_EXIT_PADDING = 48f;
+        internal const float MULTISHOT_STAGGER = 0.03f;
+        internal const float HIT_IMPACT_DURATION = 0.12f;
+        internal const int PROJECTILE_MAX_ACTIVE = 40;
+        
+        
+        private const float CRIT_IMPACT_BASE_SIZE = 0.48f;
+        private static readonly Color CRIT_IMPACT_COLOR = new Color(1f, 0.72f, 0.18f, 1f);
+        
+        
+        private static readonly Color BulletTrailColor = new Color32(0x48, 0x6C, 0x9C, 0x80);
+        private const float MuzzleDuration = 0.09f;
+        private const string CombatVfxRootName = "TowerCombatVfxRoot";
+        private const string AlleyPebbleParticlesPrefabResourcePath = "Combat/AlleyPebbleParticles";
+        private const string SniperBulletParticlesPrefabResourcePath = "Combat/SniperBulletParticles";
+        private const string TowerMuzzleParticlesPrefabResourcePath = "Combat/TowerMuzzleParticles";
+        private const string ImpactShardParticlesPrefabResourcePath = "Combat/ImpactShardParticles";
+        private const string ImpactPierceParticlesPrefabResourcePath = "Combat/ImpactPierceParticles";
+        private const string ImpactSplashParticlesPrefabResourcePath = "Combat/ImpactSplashParticles";
+        private const string CritImpactParticlesPrefabResourcePath = "Combat/CritImpactParticles";
+        private const string UpgradeBurstParticlesPrefabResourcePath = "Combat/UpgradeBurstParticles";
+        private const string SpawnPopParticlesPrefabResourcePath = "Combat/SpawnPopParticles";
+        private const string CurseMarkSpriteResourcePath = "VFX/Tower/vfx_curse_mark";
+        private static readonly Vector2 AlleyMuzzleUiOffset = new Vector2(0f, 24f);
+        private static readonly Vector2 SniperMuzzleUiOffset = new Vector2(0f, 28f);
+        private static readonly Vector2 WitchMuzzleUiOffset = new Vector2(0f, 24f);
 
         [SerializeField] private int initialTowerCapacity = 32;
         [SerializeField] private int initialEnemyCapacity = 48;
@@ -270,7 +388,43 @@ namespace ChaosDice
         private readonly Dictionary<GameObject, EnemyHealthBarWidget> activeEnemyHealthBars = new Dictionary<GameObject, EnemyHealthBarWidget>();
         private readonly Queue<GameObject> combatImagePool = new Queue<GameObject>();
         private readonly Queue<GameObject> combatTextPool = new Queue<GameObject>();
+        private GameObject combatDamageTextPrefab;
+        private GameObject combatVfxImagePrefab;
+        private GameObject enemyHpBarPrefab;
+        private GameObject ruleBoardMarkerPrefab;
+        private float damageNumberBaseFontSize;
+
+        private readonly List<TierBadgePulseItem> activeTierBadgePulses = new List<TierBadgePulseItem>();
         private readonly List<CombatVfxItem> activeCombatVfx = new List<CombatVfxItem>();
+        private readonly Queue<FieldVfxItem> fieldVfxPool = new Queue<FieldVfxItem>();
+        private readonly List<FieldVfxItem> activeFieldVfx = new List<FieldVfxItem>();
+        private readonly Dictionary<TowerCombat.AreaDotField, FieldVfxItem> fieldVfxByField = new Dictionary<TowerCombat.AreaDotField, FieldVfxItem>();
+        private readonly HashSet<TowerCombat.AreaDotField> seenAreaDotFields = new HashSet<TowerCombat.AreaDotField>();
+        private readonly List<PendingProjectileVfx> pendingProjectiles = new List<PendingProjectileVfx>(64);
+        private readonly List<PendingImpactVfx> pendingImpacts = new List<PendingImpactVfx>(64);
+        private readonly ParticleSystem.Particle[] projectileCullBuffer = new ParticleSystem.Particle[PROJECTILE_MAX_ACTIVE];
+        private Transform combatVfxRoot;
+        private ParticleSystem pebbleParticles;
+        private ParticleSystem bulletParticles;
+        private ParticleSystem muzzleParticles;
+        private ParticleSystem impactShardParticles;
+        private ParticleSystem impactPierceParticles;
+        private ParticleSystem impactSplashParticles;
+        private ParticleSystem critParticles;
+        private ParticleSystem upgradeBurstParticles;
+        private ParticleSystem spawnPopParticles;
+        private GameObject alleyPebbleParticlesPrefab;
+        private GameObject sniperBulletParticlesPrefab;
+        private GameObject towerMuzzleParticlesPrefab;
+        private GameObject impactShardParticlesPrefab;
+        private GameObject impactPierceParticlesPrefab;
+        private GameObject impactSplashParticlesPrefab;
+        private GameObject critImpactParticlesPrefab;
+        
+        private GameObject upgradeBurstParticlesPrefab;
+        private GameObject spawnPopParticlesPrefab;
+        private Sprite curseMarkSprite;
+        private bool curseMarkSpriteLoadAttempted;
         private GameObject alleyTowerPrefab;
         private GameObject sniperTowerPrefab;
         private GameObject witchTowerPrefab;
@@ -285,6 +439,11 @@ namespace ChaosDice
         private Func<float> unscaledTimeProvider = () => Time.unscaledTime;
         private readonly List<GameObject> ruleMarkerViews = new List<GameObject>();
         private Transform inactiveRoot;
+        private Transform fieldVfxRoot;
+        private TowerCombat areaDotFieldSource;
+        private GameObject witchPersistentFieldPrefab;
+        
+        
         private RectTransform activeUiRoot;
         private RectTransform currencyVfxRoot;
         private RectTransform enemyOverlayRoot;
@@ -310,7 +469,7 @@ namespace ChaosDice
         private const string AlleyTowerPrefabResourcePath = "Towers/FactionPrefabs/AlleyTower";
         private const string SniperTowerPrefabResourcePath = "Towers/FactionPrefabs/SniperTower";
         private const string WitchTowerPrefabResourcePath = "Towers/FactionPrefabs/WitchTower";
-        private static readonly Color TowerLevelLabelColor = new Color(1f, 0.92f, 0.08f, 1f);
+        private static readonly Color TowerLevelLabelColor = Color.white;
 #if UNITY_EDITOR
         private const string TowerLevelFontMaterialPath = "Assets/Fonts/BMJUA_ttf Atlas Material_Outline.mat";
         private const string EnemyHpBarEmptySpritePath = "Assets/Art/UIAssets/InGameHUD/HpBar/monster_hp_bar_empty.png";
@@ -414,6 +573,22 @@ namespace ChaosDice
         }
 #endif
 
+        private void OnEnable()
+        {
+            if (Application.isPlaying)
+            {
+                GameCueBus.OnGameCue += HandleCombatVfxCue;
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (Application.isPlaying)
+            {
+                GameCueBus.OnGameCue -= HandleCombatVfxCue;
+            }
+        }
+
         private void Awake()
         {
 #if UNITY_EDITOR
@@ -425,13 +600,17 @@ namespace ChaosDice
             }
 
             EnsureRoots();
+            EnsureCombatParticleSystems();
             Prewarm(PooledViewKind.Tower, initialTowerCapacity);
             Prewarm(PooledViewKind.Enemy, initialEnemyCapacity);
         }
 
         private void Update()
         {
+            UpdatePendingCombatParticles(Time.deltaTime);
             UpdateCombatVfx(Time.deltaTime);
+            UpdatePersistentFieldVfx(Time.deltaTime);
+            UpdateTierBadgePulses(Time.deltaTime);
             UpdateTowerRangeTransition(Time.unscaledDeltaTime);
         }
 
@@ -458,6 +637,7 @@ namespace ChaosDice
             rangeTransitionActive = false;
             rangeIndicatorImage = null;
             ClearCombatVfx();
+            ClearCombatParticles();
             ClearRuleMarkers();
             ClearInactivePool(towerPool);
             ClearInactivePool(enemyPool);
@@ -466,6 +646,222 @@ namespace ChaosDice
             Prewarm(PooledViewKind.Tower, initialTowerCapacity);
             Prewarm(PooledViewKind.Enemy, initialEnemyCapacity);
             EnsureEnemyHealthBarPool();
+        }
+
+        public void SetAreaDotFieldSource(TowerCombat source)
+        {
+            if (areaDotFieldSource == source)
+            {
+                return;
+            }
+
+            ClearPersistentFieldVfx();
+            areaDotFieldSource = source;
+        }
+
+        private void UpdatePersistentFieldVfx(float deltaTime)
+        {
+            if (!Application.isPlaying || areaDotFieldSource == null)
+            {
+                return;
+            }
+
+            var fields = areaDotFieldSource.ActiveAreaDotFields;
+            var reducedMotion = SaveManager.LoadReducedMotion();
+            seenAreaDotFields.Clear();
+            for (var i = 0; i < fields.Count; i++)
+            {
+                var field = fields[i];
+                if (field == null)
+                {
+                    continue;
+                }
+
+                seenAreaDotFields.Add(field);
+                if (!fieldVfxByField.TryGetValue(field, out var item))
+                {
+                    item = AcquireFieldVfx();
+                    if (item == null)
+                    {
+                        continue;
+                    }
+
+                    item.Field = field;
+                    item.FadeRemaining = 0f;
+                    fieldVfxByField.Add(field, item);
+                    activeFieldVfx.Add(item);
+                }
+
+                ApplyFieldVfx(item, field, reducedMotion);
+            }
+
+            deltaTime = Mathf.Max(0f, deltaTime);
+            for (var i = activeFieldVfx.Count - 1; i >= 0; i--)
+            {
+                var item = activeFieldVfx[i];
+                if (item.Field != null && !seenAreaDotFields.Contains(item.Field))
+                {
+                    fieldVfxByField.Remove(item.Field);
+                    item.Field = null;
+                    item.FadeRemaining = FIELD_FADE_OUT;
+                }
+
+                if (item.Field != null)
+                {
+                    continue;
+                }
+
+                item.FadeRemaining -= deltaTime;
+                if (item.FadeRemaining <= 0f)
+                {
+                    activeFieldVfx.RemoveAt(i);
+                    ReleaseFieldVfx(item);
+                    continue;
+                }
+
+                SetFieldParticle(item, item.LastSize, item.LastAlpha * Mathf.Clamp01(item.FadeRemaining / FIELD_FADE_OUT));
+            }
+        }
+
+        private FieldVfxItem AcquireFieldVfx()
+        {
+            EnsureFieldVfxRoot();
+            var item = fieldVfxPool.Count > 0 ? fieldVfxPool.Dequeue() : CreateFieldVfx();
+            if (item == null)
+            {
+                return null;
+            }
+
+            item.View.transform.SetParent(fieldVfxRoot, false);
+            item.View.transform.localRotation = Quaternion.identity;
+            item.View.transform.localScale = Vector3.one;
+            item.View.SetActive(true);
+            item.ParticleSystem.Clear(true);
+            var emit = new ParticleSystem.EmitParams
+            {
+                position = Vector3.zero,
+                startColor = Color.white,
+                startLifetime = 3600f,
+                startSize = 1f
+            };
+            item.ParticleSystem.Emit(emit, 1);
+            return item;
+        }
+
+        private FieldVfxItem CreateFieldVfx()
+        {
+            var prefab = LoadRequiredCombatPrefab(ref witchPersistentFieldPrefab, WitchPersistentFieldPrefabResourcePath);
+            if (prefab == null)
+            {
+                return null;
+            }
+
+            var view = Instantiate(prefab);
+            view.name = prefab.name;
+            var particles = view.GetComponent<ParticleSystem>();
+            if (particles == null)
+            {
+                Debug.LogError("[ObjectPoolManager] WitchPersistentField prefab must contain a ParticleSystem.");
+                Destroy(view);
+                return null;
+            }
+
+            view.transform.SetParent(fieldVfxRoot, false);
+            return new FieldVfxItem
+            {
+                View = view,
+                ParticleSystem = particles
+            };
+        }
+
+        private void ApplyFieldVfx(FieldVfxItem item, TowerCombat.AreaDotField field, bool reducedMotion)
+        {
+            var worldPosition = UiToWorldPosition(WorldToUiPosition(field.Position));
+            item.View.transform.position = new Vector3(worldPosition.x, worldPosition.y, 0f);
+            var interval = Mathf.Max(0.01f, field.TickInterval);
+            var timeUntilTick = Mathf.Clamp(field.NextTickAt - field.Elapsed, 0f, interval);
+            var progress = 1f - timeUntilTick / interval;
+            var pulse = reducedMotion ? 0f : Mathf.Sin(progress * Mathf.PI * 2f) * FIELD_TICK_PULSE;
+            var alpha = Mathf.Clamp01(FIELD_BASE_ALPHA + pulse);
+            var diameter = Mathf.Max(0f, field.Radius) * 2f;
+            item.LastAlpha = alpha;
+            item.LastSize = diameter;
+            SetFieldParticle(item, diameter, alpha);
+        }
+
+        private static void SetFieldParticle(FieldVfxItem item, float size, float alpha)
+        {
+            if (item == null || item.ParticleSystem == null)
+            {
+                return;
+            }
+
+            var count = item.ParticleSystem.GetParticles(item.ParticleBuffer);
+            if (count <= 0)
+            {
+                return;
+            }
+
+            var particle = item.ParticleBuffer[0];
+            particle.position = Vector3.zero;
+            particle.startSize = size;
+            particle.startColor = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
+            particle.remainingLifetime = 3600f;
+            item.ParticleBuffer[0] = particle;
+            item.ParticleSystem.SetParticles(item.ParticleBuffer, 1);
+        }
+
+        private void ReleaseFieldVfx(FieldVfxItem item)
+        {
+            if (item == null)
+            {
+                return;
+            }
+
+            item.Field = null;
+            item.FadeRemaining = 0f;
+            item.LastAlpha = 0f;
+            item.LastSize = 0f;
+            item.ParticleSystem.Clear(true);
+            item.View.SetActive(false);
+            item.View.transform.SetParent(fieldVfxRoot, false);
+            fieldVfxPool.Enqueue(item);
+        }
+
+        private void ClearPersistentFieldVfx()
+        {
+            fieldVfxByField.Clear();
+            seenAreaDotFields.Clear();
+            for (var i = activeFieldVfx.Count - 1; i >= 0; i--)
+            {
+                ReleaseFieldVfx(activeFieldVfx[i]);
+            }
+            activeFieldVfx.Clear();
+        }
+
+        private void EnsureFieldVfxRoot()
+        {
+            if (fieldVfxRoot != null)
+            {
+                return;
+            }
+
+            var existing = transform.Find(FieldVfxRootName);
+            if (existing == null)
+            {
+                var root = new GameObject(FieldVfxRootName);
+                root.transform.SetParent(transform, false);
+                existing = root.transform;
+            }
+            fieldVfxRoot = existing;
+        }
+
+
+
+        private void OnDestroy()
+        {
+            GameCueBus.OnGameCue -= HandleCombatVfxCue;
+            ClearPersistentFieldVfx();
         }
 
         public GameObject GetTowerView(Transform parent, string viewName, TowerFaction faction)
@@ -526,6 +922,7 @@ namespace ChaosDice
                 return;
             }
 
+            StopTierBadgePulse(view, pooled);
             if (pooled.Kind == PooledViewKind.Tower && pooled.UiBaseImage != null && pooled.TowerIdleSprite != null)
             {
                 pooled.AttackNotifyRelay?.ClearPendingHits();
@@ -674,7 +1071,7 @@ namespace ChaosDice
 
         public void ApplyEnemyHealthBar(GameObject enemyView, Vector2 worldPosition, float visualHeight, float width, float fillAmount)
         {
-            if (enemyView == null || activeUiRoot == null || enemyHpBarEmptySprite == null || enemyHpBarFullSprite == null)
+            if (enemyView == null || activeUiRoot == null)
             {
                 HideEnemyHealthBar(enemyView);
                 return;
@@ -696,8 +1093,6 @@ namespace ChaosDice
             widget.RectTransform.anchoredPosition = WorldToUiPosition(worldPosition)
                 + new Vector2(0f, enemyPixelHeight * 0.5f + EnemyHealthBarHeadOffset + EnemyHealthBarHeight * 0.5f);
             widget.RectTransform.sizeDelta = new Vector2(Mathf.Max(48f, width), EnemyHealthBarHeight);
-            widget.Background.sprite = enemyHpBarEmptySprite;
-            widget.Fill.sprite = enemyHpBarFullSprite;
             widget.Fill.fillAmount = Mathf.Clamp01(fillAmount);
             widget.View.SetActive(true);
             widget.View.transform.SetAsLastSibling();
@@ -828,8 +1223,21 @@ namespace ChaosDice
                 {
                     var tower = towers[i];
                     var definition = board.GetDefinition(tower);
-                    var baseRadius = definition != null && definition.SplashRadius > 0f ? definition.SplashRadius : 0.72f;
-                    var radius = Mathf.Max(0.58f, baseRadius * Mathf.Max(1f, rules.TowerAreaMultiplier));
+                    if (definition == null)
+                    {
+                        continue;
+                    }
+
+                    // 링은 "타워에 붙어 있는 고정 장판"만 그린다.
+                    // 확산(18)이 단일 타워에 주는 스플래시는 '맞은 적' 중심이라 상시 링으로 표현할 수 없다
+                    // (WaveAndCombat.AppendSpreadHits — primary.HitPosition 기준). 그쪽 피드백은 타격 순간 파문이 담당한다.
+                    if (definition.SplashRadius <= 0f)
+                    {
+                        continue;
+                    }
+
+                    var radius = definition.SplashRadius * rules.TowerAreaMultiplier;
+
                     var marker = GetRuleMarkerView(used++, "RuleAreaRing");
                     ApplyRuleImageMarker(marker, WorldToUiPosition(board.GetTowerWorldPosition(tower)), radius * 2f * PixelsPerWorldUnit, new Color(0.45f, 0.92f, 1f, 0.18f), ChaosVisuals.CircleSprite);
                 }
@@ -842,8 +1250,14 @@ namespace ChaosDice
                 {
                     for (var i = 0; i < enemies.Count; i++)
                     {
+                        var enemy = enemies[i];
+                        if (enemy == null || !rules.HasRuleDot(enemy.Id))
+                        {
+                            continue;
+                        }
+
                         var marker = GetRuleMarkerView(used++, "RuleDotAura");
-                        ApplyRuleImageMarker(marker, WorldToUiPosition(enemies[i].Position) + new Vector2(0f, -18f), 78f, new Color(1f, 0.44f, 0.16f, 0.30f), ChaosVisuals.CircleSprite);
+                        ApplyRuleImageMarker(marker, WorldToUiPosition(enemy.Position) + new Vector2(0f, -18f), 78f, new Color(1f, 0.44f, 0.16f, RULE_DOT_AURA_ALPHA), ChaosVisuals.CircleSprite);
                     }
                 }
 
@@ -851,8 +1265,19 @@ namespace ChaosDice
                 {
                     for (var i = 0; i < enemies.Count; i++)
                     {
+                        var enemy = enemies[i];
+                        if (enemy == null || !rules.HasRuleDot(enemy.Id))
+                        {
+                            continue;
+                        }
+
                         var marker = GetRuleMarkerView(used++, "RuleCurseMarker");
-                        ApplyRuleTextMarker(marker, WorldToUiPosition(enemies[i].Position) + new Vector2(0f, 54f), "X", new Color(0.84f, 0.36f, 1f, 0.92f));
+                        var curseSprite = LoadCurseMarkSprite();
+                        var anchor = WorldToUiPosition(enemy.Position) + new Vector2(0f, 54f);
+                        if (curseSprite != null)
+                            ApplyRuleImageMarker(marker, anchor, CURSE_MARK_SIZE, CurseMarkColor, curseSprite);
+                        else
+                            ApplyRuleTextMarker(marker, anchor, "X", CurseMarkColor);
                     }
                 }
             }
@@ -913,9 +1338,19 @@ namespace ChaosDice
 
         public void PlayTowerAttack(TowerFaction faction, Vector2 fromWorld, Vector2 toWorld, float areaRadius, GameObject towerView, Action hitHandler)
         {
+            PlayTowerAttack(faction, fromWorld, toWorld, new[] { toWorld }, areaRadius, towerView, hitHandler);
+        }
+
+        public void PlayTowerAttack(TowerFaction faction, Vector2 fromWorld, Vector2 toWorld, IReadOnlyList<Vector2> projectileTargets, float areaRadius, GameObject towerView, Action hitHandler)
+        {
+            PlayTowerAttack(faction, fromWorld, toWorld, projectileTargets, null, areaRadius, towerView, hitHandler);
+        }
+
+        public void PlayTowerAttack(TowerFaction faction, Vector2 fromWorld, Vector2 toWorld, IReadOnlyList<Vector2> projectileTargets, IReadOnlyList<bool> continuePastTargets, float areaRadius, GameObject towerView, Action hitHandler)
+        {
             if (faction == TowerFaction.Alley || faction == TowerFaction.Sniper || faction == TowerFaction.Witch)
             {
-                var impactHandler = CreateAnimatedTowerImpactHandler(faction, fromWorld, toWorld, areaRadius, hitHandler);
+                var impactHandler = CreateAnimatedTowerImpactHandler(faction, fromWorld, projectileTargets, continuePastTargets, towerView, hitHandler);
                 if (PlayTowerAnimatorAttack(towerView, faction, impactHandler))
                 {
                     return;
@@ -924,40 +1359,20 @@ namespace ChaosDice
 
             if (activeUiRoot != null)
             {
-                if (faction == TowerFaction.Sniper)
-                {
-                    PlayBeam(fromWorld, toWorld);
-                }
-                else if (faction == TowerFaction.Witch)
-                {
-                    PlayAreaPulse(toWorld, Mathf.Max(0.35f, areaRadius));
-                }
-                else
-                {
-                    PlayProjectile(fromWorld, toWorld);
-                }
+                PlayFactionProjectiles(faction, fromWorld, projectileTargets, continuePastTargets, towerView);
             }
 
             hitHandler?.Invoke();
         }
 
-        private Action CreateAnimatedTowerImpactHandler(TowerFaction faction, Vector2 fromWorld, Vector2 toWorld, float areaRadius, Action hitHandler)
+        private Action CreateAnimatedTowerImpactHandler(TowerFaction faction, Vector2 fromWorld, IReadOnlyList<Vector2> projectileTargets, IReadOnlyList<bool> continuePastTargets, GameObject towerView, Action hitHandler)
         {
             return () =>
             {
-                if (activeUiRoot != null && faction == TowerFaction.Sniper)
+                if (activeUiRoot != null)
                 {
-                    PlayBeam(fromWorld, toWorld);
+                    PlayFactionProjectiles(faction, fromWorld, projectileTargets, continuePastTargets, towerView);
                 }
-                else if (activeUiRoot != null && faction == TowerFaction.Witch)
-                {
-                    PlayAreaPulse(toWorld, Mathf.Max(0.35f, areaRadius));
-                }
-                else if (activeUiRoot != null)
-                {
-                    PlayProjectile(fromWorld, toWorld);
-                }
-
 
                 hitHandler?.Invoke();
             };
@@ -1017,33 +1432,35 @@ namespace ChaosDice
             }
         }
 
-        public void ShowDamageNumber(Vector2 worldPosition, float amount, float delay = 0f)
+public void ShowDamageNumber(Vector2 worldPosition, float amount, float delay = 0f, int critStacks = 0)
         {
-            if (activeUiRoot == null || amount <= 0f)
+            if (activeUiRoot == null || amount <= 0f) return;
+            var view = GetCombatTextView("DamageNumber");
+            if (view == null) return;
+            var rect = view.GetComponent<RectTransform>();
+            var text = view.GetComponent<TextMeshProUGUI>();
+            var outline = view.GetComponent<Outline>();
+            if (rect == null || text == null || outline == null)
             {
+                Debug.LogError("[ObjectPoolManager] CombatDamageText prefab is missing RectTransform, TextMeshProUGUI, or Outline.");
                 return;
             }
 
-            var view = GetCombatTextView("DamageNumber");
-            var rect = view.GetComponent<RectTransform>();
-            var text = view.GetComponent<TextMeshProUGUI>();
-            var outline = view.GetComponent<Outline>() ?? view.AddComponent<Outline>();
             var randomOffset = UnityEngine.Random.insideUnitCircle * DamageNumberSpawnRadius;
             var start = WorldToUiPosition(worldPosition) + DamageNumberBaseOffset + randomOffset;
             var end = start + new Vector2(0f, 72f);
-            var color = new Color(1f, 0.95f, 0.72f, 1f);
+            var color = critStacks > 0 ? CRIT_NUM_COLOR : DAMAGE_NUM_COLOR;
+            var visualScale = GetCritVisualScale(critStacks);
+            var fontSize = damageNumberBaseFontSize * visualScale;
 
             text.text = Mathf.RoundToInt(amount).ToString();
-            text.fontSize = 34f;
-            text.alignment = TextAlignmentOptions.Center;
+            text.fontSize = fontSize;
             text.color = color;
-            text.raycastTarget = false;
-            outline.effectColor = new Color(0.08f, 0.05f, 0.05f, 0.92f);
-            outline.effectDistance = new Vector2(2.5f, -2.5f);
-            outline.useGraphicAlpha = false;
+            outline.effectDistance = new Vector2(2.5f, -2.5f) * visualScale;
 
             rect.anchoredPosition = start;
-            rect.sizeDelta = new Vector2(132f, 64f);
+            rect.sizeDelta = DAMAGE_NUM_BASE_BOX_SIZE * (fontSize / DAMAGE_NUM_LAYOUT_REFERENCE_SIZE);
+            if (critStacks > 0) ShowCriticalImpact(start, critStacks, delay);
             AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color, 0.82f, true, false, true, delay);
         }
 
@@ -1260,7 +1677,9 @@ namespace ChaosDice
 
             while (totalCount < EnemyHealthBarCapacity)
             {
-                enemyHealthBarPool.Enqueue(CreateEnemyHealthBarWidget(totalCount));
+                var widget = CreateEnemyHealthBarWidget(totalCount);
+                if (widget == null) break;
+                enemyHealthBarPool.Enqueue(widget);
                 totalCount++;
             }
         }
@@ -1294,47 +1713,23 @@ namespace ChaosDice
             return true;
         }
 
-        private EnemyHealthBarWidget CreateEnemyHealthBarWidget(int index)
+private EnemyHealthBarWidget CreateEnemyHealthBarWidget(int index)
         {
-            var view = new GameObject($"EnemyHpBar_{index:00}", typeof(RectTransform), typeof(Image));
+            var prefab = LoadRequiredCombatPrefab(ref enemyHpBarPrefab, EnemyHpBarPrefabResourcePath);
+            if (prefab == null) return null;
+
+            var view = Instantiate(prefab);
+            view.name = $"EnemyHpBar_{index:00}";
             view.transform.SetParent(enemyOverlayRoot, false);
-            var rect = view.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0.5f, 0.5f);
-            rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-
-            var background = view.GetComponent<Image>();
-            background.sprite = enemyHpBarEmptySprite;
-            background.type = Image.Type.Simple;
-            background.preserveAspect = false;
-            background.raycastTarget = false;
-
-            var fillObject = new GameObject("Fill", typeof(RectTransform), typeof(Image));
-            fillObject.transform.SetParent(view.transform, false);
-            var fillRect = fillObject.GetComponent<RectTransform>();
-            fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = Vector2.one;
-            fillRect.offsetMin = Vector2.zero;
-            fillRect.offsetMax = Vector2.zero;
-
-            var fill = fillObject.GetComponent<Image>();
-            fill.sprite = enemyHpBarFullSprite;
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Horizontal;
-            fill.fillOrigin = (int)Image.OriginHorizontal.Left;
-            fill.fillClockwise = true;
-            fill.fillAmount = 1f;
-            fill.preserveAspect = false;
-            fill.raycastTarget = false;
+            if (!TryGetEnemyHealthBarWidget(view, out var widget))
+            {
+                Debug.LogError("[ObjectPoolManager] EnemyHpBar prefab is missing its root Image or Fill child Image.");
+                ChaosVisuals.DestroyView(view);
+                return null;
+            }
 
             view.SetActive(false);
-            return new EnemyHealthBarWidget
-            {
-                View = view,
-                RectTransform = rect,
-                Background = background,
-                Fill = fill
-            };
+            return widget;
         }
 
         private void ClearEnemyHealthBars(bool destroyRoot)
@@ -1467,64 +1862,503 @@ namespace ChaosDice
             }
         }
 
-        private void PlayProjectile(Vector2 fromWorld, Vector2 toWorld)
+private void PlayFactionProjectiles(
+            TowerFaction faction,
+            Vector2 fromWorld,
+            IReadOnlyList<Vector2> targets,
+            IReadOnlyList<bool> continuePastTargets,
+            GameObject towerView)
         {
-            var view = GetCombatImageView("AlleyPebbleProjectile");
-            var rect = view.GetComponent<RectTransform>();
-            var image = view.GetComponent<Image>();
-            var start = WorldToUiPosition(fromWorld) + new Vector2(0f, 24f);
-            var end = WorldToUiPosition(toWorld) + new Vector2(0f, 18f);
-            var color = new Color(0.98f, 0.76f, 0.35f, 1f);
+            if (faction == TowerFaction.Witch || targets == null || targets.Count == 0 || !EnsureCombatParticleSystems()) return;
+            var isSniper = faction == TowerFaction.Sniper;
+            var particles = isSniper ? bulletParticles : pebbleParticles;
+            var startOffset = GetMuzzleUiOffset(faction, towerView);
+            var color = Color.white;
+            var size = isSniper ? 0.38f : 0.20f;
+            var reducedMotion = SaveManager.LoadReducedMotion();
+            if (isSniper)
+            {
+                var trails = bulletParticles.trails;
+                trails.enabled = !reducedMotion;
+            }
+            EmitMuzzle(fromWorld, faction, towerView);
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var startUi = WorldToUiPosition(fromWorld) + startOffset;
+                var impactUi = WorldToUiPosition(targets[i]) + new Vector2(0f, 18f);
+                var continueToEdge = isSniper
+                    && continuePastTargets != null
+                    && i < continuePastTargets.Count
+                    && continuePastTargets[i];
+                var endUi = continueToEdge
+                    ? ExtendProjectileToUiEdge(activeUiRoot.rect, startUi, impactUi)
+                    : impactUi;
+                var impactDistance = Vector2.Distance(startUi, impactUi);
+                var totalDistance = Vector2.Distance(startUi, endUi);
+                var duration = PROJECTILE_FLIGHT_TIME;
+                if (continueToEdge && impactDistance > 0.001f)
+                {
+                    duration *= Mathf.Max(1f, totalDistance / impactDistance);
+                }
 
-            image.sprite = ChaosVisuals.CircleSprite;
-            image.color = color;
-            image.raycastTarget = false;
-            rect.anchoredPosition = start;
-            rect.sizeDelta = new Vector2(22f, 22f);
-            rect.localRotation = Quaternion.identity;
-            AddCombatVfx(view, rect, image, null, start, end, rect.sizeDelta, new Vector2(14f, 14f), color, 0.18f, true, true, false);
+                var pending = new PendingProjectileVfx
+                {
+                    ParticleSystem = particles,
+                    Start = UiToWorldPosition(startUi),
+                    End = UiToWorldPosition(endUi),
+                    Color = color,
+                    Size = size,
+                    Delay = i * MULTISHOT_STAGGER,
+                    Duration = duration,
+                    Rotate = !reducedMotion
+                };
+                if (pending.Delay <= 0f) EmitProjectile(pending);
+                else pendingProjectiles.Add(pending);
+            }
         }
 
-        private void PlayBeam(Vector2 fromWorld, Vector2 toWorld, float delay = 0f)
+        internal void ShowTowerHitImpact(Vector2 worldPosition, TowerImpactVfxKind kind, TowerFaction faction, float delay = 0f, int critStacks = 0)
         {
-            var view = GetCombatImageView("SniperLaserBeam");
-            var rect = view.GetComponent<RectTransform>();
-            var image = view.GetComponent<Image>();
-            var start = WorldToUiPosition(fromWorld) + new Vector2(0f, 28f);
-            var end = WorldToUiPosition(toWorld) + new Vector2(0f, 18f);
-            var delta = end - start;
-            var length = Mathf.Max(8f, delta.magnitude);
-            var angle = Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
-            var color = new Color(0.42f, 0.94f, 1f, 0.86f);
-
-            image.sprite = ChaosVisuals.SquareSprite;
-            image.color = color;
-            image.raycastTarget = false;
-            rect.anchoredPosition = (start + end) * 0.5f;
-            rect.sizeDelta = new Vector2(length, 10f);
-            rect.localRotation = Quaternion.Euler(0f, 0f, angle);
-            AddCombatVfx(view, rect, image, null, rect.anchoredPosition, rect.anchoredPosition, rect.sizeDelta, new Vector2(length, 4f), color, 0.14f, false, true, false, delay);
+            if (activeUiRoot == null || !EnsureCombatParticleSystems()) return;
+            var particles = GetImpactParticles(kind);
+            if (particles == null) return;
+            ScheduleImpact(new PendingImpactVfx
+            {
+                ParticleSystem = particles,
+                Position = UiToWorldPosition(WorldToUiPosition(worldPosition)),
+                Color = GetFactionVfxColor(faction),
+                Size = (kind == TowerImpactVfxKind.Splash ? 0.72f : 0.48f) * GetCritVisualScale(critStacks),
+                Lifetime = HIT_IMPACT_DURATION,
+                Delay = Mathf.Max(0f, delay)
+            });
         }
 
-        private void PlayAreaPulse(Vector2 worldPosition, float radius, float delay = 0f)
+        public void ShowSpreadRipple(Vector2 worldPosition, float radius, TowerFaction faction, float delay = 0f)
         {
-            var view = GetCombatImageView("WitchMagicField");
-            var rect = view.GetComponent<RectTransform>();
-            var image = view.GetComponent<Image>();
-            var center = WorldToUiPosition(worldPosition);
-            var diameter = radius * 2f * PixelsPerWorldUnit;
-            var color = new Color(0.92f, 0.22f, 1f, 0.38f);
-
-            image.sprite = ChaosVisuals.CircleSprite;
-            image.color = color;
-            image.raycastTarget = false;
-            rect.anchoredPosition = center;
-            rect.sizeDelta = new Vector2(diameter * 0.55f, diameter * 0.55f);
-            rect.localRotation = Quaternion.identity;
-            AddCombatVfx(view, rect, image, null, center, center, rect.sizeDelta, new Vector2(diameter, diameter), color, 0.46f, false, true, false, delay);
+            if (activeUiRoot == null || radius <= 0f || !EnsureCombatParticleSystems()) return;
+            ScheduleImpact(new PendingImpactVfx
+            {
+                ParticleSystem = impactSplashParticles,
+                Position = UiToWorldPosition(WorldToUiPosition(worldPosition)),
+                Color = GetFactionVfxColor(faction),
+                Size = radius * 2f,
+                Lifetime = HIT_IMPACT_DURATION,
+                Delay = Mathf.Max(0f, delay)
+            });
         }
 
-        private void AddCombatVfx(GameObject view, RectTransform rect, Graphic graphic, TextMeshProUGUI text, Vector2 start, Vector2 end, Vector2 startSize, Vector2 endSize, Color startColor, float duration, bool move, bool resize, bool textItem, float delay = 0f, Vector2? control = null, bool arc = false, bool fade = true, CurrencyVfxKind currencyKind = CurrencyVfxKind.None)
+        private void HandleCombatVfxCue(in GameCueSignal signal)
+        {
+            if (activeUiRoot == null) return;
+            switch (signal.Kind)
+            {
+                case CueKind.TowerFire:
+                    var faction = (TowerFaction)signal.Variant;
+                    if (faction == TowerFaction.Witch) EmitMuzzle(signal.WorldPos, faction, null);
+                    break;
+                case CueKind.TowerUpgrade:
+                    EmitUpgradeBurst(signal.WorldPos, (TowerFaction)signal.Variant);
+                    break;
+                case CueKind.TowerSpawn:
+                    EmitSpawnPop(signal.WorldPos, (TowerFaction)signal.Variant);
+                    break;
+            }
+        }
+
+        private void EmitUpgradeBurst(Vector2 worldPosition, TowerFaction faction)
+        {
+            if (!EnsureCombatParticleSystems() || upgradeBurstParticles == null) return;
+            var position = UiToWorldPosition(WorldToUiPosition(worldPosition));
+            var color = GetFactionVfxColor(faction);
+            ScheduleImpact(new PendingImpactVfx
+            {
+                ParticleSystem = upgradeBurstParticles,
+                Position = position,
+                Color = color,
+                Size = 0.95f,
+                Lifetime = UPGRADE_VFX_DURATION,
+                Delay = 0f
+            });
+
+            if (SaveManager.LoadReducedMotion()) return;
+            var glow = color;
+            glow.a = 0.45f;
+            ScheduleImpact(new PendingImpactVfx
+            {
+                ParticleSystem = upgradeBurstParticles,
+                Position = position,
+                Color = glow,
+                Size = 1.5f,
+                Lifetime = UPGRADE_VFX_DURATION * 0.8f,
+                Delay = UPGRADE_GLOW_DELAY
+            });
+        }
+
+        private void EmitSpawnPop(Vector2 worldPosition, TowerFaction faction)
+        {
+            if (!EnsureCombatParticleSystems() || spawnPopParticles == null) return;
+            var position = UiToWorldPosition(WorldToUiPosition(worldPosition));
+            var color = GetFactionVfxColor(faction);
+            ScheduleImpact(new PendingImpactVfx
+            {
+                ParticleSystem = spawnPopParticles,
+                Position = position,
+                Color = color,
+                Size = 1.1f,
+                Lifetime = SPAWN_ANIM_SEC,
+                Delay = 0f
+            });
+
+            if (SaveManager.LoadReducedMotion()) return;
+            var signatureParticles = GetFactionSignatureParticles(faction);
+            if (signatureParticles == null) return;
+            ScheduleImpact(new PendingImpactVfx
+            {
+                ParticleSystem = signatureParticles,
+                Position = position,
+                Color = color,
+                Size = 0.5f,
+                Lifetime = SPAWN_ANIM_SEC * 0.7f,
+                Delay = UPGRADE_GLOW_DELAY
+            });
+        }
+
+        private ParticleSystem GetFactionSignatureParticles(TowerFaction faction)
+        {
+            switch (faction)
+            {
+                case TowerFaction.Alley: return null;
+                case TowerFaction.Witch: return impactSplashParticles;
+                default: return bulletParticles;
+            }
+        }
+
+        public void PlayTierBadgePulse(GameObject towerView)
+        {
+            if (towerView == null || SaveManager.LoadReducedMotion()) return;
+            var pooled = towerView.GetComponent<PooledView>();
+            var labelTransform = GetTierBadgeTransform(pooled);
+            if (labelTransform == null) return;
+
+            for (var i = 0; i < activeTierBadgePulses.Count; i++)
+            {
+                if (activeTierBadgePulses[i].View != towerView) continue;
+                activeTierBadgePulses[i].Elapsed = 0f;
+                labelTransform.localScale = Vector3.one;
+                return;
+            }
+
+            labelTransform.localScale = Vector3.one;
+            activeTierBadgePulses.Add(new TierBadgePulseItem
+            {
+                View = towerView,
+                LabelTransform = labelTransform,
+                Elapsed = 0f
+            });
+        }
+
+        private void UpdateTierBadgePulses(float deltaTime)
+        {
+            deltaTime = Mathf.Max(0f, deltaTime);
+            for (var i = activeTierBadgePulses.Count - 1; i >= 0; i--)
+            {
+                var pulse = activeTierBadgePulses[i];
+                if (pulse.View == null || pulse.LabelTransform == null)
+                {
+                    activeTierBadgePulses.RemoveAt(i);
+                    continue;
+                }
+
+                pulse.Elapsed += deltaTime;
+                var t = Mathf.Clamp01(pulse.Elapsed / BADGE_PULSE_DURATION);
+                var scale = 1f + (BADGE_PULSE_SCALE - 1f) * Mathf.Sin(t * Mathf.PI);
+                pulse.LabelTransform.localScale = Vector3.one * scale;
+                if (t < 1f) continue;
+                pulse.LabelTransform.localScale = Vector3.one;
+                activeTierBadgePulses.RemoveAt(i);
+            }
+        }
+
+        private void StopTierBadgePulse(GameObject view, PooledView pooled)
+        {
+            for (var i = activeTierBadgePulses.Count - 1; i >= 0; i--)
+            {
+                if (activeTierBadgePulses[i].View == view)
+                {
+                    activeTierBadgePulses.RemoveAt(i);
+                }
+            }
+
+            var labelTransform = GetTierBadgeTransform(pooled);
+            if (labelTransform != null) labelTransform.localScale = Vector3.one;
+        }
+
+        private static Transform GetTierBadgeTransform(PooledView pooled)
+        {
+            if (pooled == null) return null;
+            if (pooled.UiLabel != null) return pooled.UiLabel.transform;
+            return pooled.Label != null ? pooled.Label.transform : null;
+        }
+
+        private void EmitMuzzle(Vector2 worldPosition, TowerFaction faction, GameObject towerView)
+        {
+            if (!EnsureCombatParticleSystems() || muzzleParticles == null) return;
+            var emit = new ParticleSystem.EmitParams
+            {
+                position = UiToWorldPosition(WorldToUiPosition(worldPosition) + GetMuzzleUiOffset(faction, towerView)),
+                startColor = GetFactionVfxColor(faction),
+                startLifetime = MuzzleDuration,
+                startSize = 0.42f,
+                rotation = faction == TowerFaction.Sniper ? -90f : 0f
+            };
+            muzzleParticles.Emit(emit, 1);
+        }
+
+        private void ScheduleImpact(PendingImpactVfx pending)
+        {
+            if (pending.Delay <= 0f) EmitImpact(pending);
+            else pendingImpacts.Add(pending);
+        }
+
+        private void UpdatePendingCombatParticles(float deltaTime)
+        {
+            deltaTime = Mathf.Max(0f, deltaTime);
+            for (var i = pendingProjectiles.Count - 1; i >= 0; i--)
+            {
+                var pending = pendingProjectiles[i];
+                pending.Delay -= deltaTime;
+                if (pending.Delay > 0f) { pendingProjectiles[i] = pending; continue; }
+                pendingProjectiles.RemoveAt(i);
+                EmitProjectile(pending);
+            }
+            for (var i = pendingImpacts.Count - 1; i >= 0; i--)
+            {
+                var pending = pendingImpacts[i];
+                pending.Delay -= deltaTime;
+                if (pending.Delay > 0f) { pendingImpacts[i] = pending; continue; }
+                pendingImpacts.RemoveAt(i);
+                EmitImpact(pending);
+            }
+        }
+
+private void EmitProjectile(PendingProjectileVfx pending)
+        {
+            if (pending.ParticleSystem == null) return;
+            ReserveProjectileSlot();
+            var duration = pending.Duration > 0f ? pending.Duration : PROJECTILE_FLIGHT_TIME;
+            duration = Mathf.Max(0.01f, duration);
+            var delta = pending.End - pending.Start;
+            var emit = new ParticleSystem.EmitParams
+            {
+                position = pending.Start,
+                velocity = delta / duration,
+                startColor = pending.Color,
+                startLifetime = duration,
+                startSize = pending.Size,
+                rotation = GetProjectileRotationDegrees(delta),
+                angularVelocity = pending.Rotate && pending.ParticleSystem == pebbleParticles ? 360f : 0f
+            };
+            pending.ParticleSystem.Emit(emit, 1);
+        }
+
+        private static void EmitImpact(PendingImpactVfx pending)
+        {
+            if (pending.ParticleSystem == null) return;
+            var emit = new ParticleSystem.EmitParams
+            {
+                position = pending.Position,
+                startColor = pending.Color,
+                startLifetime = pending.Lifetime,
+                startSize = pending.Size
+            };
+            pending.ParticleSystem.Emit(emit, 1);
+        }
+
+        private void ReserveProjectileSlot()
+        {
+            var activeCount = (pebbleParticles != null ? pebbleParticles.particleCount : 0) + (bulletParticles != null ? bulletParticles.particleCount : 0);
+            if (activeCount < PROJECTILE_MAX_ACTIVE) return;
+            var pebbleRemaining = FindOldestRemainingLifetime(pebbleParticles, out var pebbleIndex);
+            var bulletRemaining = FindOldestRemainingLifetime(bulletParticles, out var bulletIndex);
+            if (pebbleIndex >= 0 && (bulletIndex < 0 || pebbleRemaining <= bulletRemaining)) RemoveParticleAt(pebbleParticles, pebbleIndex);
+            else if (bulletIndex >= 0) RemoveParticleAt(bulletParticles, bulletIndex);
+        }
+
+        private float FindOldestRemainingLifetime(ParticleSystem particles, out int oldestIndex)
+        {
+            oldestIndex = -1;
+            if (particles == null) return float.PositiveInfinity;
+            var count = particles.GetParticles(projectileCullBuffer);
+            var remaining = float.PositiveInfinity;
+            for (var i = 0; i < count; i++)
+            {
+                if (projectileCullBuffer[i].remainingLifetime >= remaining) continue;
+                remaining = projectileCullBuffer[i].remainingLifetime;
+                oldestIndex = i;
+            }
+            return remaining;
+        }
+
+        private void RemoveParticleAt(ParticleSystem particles, int index)
+        {
+            if (particles == null || index < 0) return;
+            var count = particles.GetParticles(projectileCullBuffer);
+            if (index >= count) return;
+            projectileCullBuffer[index] = projectileCullBuffer[count - 1];
+            particles.SetParticles(projectileCullBuffer, count - 1);
+        }
+
+        private bool EnsureCombatParticleSystems()
+        {
+            EnsureCombatVfxRoot();
+            InstantiateRequiredParticleSystem(ref pebbleParticles, ref alleyPebbleParticlesPrefab, AlleyPebbleParticlesPrefabResourcePath);
+            InstantiateRequiredParticleSystem(ref bulletParticles, ref sniperBulletParticlesPrefab, SniperBulletParticlesPrefabResourcePath);
+            InstantiateRequiredParticleSystem(ref muzzleParticles, ref towerMuzzleParticlesPrefab, TowerMuzzleParticlesPrefabResourcePath);
+            InstantiateRequiredParticleSystem(ref impactShardParticles, ref impactShardParticlesPrefab, ImpactShardParticlesPrefabResourcePath);
+            InstantiateRequiredParticleSystem(ref impactPierceParticles, ref impactPierceParticlesPrefab, ImpactPierceParticlesPrefabResourcePath);
+            InstantiateRequiredParticleSystem(ref impactSplashParticles, ref impactSplashParticlesPrefab, ImpactSplashParticlesPrefabResourcePath);
+            InstantiateRequiredParticleSystem(ref critParticles, ref critImpactParticlesPrefab, CritImpactParticlesPrefabResourcePath);
+            InstantiateRequiredParticleSystem(ref upgradeBurstParticles, ref upgradeBurstParticlesPrefab, UpgradeBurstParticlesPrefabResourcePath);
+            InstantiateRequiredParticleSystem(ref spawnPopParticles, ref spawnPopParticlesPrefab, SpawnPopParticlesPrefabResourcePath);
+            return pebbleParticles != null && bulletParticles != null && muzzleParticles != null
+                && impactShardParticles != null && impactPierceParticles != null
+                && impactSplashParticles != null && critParticles != null
+                && upgradeBurstParticles != null && spawnPopParticles != null;
+        }
+
+        private void EnsureCombatVfxRoot()
+        {
+            if (combatVfxRoot != null) return;
+            var existing = transform.Find(CombatVfxRootName);
+            if (existing == null)
+            {
+                var root = new GameObject(CombatVfxRootName);
+                root.transform.SetParent(transform, false);
+                existing = root.transform;
+            }
+            combatVfxRoot = existing;
+        }
+
+        private void InstantiateRequiredParticleSystem(ref ParticleSystem particles, ref GameObject cachedPrefab, string resourcePath)
+        {
+            if (particles != null)
+            {
+                return;
+            }
+
+            var prefab = LoadRequiredCombatPrefab(ref cachedPrefab, resourcePath);
+            if (prefab == null)
+            {
+                return;
+            }
+
+            var view = Instantiate(prefab);
+            view.name = prefab.name;
+            particles = view.GetComponent<ParticleSystem>();
+            if (particles == null)
+            {
+                Debug.LogError("[ObjectPoolManager] Combat particle prefab at Resources/" + resourcePath + ".prefab must contain a ParticleSystem.");
+                Destroy(view);
+                return;
+            }
+
+            view.transform.SetParent(combatVfxRoot, false);
+        }
+
+
+
+
+
+        private ParticleSystem GetImpactParticles(TowerImpactVfxKind kind)
+        {
+            switch (kind)
+            {
+                case TowerImpactVfxKind.Shard: return impactShardParticles;
+                case TowerImpactVfxKind.Pierce: return impactPierceParticles;
+                default: return impactSplashParticles;
+            }
+        }
+
+        internal static float GetProjectileRotationDegrees(Vector2 delta)
+        {
+            return -Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
+        }
+
+        private static Vector2 GetMuzzleUiOffset(TowerFaction faction, GameObject towerView)
+        {
+            var pooled = towerView != null ? towerView.GetComponent<PooledView>() : null;
+            var anchor = pooled != null ? pooled.MuzzleAnchor : null;
+            var towerRect = pooled != null ? pooled.RectTransform : null;
+            if (anchor != null && towerRect != null)
+            {
+                return (Vector2)towerRect.InverseTransformPoint(anchor.position);
+            }
+
+            return GetMuzzleUiOffsetFallback(faction);
+        }
+
+        private static Vector2 GetMuzzleUiOffsetFallback(TowerFaction faction)
+        {
+            switch (faction)
+            {
+                case TowerFaction.Sniper: return SniperMuzzleUiOffset;
+                case TowerFaction.Witch: return WitchMuzzleUiOffset;
+                default: return AlleyMuzzleUiOffset;
+            }
+        }
+
+        private static Color GetFactionVfxColor(TowerFaction faction)
+        {
+            switch (faction)
+            {
+                case TowerFaction.Alley: return new Color32(0xF0, 0x9C, 0x00, 0xFF);
+                case TowerFaction.Witch: return new Color32(0x3C, 0x18, 0x54, 0xFF);
+                default: return new Color32(0x48, 0x6C, 0x9C, 0xFF);
+            }
+        }
+
+        private void ClearCombatParticles()
+        {
+            pendingProjectiles.Clear();
+            pendingImpacts.Clear();
+            pebbleParticles?.Clear(true);
+            bulletParticles?.Clear(true);
+            muzzleParticles?.Clear(true);
+            impactShardParticles?.Clear(true);
+            impactPierceParticles?.Clear(true);
+            impactSplashParticles?.Clear(true);
+            critParticles?.Clear(true);
+            upgradeBurstParticles?.Clear(true);
+            spawnPopParticles?.Clear(true);
+        }
+
+
+
+
+
+        private void AddCombatVfx(
+            GameObject view,
+            RectTransform rect,
+            Graphic graphic,
+            TextMeshProUGUI text,
+            Vector2 start,
+            Vector2 end,
+            Vector2 startSize,
+            Vector2 endSize,
+            Color startColor,
+            float duration,
+            bool move,
+            bool resize,
+            bool textItem,
+            float delay = 0f,
+            Vector2? control = null,
+            bool arc = false,
+            bool fade = true,
+            CurrencyVfxKind currencyKind = CurrencyVfxKind.None,
+            bool twoLeg = false,
+            Vector2 legBreak = default,
+            Vector2 legBreakControl = default,
+            float legBreakDuration = 0f)
         {
             if (currencyKind != CurrencyVfxKind.None)
             {
@@ -1563,7 +2397,11 @@ namespace ChaosDice
                 TextItem = textItem,
                 Arc = arc,
                 Fade = fade,
-                CurrencyKind = currencyKind
+                CurrencyKind = currencyKind,
+                TwoLeg = twoLeg,
+                LegBreak = legBreak,
+                LegBreakControl = legBreakControl,
+                LegBreakDuration = Mathf.Clamp(legBreakDuration, 0f, Mathf.Max(0.01f, duration))
             });
         }
 
@@ -1765,9 +2603,26 @@ namespace ChaosDice
 
                 if (item.Move && item.RectTransform != null)
                 {
-                    item.RectTransform.anchoredPosition = item.Arc
-                        ? QuadraticBezier(item.Start, item.Control, item.End, eased)
-                        : Vector2.Lerp(item.Start, item.End, eased);
+                    if (item.TwoLeg && item.Elapsed < item.LegBreakDuration)
+                    {
+                        var t1 = Mathf.Clamp01(item.Elapsed / item.LegBreakDuration);
+                        item.RectTransform.anchoredPosition =
+                            QuadraticBezier(item.Start, item.LegBreakControl, item.LegBreak, t1);
+                    }
+                    else if (item.TwoLeg)
+                    {
+                        var leg2Duration = Mathf.Max(0.01f, item.Duration - item.LegBreakDuration);
+                        var t2 = Mathf.Clamp01((item.Elapsed - item.LegBreakDuration) / leg2Duration);
+                        var eased2 = 1f - Mathf.Pow(1f - t2, 2f);
+                        item.RectTransform.anchoredPosition =
+                            QuadraticBezier(item.LegBreak, item.Control, item.End, eased2);
+                    }
+                    else
+                    {
+                        item.RectTransform.anchoredPosition = item.Arc
+                            ? QuadraticBezier(item.Start, item.Control, item.End, eased)
+                            : Vector2.Lerp(item.Start, item.End, eased);
+                    }
                 }
 
                 if (item.Resize && item.RectTransform != null)
@@ -1792,30 +2647,38 @@ namespace ChaosDice
             }
         }
 
-        private GameObject GetRuleMarkerView(int index, string viewName)
+        private Sprite LoadCurseMarkSprite()
+        {
+            if (!curseMarkSpriteLoadAttempted)
+            {
+                curseMarkSprite = Resources.Load<Sprite>(CurseMarkSpriteResourcePath);
+                curseMarkSpriteLoadAttempted = true;
+            }
+
+            return curseMarkSprite;
+        }
+
+private GameObject GetRuleMarkerView(int index, string viewName)
         {
             while (ruleMarkerViews.Count <= index)
             {
-                var view = new GameObject("RuleBoardMarker", typeof(RectTransform), typeof(Image));
+                var prefab = LoadRequiredCombatPrefab(ref ruleBoardMarkerPrefab, RuleBoardMarkerPrefabResourcePath);
+                if (prefab == null) break;
+                var view = Instantiate(prefab);
                 view.transform.SetParent(activeUiRoot, false);
-                var image = view.GetComponent<Image>();
-                image.raycastTarget = false;
-                image.preserveAspect = false;
+                if (view.GetComponent<Canvas>() == null || view.GetComponent<Image>() == null
+                    || view.GetComponentInChildren<TextMeshProUGUI>(true) == null)
+                {
+                    Debug.LogError("[ObjectPoolManager] RuleBoardMarker prefab is missing Canvas, Image, or Text child.");
+                    ChaosVisuals.DestroyView(view);
+                    break;
+                }
 
-                var textView = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-                textView.transform.SetParent(view.transform, false);
-                var textRect = textView.GetComponent<RectTransform>();
-                textRect.anchorMin = Vector2.zero;
-                textRect.anchorMax = Vector2.one;
-                textRect.offsetMin = Vector2.zero;
-                textRect.offsetMax = Vector2.zero;
-                var text = textView.GetComponent<TextMeshProUGUI>();
-                text.raycastTarget = false;
-                text.alignment = TextAlignmentOptions.Center;
-                text.enabled = false;
+                view.SetActive(false);
                 ruleMarkerViews.Add(view);
             }
 
+            if (index < 0 || index >= ruleMarkerViews.Count) return null;
             var marker = ruleMarkerViews[index];
             marker.name = viewName;
             marker.transform.SetParent(activeUiRoot, false);
@@ -1824,13 +2687,9 @@ namespace ChaosDice
             return marker;
         }
 
-        private static void ApplyRuleImageMarker(GameObject marker, Vector2 position, float size, Color color, Sprite sprite)
+private static void ApplyRuleImageMarker(GameObject marker, Vector2 position, float size, Color color, Sprite sprite)
         {
-            if (marker == null)
-            {
-                return;
-            }
-
+            if (marker == null) return;
             var rect = marker.GetComponent<RectTransform>();
             var image = marker.GetComponent<Image>();
             var text = marker.GetComponentInChildren<TextMeshProUGUI>(true);
@@ -1846,23 +2705,14 @@ namespace ChaosDice
                 image.enabled = true;
                 image.sprite = sprite;
                 image.color = color;
-                image.raycastTarget = false;
-                image.preserveAspect = false;
             }
 
-            if (text != null)
-            {
-                text.enabled = false;
-            }
+            if (text != null) text.enabled = false;
         }
 
-        private static void ApplyRuleTextMarker(GameObject marker, Vector2 position, string value, Color color)
+private static void ApplyRuleTextMarker(GameObject marker, Vector2 position, string value, Color color)
         {
-            if (marker == null)
-            {
-                return;
-            }
-
+            if (marker == null) return;
             var rect = marker.GetComponent<RectTransform>();
             var image = marker.GetComponent<Image>();
             var text = marker.GetComponentInChildren<TextMeshProUGUI>(true);
@@ -1878,8 +2728,6 @@ namespace ChaosDice
                 image.enabled = true;
                 image.sprite = ChaosVisuals.CircleSprite;
                 image.color = new Color(color.r, color.g, color.b, 0.18f);
-                image.raycastTarget = false;
-                image.preserveAspect = false;
             }
 
             if (text != null)
@@ -1888,14 +2736,23 @@ namespace ChaosDice
                 text.text = value;
                 text.fontSize = 42f;
                 text.color = color;
-                text.alignment = TextAlignmentOptions.Center;
-                text.raycastTarget = false;
             }
         }
 
-        private GameObject GetCombatImageView(string viewName)
+private GameObject GetCombatImageView(string viewName)
         {
-            var view = combatImagePool.Count > 0 ? combatImagePool.Dequeue() : new GameObject(viewName, typeof(RectTransform), typeof(Image));
+            GameObject view;
+            if (combatImagePool.Count > 0)
+            {
+                view = combatImagePool.Dequeue();
+            }
+            else
+            {
+                var prefab = LoadRequiredCombatPrefab(ref combatVfxImagePrefab, CombatVfxImagePrefabResourcePath);
+                if (prefab == null) return null;
+                view = Instantiate(prefab);
+            }
+
             view.name = viewName;
             view.transform.SetParent(activeUiRoot, false);
             view.transform.localScale = Vector3.one;
@@ -1903,9 +2760,20 @@ namespace ChaosDice
             return view;
         }
 
-        private GameObject GetCombatTextView(string viewName)
+private GameObject GetCombatTextView(string viewName)
         {
-            var view = combatTextPool.Count > 0 ? combatTextPool.Dequeue() : new GameObject(viewName, typeof(RectTransform), typeof(TextMeshProUGUI));
+            GameObject view;
+            if (combatTextPool.Count > 0)
+            {
+                view = combatTextPool.Dequeue();
+            }
+            else
+            {
+                var prefab = GetCombatDamageTextPrefab();
+                if (prefab == null) return null;
+                view = Instantiate(prefab);
+            }
+
             view.name = viewName;
             view.transform.SetParent(activeUiRoot, false);
             view.transform.localScale = Vector3.one;
@@ -2208,9 +3076,22 @@ namespace ChaosDice
         }
 
 
-        private void AddCurrencyText(string viewName, string value, Vector2 start, Vector2 control, Vector2 end, float duration)
+        private void AddCurrencyText(
+            string viewName,
+            string value,
+            Vector2 start,
+            Vector2 control,
+            Vector2 end,
+            float duration,
+            float delay = 0f,
+            bool twoLeg = false,
+            Vector2 legBreak = default,
+            Vector2 legBreakControl = default,
+            float legBreakDuration = 0f)
         {
             var view = GetCombatTextView(viewName);
+            if (view == null) return;
+
             if (currencyVfxRoot != null)
             {
                 view.transform.SetParent(currencyVfxRoot, false);
@@ -2222,18 +3103,54 @@ namespace ChaosDice
             text.text = value;
             text.fontSize = 32f;
             text.enableAutoSizing = false;
-            text.alignment = TextAlignmentOptions.Center;
             text.color = color;
-            text.raycastTarget = false;
             rect.anchoredPosition = start;
             rect.sizeDelta = new Vector2(132f, 64f);
             rect.localRotation = Quaternion.identity;
             AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color, duration, true, false, true,
-                control: control, arc: true, fade: false, currencyKind: CurrencyVfxKind.GoldText);
+                delay: delay, control: control, arc: true, fade: false, currencyKind: CurrencyVfxKind.GoldText,
+                twoLeg: twoLeg, legBreak: legBreak, legBreakControl: legBreakControl, legBreakDuration: legBreakDuration);
+        }
+
+        private void AddCurrencyTextStatic(string viewName, string value, Vector2 position)
+        {
+            var view = GetCombatTextView(viewName);
+            if (view == null) return;
+
+            if (currencyVfxRoot != null)
+            {
+                view.transform.SetParent(currencyVfxRoot, false);
+            }
+
+            var rect = view.GetComponent<RectTransform>();
+            var text = view.GetComponent<TextMeshProUGUI>();
+            var color = new Color(1f, 0.84f, 0.16f, 1f);
+            text.text = value;
+            text.fontSize = 32f;
+            text.enableAutoSizing = false;
+            text.color = color;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = new Vector2(132f, 64f);
+            rect.localRotation = Quaternion.identity;
+            AddCombatVfx(view, rect, text, text, position, position, rect.sizeDelta, rect.sizeDelta, color,
+                CURRENCY_FLIGHT_DURATION, false, false, true, fade: true, currencyKind: CurrencyVfxKind.GoldText);
         }
 
 
-        private void AddCurrencyImage(string viewName, Sprite sprite, Vector2 start, Vector2 control, Vector2 end, Vector2 size, float duration, CurrencyVfxKind kind)
+        private void AddCurrencyImage(
+            string viewName,
+            Sprite sprite,
+            Vector2 start,
+            Vector2 control,
+            Vector2 end,
+            Vector2 size,
+            float duration,
+            CurrencyVfxKind kind,
+            float delay = 0f,
+            bool twoLeg = false,
+            Vector2 legBreak = default,
+            Vector2 legBreakControl = default,
+            float legBreakDuration = 0f)
         {
             if (sprite == null)
             {
@@ -2241,6 +3158,8 @@ namespace ChaosDice
             }
 
             var view = GetCombatImageView(viewName);
+            if (view == null) return;
+
             if (currencyVfxRoot != null)
             {
                 view.transform.SetParent(currencyVfxRoot, false);
@@ -2251,12 +3170,12 @@ namespace ChaosDice
             image.sprite = sprite;
             image.color = Color.white;
             image.preserveAspect = true;
-            image.raycastTarget = false;
             rect.anchoredPosition = start;
             rect.sizeDelta = size;
             rect.localRotation = Quaternion.identity;
             AddCombatVfx(view, rect, image, null, start, end, size, size, Color.white, duration, true, false, false,
-                control: control, arc: true, fade: false, currencyKind: kind);
+                delay: delay, control: control, arc: true, fade: false, currencyKind: kind,
+                twoLeg: twoLeg, legBreak: legBreak, legBreakControl: legBreakControl, legBreakDuration: legBreakDuration);
         }
 
 
@@ -2270,13 +3189,49 @@ namespace ChaosDice
         }
 
 
+        internal static int GoldCoinCount(int amount)
+        {
+            if (amount <= 0) return 0;
+            var steps = Mathf.CeilToInt(amount / (float)COIN_AMOUNT_STEP);
+            return Mathf.Clamp(2 + steps, COIN_COUNT_MIN, COIN_COUNT_MAX);
+        }
+
         private void PlayGoldDrop(Vector2 worldPosition, int amount)
         {
-            var start = WorldToUiPosition(worldPosition) + new Vector2(UnityEngine.Random.Range(-40f, 40f), 0f);
+            var origin = WorldToUiPosition(worldPosition);
             var end = currencyGoldHudAnchor;
-            var control = CurrencyControlPoint(start, end, CURRENCY_ARC_HEIGHT);
-            AddCurrencyImage("GoldDropIcon", currencyGoldIcon, start, control, end, new Vector2(48f, 50f), CURRENCY_FLIGHT_DURATION, CurrencyVfxKind.GoldIcon);
-            AddCurrencyText("GoldDropAmount", $"+{amount}", start + new Vector2(38f, 0f), control, end, CURRENCY_FLIGHT_DURATION);
+            var total = COIN_HOP_DURATION + CURRENCY_FLIGHT_DURATION;
+
+            if (SaveManager.LoadReducedMotion())
+            {
+                AddCurrencyTextStatic("GoldDropAmount", $"+{amount}", origin);
+                return;
+            }
+
+            var count = GoldCoinCount(amount);
+            for (var i = 0; i < count; i++)
+            {
+                var spread = count == 1 ? 0.5f : i / (float)(count - 1);
+                var landX = Mathf.Lerp(-COIN_SCATTER_X, COIN_SCATTER_X, spread)
+                            + UnityEngine.Random.Range(-6f, 6f);
+                var land = origin + new Vector2(landX, -COIN_SCATTER_FALL);
+                var hopControl = origin + new Vector2(landX * 0.5f, COIN_HOP_HEIGHT);
+                var absorbControl = CurrencyControlPoint(land, end, CURRENCY_ARC_HEIGHT);
+
+                AddCurrencyImage("GoldDropIcon", currencyGoldIcon, origin, absorbControl, end,
+                    COIN_ICON_SIZE, total, CurrencyVfxKind.GoldIcon,
+                    delay: i * COIN_STAGGER,
+                    twoLeg: true, legBreak: land, legBreakControl: hopControl,
+                    legBreakDuration: COIN_HOP_DURATION);
+            }
+
+            var textStart = origin + new Vector2(38f, 0f);
+            var textLand = textStart + new Vector2(0f, 26f);
+            AddCurrencyText("GoldDropAmount", $"+{amount}", textStart,
+                CurrencyControlPoint(textLand, end, CURRENCY_ARC_HEIGHT), end, total,
+                twoLeg: true, legBreak: textLand,
+                legBreakControl: textStart + new Vector2(0f, 13f),
+                legBreakDuration: COIN_HOP_DURATION);
         }
 
 
@@ -2436,5 +3391,79 @@ namespace ChaosDice
         {
             currencyVfxRoot = uiRoot;
         }
-    }
+    
+
+        private static float GetCritVisualScale(int critStacks)
+        {
+            if (critStacks >= 2) return CRIT_NUM_SCALE_STACKED;
+            return critStacks > 0 ? CRIT_NUM_SCALE : 1f;
+        }
+
+        private void ShowCriticalImpact(Vector2 uiPosition, int critStacks, float delay)
+        {
+            if (critStacks <= 0 || !EnsureCombatParticleSystems() || critParticles == null) return;
+            ScheduleImpact(new PendingImpactVfx
+            {
+                ParticleSystem = critParticles,
+                Position = UiToWorldPosition(uiPosition),
+                Color = CRIT_IMPACT_COLOR,
+                Size = CRIT_IMPACT_BASE_SIZE * GetCritVisualScale(critStacks),
+                Lifetime = HIT_IMPACT_DURATION,
+                Delay = Mathf.Max(0f, delay)
+            });
+        }
+
+
+private GameObject LoadRequiredCombatPrefab(ref GameObject cachedPrefab, string resourcePath)
+        {
+            if (cachedPrefab == null)
+            {
+                cachedPrefab = Resources.Load<GameObject>(resourcePath);
+                if (cachedPrefab == null)
+                {
+                    Debug.LogError("[ObjectPoolManager] Missing combat prefab at Resources/" + resourcePath + ".prefab");
+                }
+            }
+
+            return cachedPrefab;
+        }
+
+        private GameObject GetCombatDamageTextPrefab()
+        {
+            var prefab = LoadRequiredCombatPrefab(ref combatDamageTextPrefab, CombatDamageTextPrefabResourcePath);
+            if (prefab == null) return null;
+            if (damageNumberBaseFontSize <= 0f)
+            {
+                var text = prefab.GetComponent<TextMeshProUGUI>();
+                var outline = prefab.GetComponent<Outline>();
+                if (text == null || outline == null || text.font == null || text.fontSize <= 0f)
+                {
+                    Debug.LogError("[ObjectPoolManager] CombatDamageText prefab must contain a configured TextMeshProUGUI, font, and Outline.");
+                    return null;
+                }
+
+                damageNumberBaseFontSize = text.fontSize;
+            }
+
+            return prefab;
+        }
+
+
+internal static Vector2 ExtendProjectileToUiEdge(Rect bounds, Vector2 start, Vector2 impact)
+        {
+            var offset = impact - start;
+            var distance = offset.magnitude;
+            if (distance <= 0.001f) return impact;
+
+            var direction = offset / distance;
+            var boundaryDistance = float.PositiveInfinity;
+            if (direction.x > 0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.xMax - start.x) / direction.x);
+            else if (direction.x < -0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.xMin - start.x) / direction.x);
+            if (direction.y > 0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.yMax - start.y) / direction.y);
+            else if (direction.y < -0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.yMin - start.y) / direction.y);
+
+            if (float.IsInfinity(boundaryDistance) || boundaryDistance < 0f) boundaryDistance = distance;
+            return start + direction * (Mathf.Max(distance, boundaryDistance) + SNIPER_SCREEN_EXIT_PADDING);
+        }
+}
 }
