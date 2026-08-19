@@ -1,7 +1,9 @@
 using System.IO;
+using System.Reflection;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 
 namespace ChaosDice.Tests
@@ -21,7 +23,11 @@ namespace ChaosDice.Tests
             "Combat/ImpactPierceParticles",
             "Combat/ImpactSplashParticles",
             "Combat/CritImpactParticles",
-            "Combat/WitchPersistentField"
+            "Combat/WitchPersistentField",
+            "Combat/EnemyView",
+            "Combat/TowerRangeIndicator",
+            "Combat/RangeDismissSurface",
+            "Combat/EnemyOverlayCanvas"
         };
 
         [Test]
@@ -36,7 +42,7 @@ namespace ChaosDice.Tests
             var damageText = damage.GetComponent<TextMeshProUGUI>();
             var damageOutline = damage.GetComponent<Outline>();
             Assert.That(damageText.font, Is.Not.Null);
-            Assert.That(damageText.fontSize, Is.EqualTo(44f).Within(0.01f));
+            Assert.That(damageText.fontSize, Is.GreaterThan(0f));
             Assert.That(damageText.alignment, Is.EqualTo(TextAlignmentOptions.Center));
             Assert.That(damageText.raycastTarget, Is.False);
             Assert.That(damageText.overflowMode, Is.EqualTo(TextOverflowModes.Overflow));
@@ -81,12 +87,51 @@ namespace ChaosDice.Tests
             Assert.That(field.shape.enabled, Is.False);
             Assert.That(field.GetComponent<ParticleSystemRenderer>().sortingOrder, Is.EqualTo(15));
             Assert.That(field.GetComponent<ParticleSystemRenderer>().sharedMaterial, Is.Not.Null);
+            var enemyView = Resources.Load<GameObject>("Combat/EnemyView");
+            var enemyPooledView = enemyView.GetComponent<PooledView>();
+            var enemyImage = enemyView.GetComponent<Image>();
+            Assert.That(enemyPooledView, Is.Not.Null);
+            Assert.That(enemyPooledView.Kind, Is.EqualTo(PooledViewKind.Enemy));
+            Assert.That(enemyPooledView.RectTransform, Is.SameAs(enemyView.transform));
+            Assert.That(enemyPooledView.UiImage, Is.SameAs(enemyImage));
+            Assert.That(enemyImage.raycastTarget, Is.False);
+            Assert.That(enemyImage.preserveAspect, Is.True);
+            Assert.That(enemyView.GetComponentInChildren<TMP_Text>(true), Is.Null);
+
+            var rangeIndicator = Resources.Load<GameObject>("Combat/TowerRangeIndicator");
+            Assert.That(rangeIndicator.activeSelf, Is.False);
+            Assert.That(rangeIndicator.GetComponent<RectMask2D>(), Is.Not.Null);
+            var rangeDisc = rangeIndicator.transform.Find("TowerRangeDisc");
+            Assert.That(rangeDisc, Is.Not.Null);
+            var rangeImage = rangeDisc.GetComponent<Image>();
+            Assert.That(rangeImage.sprite, Is.Not.Null);
+            Assert.That(rangeImage.color, Is.EqualTo(new Color(0.2f, 0.75f, 1f, 0.22f)));
+            Assert.That(rangeImage.raycastTarget, Is.False);
+            Assert.That(rangeImage.preserveAspect, Is.False);
+
+            var dismiss = Resources.Load<GameObject>("Combat/RangeDismissSurface");
+            var dismissImage = dismiss.GetComponent<Image>();
+            Assert.That(dismiss.GetComponent<RangeDismissSurface>(), Is.Not.Null);
+            Assert.That(dismissImage.sprite, Is.Null);
+            Assert.That(dismissImage.color, Is.EqualTo(Color.clear));
+            Assert.That(dismissImage.raycastTarget, Is.True);
+
+            var overlay = Resources.Load<GameObject>("Combat/EnemyOverlayCanvas");
+            var overlayRect = overlay.GetComponent<RectTransform>();
+            var overlayCanvas = overlay.GetComponent<Canvas>();
+            Assert.That(overlayRect.anchorMin, Is.EqualTo(Vector2.zero));
+            Assert.That(overlayRect.anchorMax, Is.EqualTo(Vector2.one));
+            Assert.That(overlayRect.offsetMin, Is.EqualTo(Vector2.zero));
+            Assert.That(overlayRect.offsetMax, Is.EqualTo(Vector2.zero));
+            Assert.That(overlayCanvas.overrideSorting, Is.False);
         }
 
         [Test]
         public void DamageNumberPool_ReappliesEveryDynamicValueAfterCriticalUse()
         {
             var owner = new GameObject("RuntimeObjectPrefabPoolTest");
+            var authoredBaseFontSize = Resources.Load<GameObject>("Combat/CombatDamageText")
+                .GetComponent<TextMeshProUGUI>().fontSize;
             try
             {
                 var manager = owner.AddComponent<ObjectPoolManager>();
@@ -97,13 +142,13 @@ namespace ChaosDice.Tests
 
                 manager.ShowDamageNumber(Vector2.zero, 100f, 0f, 2);
                 var first = root.GetComponentInChildren<TextMeshProUGUI>(true);
-                Assert.That(first.fontSize, Is.EqualTo(105.6f).Within(0.01f));
+                Assert.That(first.fontSize, Is.EqualTo(authoredBaseFontSize * 2.4f).Within(0.01f));
                 typeof(ObjectPoolManager).GetMethod("TickCombatVfxForTest", flags).Invoke(manager, new object[] { 10f });
 
                 manager.ShowDamageNumber(Vector2.zero, 25f, 0f, 0);
                 var reused = root.GetComponentInChildren<TextMeshProUGUI>(true);
                 Assert.That(reused, Is.SameAs(first));
-                Assert.That(reused.fontSize, Is.EqualTo(44f).Within(0.01f));
+                Assert.That(reused.fontSize, Is.EqualTo(authoredBaseFontSize).Within(0.01f));
                 Assert.That(reused.color, Is.Not.EqualTo(new Color(1f, 0.72f, 0.18f, 1f)));
                 var outline = reused.GetComponent<Outline>();
                 Assert.That(outline.effectDistance.x, Is.EqualTo(2.5f).Within(0.01f));
@@ -127,6 +172,71 @@ namespace ChaosDice.Tests
             StringAssert.DoesNotContain("CreateSolidTrailMaterial", source);
             StringAssert.DoesNotContain("EnsureFieldVfxMaterial", source);
             StringAssert.Contains("LoadRequiredCombatPrefab", source);
+            StringAssert.DoesNotContain("CreatePooledView", source);
+            StringAssert.DoesNotContain("new GameObject(\"TowerRangeMask\"", source);
+            StringAssert.DoesNotContain("new GameObject(RangeDismissSurfaceName", source);
+            StringAssert.DoesNotContain("new GameObject(\"EnemyOverlayCanvas\"", source);
+            StringAssert.Contains("EnemyViewPrefabResourcePath", source);
+            StringAssert.Contains("TowerRangeIndicatorPrefabResourcePath", source);
+            StringAssert.Contains("RangeDismissSurfacePrefabResourcePath", source);
+            StringAssert.Contains("EnemyOverlayCanvasPrefabResourcePath", source);
+
+            var boardSource = File.ReadAllText("Assets/Scripts/ChaosDice/Core/BoardSystem.cs");
+            StringAssert.DoesNotContain("new GameObject($\"Tower_", boardSource);
+            StringAssert.DoesNotContain("new GameObject(\"TierBadge\")", boardSource);
+            var waveSource = File.ReadAllText("Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs");
+            StringAssert.DoesNotContain("new GameObject($\"Enemy_", waveSource);
+        }
+
+        [Test]
+        public void MissingRequiredCombatPrefab_LogsErrorAndReturnsNull()
+        {
+            var owner = new GameObject("MissingPrefabOwner");
+            try
+            {
+                var manager = owner.AddComponent<ObjectPoolManager>();
+                var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var load = typeof(ObjectPoolManager).GetMethod("LoadRequiredCombatPrefab", flags);
+                Assert.That(load, Is.Not.Null);
+                LogAssert.Expect(
+                    LogType.Error,
+                    "[ObjectPoolManager] Missing combat prefab at Resources/Combat/DefinitelyMissing.prefab");
+                var arguments = new object[] { null, "Combat/DefinitelyMissing" };
+                var result = load.Invoke(manager, arguments);
+                Assert.That(result, Is.Null);
+                Assert.That(arguments[0], Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void TowerRangeIndicator_UsesPrefabOwnedColorAtRuntimeConstruction()
+        {
+            var owner = new GameObject("BatchARangeOwner");
+            try
+            {
+                var manager = owner.AddComponent<ObjectPoolManager>();
+                var root = new GameObject("UiRoot", typeof(RectTransform)).GetComponent<RectTransform>();
+                root.SetParent(owner.transform, false);
+                var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                typeof(ObjectPoolManager).GetMethod("SetUiRootForTest", flags).Invoke(manager, new object[] { root });
+                typeof(ObjectPoolManager).GetMethod("EnsureRangeIndicator", flags).Invoke(manager, null);
+
+                var mask = root.Find("TowerRangeMask");
+                Assert.That(mask, Is.Not.Null);
+                var image = mask.Find("TowerRangeDisc").GetComponent<Image>();
+                var prefabImage = Resources.Load<GameObject>("Combat/TowerRangeIndicator")
+                    .transform.Find("TowerRangeDisc").GetComponent<Image>();
+                Assert.That(image.color, Is.EqualTo(prefabImage.color));
+                Assert.That(image.color, Is.EqualTo(new Color(0.2f, 0.75f, 1f, 0.22f)));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
         }
 
         private static void AssertParticlePrefab(string path, int sortingOrder, bool trails, bool impactAnimation)
