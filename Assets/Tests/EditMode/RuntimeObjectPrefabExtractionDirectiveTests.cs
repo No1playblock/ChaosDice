@@ -27,7 +27,9 @@ namespace ChaosDice.Tests
             "Combat/EnemyView",
             "Combat/TowerRangeIndicator",
             "Combat/RangeDismissSurface",
-            "Combat/EnemyOverlayCanvas"
+            "Combat/EnemyOverlayCanvas",
+            "UI/Rows/LeaderboardRankRow",
+            "UI/Rows/FriendRequestRow"
         };
 
         [Test]
@@ -186,6 +188,12 @@ namespace ChaosDice.Tests
             StringAssert.DoesNotContain("new GameObject(\"TierBadge\")", boardSource);
             var waveSource = File.ReadAllText("Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs");
             StringAssert.DoesNotContain("new GameObject($\"Enemy_", waveSource);
+
+            var uiSource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.cs");
+            StringAssert.DoesNotContain("CreateRuleBranchPanel", uiSource);
+            var feedbackSource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.RuleFeedback.cs");
+            StringAssert.DoesNotContain("CreateRuleFeedbackText", feedbackSource);
+            StringAssert.DoesNotContain("ruleFeedbackTextPool", feedbackSource);
         }
 
         [Test]
