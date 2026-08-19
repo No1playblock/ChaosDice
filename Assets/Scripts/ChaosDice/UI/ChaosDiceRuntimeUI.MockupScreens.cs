@@ -12,7 +12,10 @@ namespace ChaosDice
         private const string LobbyScreenCommanderUpgrade = "CommanderUpgrade";
         private const string LobbyScreenLeaderboard = "Leaderboard";
         private const float LeaderboardRankRowGap = 8f;
-        private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
+        
+        private const string LeaderboardRankRowPrefabResourcePath = "UI/Rows/LeaderboardRankRow";
+        private const string FriendRequestRowPrefabResourcePath = "UI/Rows/FriendRequestRow";
+private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
         private const string CommanderUpgradeBranchId = "passive";
         private const string CommanderUpgradeAbilityBranchId = "ultimate";
         // #19 v6 (2026-07-23): 값은 MetaConstants가 단일 소유한다 — 여기서 재정의하지 말 것.
@@ -39,7 +42,6 @@ namespace ChaosDice
         private int socialRequestCount = 3;
         private bool incomingFriendRequestsInitialized;
         private bool leaderboardShowingFriends;
-        private bool leaderboardRowsSynchronizedToTemplate;
         private readonly List<FriendRequestEntry> incomingFriendRequests = new List<FriendRequestEntry>();
 
         private struct FriendRequestEntry
@@ -288,9 +290,6 @@ namespace ChaosDice
                 return;
             }
 
-            EnsureFriendRequestRowTemplate(card.transform);
-            RemoveLegacyFriendRequestRows(card.transform);
-
             var rowsContent = EnsureFriendRequestRowsScroll(card.transform, incomingFriendRequests.Count);
             if (rowsContent == null)
             {
@@ -306,35 +305,7 @@ namespace ChaosDice
             }
         }
 
-        private void RemoveLegacyFriendRequestRows(Transform card)
-        {
-            if (card == null || skin == null || skin.RequestInboxRowPanel == null)
-            {
-                return;
-            }
 
-            for (var i = card.childCount - 1; i >= 0; i--)
-            {
-                var child = card.GetChild(i).gameObject;
-                if (child.name == "RequestRows" || child.name == "RequestRowTemplate")
-                {
-                    continue;
-                }
-
-                var image = child.GetComponent<Image>();
-                if (image != null && image.sprite == skin.RequestInboxRowPanel)
-                {
-                    if (Application.isPlaying)
-                    {
-                        Destroy(child);
-                    }
-                    else
-                    {
-                        DestroyImmediate(child);
-                    }
-                }
-            }
-        }
 
         private void UpdateFriendRequestCountViews()
         {
@@ -673,46 +644,9 @@ namespace ChaosDice
             BuildCommanderDetailUpgradeOverlayV2(parent, commanderIndex);
         }
 
-        private void AddInfoPill(Transform parent, string name, Sprite icon, string label, string value, float x, float y)
-        {
-            var pill = AddPixelPanel(parent, name, x, y, 326, 66, CreamButton(), skin != null ? skin.CommanderOverlayMasteryBar : null);
-            AddPixelImage(pill.transform, "Icon", icon, -118, 0, 54, 54, Color.white, true);
-            AddPixelText(pill.transform, "Label", label, -26, 0, 140, 50, 30, InkText(), TextAlignmentOptions.Center);
-            AddPixelText(pill.transform, "Value", value, 110, 0, 108, 50, 34, InkText(), TextAlignmentOptions.Center);
-        }
 
-        private void AddCommanderDetailSection(Transform parent, string name, string title, string progress, int rank, int sectionIndex, int cost, string commandName, string[] options, float y)
-        {
-            var section = AddPixelPanel(parent, name, 0, y, 900, 470, new Color(1f, 0.90f, 0.68f, 0.96f), skin != null ? skin.CommanderOverlayPassiveSection : null);
-            AddPixelImage(section.transform, "TitlePaw", skin != null ? skin.LeaderboardPawTitleIcon : null, -395, 190, 38, 38, new Color(0.66f, 0.48f, 0.25f, 0.95f), true);
-            AddPixelText(section.transform, "Title", title, -140, 190, 570, 58, 35, InkText(), TextAlignmentOptions.Left);
-            AddPixelText(section.transform, "Progress", progress, 360, 190, 130, 58, 38, InkText(), TextAlignmentOptions.Right);
 
-            for (var i = 0; i < 3; i++)
-            {
-                AddCommanderDetailOption(section.transform, options[i], i, i == 1, -290 + i * 290, 35);
-            }
 
-            var rankButton = AddPixelPanel(section.transform, commandName, 0, -180, 440, 86, OrangeButton(), skin != null ? skin.CommanderOverlayRankUpButton : null);
-            var button = rankButton.AddComponent<Button>();
-            button.targetGraphic = rankButton.GetComponent<Image>();
-            var command = commandName == "DETAIL PASSIVE RANK UP"
-                ? UiCommand.DetailPassiveRankUp : UiCommand.DetailAbilityRankUp;
-            SetUiCommand(rankButton, command);
-            if (commandName == "DETAIL PASSIVE RANK UP")
-            {
-                button.onClick.AddListener(() => UpgradeCommanderDetailBranch(CommanderUpgradeBranchId, CommanderUpgradeSilverBellCost));
-            }
-            else if (commandName == "DETAIL ABILITY RANK UP")
-            {
-                button.onClick.AddListener(() => UpgradeCommanderDetailBranch(CommanderUpgradeAbilityBranchId, CommanderUpgradeAbilitySilverBellCost));
-            }
-
-            AddPixelText(rankButton.transform, "Text", "\uB7AD\uD06C\uC5C5", -45, 0, 180, 58, 34, Color.white, TextAlignmentOptions.Center);
-            AddPixelImage(rankButton.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, 80, 0, 50, 56, Color.white, true);
-            AddPixelText(rankButton.transform, "Cost", cost.ToString(), 145, 0, 72, 58, 32, Color.white, TextAlignmentOptions.Center);
-            button.interactable = rank < CommanderUpgradeMaxRank && GetMetaSilverBellCount() >= cost;
-        }
 
         private void CloseCommanderDetailUpgradeOverlay()
         {
@@ -1214,16 +1148,7 @@ namespace ChaosDice
             return "CommanderCard_" + id;
         }
 
-        private void AddCommanderProgressPaws(Transform parent, int filled, float x, float y)
-        {
-            var total = CommanderUpgradeV2MasteryBranchCount;
-            var startX = x - 72f;
-            for (var i = 0; i < total; i++)
-            {
-                var color = i < filled ? new Color(1f, 0.66f, 0.08f, 1f) : new Color(0.88f, 0.75f, 0.52f, 0.65f);
-                AddPixelImage(parent, "ProgressPaw" + (i + 1), skin != null ? skin.LeaderboardPawTitleIcon : null, startX + i * 28f, y, 25, 25, color, true);
-            }
-        }
+
 
         private GameObject CreateLeaderboardMockup(Transform parent)
         {
@@ -1279,7 +1204,7 @@ namespace ChaosDice
             requestBadgeCount.gameObject.SetActive(false);
         }
 
-        private void EnsureLeaderboardRowsVisible()
+private void EnsureLeaderboardRowsVisible()
         {
             if (leaderboardPanel == null)
             {
@@ -1293,8 +1218,6 @@ namespace ChaosDice
             {
                 return;
             }
-            SynchronizeLeaderboardRowsFromTemplate(content.transform);
-
 
             var scrollRect = list.GetComponent<ScrollRect>();
             if (scrollRect != null)
@@ -1314,97 +1237,35 @@ namespace ChaosDice
                 viewport.AddComponent<RectMask2D>();
             }
 
-            for (var rank = 1; rank <= 5; rank++)
+            var prefab = Resources.Load<GameObject>(LeaderboardRankRowPrefabResourcePath);
+            var prefabRect = prefab != null ? prefab.GetComponent<RectTransform>() : null;
+            if (prefabRect == null)
             {
-                var row = FindChild(content.transform, $"Rank{rank}");
-                if (row == null)
-                {
-                    row = FindChild(list.transform, $"Rank{rank}");
-                    if (row != null)
-                    {
-                        row.transform.SetParent(content.transform, true);
-                    }
-                }
+                Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", this);
+                return;
+            }
 
-                if (row != null)
+            for (var i = content.transform.childCount - 1; i >= 0; i--)
+            {
+                var child = content.transform.GetChild(i).gameObject;
+                if (child.name == "RankRowTemplate" || child.name.StartsWith("Rank", System.StringComparison.Ordinal))
                 {
-                    row.SetActive(true);
+                    child.name += "_Legacy";
+                    child.SetActive(false);
+                    DestroyUiObject(child);
                 }
             }
 
+            var firstRankY = prefabRect.anchoredPosition.y;
+            var rowStep = prefabRect.sizeDelta.y + LeaderboardRankRowGap;
+            AddLeaderboardRankRow(content.transform, 1, "nicknameA", 28, string.Empty, 0, firstRankY);
+            AddLeaderboardRankRow(content.transform, 2, "nicknameB", 26, "친구요청", 1, firstRankY - rowStep);
+            AddLeaderboardRankRow(content.transform, 3, "nicknameC", 24, "요청됨", 2, firstRankY - rowStep * 2f);
+            AddLeaderboardRankRow(content.transform, 4, "nicknameD", 22, "친구", 3, firstRankY - rowStep * 3f);
+            AddLeaderboardRankRow(content.transform, 5, "nicknameE", 21, string.Empty, 4, firstRankY - rowStep * 4f);
         }
 
-        private void SynchronizeLeaderboardRowsFromTemplate(Transform content)
-        {
-            if (leaderboardRowsSynchronizedToTemplate || content == null)
-            {
-                return;
-            }
 
-            var templateTransform = content.Find("RankRowTemplate");
-            if (templateTransform != null)
-            {
-                templateTransform.gameObject.SetActive(false);
-            }
-
-            var rankOneTransform = content.Find("Rank1");
-            var sourceTransform = rankOneTransform != null
-                ? rankOneTransform
-                : templateTransform;
-            if (sourceTransform == null)
-            {
-                return;
-            }
-
-            var source = sourceTransform.gameObject;
-            var sourceRect = source.GetComponent<RectTransform>();
-            if (sourceRect == null)
-            {
-                return;
-            }
-
-            var firstRankY = sourceRect.anchoredPosition.y;
-            var rowStep = sourceRect.sizeDelta.y + LeaderboardRankRowGap;
-            var firstRankToClone = rankOneTransform != null ? 2 : 1;
-            for (var rank = firstRankToClone; rank <= 5; rank++)
-            {
-                var rowName = $"Rank{rank}";
-                var existingTransform = content.Find(rowName);
-                var siblingIndex = existingTransform != null
-                    ? existingTransform.GetSiblingIndex()
-                    : Mathf.Min(sourceTransform.GetSiblingIndex() + rank - firstRankToClone + 1, content.childCount);
-
-                if (existingTransform != null)
-                {
-                    var existing = existingTransform.gameObject;
-                    existing.name = rowName + "_Legacy";
-                    existing.SetActive(false);
-                    if (Application.isPlaying)
-                    {
-                        Destroy(existing);
-                    }
-                    else
-                    {
-                        DestroyImmediate(existing);
-                    }
-                }
-
-                var clonedRow = Instantiate(source, content, false);
-                clonedRow.name = rowName;
-                var clonedRect = clonedRow.GetComponent<RectTransform>();
-                if (clonedRect != null)
-                {
-                    clonedRect.anchoredPosition = new Vector2(
-                        sourceRect.anchoredPosition.x,
-                        firstRankY - rowStep * (rank - 1));
-                }
-
-                clonedRow.transform.SetSiblingIndex(Mathf.Min(siblingIndex, content.childCount - 1));
-                clonedRow.SetActive(true);
-            }
-
-            leaderboardRowsSynchronizedToTemplate = true;
-        }
 
         private void AddLeaderboardTabs(Transform parent)
         {
@@ -1558,93 +1419,31 @@ namespace ChaosDice
             return content.transform;
         }
 
-        private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, int wave, string action, int portraitIndex, float y)
+private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, int wave, string action, int portraitIndex, float y)
         {
-            var template = rank != 1 ? FindLeaderboardRankRowTemplate(parent) : null;
-            if (template != null)
+            var prefab = Resources.Load<GameObject>(LeaderboardRankRowPrefabResourcePath);
+            if (prefab == null)
             {
-                var clonedRow = Instantiate(template, parent, false);
-                clonedRow.name = $"Rank{rank}";
-                clonedRow.SetActive(true);
-                var clonedRect = clonedRow.GetComponent<RectTransform>();
-                var templateRect = template.GetComponent<RectTransform>();
-                if (clonedRect != null && templateRect != null)
-                {
-                    clonedRect.anchorMin = templateRect.anchorMin;
-                    clonedRect.anchorMax = templateRect.anchorMax;
-                    clonedRect.pivot = templateRect.pivot;
-                    clonedRect.sizeDelta = templateRect.sizeDelta;
-                    clonedRect.anchoredPosition = new Vector2(templateRect.anchoredPosition.x, y);
-                    clonedRect.localScale = templateRect.localScale;
-                    clonedRect.localRotation = templateRect.localRotation;
-                }
-
-                ApplyLeaderboardRankRowData(clonedRow, rank, nickname, wave, action, portraitIndex);
+                Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", this);
                 return;
             }
 
-            var row = AddPixelPanel(parent, $"Rank{rank}", 0, y, 958.88f, 180, ChaosDiceUiPalette.PanelCream, skin != null ? skin.LeaderboardRankRowPanel : null);
-            if (rank == 1)
+            var row = Instantiate(prefab, parent, false);
+            row.name = $"Rank{rank}";
+            row.SetActive(true);
+            var rowRect = row.GetComponent<RectTransform>();
+            if (rowRect == null)
             {
-                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank1Icon : null, -386, 2, 88, 140, Color.white, true);
-            }
-            else if (rank == 2)
-            {
-                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank2Icon : null, -386, 2, 88, 140, Color.white, true);
-            }
-            else if (rank == 3)
-            {
-                AddPixelImage(row.transform, "RankBadge", skin != null ? skin.LeaderboardRank3Icon : null, -386, 2, 88, 140, Color.white, true);
-            }
-            else
-            {
-                AddPixelText(row.transform, "Rank", rank.ToString(), -386, 2, 88, 140, 54, InkText(), TextAlignmentOptions.Center);
+                Debug.LogError("[ChaosDiceRuntimeUI] LeaderboardRankRow prefab is missing RectTransform.", row);
+                DestroyUiObject(row);
+                return;
             }
 
-            AddLeaderboardPortrait(row.transform, "Portrait", -250, 0, portraitIndex, 152);
-            AddPixelText(row.transform, "Name", nickname, 0, 0, 300, 92, 35, InkText(), TextAlignmentOptions.Left);
-            if (!string.IsNullOrEmpty(action))
-            {
-                Sprite actionSprite = null;
-                var actionName = "FRIEND STATUS";
-                var actionColor = new Color(0.42f, 0.68f, 0.16f, 1f);
-                if (action == "친구요청")
-                {
-                    actionSprite = skin != null ? skin.LeaderboardFriendRequestButton : null;
-                    actionName = "ADD FRIEND";
-                    actionColor = OrangeButton();
-                }
-                else if (action == "요청됨")
-                {
-                    actionSprite = skin != null ? skin.LeaderboardRequestedButton : null;
-                    actionName = "REQUEST SENT";
-                    actionColor = new Color(0.68f, 0.68f, 0.68f, 1f);
-                }
-                else
-                {
-                    actionSprite = skin != null ? skin.LeaderboardFriendStatusButton : null;
-                }
-
-                var button = AddPixelPanel(row.transform, actionName, 160, 0, 158, 66, actionColor, actionSprite);
-                var buttonComponent = button.AddComponent<Button>();
-                buttonComponent.targetGraphic = button.GetComponent<Image>();
-                SetUiCommand(button, actionName == "ADD FRIEND" ? UiCommand.OpenFriendAdd : UiCommand.None);
-                AddPixelText(button.transform, "Text", action, 0, 0, 142, 52, 25, action == "요청됨" ? InkText() : Color.white, TextAlignmentOptions.Center);
-            }
-
-            AddLeaderboardWave(row.transform, wave);
+            rowRect.anchoredPosition = new Vector2(rowRect.anchoredPosition.x, y);
+            ApplyLeaderboardRankRowData(row, rank, nickname, wave, action, portraitIndex);
         }
 
-        private GameObject FindLeaderboardRankRowTemplate(Transform parent)
-        {
-            if (parent == null)
-            {
-                return null;
-            }
 
-            var template = FindChild(parent, "RankRowTemplate");
-            return template != null ? template : FindChild(parent, "Rank1");
-        }
 
         private void ApplyLeaderboardRankRowData(GameObject row, int rank, string nickname, int wave, string action, int portraitIndex)
         {
@@ -1855,14 +1654,7 @@ namespace ChaosDice
             AddPixelImage(frame.transform, name + "Image", portrait, 0, 0, size, size, Color.white, true);
         }
 
-        private void AddLeaderboardBottomNav(Transform parent)
-        {
-            var nav = AddPixelPanel(parent, "BottomNav", 0, 0, 1040, 190, ChaosDiceUiPalette.PanelCream, skin != null ? skin.LeaderboardBottomNavBackPanel : null);
-            PlaceAnchored(nav.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), 0, 16, 1040, 190);
-            AddLeaderboardNavButton(nav.transform, "COMMANDERS", "커맨더 강화", skin != null ? skin.IconCommanderUpgrade : null, skin != null ? skin.LeaderboardBottomTabCommanderInactive : null, -340, false);
-            AddLeaderboardNavButton(nav.transform, "LOBBY", "메인 로비", skin != null ? skin.IconMainLobby : null, skin != null ? skin.LeaderboardBottomTabMainLobbyInactive : null, 0, false);
-            AddLeaderboardNavButton(nav.transform, "RANK", "순위", skin != null ? skin.IconRanking : null, skin != null ? skin.LeaderboardBottomTabRankingActive : null, 340, true);
-        }
+
 
         private void AddLeaderboardNavButton(Transform parent, string commandName, string display, Sprite icon, Sprite tabSprite, float x, bool selected)
         {
@@ -2227,122 +2019,32 @@ namespace ChaosDice
             return content.transform;
         }
 
-        private GameObject EnsureFriendRequestRowTemplate(Transform card)
+
+
+
+
+private void AddFriendRequestInboxRow(Transform parent, string nickname, string code, int portraitIndex, int requestIndex, float y)
         {
-            if (card == null)
+            var prefab = Resources.Load<GameObject>(FriendRequestRowPrefabResourcePath);
+            if (prefab == null)
             {
-                return null;
-            }
-
-            var existing = FindChild(card, "RequestRowTemplate");
-            if (existing != null)
-            {
-                existing.SetActive(false);
-                return existing;
-            }
-
-            var bambiRow = FindChild(card, "\uBC24\uBE44\uB0E5");
-            if (bambiRow == null)
-            {
-                return null;
-            }
-
-            var template = Instantiate(bambiRow, card, false);
-            template.name = "RequestRowTemplate";
-            template.SetActive(false);
-            template.transform.SetSiblingIndex(Mathf.Max(0, bambiRow.transform.GetSiblingIndex()));
-            return template;
-        }
-
-        private GameObject FindFriendRequestRowTemplate(Transform parent)
-        {
-            if (parent == null)
-            {
-                return null;
-            }
-
-            var template = FindChild(parent, "RequestRowTemplate");
-            if (template != null)
-            {
-                return template;
-            }
-
-            var ancestor = parent.parent;
-            while (ancestor != null)
-            {
-                template = FindChild(ancestor, "RequestRowTemplate");
-                if (template != null)
-                {
-                    return template;
-                }
-
-                ancestor = ancestor.parent;
-            }
-
-            template = FindChild(parent, "\uBC24\uBE44\uB0E5");
-            if (template != null)
-            {
-                return template;
-            }
-
-            ancestor = parent.parent;
-            while (ancestor != null)
-            {
-                template = FindChild(ancestor, "\uBC24\uBE44\uB0E5");
-                if (template != null)
-                {
-                    return template;
-                }
-
-                ancestor = ancestor.parent;
-            }
-
-            return null;
-        }
-
-        private void AddFriendRequestInboxRow(Transform parent, string nickname, string code, int portraitIndex, int requestIndex, float y)
-        {
-            var template = FindFriendRequestRowTemplate(parent);
-            if (template != null)
-            {
-                var clonedRow = Instantiate(template, parent, false);
-                clonedRow.name = "FriendRequestRow_" + requestIndex;
-                clonedRow.SetActive(true);
-                var clonedRect = clonedRow.GetComponent<RectTransform>();
-                var templateRect = template.GetComponent<RectTransform>();
-                if (clonedRect != null && templateRect != null)
-                {
-                    clonedRect.anchorMin = templateRect.anchorMin;
-                    clonedRect.anchorMax = templateRect.anchorMax;
-                    clonedRect.pivot = templateRect.pivot;
-                    clonedRect.sizeDelta = templateRect.sizeDelta;
-                    clonedRect.anchoredPosition = new Vector2(templateRect.anchoredPosition.x, y);
-                    clonedRect.localScale = templateRect.localScale;
-                    clonedRect.localRotation = templateRect.localRotation;
-                }
-
-                ApplyFriendRequestRowData(clonedRow, nickname, code, portraitIndex, requestIndex);
+                Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + FriendRequestRowPrefabResourcePath + ".prefab", this);
                 return;
             }
 
-            var row = AddPixelPanel(parent, nickname, 0, y, 930, 188, new Color(1f, 0.93f, 0.78f, 0.96f), skin != null ? skin.RequestInboxRowPanel : null);
-            AddPixelImage(row.transform, "PortraitImage", skin != null ? skin.GetCommanderPortraitSprite(portraitIndex) : null, -355, 0, 140, 140, Color.white, true);
-            AddPixelImage(row.transform, "ProfileImagePanel", skin != null ? skin.RequestInboxProfilePanel : null, -355, 0, 158, 158, Color.white, true);
-            AddPixelText(row.transform, "Name", nickname, -185, 35, 300, 62, 42, InkText(), TextAlignmentOptions.Left);
-
-            var codePill = AddPixelPanel(row.transform, "FriendCode", -175, -42, 230, 52, new Color(0.92f, 0.72f, 0.43f, 0.56f), null);
-            AddPixelImage(codePill.transform, "KeyIcon", skin != null ? skin.RequestInboxCodeKeyIcon : null, -88, 1, 30, 30, Color.white, true);
-            AddPixelText(codePill.transform, "CodeText", code, 25, 0, 165, 42, 24, new Color(0.54f, 0.38f, 0.18f), TextAlignmentOptions.Center);
-
-            AddPixelText(row.transform, "More", "...", 405, 52, 80, 46, 36, new Color(0.55f, 0.40f, 0.22f), TextAlignmentOptions.Center);
-            var reject = MakePixelButton(row.transform, "REJECT", "거절", 215, 0, 158, 86, CreamButton(), 37, skin != null ? skin.RequestInboxRejectButton : null, UiCommand.FriendReject, requestIndex);
-            var rejectText = FindFirstLabel(reject.gameObject);
-            if (rejectText != null)
+            var row = Instantiate(prefab, parent, false);
+            row.name = "FriendRequestRow_" + requestIndex;
+            row.SetActive(true);
+            var rowRect = row.GetComponent<RectTransform>();
+            if (rowRect == null)
             {
-                rejectText.color = InkText();
+                Debug.LogError("[ChaosDiceRuntimeUI] FriendRequestRow prefab is missing RectTransform.", row);
+                DestroyUiObject(row);
+                return;
             }
 
-            MakePixelButton(row.transform, "ACCEPT", "수락", 385, 0, 158, 86, GreenButton(), 37, skin != null ? skin.RequestInboxAcceptButton : null, UiCommand.FriendAccept, requestIndex);
+            rowRect.anchoredPosition = new Vector2(rowRect.anchoredPosition.x, y);
+            ApplyFriendRequestRowData(row, nickname, code, portraitIndex, requestIndex);
         }
 
         private void ApplyFriendRequestRowData(GameObject row, string nickname, string code, int portraitIndex, int requestIndex)
@@ -2440,119 +2142,23 @@ namespace ChaosDice
             return overlay;
         }
 
-        private void AddTopCurrencyBar(Transform parent, string text)
-        {
-            var top = CreatePanel("MockupTopResourceBar", parent, new Color(0.06f, 0.07f, 0.13f, 0.94f));
-            ApplySprite(top.GetComponent<Image>(), skin != null ? skin.TopResourceBar : null, new Color(0.06f, 0.07f, 0.13f, 0.94f));
-            Anchor(top.GetComponent<RectTransform>(), new Vector2(0.03f, 0.92f), new Vector2(0.97f, 0.985f));
-            AddAnchoredLabel(top.transform, "CurrencyText", text, Vector2.zero, Vector2.one, 28, TextAlignmentOptions.Center, CreamText());
-        }
 
-        private void AddUpgradeSection(Transform parent, string title, string progress, float y, string[] cards, string rankText)
-        {
-            var section = CreatePanel(title, parent, new Color(1f, 0.89f, 0.68f, 0.96f));
-            Anchor(section.GetComponent<RectTransform>(), new Vector2(0.055f, y), new Vector2(0.945f, y + 0.27f));
-            AddAnchoredLabel(section.transform, "Title", title, new Vector2(0.05f, 0.82f), new Vector2(0.74f, 0.98f), 30, TextAlignmentOptions.Left, InkText());
-            AddAnchoredLabel(section.transform, "Progress", progress, new Vector2(0.76f, 0.82f), new Vector2(0.95f, 0.98f), 30, TextAlignmentOptions.Right, InkText());
-            var row = CreatePanel("UpgradeCards", section.transform, new Color(0f, 0f, 0f, 0f));
-            Anchor(row.GetComponent<RectTransform>(), new Vector2(0.04f, 0.30f), new Vector2(0.96f, 0.78f));
-            var grid = row.AddComponent<GridLayoutGroup>();
-            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 3;
-            grid.spacing = new Vector2(22, 0);
-            grid.cellSize = new Vector2(250, 190);
-            for (var i = 0; i < cards.Length; i++)
-            {
-                AddUpgradeCard(row.transform, cards[i], i == 1);
-            }
 
-            MakeMockupButton(section.transform, "RANK UP", rankText, new Vector2(0.28f, 0.06f), new Vector2(0.72f, 0.24f), OrangeButton(), UiCommand.CommanderRankUp);
-        }
 
-        private void AddUpgradeCard(Transform parent, string data, bool highlighted)
-        {
-            var parts = data.Split('|');
-            var card = CreatePanel("UpgradeCard", parent, highlighted ? new Color(1f, 0.78f, 0.28f, 0.90f) : new Color(0.82f, 0.78f, 0.70f, 0.94f));
-            var layout = card.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(12, 12, 10, 10);
-            layout.spacing = 2;
-            AddInkLabel(card.transform, parts[0], 24, TextAlignmentOptions.Left);
-            AddInkLabel(card.transform, parts[1], 24, TextAlignmentOptions.Center);
-            AddInkLabel(card.transform, parts[2], 28, TextAlignmentOptions.Center);
-            AddInkLabel(card.transform, highlighted ? "**-" : "*--", 24, TextAlignmentOptions.Center).color = new Color(1f, 0.63f, 0.05f);
-        }
 
-        private void AddBottomNav(Transform parent, string selected)
-        {
-            var bottom = CreatePanel("BottomNav", parent, new Color(0.05f, 0.06f, 0.10f, 0.94f));
-            ApplySprite(bottom.GetComponent<Image>(), skin != null ? skin.BottomNavBar : null, new Color(0.05f, 0.06f, 0.10f, 0.94f));
-            Anchor(bottom.GetComponent<RectTransform>(), new Vector2(0.03f, 0.02f), new Vector2(0.97f, 0.12f));
-            var navLayout = bottom.AddComponent<GridLayoutGroup>();
-            navLayout.padding = new RectOffset(18, 18, 10, 10);
-            navLayout.spacing = new Vector2(16, 0);
-            navLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            navLayout.constraintCount = 3;
-            navLayout.cellSize = new Vector2(304, 82);
-            MakeLobbyNavButton(bottom.transform, "COMMANDERS", skin != null ? skin.IconCommanderUpgrade : null, new Color(0.16f, 0.18f, 0.24f), selected == LobbyScreenCommanderUpgrade);
-            MakeLobbyNavButton(bottom.transform, "LOBBY", skin != null ? skin.IconMainLobby : null, new Color(0.16f, 0.18f, 0.24f), selected == LobbyScreenMain);
-            MakeLobbyNavButton(bottom.transform, "RANK", skin != null ? skin.IconRanking : null, new Color(0.16f, 0.18f, 0.24f), selected == LobbyScreenLeaderboard);
-        }
 
-        private void AddTabs(Transform parent, Vector2 min, Vector2 max)
-        {
-            var tabs = CreatePanel("Tabs", parent, new Color(0.07f, 0.07f, 0.10f, 0.92f));
-            Anchor(tabs.GetComponent<RectTransform>(), min, max);
-            var grid = tabs.AddComponent<GridLayoutGroup>();
-            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 2;
-            grid.cellSize = new Vector2(330, 88);
-            grid.spacing = Vector2.zero;
-            MakeMockupButton(tabs.transform, "ALL", "전체", Vector2.zero, Vector2.one, OrangeButton(), UiCommand.LeaderboardScopeGlobal);
-            MakeMockupButton(tabs.transform, "FRIENDS", "친구", Vector2.zero, Vector2.one, new Color(0.08f, 0.08f, 0.12f, 0.96f), UiCommand.LeaderboardScopeFriends);
-        }
 
-        private void AddRankRow(Transform parent, int rank, string nickname, int wave, string action)
-        {
-            var row = CreatePanel($"Rank{rank}", parent, new Color(1f, 0.94f, 0.82f, 0.96f));
-            row.AddComponent<LayoutElement>().preferredHeight = 125;
-            AddAnchoredLabel(row.transform, "Rank", rank.ToString(), new Vector2(0.03f, 0.14f), new Vector2(0.14f, 0.86f), rank <= 3 ? 38 : 32, TextAlignmentOptions.Center, InkText());
-            AddIconBox(row.transform, new Vector2(0.17f, 0.12f), new Vector2(0.30f, 0.88f));
-            AddAnchoredLabel(row.transform, "Name", nickname, new Vector2(0.34f, 0.16f), new Vector2(0.57f, 0.84f), 30, TextAlignmentOptions.Left, InkText());
-            if (!string.IsNullOrEmpty(action))
-            {
-                MakeMockupButton(row.transform, action == "친구요청" ? "ADD FRIEND" : "REQUEST SENT", action, new Vector2(0.60f, 0.28f), new Vector2(0.76f, 0.72f), action == "친구요청" ? OrangeButton() : new Color(0.72f, 0.72f, 0.72f, 1f), action == "친구요청" ? UiCommand.OpenFriendAdd : UiCommand.None);
-            }
 
-            AddAnchoredLabel(row.transform, "Wave", $"웨이브 {wave}", new Vector2(0.78f, 0.16f), new Vector2(0.97f, 0.84f), 30, TextAlignmentOptions.Right, InkText());
-        }
 
-        private void AddRequestRow(Transform parent, string nickname, string code, int requestIndex, float minY)
-        {
-            var row = CreatePanel(nickname, parent, new Color(1f, 0.93f, 0.78f, 0.96f));
-            Anchor(row.GetComponent<RectTransform>(), new Vector2(0.05f, minY), new Vector2(0.95f, minY + 0.17f));
-            AddIconBox(row.transform, new Vector2(0.04f, 0.18f), new Vector2(0.20f, 0.82f));
-            AddAnchoredLabel(row.transform, "Name", nickname, new Vector2(0.25f, 0.48f), new Vector2(0.55f, 0.80f), 30, TextAlignmentOptions.Left, InkText());
-            AddAnchoredLabel(row.transform, "Code", code, new Vector2(0.25f, 0.20f), new Vector2(0.55f, 0.45f), 20, TextAlignmentOptions.Left, new Color(0.58f, 0.42f, 0.22f));
-            MakeMockupButton(row.transform, "REJECT", "거절", new Vector2(0.58f, 0.28f), new Vector2(0.75f, 0.72f), CreamButton(), UiCommand.FriendReject, requestIndex);
-            MakeMockupButton(row.transform, "ACCEPT", "수락", new Vector2(0.78f, 0.28f), new Vector2(0.96f, 0.72f), GreenButton(), UiCommand.FriendAccept, requestIndex);
-        }
 
-        private void AddCodeRow(Transform parent, Vector2 min, Vector2 max)
-        {
-            var row = CreatePanel("FriendCodeRow", parent, new Color(1f, 0.91f, 0.72f, 1f));
-            Anchor(row.GetComponent<RectTransform>(), min, max);
-            AddAnchoredLabel(row.transform, "Code", "K7P9-X2MQ", new Vector2(0.04f, 0.12f), new Vector2(0.62f, 0.88f), 38, TextAlignmentOptions.Center, InkText());
-            MakeMockupButton(row.transform, "COPY", "복사", new Vector2(0.65f, 0.16f), new Vector2(0.80f, 0.84f), GreenButton(), UiCommand.CloseOverlay);
-            MakeMockupButton(row.transform, "SHARE", "공유", new Vector2(0.83f, 0.16f), new Vector2(0.98f, 0.84f), OrangeButton(), UiCommand.CloseOverlay);
-        }
 
-        private void AddInfoRow(Transform parent, string label, string value, float minY)
-        {
-            var row = CreatePanel(label, parent, new Color(1f, 0.91f, 0.72f, 0.92f));
-            Anchor(row.GetComponent<RectTransform>(), new Vector2(0.08f, minY), new Vector2(0.92f, minY + 0.075f));
-            AddAnchoredLabel(row.transform, "Label", label, new Vector2(0.16f, 0.10f), new Vector2(0.58f, 0.90f), 26, TextAlignmentOptions.Left, InkText());
-            AddAnchoredLabel(row.transform, "Value", value, new Vector2(0.62f, 0.10f), new Vector2(0.92f, 0.90f), 30, TextAlignmentOptions.Right, InkText());
-        }
+
+
+
+
+
+
+
 
         private void AddDiceStrip(Transform parent)
         {
@@ -2616,12 +2222,7 @@ namespace ChaosDice
             return label;
         }
 
-        private void AddPurpleBadge(Transform parent, string text)
-        {
-            var badge = CreatePanel("PurpleBadge", parent, new Color(0.42f, 0.18f, 0.62f, 0.95f));
-            badge.AddComponent<LayoutElement>().preferredHeight = 54;
-            AddLabel(badge.transform, text, 26, TextAlignmentOptions.Center);
-        }
+
 
         private TextMeshProUGUI AddAnchoredLabel(Transform parent, string name, string text, Vector2 min, Vector2 max, float size, TextAlignmentOptions alignment, Color color)
         {
