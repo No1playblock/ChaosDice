@@ -19,21 +19,28 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void FirstStageRename_KeepsOnlyTheTwoIntentionalFoxReferences()
+        public void FinalEnemyWalkResources_UseSpeciesNativeFrameCounts()
         {
             var source = File.ReadAllText("Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs");
             StringAssert.Contains("private Sprite[] coyoteWalkSprites", source);
             StringAssert.Contains("return coyoteWalkSprites;", source);
-            StringAssert.Contains("TODO(coyote-art)", source);
-            StringAssert.Contains("LoadEnemyWalkSprites(ref coyoteWalkSprites, \"fox\")", source);
+            StringAssert.Contains("LoadEnemyWalkSprites(ref coyoteWalkSprites, \"coyote\", CoyoteWalkFrameCount)", source);
+            StringAssert.Contains("private const int PigeonWalkFrameCount = 8;", source);
+            StringAssert.Contains("private const int SquirrelWalkFrameCount = 6;", source);
+            StringAssert.Contains("private const int RaccoonWalkFrameCount = 5;", source);
+            StringAssert.Contains("private const int CoyoteWalkFrameCount = 8;", source);
+            StringAssert.Contains("GetEnemyWalkFrameCount(definition.Archetype)", source);
+            StringAssert.DoesNotContain("TODO(coyote-art)", source);
             StringAssert.DoesNotContain("foxWalkSprites", source);
-            Assert.That(Regex.Matches(source, "fox").Count, Is.EqualTo(2));
+            StringAssert.DoesNotContain("\"fox\"", source);
 
-            for (var i = 1; i <= 8; i++)
-            {
-                var path = "EnemyWalk/fox/enemy_fox_walk_f" + i.ToString("00");
-                Assert.That(Resources.Load<Sprite>(path), Is.Not.Null, path);
-            }
+            AssertWalkFrames("pigeon", 8);
+            AssertWalkFrames("squirrel", 6);
+            AssertWalkFrames("raccoon", 5);
+            AssertWalkFrames("coyote", 8);
+
+            Assert.That(Directory.Exists("Assets/Resources/EnemyWalk/fox"), Is.False);
+            Assert.That(Resources.Load<Sprite>("EnemyWalk/fox/enemy_fox_walk_f01"), Is.Null);
         }
 
         [Test]
@@ -46,5 +53,17 @@ namespace ChaosDice.Tests
                 Regex.IsMatch(scene, @"coyoteWalkSprites:\s*(?:\r?\n\s*- \{fileID: 0\}){8}"),
                 Is.True);
         }
+        private static void AssertWalkFrames(string species, int expectedCount)
+        {
+            for (var i = 1; i <= expectedCount; i++)
+            {
+                var path = $"EnemyWalk/{species}/enemy_{species}_walk_f{i:00}";
+                Assert.That(Resources.Load<Sprite>(path), Is.Not.Null, path);
+            }
+
+            var firstUnexpectedPath = $"EnemyWalk/{species}/enemy_{species}_walk_f{expectedCount + 1:00}";
+            Assert.That(Resources.Load<Sprite>(firstUnexpectedPath), Is.Null, firstUnexpectedPath);
+        }
     }
+
 }

@@ -56,13 +56,16 @@ namespace ChaosDice
         [SerializeField] private float spawnY = DefaultSpawnY;
         [SerializeField] private float baseY = 0f;
         [SerializeField, Range(0f, 1f)] private float baseProximityStart = 0.8f;
-        private const int EnemyWalkFrameCount = 8;
+        private const int PigeonWalkFrameCount = 8;
+        private const int SquirrelWalkFrameCount = 6;
+        private const int RaccoonWalkFrameCount = 5;
+        private const int CoyoteWalkFrameCount = 8;
 
         [SerializeField] private Sprite enemySprite;
-        [SerializeField] private Sprite[] pigeonWalkSprites = new Sprite[EnemyWalkFrameCount];
-        [SerializeField] private Sprite[] squirrelWalkSprites = new Sprite[EnemyWalkFrameCount];
-        [SerializeField] private Sprite[] raccoonWalkSprites = new Sprite[EnemyWalkFrameCount];
-        [SerializeField] private Sprite[] coyoteWalkSprites = new Sprite[EnemyWalkFrameCount];
+        [SerializeField] private Sprite[] pigeonWalkSprites = new Sprite[PigeonWalkFrameCount];
+        [SerializeField] private Sprite[] squirrelWalkSprites = new Sprite[SquirrelWalkFrameCount];
+        [SerializeField] private Sprite[] raccoonWalkSprites = new Sprite[RaccoonWalkFrameCount];
+        [SerializeField] private Sprite[] coyoteWalkSprites = new Sprite[CoyoteWalkFrameCount];
         [SerializeField] private ObjectPoolManager objectPool;
         [SerializeField] private BoardSystem board;
         [SerializeField] private RuleDraftSystem rules;
@@ -94,13 +97,10 @@ namespace ChaosDice
             {
                 status = gameObject.AddComponent<EnemyStatusSystem>();
             }
-            LoadEnemyWalkSprites(ref pigeonWalkSprites, "pigeon");
-            LoadEnemyWalkSprites(ref squirrelWalkSprites, "squirrel");
-            LoadEnemyWalkSprites(ref raccoonWalkSprites, "raccoon");
-            // TODO(coyote-art): 워크 8프레임 재생성(지시서 §B) 후 "coyote"로 교체하고
-            //                   Assets/Resources/EnemyWalk/fox/ → coyote/ 폴더·파일 리네임(§A-3).
-            //                   지금 로드되는 8프레임은 폐기 예정인 구 이족 여우 아트다.
-            LoadEnemyWalkSprites(ref coyoteWalkSprites, "fox");
+            LoadEnemyWalkSprites(ref pigeonWalkSprites, "pigeon", PigeonWalkFrameCount);
+            LoadEnemyWalkSprites(ref squirrelWalkSprites, "squirrel", SquirrelWalkFrameCount);
+            LoadEnemyWalkSprites(ref raccoonWalkSprites, "raccoon", RaccoonWalkFrameCount);
+            LoadEnemyWalkSprites(ref coyoteWalkSprites, "coyote", CoyoteWalkFrameCount);
         }
 
         private void Start()
@@ -124,11 +124,11 @@ namespace ChaosDice
 
 
 
-        private static void LoadEnemyWalkSprites(ref Sprite[] frames, string resourceName)
+        private static void LoadEnemyWalkSprites(ref Sprite[] frames, string resourceName, int frameCount)
         {
-            if (frames == null || frames.Length != EnemyWalkFrameCount)
+            if (frames == null || frames.Length != frameCount)
             {
-                frames = new Sprite[EnemyWalkFrameCount];
+                frames = new Sprite[frameCount];
             }
 
             for (var i = 0; i < frames.Length; i++)
@@ -320,7 +320,7 @@ namespace ChaosDice
                 Definition = definition,
                 Hp = definition.MaxHp,
                 Position = CreateSpawnPosition(),
-                AnimPhase = UnityEngine.Random.value * EnemyWalkFrameCount
+                AnimPhase = UnityEngine.Random.value * GetEnemyWalkFrameCount(definition.Archetype)
             };
             enemies.Add(enemy);
             spawned++;
@@ -417,7 +417,8 @@ namespace ChaosDice
                 return;
             }
 
-            var frameIndex = Mathf.FloorToInt(enemy.AnimPhase) % EnemyWalkFrameCount;
+            var frameCount = GetEnemyWalkFrameCount(enemy.Definition.Archetype);
+            var frameIndex = Mathf.FloorToInt(enemy.AnimPhase) % frameCount;
             var authoredSprite = GetEnemySprite(enemy.Definition.Archetype, frameIndex);
             var sprite = authoredSprite != null ? authoredSprite : ChaosVisuals.EnemySprite;
             var color = authoredSprite != null ? Color.white : enemy.Definition.Color;
@@ -464,7 +465,8 @@ namespace ChaosDice
                 if (advanceWalkAnimation)
                 {
                     var animationFps = Mathf.Clamp(12f * enemy.Definition.MoveSpeed, 6f, 20f);
-                    enemy.AnimPhase = Mathf.Repeat(enemy.AnimPhase + animationFps * Time.deltaTime, EnemyWalkFrameCount);
+                    var frameCount = GetEnemyWalkFrameCount(enemy.Definition.Archetype);
+                    enemy.AnimPhase = Mathf.Repeat(enemy.AnimPhase + animationFps * Time.deltaTime, frameCount);
                     enemy.HitFlashRemaining = Mathf.Max(0f, enemy.HitFlashRemaining - Time.deltaTime);
                 }
                 ApplyEnemyView(enemy);
@@ -541,10 +543,13 @@ namespace ChaosDice
         private Sprite GetEnemySprite(EnemyArchetype archetype, int frameIndex)
         {
             var frames = GetEnemyWalkSprites(archetype);
-            var clampedIndex = Mathf.Clamp(frameIndex, 0, EnemyWalkFrameCount - 1);
-            if (frames != null && clampedIndex < frames.Length && frames[clampedIndex] != null)
+            if (frames != null && frames.Length > 0)
             {
-                return frames[clampedIndex];
+                var clampedIndex = Mathf.Clamp(frameIndex, 0, frames.Length - 1);
+                if (frames[clampedIndex] != null)
+                {
+                    return frames[clampedIndex];
+                }
             }
 
             return enemySprite;
@@ -562,6 +567,21 @@ namespace ChaosDice
                     return coyoteWalkSprites;
                 default:
                     return pigeonWalkSprites;
+            }
+        }
+
+        private static int GetEnemyWalkFrameCount(EnemyArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case EnemyArchetype.Runner:
+                    return SquirrelWalkFrameCount;
+                case EnemyArchetype.Brute:
+                    return RaccoonWalkFrameCount;
+                case EnemyArchetype.Boss:
+                    return CoyoteWalkFrameCount;
+                default:
+                    return PigeonWalkFrameCount;
             }
         }
 
