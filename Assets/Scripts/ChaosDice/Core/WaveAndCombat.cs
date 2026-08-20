@@ -78,6 +78,7 @@ namespace ChaosDice
         private bool running;
         private float cachedBaseBoundaryY;
         private bool hasCachedBaseBoundary;
+        private EnemyStatusSystem status;
 
         public static event Action Changed;
         public static event Action<EnemyRuntime> EnemyKilled;
@@ -88,6 +89,11 @@ namespace ChaosDice
 
         private void Awake()
         {
+            status = GetComponent<EnemyStatusSystem>();
+            if (status == null)
+            {
+                status = gameObject.AddComponent<EnemyStatusSystem>();
+            }
             LoadEnemyWalkSprites(ref pigeonWalkSprites, "pigeon");
             LoadEnemyWalkSprites(ref squirrelWalkSprites, "squirrel");
             LoadEnemyWalkSprites(ref raccoonWalkSprites, "raccoon");
@@ -176,6 +182,7 @@ namespace ChaosDice
 
             enemies.Clear();
             currentWave = null;
+            status?.PurgeAll();
             spawned = 0;
             running = false;
             Changed?.Invoke();
@@ -184,6 +191,7 @@ namespace ChaosDice
         public void BeginWave(int waveNumber)
         {
             currentWave = ChaosDiceDefaults.CreateWave(waveNumber);
+            status?.PurgeAll();
             GameCueBus.Emit(CueKind.WaveStart, Vector2.zero, variant: waveNumber);
             spawned = 0;
             spawnTimer = 0f;
@@ -232,18 +240,43 @@ namespace ChaosDice
             {
                 return;
             }
+            var deltaTime = Time.deltaTime;
 
-            spawnTimer -= Time.deltaTime;
+            // R10-1 — 만료 처리가 피해와 이동보다 먼저다.
+            status?.Tick(deltaTime);
+
+            // R10-2 — DoT 처치가 같은 틱에 다시 움직이지 않도록 역순으로 먼저 적용한다.
+            for (var i = enemies.Count - 1; i >= 0; i--)
+            {
+                var enemy = enemies[i];
+                var damagePerSecond = status != null ? status.GetDotDamagePerSecond(enemy.Id) : 0f;
+                if (damagePerSecond > 0f)
+                {
+                    DamageEnemy(enemy, damagePerSecond * deltaTime);
+                }
+            }
+
+            spawnTimer -= deltaTime;
             if (spawned < currentWave.SpawnQueue.Length && spawnTimer <= 0f)
             {
                 SpawnEnemy();
                 spawnTimer = currentWave.SpawnInterval;
             }
 
+            var worldLaneLength = GetWorldLaneLength();
             for (var i = enemies.Count - 1; i >= 0; i--)
             {
                 var enemy = enemies[i];
-                enemy.Position += Vector2.down * enemy.Definition.MoveSpeed * LaneSpeedBase * GetWorldLaneLength() * Time.deltaTime;
+                var moveSpeedActual = enemy.Definition.MoveSpeed * LaneSpeedBase * worldLaneLength;
+                var speedMult = status != null ? status.GetSpeedMultiplier(enemy.Id) : 1f;
+                enemy.Position += Vector2.down * moveSpeedActual * speedMult * deltaTime;
+
+                // R10-5 — 강제 이동은 speedMult를 거치지 않는다. 정지 중에도 적용된다.
+                var displace = status != null ? status.GetDisplacement(enemy.Id) : 0f;
+                if (!Mathf.Approximately(displace, 0f))
+                {
+                    enemy.Position += Vector2.up * displace * moveSpeedActual * deltaTime;
+                }
                 var boundaryY = GetBaseBoundaryY();
                 var laneLength = Mathf.Max(0.01f, spawnY - boundaryY);
                 var progress = Mathf.Clamp01((spawnY - enemy.Position.y) / laneLength);
@@ -254,6 +287,7 @@ namespace ChaosDice
 
                 if (HasEnteredBase(enemy))
                 {
+                    status?.PurgeEnemy(enemy.Id);
                     enemies.RemoveAt(i);
                     ReleaseEnemyView(enemy);
                     EnemyLeaked?.Invoke(enemy);
@@ -328,6 +362,7 @@ namespace ChaosDice
 
         private void KillEnemy(EnemyRuntime enemy)
         {
+            status?.PurgeEnemy(enemy.Id);
             enemies.Remove(enemy);
             ReleaseEnemyView(enemy);
             EnemyKilled?.Invoke(enemy);
@@ -338,6 +373,7 @@ namespace ChaosDice
 
         private void CompleteWave(WaveDefinition clearedWave)
         {
+            status?.PurgeAll();
             WaveCleared?.Invoke(clearedWave);
             GameCueBus.Emit(CueKind.WaveClear, Vector2.zero);
         }
@@ -347,6 +383,7 @@ namespace ChaosDice
         public bool DebugCompleteWave()
         {
             if (!running || currentWave == null) return false;
+            status?.PurgeAll();
             for (var i = enemies.Count - 1; i >= 0; i--) ReleaseEnemyView(enemies[i]);
             enemies.Clear();
             spawned = currentWave.SpawnQueue.Length;
