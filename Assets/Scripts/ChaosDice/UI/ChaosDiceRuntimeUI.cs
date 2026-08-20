@@ -2326,7 +2326,12 @@ private void StartSelectedCommanderRun()
 
             var availableGold = Mathf.Max(10, manager.Economy.Gold);
             var max = availableGold;
+            var previousStake = overlayStake;
             overlayStake = Mathf.Clamp(stake, 10, max);
+            if (overlayStake != previousStake)
+            {
+                GameCueBus.Emit(CueKind.BetTick, Vector2.zero);
+            }
             overlaySelectedPreset = preset >= 0 ? preset : -1;
 
             if (diceStakeSlider != null)
@@ -2415,6 +2420,7 @@ private void CommitDiceStakeInput(string value)
             }
 
             overlayPrepRerolls--;
+            GameCueBus.Emit(CueKind.DiceReroll, Vector2.zero, variant: overlayPrepRerolls <= 0 ? 1 : 0);
             GameLoopRequestBus.RequestManualGambleReroll(overlayHeldDice);
             RefreshDiceOverlay();
             StartDiceRollPresentation();
@@ -2438,6 +2444,7 @@ private void CommitDiceStakeInput(string value)
                 return false;
             }
 
+            GameCueBus.Emit(CueKind.BetConfirm, Vector2.zero);
             overlayRollStarted = true;
             for (var i = 0; i < overlayHeldDice.Length; i++)
             {
@@ -2486,7 +2493,7 @@ private void ConfirmDiceOverlay()
             }
 
             overlayHeldDice[index] = !overlayHeldDice[index];
-            GameCueBus.Emit(CueKind.DiceHold, Vector2.zero);
+            GameCueBus.Emit(CueKind.DiceHold, Vector2.zero, variant: overlayHeldDice[index] ? 0 : 1);
             RefreshDiceOverlay();
         }
 

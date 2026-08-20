@@ -697,6 +697,10 @@ private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile c
         {
             if (hasOpenGambleEntry || !HasGambleChargeLeft)
             {
+                if (!HasGambleChargeLeft)
+                {
+                    GameCueBus.Emit(CueKind.GambleLocked, Vector2.zero);
+                }
                 return false;
             }
 

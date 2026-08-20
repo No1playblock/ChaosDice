@@ -15,6 +15,9 @@ namespace ChaosDice
         internal const float YAHTZEE_FLASH_DURATION = 0.3f;
         internal const int YAHTZEE_MAX_PARTICLES = 200;
         internal const float ULT_SCREEN_FLASH_ALPHA = 0.25f;
+        internal const int GOLD_PER_TICK = 50;
+        internal const int TICK_MIN = 4;
+        internal const int TICK_MAX = 40;
 
         private const string YahtzeeConfettiResourcePath = "Combat/YahtzeeConfettiParticles";
         private static readonly Color DangerRed = new Color32(0xD8, 0x20, 0x00, 0xFF);
@@ -72,6 +75,19 @@ namespace ChaosDice
                 ? profile
                 : SettlementProfiles[YahtzeeRank.None];
         }
+        internal static int GetPayoutTickCount(int payout)
+        {
+            return payout > 0
+                ? Mathf.Clamp(Mathf.RoundToInt(payout / (float)GOLD_PER_TICK), TICK_MIN, TICK_MAX)
+                : 0;
+        }
+
+        internal static float GetPayoutTickInterval(int payout, float duration)
+        {
+            var tickCount = GetPayoutTickCount(payout);
+            return tickCount > 0 ? Mathf.Max(0f, duration) * 0.6f / tickCount : 0f;
+        }
+
 
         private void BindScreenVfxEvents()
         {
@@ -322,9 +338,20 @@ private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
             ConfigureSettlementLabels(rank, stake, payout);
             EmitYahtzeeConfetti(particleCount);
 
+            var payoutTickCount = !isLoss ? GetPayoutTickCount(payout) : 0;
+            var payoutTickInterval = GetPayoutTickInterval(payout, duration);
+            var emittedPayoutTicks = 0;
+            var nextPayoutTickTime = payoutTickInterval;
             var elapsed = 0f;
             while (elapsed < duration)
             {
+                while (emittedPayoutTicks < payoutTickCount && elapsed >= nextPayoutTickTime)
+                {
+                    GameCueBus.Emit(CueKind.PayoutTick, Vector2.zero);
+                    emittedPayoutTicks++;
+                    nextPayoutTickTime = payoutTickInterval * (emittedPayoutTicks + 1);
+                }
+
                 var flashT = Mathf.Clamp01(elapsed / YAHTZEE_FLASH_DURATION);
                 SetScreenFlashAlpha(flashAlpha * Mathf.Sin(flashT * Mathf.PI));
                 if (burstAmount != null)

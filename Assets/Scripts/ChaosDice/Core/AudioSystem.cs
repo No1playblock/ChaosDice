@@ -311,7 +311,13 @@ private void Initialize()
 
         private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
         {
-            if (rank != YahtzeeRank.Yahtzee || settings == null || settings.YahtzeeFanfare == null)
+            if (rank != YahtzeeRank.Yahtzee)
+            {
+                GameCueBus.Emit(CueKind.HandResolve, Vector2.zero, magnitude: 0f, variant: (int)rank);
+                return;
+            }
+
+            if (settings == null || settings.YahtzeeFanfare == null)
             {
                 return;
             }

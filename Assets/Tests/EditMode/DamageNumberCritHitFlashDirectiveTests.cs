@@ -169,7 +169,7 @@ namespace ChaosDice.Tests
             
 
             Assert.That((int)CueKind.TowerCrit, Is.GreaterThan((int)CueKind.UiTap));
-            Assert.That((int)CueKind.TowerCrit, Is.EqualTo(System.Enum.GetValues(typeof(CueKind)).Length - 1));
+            Assert.That((int)CueKind.TowerCrit, Is.EqualTo(22));
         }
 
         private static float ColorDistance(Color left, Color right)

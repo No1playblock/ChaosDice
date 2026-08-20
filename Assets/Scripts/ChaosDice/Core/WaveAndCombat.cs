@@ -367,7 +367,12 @@ namespace ChaosDice
             enemies.Remove(enemy);
             ReleaseEnemyView(enemy);
             EnemyKilled?.Invoke(enemy);
-            var variant = enemy.Definition != null && (enemy.Definition.Archetype == EnemyArchetype.Brute || enemy.Definition.Archetype == EnemyArchetype.Boss) ? 1 : 0;
+            var variant = 0;
+            if (enemy.Definition != null)
+            {
+                if (enemy.Definition.Archetype == EnemyArchetype.Boss) variant = 2;
+                else if (enemy.Definition.Archetype == EnemyArchetype.Brute) variant = 1;
+            }
             GameCueBus.Emit(CueKind.EnemyKill, enemy.Position, variant: variant);
             Changed?.Invoke();
         }
