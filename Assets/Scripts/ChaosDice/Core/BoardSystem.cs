@@ -292,7 +292,17 @@ namespace ChaosDice
         public int GetSellRefund(TowerInstance tower)
         {
             if (tower == null) return 0;
-            return Mathf.FloorToInt(UpgradeTuning.SellRefundRate * Mathf.Max(0, tower.TotalInvested));
+            var rate = UpgradeTuning.SellRefundRate + (rules != null ? rules.SellRefundRateAdd : 0f);
+            var refund = Mathf.FloorToInt(Mathf.Max(0f, rate) * Mathf.Max(0, tower.TotalInvested));
+
+            // E7 / AC17: the effective sell refund must remain below the effective tower roll cost.
+            var rollCost = rules != null ? rules.CurrentTowerRollCost : 0;
+            if (rollCost > 0)
+            {
+                refund = Mathf.Min(refund, rollCost - 1);
+            }
+
+            return Mathf.Max(0, refund);
         }
 
         public bool TrySellTower(int towerId)
@@ -418,6 +428,7 @@ namespace ChaosDice
             rules?.RemoveTowerRuntime(tower.Id);
             ReleaseTowerView(tower);
             economy?.AddGold(refund);
+            rules?.NotifyTowerSold(SlotLayout.WorldOf(tower.Slot));
             TowerRemoved?.Invoke(tower);
             Changed?.Invoke();
             return true;

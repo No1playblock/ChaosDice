@@ -212,6 +212,7 @@ namespace ChaosDice
 private void RefreshUpgradeSell(TowerInstance tower, TowerDefinition definition)
         {
             var invested = Mathf.Max(0, tower.TotalInvested);
+            manager.GetTowerRollCost();
             var refund = manager.Board.GetSellRefund(tower);
             var loss = Mathf.Max(0, invested - refund);
 
@@ -243,6 +244,7 @@ private void RefreshUpgradeSell(TowerInstance tower, TowerDefinition definition)
         {
             if (towerUpgradeSellButton == null || towerUpgradeSellButtonText == null) return;
             towerUpgradeSellButton.SetActive(true);
+            manager.GetTowerRollCost();
             towerUpgradeSellButtonText.text = $"팔기 {manager.Board.GetSellRefund(tower):N0}";
             var button = towerUpgradeSellButton.GetComponent<Button>();
             if (button != null) button.interactable = true;

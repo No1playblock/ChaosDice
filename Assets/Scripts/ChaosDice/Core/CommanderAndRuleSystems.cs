@@ -804,6 +804,7 @@ private bool ApplyPassive(GambleResult result)
         public float PierceDamageMultiplier { get; private set; } = 1f;
         public float DensityDamagePerTargetAdd { get; private set; }
         public float SpreadDamageRatio { get; private set; }
+        public float SellRefundRateAdd { get; private set; }
         public float DotMaxHpPerTickAdd { get; private set; }
         public float DotAffectedDamageMultiplier { get; private set; } = 1f;
         public float EmberDamageRatio { get; private set; }
@@ -1033,6 +1034,19 @@ private bool ApplyPassive(GambleResult result)
             Dispatcher.RuntimeState.NotifyTowerRolled();
             RecalculateModifiers();
         }
+
+        public void NotifyTowerSold(Vector2 worldPosition)
+        {
+            Dispatcher.NotifyTowerSold(worldPosition);
+            RecalculateModifiers();
+        }
+
+        public void UpdateCurrentTowerRollCost(int cost)
+        {
+            Dispatcher.RuntimeState.UpdateTowerRollCost(cost);
+        }
+
+        public int CurrentTowerRollCost => Dispatcher.RuntimeState.CurrentTowerRollCost;
 
         public void BeginWaveRuntime()
         {
@@ -1549,6 +1563,7 @@ private bool ApplyPassive(GambleResult result)
             SpreadDamageRatio = 0f;
             DotMaxHpPerTickAdd = 0f;
             DotAffectedDamageMultiplier = 1f;
+            SellRefundRateAdd = 0f;
             EmberDamageRatio = 0f;
             EmberDuration = 0f;
             EmberRuleId = 0;
@@ -1587,6 +1602,7 @@ private bool ApplyPassive(GambleResult result)
             SpreadDamageRatio = Mathf.Max(SpreadDamageRatio, scriptedMods.SpreadDamageRatio);
             DotMaxHpPerTickAdd += scriptedMods.DotMaxHpPerTickAdd;
             DotAffectedDamageMultiplier *= scriptedMods.DotAffectedDamageMultiplier;
+            SellRefundRateAdd += scriptedMods.SellRefundRateAdd;
             EmberDamageRatio = scriptedMods.EmberDamageRatio;
             EmberDuration = scriptedMods.EmberDuration;
             EmberRuleId = scriptedMods.EmberRuleId;

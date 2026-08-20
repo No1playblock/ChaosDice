@@ -57,6 +57,7 @@ namespace ChaosDice
         public float PierceDamageMultiplier;
         public float DensityDamagePerTargetAdd;
         public float SpreadDamageRatio;
+        public float SellRefundRateAdd;
         public float DotMaxHpPerTickAdd;
         public float DotAffectedDamageMultiplier;
         public float EmberDamageRatio;
@@ -196,6 +197,7 @@ namespace ChaosDice
 
         public int Count => entries.Count + entityEntries.Count + dots.Count;
         public int CurrentGold { get; private set; }
+        public int CurrentTowerRollCost { get; private set; }
         public int WavesWithoutTowerRoll { get; private set; }
         public int WaveLeakDamage { get; private set; }
 
@@ -271,6 +273,11 @@ namespace ChaosDice
         public void UpdateGold(int gold)
         {
             CurrentGold = gold;
+        }
+
+        public void UpdateTowerRollCost(int cost)
+        {
+            CurrentTowerRollCost = cost;
         }
 
         public void NotifyTowerRolled()
@@ -533,6 +540,7 @@ namespace ChaosDice
             towerRolledThisWave = false;
             CurrentGold = 0;
             WavesWithoutTowerRoll = 0;
+            CurrentTowerRollCost = 0;
             WaveLeakDamage = 0;
         }
     }
@@ -879,6 +887,11 @@ namespace ChaosDice
         void OnEnemyNearBase(RuleContext context, int enemyId, Vector2 worldPosition);
     }
 
+
+    public interface IRuleTowerSoldBehavior
+    {
+        void OnTowerSold(RuleContext context, Vector2 worldPosition);
+    }
     public interface IRuleBaseLethalBehavior
     {
         bool TryPreventLethal(RuleContext context, int incomingDamage, Vector2 worldPosition);
@@ -936,6 +949,7 @@ namespace ChaosDice
         private readonly List<RuleBinding> enemyNearBaseBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> baseLethalBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> upgradeSuppressBindings = new List<RuleBinding>(2);
+        private readonly List<RuleBinding> towerSoldBindings = new List<RuleBinding>(2);
         private readonly List<RuleBinding> waveStartBindings = new List<RuleBinding>(8);
         private readonly List<RuleBinding> waveProgressBindings = new List<RuleBinding>(2);
         private readonly RuleRuntimeState runtimeState = new RuleRuntimeState();
@@ -972,6 +986,7 @@ namespace ChaosDice
             enemyNearBaseBindings.Clear();
             baseLethalBindings.Clear();
             upgradeSuppressBindings.Clear();
+            towerSoldBindings.Clear();
             waveStartBindings.Clear();
             waveProgressBindings.Clear();
 
@@ -1019,6 +1034,7 @@ namespace ChaosDice
                 if (behavior is IRuleEnemyNearBaseBehavior) enemyNearBaseBindings.Add(binding);
                 if (behavior is IRuleBaseLethalBehavior) baseLethalBindings.Add(binding);
                 if (behavior is IRuleUpgradeSuppressBehavior) upgradeSuppressBindings.Add(binding);
+                if (behavior is IRuleTowerSoldBehavior) towerSoldBindings.Add(binding);
                 if (behavior is IRuleWaveStartBehavior) waveStartBindings.Add(binding);
                 if (behavior is IRuleWaveProgressBehavior) waveProgressBindings.Add(binding);
             }
@@ -1137,6 +1153,16 @@ namespace ChaosDice
             }
         }
 
+        public void NotifyTowerSold(Vector2 worldPosition)
+        {
+            for (var i = 0; i < towerSoldBindings.Count; i++)
+            {
+                var binding = towerSoldBindings[i];
+                ((IRuleTowerSoldBehavior)binding.Behavior).OnTowerSold(
+                    new RuleContext(binding.Rule, runtimeState), worldPosition);
+            }
+        }
+
         public bool TryPreventBaseLethal(int incomingDamage, Vector2 worldPosition)
         {
             for (var i = 0; i < baseLethalBindings.Count; i++)
@@ -1215,6 +1241,7 @@ namespace ChaosDice
             baseLethalBindings.Clear();
             upgradeSuppressBindings.Clear();
             waveStartBindings.Clear();
+            towerSoldBindings.Clear();
             waveProgressBindings.Clear();
             for (var i = 0; i < triggerBuckets.Length; i++)
             {
@@ -1315,7 +1342,7 @@ namespace ChaosDice
                 new CurseBehavior(),
                 new HellfireBehavior(),
                 new PandemicBehavior(),
-                new NotImplementedBehavior("ThriftyMerchant"),
+                new ThriftyMerchantBehavior(),
                 new UpgradeRewindBehavior(),
                 new UpgradeMasteryBehavior(),
                 new MassProduceBehavior(),
