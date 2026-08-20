@@ -36,7 +36,12 @@ namespace ChaosDice
         SpikeWarn,          // 29
         DangerState,        // 30
         FieldLoopState,     // 31
-        GoldBurst           // 32
+        GoldBurst,          // 32
+        RuleClaim,          // 33
+        RuleTrigger,        // 34
+        RuleTel,            // 35
+        UiReject,           // 36
+        BellGain            // 37
     }
 
     public readonly struct GameCueSignal
