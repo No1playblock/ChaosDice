@@ -3130,6 +3130,7 @@ private GameObject GetCombatTextView(string viewName)
             pendingGold = 0;
             pendingGoldWorldPosition = Vector2.zero;
             goldFlushAt = -1f;
+            GameCueBus.Emit(CueKind.GoldBurst, worldPosition);
             PlayGoldDrop(worldPosition, amount);
         }
 

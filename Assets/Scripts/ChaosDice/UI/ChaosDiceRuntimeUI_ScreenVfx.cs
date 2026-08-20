@@ -242,6 +242,10 @@ namespace ChaosDice
             var ratio = maxHp > 0 ? Mathf.Clamp01((float)manager.BaseHp.Hp / maxHp) : 0f;
             if (ratio <= BASE_HP_DANGER_THRESHOLD)
             {
+                if (!dangerVisible)
+                {
+                    GameCueBus.Emit(CueKind.DangerState, Vector2.zero, variant: 1);
+                }
                 dangerVisible = true;
                 dangerRecoveryTime = 0f;
             }
@@ -299,6 +303,10 @@ namespace ChaosDice
 
         private void HideDangerVfx()
         {
+            if (dangerVisible)
+            {
+                GameCueBus.Emit(CueKind.DangerState, Vector2.zero, variant: 0);
+            }
             dangerVisible = false;
             dangerRecoveryTime = 0f;
             dangerPulseTime = 0f;

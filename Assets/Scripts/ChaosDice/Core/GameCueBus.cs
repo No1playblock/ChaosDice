@@ -32,7 +32,11 @@ namespace ChaosDice
         BetConfirm,         // 25
         DiceReroll,         // 26
         GambleLocked,       // 27
-        PayoutTick          // 28
+        PayoutTick,         // 28
+        SpikeWarn,          // 29
+        DangerState,        // 30
+        FieldLoopState,     // 31
+        GoldBurst           // 32
     }
 
     public readonly struct GameCueSignal

@@ -193,6 +193,10 @@ namespace ChaosDice
             currentWave = ChaosDiceDefaults.CreateWave(waveNumber);
             status?.PurgeAll();
             GameCueBus.Emit(CueKind.WaveStart, Vector2.zero, variant: waveNumber);
+            if (ChaosDiceDefaults.IsSpikeWave(waveNumber))
+            {
+                GameCueBus.Emit(CueKind.SpikeWarn, Vector2.zero);
+            }
             spawned = 0;
             spawnTimer = 0f;
             running = true;
@@ -712,6 +716,7 @@ namespace ChaosDice
 
 private void OnDisable()
         {
+            EmitFieldLoopStateIfActive();
             activeAreaDotFields.Clear();
             pendingHits.Clear();
             alleyStackStates.Clear();
@@ -726,6 +731,7 @@ private void Update()
 
             if (!wave.IsRunning)
             {
+                EmitFieldLoopStateIfActive();
                 activeAreaDotFields.Clear();
                 pendingHits.Clear();
                 alleyStackStates.Clear();
@@ -1244,10 +1250,12 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                 ChainDepth = Mathf.Max(0, chainDepth)
             });
             GameCueBus.Emit(CueKind.FieldDeploy, position, variant: (int)TowerFaction.Witch);
+            GameCueBus.Emit(CueKind.FieldLoopState, position, variant: activeAreaDotFields.Count);
         }
 
         private void UpdateAreaDotFields(float deltaTime)
         {
+            var countBeforeUpdate = activeAreaDotFields.Count;
             for (var i = activeAreaDotFields.Count - 1; i >= 0; i--)
             {
                 var field = activeAreaDotFields[i];
@@ -1263,6 +1271,19 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                 {
                     activeAreaDotFields.RemoveAt(i);
                 }
+            }
+
+            if (activeAreaDotFields.Count != countBeforeUpdate)
+            {
+                GameCueBus.Emit(CueKind.FieldLoopState, Vector2.zero, variant: activeAreaDotFields.Count);
+            }
+        }
+
+        private void EmitFieldLoopStateIfActive()
+        {
+            if (activeAreaDotFields.Count > 0)
+            {
+                GameCueBus.Emit(CueKind.FieldLoopState, Vector2.zero, variant: 0);
             }
         }
 
