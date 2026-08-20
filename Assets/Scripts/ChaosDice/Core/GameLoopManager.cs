@@ -648,7 +648,9 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
             }
 
             var baseCost = economy.GetTowerRollCost(currentWave);
-            return rules != null ? rules.GetTowerRollCost(baseCost) : baseCost;
+            var cost = rules != null ? rules.GetTowerRollCost(baseCost) : baseCost;
+            rules?.UpdateCurrentTowerRollCost(cost);
+            return cost;
         }
 
         public GambleResult ResolveOpenGamble(int stake)
@@ -905,10 +907,12 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
             rules?.EndWaveRuntime();
 
-            // GDD #11 R14/E15 — 도박 하드캡은 웨이브 단위다. 라운드 경계와 무관하게 매 웨이브 리셋.
-            // 미사용분 이월 없음(E17). 라운드 경계 신호(WaveSystem.RoundBoundaryReached)에
-            // 연결하지 말 것 — 그러면 5웨이브에 2회가 되어 밸런스 전제가 바뀐다.
-            gamble?.ResetWave();
+            // GDD #11 R14/E17b — 도박 횟수는 웨이브 단위로 "지급"된다(리셋 아님).
+            // 미사용분은 GambleBankMax(3)까지 이월되고 초과분은 소멸한다.
+            // 여기가 지급 지점인 이유: 웨이브당 정확히 1회 실행되며 바로 다음 줄이 프렙 진입이다.
+            // 라운드 경계 신호(WaveSystem.RoundBoundaryReached)에 연결하지 말 것 —
+            // 그러면 5웨이브에 2회가 되어 밸런스 전제가 바뀐다.
+            gamble?.GrantWaveGambles();
 
             currentWave++;
             EnterPrepPhaseOrRuleDraft();

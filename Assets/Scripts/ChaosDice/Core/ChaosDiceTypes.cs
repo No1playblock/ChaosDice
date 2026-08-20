@@ -477,7 +477,10 @@ private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
         internal const int BossPeriod = 10;
         internal const float SpikeMultiplier = 1.30f;
         internal const float RequiredPowerSafety = 1.5f;
-        internal const int BaseClearReward = 10;
+        // GDD #8 F1 — BASE_CLEAR. 2026-07-26 상향(구 10).
+        // 근거: design/balance/balance-check-베팅원금-2026-07-26.md — 베팅액 중앙값 +24%,
+        //       무도박 수명은 +1웨이브에 그친다.
+        internal const int BaseClearReward = 30;
         internal const int ClearRewardGrowth = 3;
 
         internal static WaveDefinition CreateWave(int waveNumber, EnemyDefinition[] baseEnemies)

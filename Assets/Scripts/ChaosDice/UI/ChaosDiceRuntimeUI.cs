@@ -2178,8 +2178,14 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
             SetButtonLabel(
                 "GAMBLE 40",
                 gamble != null
-                    ? $"도박 {gamble.GamblesLeftThisWave}/{gamble.MaxGamblesPerWaveValue}"
+                    ? $"도박 x{gamble.GamblesAvailable}"
                     : "도박");
+            SetButtonLabelColor(
+                "GAMBLE 40",
+                gamble != null && gamble.IsGambleBankFull
+                    ? ChaosDiceUiPalette.HighlightSelect
+                    : ChaosDiceUiPalette.TextOnDark);
+
             SetButtonInteractable(UiCommand.StartWave, inPrep);
             SetButtonInteractable(UiCommand.HudSpeedToggle, inRun);
             SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
@@ -3192,6 +3198,21 @@ private void ConfirmDiceOverlay()
             if (text != null)
             {
                 text.text = label;
+            }
+        }
+
+        private void SetButtonLabelColor(string buttonName, Color color)
+        {
+            if (canvas == null)
+            {
+                return;
+            }
+
+            var target = FindChild(canvas.transform, buttonName);
+            var text = FindFirstLabel(target);
+            if (text != null)
+            {
+                text.color = color;
             }
         }
 
