@@ -436,15 +436,15 @@ namespace ChaosDice
 
         private void CreateTowerView(TowerInstance tower)
         {
-            var view = objectPool != null
-                ? objectPool.GetTowerView(transform, $"Tower_{tower.Faction}_{tower.Id}", tower.Faction)
-                : new GameObject($"Tower_{tower.Faction}_{tower.Id}");
             if (objectPool == null)
             {
-                view.transform.SetParent(transform, false);
-                view.AddComponent<SpriteRenderer>();
+                if (Application.isPlaying) Debug.LogError("[BoardSystem] ObjectPoolManager must be configured before creating tower views.", this);
+                tower.View = null;
+                return;
             }
 
+            var view = objectPool.GetTowerView(transform, $"Tower_{tower.Faction}_{tower.Id}", tower.Faction);
+            if (view == null) return;
             tower.View = view;
             ApplyTowerView(tower);
         }
@@ -458,34 +458,16 @@ namespace ChaosDice
             var color = factionSprite != null ? Color.white : definition != null ? definition.Color : Color.white;
             var height = 0.90f;
             var labelText = $"Lv{tower.Tier + 1}";
-            if (objectPool != null)
+            if (objectPool == null)
             {
-                objectPool.ApplyView(tower.View, sprite, color, labelText, GetTowerWorldPosition(tower), height, 3.2f, 20);
-                objectPool.ConfigureTowerAnimator(tower.View, tower.Faction);
-                ConfigureTowerInput(tower);
-                objectPool.SetViewSelected(tower.View, tower.Slot == upgradingSlot);
+                if (Application.isPlaying) Debug.LogError("[BoardSystem] ObjectPoolManager must be configured before applying tower views.", this);
                 return;
             }
 
-            tower.View.transform.position = GetTowerWorldPosition(tower);
-            var renderer = tower.View.GetComponent<SpriteRenderer>() ?? tower.View.AddComponent<SpriteRenderer>();
-            renderer.sprite = sprite;
-            renderer.color = color;
-            renderer.sortingOrder = 20;
-            FitViewHeight(tower.View.transform, renderer, height);
-            var label = tower.View.GetComponentInChildren<TextMeshPro>();
-            if (label == null)
-            {
-                var labelObject = new GameObject("TierBadge");
-                labelObject.transform.SetParent(tower.View.transform, false);
-                labelObject.transform.localPosition = new Vector3(0f, 0f, -0.1f);
-                label = labelObject.AddComponent<TextMeshPro>();
-            }
-            label.gameObject.SetActive(true);
-            label.alignment = TextAlignmentOptions.Center;
-            label.fontSize = 3.2f;
-            label.color = new Color(1f, 0.92f, 0.08f, 1f);
-            label.text = labelText;
+            objectPool.ApplyView(tower.View, sprite, color, labelText, GetTowerWorldPosition(tower), height, 3.2f, 20);
+            objectPool.ConfigureTowerAnimator(tower.View, tower.Faction);
+            ConfigureTowerInput(tower);
+            objectPool.SetViewSelected(tower.View, tower.Slot == upgradingSlot);
         }
 
         private void RefreshTowerView(TowerInstance tower)

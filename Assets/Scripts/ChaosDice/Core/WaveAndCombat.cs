@@ -256,6 +256,7 @@ namespace ChaosDice
                 }
             }
 
+
             spawnTimer -= deltaTime;
             if (spawned < currentWave.SpawnQueue.Length && spawnTimer <= 0f)
             {
@@ -398,15 +399,15 @@ namespace ChaosDice
 
         private void CreateEnemyView(EnemyRuntime enemy)
         {
-            var view = objectPool != null
-                ? objectPool.GetEnemyView(transform, $"Enemy_{enemy.Id}")
-                : new GameObject($"Enemy_{enemy.Id}");
             if (objectPool == null)
             {
-                view.transform.SetParent(transform, false);
-                view.AddComponent<SpriteRenderer>();
+                if (Application.isPlaying) Debug.LogError("[WaveSystem] ObjectPoolManager must be configured before creating enemy views.", this);
+                enemy.View = null;
+                return;
             }
 
+            var view = objectPool.GetEnemyView(transform, $"Enemy_{enemy.Id}");
+            if (view == null) return;
             enemy.View = view;
         }
 
@@ -429,31 +430,13 @@ namespace ChaosDice
                 color = Color.Lerp(color, HIT_FLASH_COLOR, strength * t);
             }
             var visualHeight = GetEnemyVisualHeight(enemy.Definition.Archetype);
-            if (objectPool != null)
+            if (objectPool == null)
             {
-                objectPool.ApplyView(enemy.View, sprite, color, string.Empty, enemy.Position, visualHeight, 2.2f, 10);
+                if (Application.isPlaying) Debug.LogError("[WaveSystem] ObjectPoolManager must be configured before applying enemy views.", this);
                 return;
             }
 
-            enemy.View.transform.position = enemy.Position;
-            enemy.View.transform.localScale = new Vector3(0.58f, 0.58f, 1f);
-
-            var renderer = enemy.View.GetComponent<SpriteRenderer>();
-            if (renderer == null)
-            {
-                renderer = enemy.View.AddComponent<SpriteRenderer>();
-            }
-            renderer.sprite = sprite;
-            renderer.color = color;
-            renderer.sortingOrder = 10;
-            FitViewHeight(enemy.View.transform, renderer, visualHeight);
-
-            var label = enemy.View.GetComponentInChildren<TextMeshPro>();
-            if (label != null)
-            {
-                label.text = string.Empty;
-                label.gameObject.SetActive(false);
-            }
+            objectPool.ApplyView(enemy.View, sprite, color, string.Empty, enemy.Position, visualHeight, 2.2f, 10);
         }
 
         private void RefreshEnemyViews(bool advanceWalkAnimation = false)

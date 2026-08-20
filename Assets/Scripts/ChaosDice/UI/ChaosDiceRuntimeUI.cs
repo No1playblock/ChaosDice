@@ -1890,49 +1890,7 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
             }
         }
 
-        private static void CreateRuleBranchPanel(Transform branchRoot, int index, string branchName, Vector2 panelSize, Sprite panelSprite, Color panelColor, float fontSize, TMP_FontAsset font, Material fontMaterial, Color textColor)
-        {
-            var panel = new GameObject("BranchPanel_" + index, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            panel.transform.SetParent(branchRoot, false);
-            var panelRect = panel.GetComponent<RectTransform>();
-            panelRect.anchorMin = new Vector2(0.5f, 0.5f);
-            panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRect.pivot = new Vector2(0.5f, 0.5f);
-            panelRect.sizeDelta = panelSize;
 
-            var panelImage = panel.GetComponent<Image>();
-            panelImage.sprite = panelSprite;
-            panelImage.color = panelColor;
-            panelImage.type = panelSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            panelImage.raycastTarget = false;
-
-            var layoutElement = panel.GetComponent<LayoutElement>();
-            layoutElement.preferredWidth = panelSize.x;
-            layoutElement.preferredHeight = panelSize.y;
-
-            var textObject = new GameObject("BranchText", typeof(RectTransform), typeof(TextMeshProUGUI));
-            textObject.transform.SetParent(panel.transform, false);
-            var textRect = textObject.GetComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-
-            var label = textObject.GetComponent<TextMeshProUGUI>();
-            label.text = branchName;
-            label.fontSize = fontSize;
-            label.alignment = TextAlignmentOptions.Center;
-            label.color = textColor;
-            label.raycastTarget = false;
-            if (font != null)
-            {
-                label.font = font;
-            }
-            if (fontMaterial != null)
-            {
-                label.fontSharedMaterial = fontMaterial;
-            }
-        }
 
         private static string[] GetRuleBranchNames(RuleDefinition rule)
         {
