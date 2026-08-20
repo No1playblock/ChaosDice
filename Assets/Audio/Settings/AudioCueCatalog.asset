@@ -389,3 +389,11 @@ MonoBehaviour:
     Volume: 0.45
     PitchMin: 0.98
     PitchMax: 1.06
+  - Kind: 22
+    Variant: -1
+    Clip: {fileID: 0}
+    ThrottleGroup: 5
+    Priority: 3
+    Volume: 0.8
+    PitchMin: 1
+    PitchMax: 1

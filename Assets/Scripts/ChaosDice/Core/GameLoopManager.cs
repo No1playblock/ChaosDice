@@ -542,12 +542,26 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
         {
             if (State != GameState.PrepPhase && State != GameState.WaveCombat)
             {
+                GameCueBus.Emit(CueKind.UiReject, Vector2.zero, variant: 0);
+                return false;
+            }
+
+            if (board == null)
+            {
+                GameCueBus.Emit(CueKind.UiReject, Vector2.zero, variant: 0);
+                return false;
+            }
+
+            if (board.IsFull)
+            {
+                GameCueBus.Emit(CueKind.UiReject, Vector2.zero, variant: 1);
                 return false;
             }
 
             var cost = GetTowerRollCost();
-            if (board == null || board.IsFull || !economy.TrySpendGold(cost))
+            if (!economy.TrySpendGold(cost))
             {
+                GameCueBus.Emit(CueKind.UiReject, Vector2.zero, variant: 0);
                 return false;
             }
 
@@ -565,6 +579,7 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
             if (!board.RollRandomTower(cost))
             {
                 economy.AddGold(cost);
+                GameCueBus.Emit(CueKind.UiReject, Vector2.zero, variant: 0);
                 return false;
             }
 
@@ -951,6 +966,10 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
             // 그 판에 드롭된 은방울은 GameOver에도 유지된다 (#19 E7) — 여기서 디스크 확정
             meta?.FlushPendingSilverBell();
+            if (sessionSilverBellGained > 0)
+            {
+                GameCueBus.Emit(CueKind.BellGain, Vector2.zero);
+            }
 
             SetState(GameState.GameOver);
         }

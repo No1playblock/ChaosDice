@@ -588,7 +588,8 @@ private void BindButtonActions()
                 }
 
                 button.onClick.RemoveAllListeners();
-                button.onClick.AddListener(EmitUiTap);
+                var uiTapCommand = tag.Command;
+                button.onClick.AddListener(() => EmitUiTap(uiTapCommand));
                 BindCommand(button, tag.Command, tag.Param);
                 CacheButtonCommand(tag.Command, button);
             }
@@ -2659,9 +2660,16 @@ private void ConfirmDiceOverlay()
             }
         }
 
-        private static void EmitUiTap()
+        private static void EmitUiTap(UiCommand command)
         {
-            GameCueBus.Emit(CueKind.UiTap, Vector2.zero);
+            var variant = GetUiTapVariant(command);
+            if (variant == 0)
+            {
+                GameCueBus.Emit(CueKind.UiTap, Vector2.zero);
+                return;
+            }
+
+            GameCueBus.Emit(CueKind.UiTap, Vector2.zero, variant: variant);
         }
 
         private void RefreshDiceOverlay()

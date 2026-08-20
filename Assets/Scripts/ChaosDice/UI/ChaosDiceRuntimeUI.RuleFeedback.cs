@@ -250,6 +250,7 @@ namespace ChaosDice
                 graphics[i].raycastTarget = false;
             }
 
+            GameCueBus.Emit(CueKind.RuleClaim, Vector2.zero);
             AddRuleFeedback(clone, start, GetProfileAnchorCenter(), startSize, new Vector2(endWidth, endHeight), RULE_CLAIM_FLY_DURATION, true, true, RuleFeedbackPoolKind.Destroy, 0, null, cloneRect, group, true, 1f, 0.92f);
             PulseProfile(RULE_CLAIM_FLY_DURATION * 0.78f);
         }
@@ -273,6 +274,10 @@ namespace ChaosDice
             var color = active ? RuleFeedbackTierColor(rule.Tier) : new Color(0.52f, 0.54f, 0.60f, 0.92f);
             var message = rule.RuleName + (active ? " \uBC1C\uB3D9" : " \uD574\uC81C");
             view.Configure(color, rule.IconId, message);
+            if (active)
+            {
+                GameCueBus.Emit(CueKind.RuleTrigger, Vector2.zero);
+            }
             AddRuleFeedback(view.gameObject, start, end, new Vector2(430f, 112f), new Vector2(430f, 112f), RULE_TRIGGER_TOAST_DURATION, true, false, RuleFeedbackPoolKind.ToastVfx, 0, view, view.Rect, view.CanvasGroup, true, 0.92f, 1f);
         }
 

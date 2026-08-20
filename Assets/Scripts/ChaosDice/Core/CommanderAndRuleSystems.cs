@@ -996,7 +996,7 @@ private bool ApplyPassive(GambleResult result)
         private void CompleteRuleSelection(RuleDefinition rule)
         {
             RuleSelected?.Invoke(rule);
-            GameCueBus.Emit(CueKind.RuleSelect, Vector2.zero);
+            GameCueBus.Emit(CueKind.RuleSelect, Vector2.zero, variant: (int)rule.Tier);
         }
 
         public int GetTowerRollCost(int baseCost)

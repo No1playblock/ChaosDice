@@ -27,6 +27,55 @@ namespace ChaosDice
             return tag;
         }
 
+        internal static int GetUiTapVariant(UiCommand command)
+        {
+            switch (command)
+            {
+                case UiCommand.OpenGamble:
+                case UiCommand.ShowCommanderUpgrade:
+                case UiCommand.ShowLeaderboard:
+                case UiCommand.CommanderCard:
+                case UiCommand.OpenProfile:
+                case UiCommand.OpenInGameProfile:
+                case UiCommand.OpenFriendAdd:
+                case UiCommand.OpenFriendRequests:
+                case UiCommand.Pause:
+                case UiCommand.SettingsOpen:
+                case UiCommand.SettingsResetOpen:
+                case UiCommand.TrackResetOpen:
+                    return 1;
+
+                case UiCommand.UpgradeClose:
+                case UiCommand.DiceClose:
+                case UiCommand.CloseInGameProfile:
+                case UiCommand.Resume:
+                case UiCommand.SettingsBack:
+                case UiCommand.SettingsResetClose:
+                case UiCommand.CloseOverlay:
+                case UiCommand.TrackResetCancel:
+                    return 2;
+
+                case UiCommand.ReturnToLobby:
+                case UiCommand.LeaderboardScopeGlobal:
+                case UiCommand.LeaderboardScopeFriends:
+                case UiCommand.ProfileTab:
+                case UiCommand.TrackPassive:
+                case UiCommand.TrackUltimate:
+                    return 3;
+
+                case UiCommand.DiceHold:
+                case UiCommand.HudSpeedToggle:
+                case UiCommand.SettingsSpeed:
+                case UiCommand.SettingsMotionToggle:
+                case UiCommand.UpgradeBranchSelect:
+                    return 4;
+
+                default:
+                    return 0;
+            }
+        }
+
+
         private void ClearButtonCommandCache()
         {
             for (var i = 0; i < buttonsByCommand.Length; i++)
