@@ -23,6 +23,5 @@ namespace ChaosDice
         public AudioClip FieldLoop;
         public AudioClip DangerEnter;
         public AudioClip DangerLoop;
-        public AudioClip RuleTel;
     }
 }

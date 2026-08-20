@@ -312,18 +312,31 @@ private void Initialize()
                 return;
             }
 
-            PlayEntry(in entry, signal.Magnitude);
+            var magnitude = signal.Kind == CueKind.RuleTel
+                ? GetRuleTelVolume(signal.Magnitude)
+                : signal.Magnitude;
+            PlayEntry(in entry, magnitude);
         }
 
         private void HandleRuleTel(RuleTelSignal signal)
         {
-            if (signal.Kind == TelKind.None || settings == null || settings.RuleTel == null)
+            if (signal.Kind == TelKind.None)
             {
                 return;
             }
 
-            PlayClip(settings.RuleTel, ThrottleGroup.RuleTel, Mathf.Clamp01(0.35f + 0.12f * signal.Magnitude), 1f, 128);
+            GameCueBus.Emit(
+                CueKind.RuleTel,
+                Vector2.zero,
+                magnitude: signal.Magnitude,
+                variant: (int)signal.Kind);
         }
+
+        internal static float GetRuleTelVolume(float magnitude)
+        {
+            return Mathf.Clamp01(0.35f + 0.12f * magnitude);
+        }
+
 
         private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
         {
