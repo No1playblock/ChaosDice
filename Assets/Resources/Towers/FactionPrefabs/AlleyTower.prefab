@@ -98,7 +98,7 @@ MonoBehaviour:
   CatAnimator: {fileID: 526714907123310213}
   AttackNotifyRelay: {fileID: 7095602452937240272}
   TierLabel: {fileID: 4993904706794818813}
-  IdleSprite: {fileID: 21300000, guid: bbacf5b6812fac24990be3566ca91041, type: 3}
+  IdleSprite: {fileID: 21300000, guid: 343687080a6b8654fa0331e9cc42f476, type: 3}
   AnimatorController: {fileID: 9100000, guid: 9abdc7f08ee08d34cbf17adf15082551, type: 2}
 --- !u!1 &3750741619508199981
 GameObject:
@@ -137,7 +137,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 5.8, y: 66.1}
+  m_AnchoredPosition: {x: 21, y: 64}
   m_SizeDelta: {x: 193.6718, y: 244.8221}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3298965748623304288

@@ -70,12 +70,12 @@ namespace ChaosDice
     internal sealed class FieldVfxItem
     {
         public GameObject View;
-        public ParticleSystem ParticleSystem;
+        public RectTransform RectTransform;
+        public Image Image;
         public TowerCombat.AreaDotField Field;
         public float FadeRemaining;
         public float LastAlpha;
         public float LastSize;
-        public readonly ParticleSystem.Particle[] ParticleBuffer = new ParticleSystem.Particle[1];
     }
 
     internal enum TowerImpactVfxKind
@@ -330,7 +330,6 @@ namespace ChaosDice
         internal const float FIELD_BASE_ALPHA = 0.55f;
         internal const float FIELD_TICK_PULSE = 0.06f;
         internal const float FIELD_FADE_OUT = 0.16f;
-        internal const int FIELD_SORTING_ORDER = 15;
         internal const int COMBAT_PARTICLE_SORTING_ORDER = 25;
         private const int CRIT_PARTICLE_SORTING_ORDER = COMBAT_PARTICLE_SORTING_ORDER - 1;
         internal const float BULLET_TRAIL_LIFETIME = 0.22f;
@@ -344,8 +343,7 @@ namespace ChaosDice
         internal const float CURSE_MARK_SIZE = 54f;
         private static readonly Color CurseMarkColor = new Color32(0x6B, 0x3F, 0xA0, 0xEB);
 
-        private const string WitchPersistentFieldPrefabResourcePath = "Combat/WitchPersistentField";
-        private const string FieldVfxRootName = "TowerFieldVfxRoot";
+        private const string FieldSpriteResourcePath = "VFX/Tower/vfx_field";
         internal const float PROJECTILE_FLIGHT_TIME = 0.15f;
         internal const float SNIPER_SCREEN_EXIT_PADDING = 48f;
         internal const float MULTISHOT_STAGGER = 0.03f;
@@ -433,6 +431,8 @@ namespace ChaosDice
         private GameObject spawnPopParticlesPrefab;
         private Sprite curseMarkSprite;
         private bool curseMarkSpriteLoadAttempted;
+        private Sprite fieldSprite;
+        private bool fieldSpriteLoadAttempted;
         private GameObject alleyTowerPrefab;
         private GameObject sniperTowerPrefab;
         private GameObject witchTowerPrefab;
@@ -447,12 +447,12 @@ namespace ChaosDice
         private Func<float> unscaledTimeProvider = () => Time.unscaledTime;
         private readonly List<GameObject> ruleMarkerViews = new List<GameObject>();
         private Transform inactiveRoot;
-        private Transform fieldVfxRoot;
         private TowerCombat areaDotFieldSource;
-        private GameObject witchPersistentFieldPrefab;
         
         
         private RectTransform activeUiRoot;
+        private readonly List<PooledView> activeTowerViews = new List<PooledView>(SlotLayout.Count);
+        private GameState towerGameState = GameState.CommanderSelect;
         private RectTransform currencyVfxRoot;
         private RectTransform enemyOverlayRoot;
         private RectTransform dismissSurface;
@@ -586,6 +586,7 @@ namespace ChaosDice
             if (Application.isPlaying)
             {
                 GameCueBus.OnGameCue += HandleCombatVfxCue;
+                GameLoopManager.OnStateChanged += HandleGameStateChanged;
             }
         }
 
@@ -594,6 +595,7 @@ namespace ChaosDice
             if (Application.isPlaying)
             {
                 GameCueBus.OnGameCue -= HandleCombatVfxCue;
+                GameLoopManager.OnStateChanged -= HandleGameStateChanged;
             }
         }
 
@@ -667,9 +669,9 @@ namespace ChaosDice
             areaDotFieldSource = source;
         }
 
-        private void UpdatePersistentFieldVfx(float deltaTime)
+private void UpdatePersistentFieldVfx(float deltaTime)
         {
-            if (!Application.isPlaying || areaDotFieldSource == null)
+            if (!Application.isPlaying || areaDotFieldSource == null || activeUiRoot == null)
             {
                 return;
             }
@@ -727,99 +729,101 @@ namespace ChaosDice
                     continue;
                 }
 
-                SetFieldParticle(item, item.LastSize, item.LastAlpha * Mathf.Clamp01(item.FadeRemaining / FIELD_FADE_OUT));
+                SetFieldImage(item, item.LastSize, item.LastAlpha * Mathf.Clamp01(item.FadeRemaining / FIELD_FADE_OUT));
+            }
+
+            var background = activeUiRoot.Find("GameplayBackground");
+            var baseIndex = background != null ? background.GetSiblingIndex() + 1 : 0;
+            for (var i = 0; i < activeFieldVfx.Count; i++)
+            {
+                var view = activeFieldVfx[i].View;
+                if (view == null || !view.activeSelf)
+                {
+                    continue;
+                }
+
+                view.transform.SetSiblingIndex(Mathf.Clamp(baseIndex + i, 0, activeUiRoot.childCount - 1));
             }
         }
 
-        private FieldVfxItem AcquireFieldVfx()
+private FieldVfxItem AcquireFieldVfx()
         {
-            EnsureFieldVfxRoot();
+            if (activeUiRoot == null)
+            {
+                return null;
+            }
+
             var item = fieldVfxPool.Count > 0 ? fieldVfxPool.Dequeue() : CreateFieldVfx();
             if (item == null)
             {
                 return null;
             }
 
-            item.View.transform.SetParent(fieldVfxRoot, false);
-            item.View.transform.localRotation = Quaternion.identity;
-            item.View.transform.localScale = Vector3.one;
+            item.View.transform.SetParent(activeUiRoot, false);
+            item.RectTransform.localScale = Vector3.one;
+            item.RectTransform.localRotation = Quaternion.identity;
+            item.Image.sprite = LoadFieldSprite() ?? ChaosVisuals.CircleSprite;
+            item.Image.raycastTarget = false;
+            item.Image.preserveAspect = true;
+            item.Image.type = Image.Type.Simple;
             item.View.SetActive(true);
-            item.ParticleSystem.Clear(true);
-            var emit = new ParticleSystem.EmitParams
-            {
-                position = Vector3.zero,
-                startColor = Color.white,
-                startLifetime = 3600f,
-                startSize = 1f
-            };
-            item.ParticleSystem.Emit(emit, 1);
             return item;
         }
 
-        private FieldVfxItem CreateFieldVfx()
+private FieldVfxItem CreateFieldVfx()
         {
-            var prefab = LoadRequiredCombatPrefab(ref witchPersistentFieldPrefab, WitchPersistentFieldPrefabResourcePath);
+            var prefab = LoadRequiredCombatPrefab(ref combatVfxImagePrefab, CombatVfxImagePrefabResourcePath);
             if (prefab == null)
             {
                 return null;
             }
 
             var view = Instantiate(prefab);
-            view.name = prefab.name;
-            var particles = view.GetComponent<ParticleSystem>();
-            if (particles == null)
+            view.name = "WitchFieldVfx";
+            var rect = view.GetComponent<RectTransform>();
+            var image = view.GetComponent<Image>();
+            if (rect == null || image == null)
             {
-                Debug.LogError("[ObjectPoolManager] WitchPersistentField prefab must contain a ParticleSystem.");
-                Destroy(view);
+                Debug.LogError("[ObjectPoolManager] CombatVfxImage prefab must contain RectTransform and Image.");
+                ChaosVisuals.DestroyView(view);
                 return null;
             }
 
-            view.transform.SetParent(fieldVfxRoot, false);
+            view.transform.SetParent(activeUiRoot, false);
             return new FieldVfxItem
             {
                 View = view,
-                ParticleSystem = particles
+                RectTransform = rect,
+                Image = image
             };
         }
 
-        private void ApplyFieldVfx(FieldVfxItem item, TowerCombat.AreaDotField field, bool reducedMotion)
+private void ApplyFieldVfx(FieldVfxItem item, TowerCombat.AreaDotField field, bool reducedMotion)
         {
-            var worldPosition = UiToWorldPosition(WorldToUiPosition(field.Position));
-            item.View.transform.position = new Vector3(worldPosition.x, worldPosition.y, 0f);
+            item.RectTransform.anchoredPosition = WorldToUiPosition(field.Position);
             var interval = Mathf.Max(0.01f, field.TickInterval);
             var timeUntilTick = Mathf.Clamp(field.NextTickAt - field.Elapsed, 0f, interval);
             var progress = 1f - timeUntilTick / interval;
             var pulse = reducedMotion ? 0f : Mathf.Sin(progress * Mathf.PI * 2f) * FIELD_TICK_PULSE;
             var alpha = Mathf.Clamp01(FIELD_BASE_ALPHA + pulse);
-            var diameter = Mathf.Max(0f, field.Radius) * 2f;
+            var diameter = Mathf.Max(0f, field.Radius) * 2f * PixelsPerWorldUnit;
             item.LastAlpha = alpha;
             item.LastSize = diameter;
-            SetFieldParticle(item, diameter, alpha);
+            SetFieldImage(item, diameter, alpha);
         }
 
-        private static void SetFieldParticle(FieldVfxItem item, float size, float alpha)
+        private static void SetFieldImage(FieldVfxItem item, float size, float alpha)
         {
-            if (item == null || item.ParticleSystem == null)
+            if (item == null || item.RectTransform == null || item.Image == null)
             {
                 return;
             }
 
-            var count = item.ParticleSystem.GetParticles(item.ParticleBuffer);
-            if (count <= 0)
-            {
-                return;
-            }
-
-            var particle = item.ParticleBuffer[0];
-            particle.position = Vector3.zero;
-            particle.startSize = size;
-            particle.startColor = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
-            particle.remainingLifetime = 3600f;
-            item.ParticleBuffer[0] = particle;
-            item.ParticleSystem.SetParticles(item.ParticleBuffer, 1);
+            item.RectTransform.sizeDelta = new Vector2(size, size);
+            item.Image.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
         }
 
-        private void ReleaseFieldVfx(FieldVfxItem item)
+private void ReleaseFieldVfx(FieldVfxItem item)
         {
             if (item == null)
             {
@@ -830,9 +834,11 @@ namespace ChaosDice
             item.FadeRemaining = 0f;
             item.LastAlpha = 0f;
             item.LastSize = 0f;
-            item.ParticleSystem.Clear(true);
-            item.View.SetActive(false);
-            item.View.transform.SetParent(fieldVfxRoot, false);
+            if (item.View != null)
+            {
+                item.View.SetActive(false);
+                item.View.transform.SetParent(inactiveRoot, false);
+            }
             fieldVfxPool.Enqueue(item);
         }
 
@@ -847,28 +853,15 @@ namespace ChaosDice
             activeFieldVfx.Clear();
         }
 
-        private void EnsureFieldVfxRoot()
-        {
-            if (fieldVfxRoot != null)
-            {
-                return;
-            }
 
-            var existing = transform.Find(FieldVfxRootName);
-            if (existing == null)
-            {
-                var root = new GameObject(FieldVfxRootName);
-                root.transform.SetParent(transform, false);
-                existing = root.transform;
-            }
-            fieldVfxRoot = existing;
-        }
 
 
 
         private void OnDestroy()
         {
             GameCueBus.OnGameCue -= HandleCombatVfxCue;
+            GameLoopManager.OnStateChanged -= HandleGameStateChanged;
+            activeTowerViews.Clear();
             ClearPersistentFieldVfx();
         }
 
@@ -897,6 +890,10 @@ namespace ChaosDice
                 pooled.TowerFaction = faction;
                 pooled.RectTransform = pooled.RectTransform != null ? pooled.RectTransform : view.GetComponent<RectTransform>();
                 pooled.AttackNotifyRelay?.ClearPendingHits();
+                if (!activeTowerViews.Contains(pooled))
+                {
+                    activeTowerViews.Add(pooled);
+                }
             }
 
             view.SetActive(true);
@@ -932,6 +929,10 @@ namespace ChaosDice
             }
 
             StopTierBadgePulse(view, pooled);
+            if (pooled.Kind == PooledViewKind.Tower)
+            {
+                activeTowerViews.Remove(pooled);
+            }
             if (pooled.Kind == PooledViewKind.Tower && pooled.UiBaseImage != null && pooled.TowerIdleSprite != null)
             {
                 pooled.AttackNotifyRelay?.ClearPendingHits();
@@ -1379,30 +1380,70 @@ namespace ChaosDice
                 return;
             }
 
-            var idleSprite = pooled.TowerIdleSprite != null ? pooled.TowerIdleSprite : GetTowerIdleSprite(faction);
-            if (pooled.SpriteRenderer != null)
-            {
-                pooled.SpriteRenderer.sprite = idleSprite != null ? idleSprite : pooled.SpriteRenderer.sprite;
-            }
-
-            if (pooled.UiVisualImage != null)
-            {
-                pooled.UiVisualImage.sprite = idleSprite != null ? idleSprite : pooled.UiVisualImage.sprite;
-                pooled.UiVisualImage.color = Color.white;
-                pooled.UiVisualImage.enabled = pooled.UiVisualImage.sprite != null;
-            }
-
             var controller = pooled.TowerAnimatorController != null
                 ? pooled.TowerAnimatorController
                 : GetTowerAnimatorController(faction);
             pooled.Animator.runtimeAnimatorController = controller;
-            pooled.Animator.enabled = controller != null;
-            if (pooled.Animator.enabled)
+            ApplyTowerPose(pooled);
+        }
+
+        private void HandleGameStateChanged(GameState state)
+        {
+            towerGameState = state;
+            for (var i = activeTowerViews.Count - 1; i >= 0; i--)
             {
-                pooled.AttackNotifyRelay.ClearPendingHits();
-                pooled.Animator.Play("Idle", 0, 0f);
+                var pooled = activeTowerViews[i];
+                if (pooled == null)
+                {
+                    activeTowerViews.RemoveAt(i);
+                    continue;
+                }
+
+                ApplyTowerPose(pooled);
             }
         }
+
+        private void ApplyTowerPose(PooledView pooled)
+        {
+            if (pooled == null || pooled.Animator == null)
+            {
+                return;
+            }
+
+            pooled.AttackNotifyRelay?.ClearPendingHits();
+            pooled.Animator.ResetTrigger(AttackTriggerHash);
+
+            if (towerGameState == GameState.PrepPhase)
+            {
+                pooled.Animator.enabled = false;
+                var idleSprite = pooled.TowerIdleSprite != null
+                    ? pooled.TowerIdleSprite
+                    : GetTowerIdleSprite(pooled.TowerFaction);
+                if (pooled.SpriteRenderer != null && idleSprite != null)
+                {
+                    pooled.SpriteRenderer.sprite = idleSprite;
+                }
+
+                if (pooled.UiVisualImage != null)
+                {
+                    if (idleSprite != null)
+                    {
+                        pooled.UiVisualImage.sprite = idleSprite;
+                    }
+                    pooled.UiVisualImage.color = Color.white;
+                    pooled.UiVisualImage.enabled = pooled.UiVisualImage.sprite != null;
+                }
+                return;
+            }
+
+            pooled.Animator.enabled = pooled.Animator.runtimeAnimatorController != null;
+            if (pooled.Animator.enabled)
+            {
+                pooled.Animator.Play("Idle", 0, 0f);
+                pooled.Animator.Update(0f);
+            }
+        }
+
 
 public void ShowDamageNumber(Vector2 worldPosition, float amount, float delay = 0f, int critStacks = 0)
         {
@@ -2567,6 +2608,22 @@ private void EmitProjectile(PendingProjectileVfx pending)
 
             return curseMarkSprite;
         }
+
+        private Sprite LoadFieldSprite()
+        {
+            if (!fieldSpriteLoadAttempted)
+            {
+                fieldSprite = Resources.Load<Sprite>(FieldSpriteResourcePath);
+                fieldSpriteLoadAttempted = true;
+                if (fieldSprite == null)
+                {
+                    Debug.LogError("[ObjectPoolManager] Missing field sprite at Resources/" + FieldSpriteResourcePath);
+                }
+            }
+
+            return fieldSprite;
+        }
+
 
 private GameObject GetRuleMarkerView(int index, string viewName)
         {

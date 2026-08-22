@@ -32,21 +32,22 @@ namespace ChaosDice.Tests
             }
         }
 
-        [Test]
+[Test]
         public void FieldTexture_IsImportedAtTheRuntimeResourcePath()
         {
-            var texture = Resources.Load<Texture2D>("VFX/Tower/vfx_field");
-            Assert.That(texture, Is.Not.Null);
-            Assert.That(texture.width, Is.EqualTo(1024));
-            Assert.That(texture.height, Is.EqualTo(1024));
+            var sprite = Resources.Load<Sprite>("VFX/Tower/vfx_field");
+            Assert.That(sprite, Is.Not.Null);
+            Assert.That(sprite.texture.width, Is.EqualTo(1024));
+            Assert.That(sprite.texture.height, Is.EqualTo(1024));
         }
 
-        [Test]
+[Test]
         public void PersistentFieldConstants_MatchTheRenderContract()
         {
             var type = typeof(ObjectPoolManager);
             Assert.That((float)type.GetField("FIELD_BASE_ALPHA", PrivateStatic).GetRawConstantValue(), Is.EqualTo(0.55f));
-            Assert.That((int)type.GetField("FIELD_SORTING_ORDER", PrivateStatic).GetRawConstantValue(), Is.EqualTo(15));
+            Assert.That(type.GetField("FIELD_SORTING_ORDER", PrivateStatic), Is.Null);
+            Assert.That(type.GetMethod("SetFieldImage", PrivateStatic), Is.Not.Null);
             Assert.That(type.GetMethod("PlayAreaPulse", PrivateInstance), Is.Null);
         }
 

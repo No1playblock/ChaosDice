@@ -68,7 +68,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: e0cf0ce4814b1aa4db5892004466bb47, type: 3}
+  m_Sprite: {fileID: 21300000, guid: dae3e0d78e8fbd9408cfe1126bccf2a1, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -535,5 +535,5 @@ MonoBehaviour:
   CatAnimator: {fileID: 5439261302704712098}
   AttackNotifyRelay: {fileID: 1814592510668206252}
   TierLabel: {fileID: 8899267002961583285}
-  IdleSprite: {fileID: 21300000, guid: e0cf0ce4814b1aa4db5892004466bb47, type: 3}
+  IdleSprite: {fileID: 21300000, guid: dae3e0d78e8fbd9408cfe1126bccf2a1, type: 3}
   AnimatorController: {fileID: 9100000, guid: 6687d30de78dcd340b26a2a572e04e5c, type: 2}

@@ -23,7 +23,6 @@ namespace ChaosDice.Tests
             "Combat/ImpactPierceParticles",
             "Combat/ImpactSplashParticles",
             "Combat/CritImpactParticles",
-            "Combat/WitchPersistentField",
             "Combat/EnemyView",
             "Combat/TowerRangeIndicator",
             "Combat/RangeDismissSurface",
@@ -81,14 +80,10 @@ namespace ChaosDice.Tests
             AssertParticlePrefab("Combat/ImpactSplashParticles", 25, false, true);
             AssertParticlePrefab("Combat/CritImpactParticles", 24, false, true);
 
-            var field = Resources.Load<GameObject>("Combat/WitchPersistentField").GetComponent<ParticleSystem>();
-            Assert.That(field.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.Local));
-            Assert.That(field.main.maxParticles, Is.EqualTo(1));
-            Assert.That(field.main.startLifetime.constant, Is.EqualTo(3600f).Within(0.01f));
-            Assert.That(field.emission.enabled, Is.False);
-            Assert.That(field.shape.enabled, Is.False);
-            Assert.That(field.GetComponent<ParticleSystemRenderer>().sortingOrder, Is.EqualTo(15));
-            Assert.That(field.GetComponent<ParticleSystemRenderer>().sharedMaterial, Is.Not.Null);
+            var fieldSprite = Resources.Load<Sprite>("VFX/Tower/vfx_field");
+            Assert.That(fieldSprite, Is.Not.Null);
+            Assert.That(fieldSprite.texture.width, Is.EqualTo(1024));
+            Assert.That(fieldSprite.texture.height, Is.EqualTo(1024));
             var enemyView = Resources.Load<GameObject>("Combat/EnemyView");
             var enemyPooledView = enemyView.GetComponent<PooledView>();
             var enemyImage = enemyView.GetComponent<Image>();
