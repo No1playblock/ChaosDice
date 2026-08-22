@@ -10,7 +10,8 @@ namespace ChaosDice
     {
         internal const float BASE_HP_DANGER_THRESHOLD = 0.30f;
         internal const float BASE_HP_DANGER_PULSE = 0.8f;
-        internal const float BASE_HP_DANGER_MAX_ALPHA = 0.5f;
+        internal const float BASE_HP_DANGER_MAX_ALPHA = 0.22f;
+        internal const float BASE_HP_DANGER_REDUCED_MOTION_ALPHA = 0.18f;
         internal const float BASE_HP_DANGER_FADE_DELAY = 0.2f;
         internal const float YAHTZEE_FLASH_DURATION = 0.3f;
         internal const int YAHTZEE_MAX_PARTICLES = 200;
@@ -266,7 +267,7 @@ namespace ChaosDice
 
             dangerPulseTime += Time.deltaTime;
             var alpha = SaveManager.LoadReducedMotion()
-                ? 0.42f
+                ? BASE_HP_DANGER_REDUCED_MOTION_ALPHA
                 : BASE_HP_DANGER_MAX_ALPHA
                   * (0.75f + 0.25f * Mathf.Sin(2f * Mathf.PI * dangerPulseTime / BASE_HP_DANGER_PULSE));
             if (ratio > BASE_HP_DANGER_THRESHOLD)
@@ -280,8 +281,13 @@ namespace ChaosDice
             if (screenVfxLayerPanel == null || dangerVignetteLayerPanel == null) EnsureScreenVfxLayers();
         }
 
-        private void SetDangerColor(float alpha)
+private void SetDangerColor(float alpha)
         {
+            if (dangerVignetteImage == null || dangerWarningIcon == null) return;
+
+            if (dangerVignetteImage.sprite == null)
+                dangerVignetteImage.sprite = ChaosVisuals.DangerVignetteSprite;
+
             var color = DangerRed;
             color.a = Mathf.Clamp01(alpha);
             dangerVignetteImage.color = color;

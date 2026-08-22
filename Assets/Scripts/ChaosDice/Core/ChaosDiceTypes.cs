@@ -870,14 +870,13 @@ public static Sprite DangerVignetteSprite
                     hideFlags = HideFlags.HideAndDontSave
                 };
                 var pixels = new Color32[size * size];
-                var center = (size - 1) * 0.5f;
-                var radius = size * 0.5f;
                 for (var y = 0; y < size; y++)
                 {
                     for (var x = 0; x < size; x++)
                     {
-                        var distance = Vector2.Distance(new Vector2(x, y), new Vector2(center, center)) / radius;
-                        var edge = Mathf.InverseLerp(0.45f, 1f, distance);
+                        var normalizedX = (x + 0.5f) / size;
+                        var sideDistance = Mathf.Abs(normalizedX * 2f - 1f);
+                        var edge = Mathf.InverseLerp(0.58f, 1f, sideDistance);
                         var alpha = Mathf.SmoothStep(0f, 1f, edge);
                         pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
                     }
