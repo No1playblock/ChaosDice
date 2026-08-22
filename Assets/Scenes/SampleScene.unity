@@ -18487,21 +18487,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 217236682}
   m_CullTransparentMesh: 1
---- !u!115 &222150033
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: BaseHPSystem
-  m_Namespace: ChaosDice
-  m_AssemblyName: ChaosDice.Core
 --- !u!1 &222175114
 GameObject:
   m_ObjectHideFlags: 0
@@ -23278,21 +23263,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 280555488}
   m_CullTransparentMesh: 1
---- !u!115 &281301792
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: BaseHPSystem
-  m_Namespace: ChaosDice
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &282030471
 GameObject:
   m_ObjectHideFlags: 0
@@ -28803,21 +28773,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 341810671}
   m_CullTransparentMesh: 1
---- !u!115 &343108265
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: RuleDraftSystem
-  m_Namespace: ChaosDice
-  m_AssemblyName: ChaosDice.Core
 --- !u!1 &343405394
 GameObject:
   m_ObjectHideFlags: 0
@@ -33481,21 +33436,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 403429641}
   m_CullTransparentMesh: 1
---- !u!115 &403622997
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: MetaProgressionManager
-  m_Namespace: ChaosDice
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &404252005
 GameObject:
   m_ObjectHideFlags: 0
@@ -43907,21 +43847,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 548107482}
   m_CullTransparentMesh: 1
---- !u!115 &548341195
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: TowerCombat
-  m_Namespace: ChaosDice
-  m_AssemblyName: ChaosDice.Core
 --- !u!1 &549016749
 GameObject:
   m_ObjectHideFlags: 0
@@ -67444,21 +67369,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: -37}
   m_SizeDelta: {x: 300, y: 46}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!115 &863876250
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: TowerCombat
-  m_Namespace: ChaosDice
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &868496998
 GameObject:
   m_ObjectHideFlags: 0
@@ -77312,21 +77222,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 999534091}
   m_CullTransparentMesh: 1
---- !u!115 &999997431
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: ScoreSystem
-  m_Namespace: ChaosDice
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &1000131109
 GameObject:
   m_ObjectHideFlags: 0
@@ -81230,21 +81125,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1046948176}
   m_CullTransparentMesh: 1
---- !u!115 &1048246298
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: RangeDismissSurface
-  m_Namespace: ChaosDice
-  m_AssemblyName: ChaosDice.Core
 --- !u!1 &1050402976
 GameObject:
   m_ObjectHideFlags: 0
@@ -89457,21 +89337,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1171673896}
   m_CullTransparentMesh: 1
---- !u!115 &1171830724
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: ScoreSystem
-  m_Namespace: ChaosDice
-  m_AssemblyName: ChaosDice.Core
 --- !u!1 &1173545723
 GameObject:
   m_ObjectHideFlags: 0
@@ -105347,21 +105212,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1382353668}
   m_CullTransparentMesh: 1
---- !u!115 &1383189651
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: RuleDraftSystem
-  m_Namespace: ChaosDice
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &1383518023
 GameObject:
   m_ObjectHideFlags: 0
@@ -131077,7 +130927,6 @@ GameObject:
   - component: {fileID: 1772089908}
   - component: {fileID: 1772089912}
   - component: {fileID: 1772089911}
-  - component: {fileID: 1772089910}
   - component: {fileID: 1772089909}
   m_Layer: 0
   m_Name: TowerRangeDismissSurface
@@ -131114,21 +130963,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 1772089907}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1048246298}
+  m_Script: {fileID: 11500000, guid: 9527a3f48017f0b4db7614049d4451e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.RangeDismissSurface
---- !u!114 &1772089910
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1772089907}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChaosDice.RangeDismissSurface
 --- !u!114 &1772089911
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -138321,21 +138158,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1896290953}
   m_CullTransparentMesh: 1
---- !u!115 &1897346897
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: MetaProgressionManager
-  m_Namespace: ChaosDice
-  m_AssemblyName: ChaosDice.Core
 --- !u!1 &1899028798
 GameObject:
   m_ObjectHideFlags: 0
@@ -145381,18 +145203,11 @@ GameObject:
   - component: {fileID: 1995923513}
   - component: {fileID: 1995923512}
   - component: {fileID: 1995923511}
-  - component: {fileID: 1995923510}
-  - component: {fileID: 1995923509}
   - component: {fileID: 1995923508}
   - component: {fileID: 1995923507}
-  - component: {fileID: 1995923506}
   - component: {fileID: 1995923505}
   - component: {fileID: 1995923504}
-  - component: {fileID: 1995923503}
-  - component: {fileID: 1995923502}
   - component: {fileID: 1995923514}
-  - component: {fileID: 1995923516}
-  - component: {fileID: 1995923515}
   - component: {fileID: 1995923517}
   - component: {fileID: 1995923518}
   - component: {fileID: 1995923523}
@@ -145407,30 +145222,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1995923502
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1995923500}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 403622997}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChaosDice.MetaProgressionManager
---- !u!114 &1995923503
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1995923500}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 2017487829}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChaosDice.RuleDraftSystem
 --- !u!114 &1995923504
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -145455,18 +145246,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3c0bbc675533c90419a6f8fab4fb42be, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChaosDice.YahtzeeGambleSystem
---- !u!114 &1995923506
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1995923500}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 863876250}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChaosDice.TowerCombat
 --- !u!114 &1995923507
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -145553,30 +145332,6 @@ MonoBehaviour:
   rules: {fileID: 1995923520}
   economy: {fileID: 1995923511}
   showTowerRangePreview: 1
---- !u!114 &1995923509
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1995923500}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 2118534361}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChaosDice.ScoreSystem
---- !u!114 &1995923510
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1995923500}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 281301792}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChaosDice.BaseHPSystem
 --- !u!114 &1995923511
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -145692,30 +145447,6 @@ MonoBehaviour:
   alleyAnimatorController: {fileID: 9100000, guid: 5319737f8aa30bb4292ad026dfc84050, type: 2}
   sniperAnimatorController: {fileID: 9100000, guid: e72ed1ad8df4e484e9306e68b9d94d86, type: 2}
   witchAnimatorController: {fileID: 9100000, guid: ef77d0b334d7fe24ba81becd72d89487, type: 2}
---- !u!114 &1995923515
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1995923500}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 1383189651}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChaosDice.RuleDraftSystem
---- !u!114 &1995923516
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1995923500}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 999997431}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ChaosDice.ScoreSystem
 --- !u!114 &1995923517
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -145752,7 +145483,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1995923500}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1897346897}
+  m_Script: {fileID: 11500000, guid: a750b033296e3fc48a4420c71ae595d8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.MetaProgressionManager
 --- !u!114 &1995923520
@@ -145764,7 +145495,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1995923500}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 343108265}
+  m_Script: {fileID: 11500000, guid: cf54150d168687843aa5030b3578ae35, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.RuleDraftSystem
 --- !u!114 &1995923521
@@ -145776,7 +145507,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1995923500}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 548341195}
+  m_Script: {fileID: 11500000, guid: 77d06d127892b454fa58856713f0a0d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.TowerCombat
   board: {fileID: 1995923508}
@@ -145795,7 +145526,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1995923500}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1171830724}
+  m_Script: {fileID: 11500000, guid: 8623a0af0ea72d7448cb696bec715d2e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.ScoreSystem
 --- !u!114 &1995923523
@@ -145807,7 +145538,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1995923500}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 222150033}
+  m_Script: {fileID: 11500000, guid: 0f1a0fedcffbc934d8427c5e8fbec80b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.BaseHPSystem
   maxHp: 100
@@ -152339,21 +152070,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2017211056}
   m_CullTransparentMesh: 1
---- !u!115 &2017487829
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: RuleDraftSystem
-  m_Namespace: ChaosDice
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &2018267820
 GameObject:
   m_ObjectHideFlags: 0
@@ -160855,21 +160571,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2117397863}
   m_CullTransparentMesh: 1
---- !u!115 &2118534361
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: ScoreSystem
-  m_Namespace: ChaosDice
-  m_AssemblyName: Assembly-CSharp
 --- !u!1 &2119270033
 GameObject:
   m_ObjectHideFlags: 0

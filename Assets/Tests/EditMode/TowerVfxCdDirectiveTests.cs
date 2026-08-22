@@ -150,7 +150,7 @@ namespace ChaosDice.Tests
         {
             var root = Directory.GetCurrentDirectory();
             var pool = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
-            var combat = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs"));
+            var combat = TestSourceReader.CombatSources();
             var save = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/SaveManager.cs"));
 
             StringAssert.Contains("PROJECTILE_FLIGHT_TIME = 0.15f", pool);
@@ -275,7 +275,7 @@ namespace ChaosDice.Tests
         {
             var root = Directory.GetCurrentDirectory();
             var pool = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
-            var combat = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs"));
+            var combat = TestSourceReader.CombatSources();
 
             Assert.That(System.Text.RegularExpressions.Regex.Matches(pool,
                 @"PlayFactionProjectiles\(faction, fromWorld, projectileTargets, continuePastTargets, towerView\)").Count,
@@ -293,7 +293,7 @@ namespace ChaosDice.Tests
         {
             var root = Directory.GetCurrentDirectory();
             var pool = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
-            var combat = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs"));
+            var combat = TestSourceReader.CombatSources();
 
             StringAssert.DoesNotContain("private void PlayBeam", pool);
             StringAssert.DoesNotContain("private void PlayProjectile", pool);

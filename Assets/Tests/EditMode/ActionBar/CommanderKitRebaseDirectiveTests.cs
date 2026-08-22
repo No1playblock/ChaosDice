@@ -262,7 +262,7 @@ private static float FirstNumber(string value)
         [Test]
         public void ForbiddenLegacyCommanderBranches_AreAbsent()
         {
-            var source = System.IO.File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/CommanderAndRuleSystems.cs"));
+            var source = TestSourceReader.CommanderRuleSources();
             StringAssert.DoesNotContain("pressure", source);
             StringAssert.DoesNotContain("retain", source);
             StringAssert.DoesNotContain("NojangPassiveStreakCap", source);

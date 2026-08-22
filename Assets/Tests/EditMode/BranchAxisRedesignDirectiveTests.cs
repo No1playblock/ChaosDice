@@ -242,7 +242,7 @@ namespace ChaosDice.Tests
         public void NoDeadPierceFalloffReferences()
         {
             var tuning = File.ReadAllText("Assets/Scripts/ChaosDice/Core/TowerUpgradeSystem.cs");
-            var combat = File.ReadAllText("Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs");
+            var combat = TestSourceReader.CombatSources();
             var runtimeSource = tuning + combat;
             StringAssert.DoesNotContain("PierceFalloff", runtimeSource);
             StringAssert.DoesNotContain("PierceSeries", runtimeSource);

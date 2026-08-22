@@ -1060,6 +1060,8 @@ namespace ChaosDice
 
         private void EnsureReferences()
         {
+            // 씬에 컴포넌트가 이미 있으면 그것을 쓴다. AddComponent는 코드 생성 경로용 폴백이며,
+            // 씬 경로에서 여기 걸리면 씬 참조가 깨진 것이다(2026-08-23 미싱 스크립트 복구 참조).
             economy = economy != null ? economy : GetOrAdd<EconomySystem>();
             baseHp = baseHp != null ? baseHp : GetOrAdd<BaseHPSystem>();
             score = score != null ? score : GetOrAdd<ScoreSystem>();

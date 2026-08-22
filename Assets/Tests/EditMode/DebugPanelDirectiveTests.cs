@@ -83,7 +83,7 @@ namespace ChaosDice.Tests
         {
             var root = Directory.GetCurrentDirectory();
             var board = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/BoardSystem.cs"));
-            var rules = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/CommanderAndRuleSystems.cs"));
+            var rules = TestSourceReader.CommanderRuleSources();
             var loop = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/GameLoopManager.cs"));
             var panel = File.ReadAllText(Path.Combine(root, "Assets/Editor/ChaosDiceDebugPanel.cs"));
 

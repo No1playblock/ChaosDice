@@ -181,7 +181,7 @@ namespace ChaosDice.Tests
             var boardSource = File.ReadAllText("Assets/Scripts/ChaosDice/Core/BoardSystem.cs");
             StringAssert.DoesNotContain("new GameObject($\"Tower_", boardSource);
             StringAssert.DoesNotContain("new GameObject(\"TierBadge\")", boardSource);
-            var waveSource = File.ReadAllText("Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs");
+            var waveSource = TestSourceReader.CombatSources();
             StringAssert.DoesNotContain("new GameObject($\"Enemy_", waveSource);
 
             var uiSource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.cs");
