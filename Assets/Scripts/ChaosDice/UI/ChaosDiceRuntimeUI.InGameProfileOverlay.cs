@@ -790,7 +790,7 @@ namespace ChaosDice
 
                 if (filled)
                 {
-                    SetChildImageSprite(slot.transform, "Icon", RuleTierIconSprite(GetRuleTierName(rule.Tier)));
+                    SetChildImageSprite(slot.transform, "Icon", AugmentFamilySprite(rule.IconId));
                     SetChildLabelText(slot.transform, "Name", rule.RuleName);
                     SetChildLabelText(slot.transform, "Description", rule.Description);
                     SetChildLabelText(slot.transform, "RarityChip", GetRuleTierName(rule.Tier));

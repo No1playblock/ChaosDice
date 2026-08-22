@@ -91,7 +91,7 @@ namespace ChaosDice
 
             AddSettingsSectionTitle(content, "AccountTitle", "계정", -135 + offset);
             var accountCard = AddPixelPanel(content, "AccountCard", 0, -282 + offset, 960, 210, ChaosDiceUiPalette.PanelCream, skin != null ? skin.SettingsLegalRowPanel : null);
-            AddPixelImage(accountCard.transform, "Portrait", skin != null ? skin.GetCommanderPortraitSprite(0) : null, -380, 8, 145, 145, Color.white, true);
+            AddPixelImage(accountCard.transform, "Portrait", skin != null ? skin.GetAvatarSprite(AvatarCatalog.DefaultAvatarId) : null, -380, 8, 145, 145, Color.white, true);
             AddPixelImage(accountCard.transform, "PortraitFrame", skin != null ? skin.ProfileImageCirclePanel : null, -380, 8, 160, 160, Color.white, true);
             settingsAccountStatusText = AddPixelText(accountCard.transform, "AccountStatus", "냥냥이 - 로그인됨", -95, 40, 440, 60, 39, InkText(), TextAlignmentOptions.Left);
             var logout = AddPixelPanel(accountCard.transform, "SETTINGS_LOGOUT", 168, -42, 590, 72, ChaosDiceUiPalette.BtnSecondary, skin != null ? skin.SettingsLogoutButton : null);
@@ -313,6 +313,7 @@ namespace ChaosDice
             }
 
             RefreshSettingsOverlayState();
+            RefreshAvatarSurfaces();
             if (settingsOverlayPanel != null)
             {
                 settingsOverlayPanel.SetActive(true);

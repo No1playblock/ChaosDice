@@ -16,6 +16,13 @@ namespace ChaosDice
         //    F5가 검증한 격자(1·2·3·5·15) 밖이다. 변경 시 반드시 /balance-check 동반.
         //    FAIL 시 후퇴선은 1(라운드 환산 5회). 3 이상 금지(환산 15회 = 검증된 머니프린터).
         private const int MaxGamblesPerWave = 2;
+        // GDD #11 R14 — 미사용 도박 횟수의 이월 상한.
+        // ⛔ 4 이상 금지. 3은 임의값이 아니라 발산 경계 바로 아래다 —
+        //    상한 4에서는 실전 배당 빌드(실효 EV 2.84)가 24시드 중 21개로 30웨이브를
+        //    죽지 않고 통과한다. 안전 여유가 1.13배뿐이다.
+        //    근거: design/balance/balance-check-베팅원금-2026-07-26.md §4
+        private const int GambleBankMax = 3;
+
         private const float LuckyPassiveBonus = 0.3f;
         private const float NojangPassiveRefundRate = 0.2f;
 
@@ -53,10 +60,11 @@ namespace ChaosDice
 
         public int BiasedFace => biasedFace;
         public float BiasedFaceProbability => biasedFaceProbability;
-        public int GamblesThisWave { get; private set; }
+        public int GamblesAvailable { get; private set; }
         public int MaxGamblesPerWaveValue => MaxGamblesPerWave;
-        public int GamblesLeftThisWave => Mathf.Max(0, MaxGamblesPerWave - GamblesThisWave);
-        public bool HasGambleChargeLeft => GamblesThisWave < MaxGamblesPerWave;
+        public int GambleBankMaxValue => GambleBankMax;
+        public bool IsGambleBankFull => GamblesAvailable >= GambleBankMax;
+        public bool HasGambleChargeLeft => GamblesAvailable > 0;
         public bool HasOpenGambleEntry => hasOpenGambleEntry;
 
         /// <summary>Consumes one charge immediately for an atomic gamble flow.</summary>
@@ -67,7 +75,7 @@ namespace ChaosDice
                 return false;
             }
 
-            GamblesThisWave++;
+            GamblesAvailable--;
             hasOpenGambleEntry = true;
             openGambleEntryCommitted = true;
             return true;
@@ -80,16 +88,20 @@ namespace ChaosDice
             openGambleEntryCommitted = false;
         }
 
-        public void ResetWave()
+        /// <summary>
+        /// GDD #11 R14 — 웨이브당 MaxGamblesPerWave회를 지급하고 GambleBankMax에서 클램프한다.
+        /// 덮어쓰기가 아니라 가산이다. 초과분은 소멸한다(E17b).
+        /// </summary>
+        public void GrantWaveGambles()
         {
-            GamblesThisWave = 0;
+            GamblesAvailable = Mathf.Min(GamblesAvailable + MaxGamblesPerWave, GambleBankMax);
             hasOpenGambleEntry = false;
             openGambleEntryCommitted = false;
         }
 
         public void ResetRun()
         {
-            GamblesThisWave = 0;
+            GamblesAvailable = MaxGamblesPerWave; // 이월분 없음. AC22b ⓔ
             hasOpenGambleEntry = false;
             openGambleEntryCommitted = false;
             ResetSessionFlags();
@@ -685,6 +697,10 @@ private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile c
         {
             if (hasOpenGambleEntry || !HasGambleChargeLeft)
             {
+                if (!HasGambleChargeLeft)
+                {
+                    GameCueBus.Emit(CueKind.GambleLocked, Vector2.zero);
+                }
                 return false;
             }
 
@@ -701,7 +717,7 @@ private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile c
                 return false;
             }
 
-            GamblesThisWave++;
+            GamblesAvailable--;
             openGambleEntryCommitted = true;
             return true;
         }

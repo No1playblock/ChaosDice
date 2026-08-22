@@ -252,6 +252,7 @@ private void LateUpdate()
             UpdateNextWaveBadgePulse();
             UpdateChuruUi();
             UpdateProfileOverlayInput();
+            UpdateAvatarPickerInput();
             UpdateTowerUpgradeSellInput();
             if (pendingRefreshAreas == UiRefreshArea.None)
             {
@@ -560,6 +561,8 @@ private void LateUpdate()
                     gambleDiceImages[i] = images[i];
                 }
             }
+
+            RefreshAvatarSurfaces();
         }
         private void CacheBoardUpgradeUiReferences()
         {
@@ -588,7 +591,8 @@ private void BindButtonActions()
                 }
 
                 button.onClick.RemoveAllListeners();
-                button.onClick.AddListener(EmitUiTap);
+                var uiTapCommand = tag.Command;
+                button.onClick.AddListener(() => EmitUiTap(uiTapCommand));
                 BindCommand(button, tag.Command, tag.Param);
                 CacheButtonCommand(tag.Command, button);
             }
@@ -879,7 +883,9 @@ private void BindButtonActions()
                 currencyVfxLayerPanel != null ? currencyVfxLayerPanel.GetComponent<RectTransform>() : null);
             manager.ObjectPool.SetCurrencyDropIcons(
                 skin != null ? skin.InGameHudGoldIcon : null,
-                skin != null ? skin.InGameHudSilverBellIcon : null);
+                skin != null
+                    ? (skin.CurrencyDropBellIcon != null ? skin.CurrencyDropBellIcon : skin.InGameHudSilverBellIcon)
+                    : null);
             lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
         }
 
@@ -1802,7 +1808,7 @@ private void RefreshCommander()
 
             var title = FindFirstLabel(FindChild(card.transform, "Title")) ?? FindLabel(card, 0);
             var tierName = GetRuleTierName(rule.Tier);
-            RefreshRuleCardSprites(index, card, tierName);
+            RefreshRuleCardSprites(index, card, tierName, rule);
             if (title != null)
             {
                 title.text = rule.RuleName;
@@ -1890,49 +1896,7 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
             }
         }
 
-        private static void CreateRuleBranchPanel(Transform branchRoot, int index, string branchName, Vector2 panelSize, Sprite panelSprite, Color panelColor, float fontSize, TMP_FontAsset font, Material fontMaterial, Color textColor)
-        {
-            var panel = new GameObject("BranchPanel_" + index, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            panel.transform.SetParent(branchRoot, false);
-            var panelRect = panel.GetComponent<RectTransform>();
-            panelRect.anchorMin = new Vector2(0.5f, 0.5f);
-            panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRect.pivot = new Vector2(0.5f, 0.5f);
-            panelRect.sizeDelta = panelSize;
 
-            var panelImage = panel.GetComponent<Image>();
-            panelImage.sprite = panelSprite;
-            panelImage.color = panelColor;
-            panelImage.type = panelSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            panelImage.raycastTarget = false;
-
-            var layoutElement = panel.GetComponent<LayoutElement>();
-            layoutElement.preferredWidth = panelSize.x;
-            layoutElement.preferredHeight = panelSize.y;
-
-            var textObject = new GameObject("BranchText", typeof(RectTransform), typeof(TextMeshProUGUI));
-            textObject.transform.SetParent(panel.transform, false);
-            var textRect = textObject.GetComponent<RectTransform>();
-            textRect.anchorMin = Vector2.zero;
-            textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = Vector2.zero;
-            textRect.offsetMax = Vector2.zero;
-
-            var label = textObject.GetComponent<TextMeshProUGUI>();
-            label.text = branchName;
-            label.fontSize = fontSize;
-            label.alignment = TextAlignmentOptions.Center;
-            label.color = textColor;
-            label.raycastTarget = false;
-            if (font != null)
-            {
-                label.font = font;
-            }
-            if (fontMaterial != null)
-            {
-                label.fontSharedMaterial = fontMaterial;
-            }
-        }
 
         private static string[] GetRuleBranchNames(RuleDefinition rule)
         {
@@ -2019,7 +1983,7 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
             }
         }
 
-        private void RefreshRuleCardSprites(int index, GameObject card, string tierName)
+        private void RefreshRuleCardSprites(int index, GameObject card, string tierName, RuleDefinition rule)
         {
             if (skin == null || card == null)
             {
@@ -2033,10 +1997,12 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
                 ApplyAspectSprite(tierBadge.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
             }
 
+            // TierIcon is the GDD augment-family medal slot. Its legacy scene-baked name must remain.
             var tierIcon = FindChild(card.transform, "TierIcon");
             if (tierIcon != null)
             {
-                ApplyAspectSprite(tierIcon.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
+                ApplyAspectSprite(tierIcon.GetComponent<Image>(),
+                    AugmentFamilySprite(rule != null ? rule.IconId : null), Color.white);
             }
 
             var tierPill = FindChild(card.transform, "TierPill");
@@ -2178,8 +2144,14 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
             SetButtonLabel(
                 "GAMBLE 40",
                 gamble != null
-                    ? $"도박 {gamble.GamblesLeftThisWave}/{gamble.MaxGamblesPerWaveValue}"
+                    ? $"도박 x{gamble.GamblesAvailable}"
                     : "도박");
+            SetButtonLabelColor(
+                "GAMBLE 40",
+                gamble != null && gamble.IsGambleBankFull
+                    ? ChaosDiceUiPalette.HighlightSelect
+                    : ChaosDiceUiPalette.TextOnDark);
+
             SetButtonInteractable(UiCommand.StartWave, inPrep);
             SetButtonInteractable(UiCommand.HudSpeedToggle, inRun);
             SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
@@ -2362,7 +2334,12 @@ private void StartSelectedCommanderRun()
 
             var availableGold = Mathf.Max(10, manager.Economy.Gold);
             var max = availableGold;
+            var previousStake = overlayStake;
             overlayStake = Mathf.Clamp(stake, 10, max);
+            if (overlayStake != previousStake)
+            {
+                GameCueBus.Emit(CueKind.BetTick, Vector2.zero);
+            }
             overlaySelectedPreset = preset >= 0 ? preset : -1;
 
             if (diceStakeSlider != null)
@@ -2451,6 +2428,7 @@ private void CommitDiceStakeInput(string value)
             }
 
             overlayPrepRerolls--;
+            GameCueBus.Emit(CueKind.DiceReroll, Vector2.zero, variant: overlayPrepRerolls <= 0 ? 1 : 0);
             GameLoopRequestBus.RequestManualGambleReroll(overlayHeldDice);
             RefreshDiceOverlay();
             StartDiceRollPresentation();
@@ -2474,6 +2452,7 @@ private void CommitDiceStakeInput(string value)
                 return false;
             }
 
+            GameCueBus.Emit(CueKind.BetConfirm, Vector2.zero);
             overlayRollStarted = true;
             for (var i = 0; i < overlayHeldDice.Length; i++)
             {
@@ -2522,7 +2501,7 @@ private void ConfirmDiceOverlay()
             }
 
             overlayHeldDice[index] = !overlayHeldDice[index];
-            GameCueBus.Emit(CueKind.DiceHold, Vector2.zero);
+            GameCueBus.Emit(CueKind.DiceHold, Vector2.zero, variant: overlayHeldDice[index] ? 0 : 1);
             RefreshDiceOverlay();
         }
 
@@ -2688,9 +2667,16 @@ private void ConfirmDiceOverlay()
             }
         }
 
-        private static void EmitUiTap()
+        private static void EmitUiTap(UiCommand command)
         {
-            GameCueBus.Emit(CueKind.UiTap, Vector2.zero);
+            var variant = GetUiTapVariant(command);
+            if (variant == 0)
+            {
+                GameCueBus.Emit(CueKind.UiTap, Vector2.zero);
+                return;
+            }
+
+            GameCueBus.Emit(CueKind.UiTap, Vector2.zero, variant: variant);
         }
 
         private void RefreshDiceOverlay()
@@ -3192,6 +3178,21 @@ private void ConfirmDiceOverlay()
             if (text != null)
             {
                 text.text = label;
+            }
+        }
+
+        private void SetButtonLabelColor(string buttonName, Color color)
+        {
+            if (canvas == null)
+            {
+                return;
+            }
+
+            var target = FindChild(canvas.transform, buttonName);
+            var text = FindFirstLabel(target);
+            if (text != null)
+            {
+                text.color = color;
             }
         }
 

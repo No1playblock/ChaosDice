@@ -136,6 +136,9 @@ private static float NormalizeGain(float value)
         public const float BranchPowerRatio = TierScale;
         public const float RangeCardMinEfficiency = 0.90f;
         public const float SellRefundRate = 0.50f;
+        // Pending /balance-check: converts EffectValue percentage points to a fractional rate.
+        // Keep Rule 23 tuning isolated here until the GDD Tuning Knobs entry is defined.
+        public const float ThriftyRampPercentPointScale = 0.01f;
         public const int BranchCount = 18;
         public const float DragPickupThreshold = 8f;
         public const int AxisCount = 4;

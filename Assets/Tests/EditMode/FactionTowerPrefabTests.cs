@@ -100,7 +100,44 @@ namespace ChaosDice.Tests
             }
         }
 
-[Test]
+        [TestCase(TowerFaction.Alley)]
+        [TestCase(TowerFaction.Sniper)]
+        [TestCase(TowerFaction.Witch)]
+        public void TowerPose_UsesIdleSpriteOnlyDuringPrepPhase(TowerFaction faction)
+        {
+            var owner = new GameObject("FactionTowerPoseStateTest");
+            try
+            {
+                var pool = owner.AddComponent<ObjectPoolManager>();
+                var view = pool.GetTowerView(owner.transform, "TowerPoseStateTest", faction);
+                pool.ConfigureTowerAnimator(view, faction);
+                var pooled = view.GetComponent<PooledView>();
+                var handleStateChanged = typeof(ObjectPoolManager).GetMethod(
+                    "HandleGameStateChanged",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+
+                Assert.That(handleStateChanged, Is.Not.Null);
+
+                handleStateChanged.Invoke(pool, new object[] { GameState.PrepPhase });
+                Assert.That(pooled.Animator.enabled, Is.False);
+                Assert.That(pooled.UiVisualImage.sprite, Is.SameAs(pooled.TowerIdleSprite));
+
+                handleStateChanged.Invoke(pool, new object[] { GameState.WaveCombat });
+                Assert.That(pooled.Animator.enabled, Is.True);
+                Assert.That(pooled.UiVisualImage.sprite, Is.Not.SameAs(pooled.TowerIdleSprite));
+
+                handleStateChanged.Invoke(pool, new object[] { GameState.RuleDraft });
+                Assert.That(pooled.Animator.enabled, Is.True);
+                Assert.That(pooled.UiVisualImage.sprite, Is.Not.SameAs(pooled.TowerIdleSprite));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+
+        [Test]
         public void AttackAnimation_EntersAttackStateAndFallbackResolvesQueuedHit()
         {
             var owner = new GameObject("FactionTowerAttackEventTest");

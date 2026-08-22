@@ -89,7 +89,6 @@ namespace ChaosDice.EditorTools
             settings.SfxOutput = FindSingleGroup(mixer, "SFX");
             settings.SnapshotNormal = mixer.FindSnapshot("SnapshotNormal");
             settings.SnapshotDucked = mixer.FindSnapshot("SnapshotDucked");
-            settings.RuleTel = null;
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
 

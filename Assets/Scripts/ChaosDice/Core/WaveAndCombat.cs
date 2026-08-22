@@ -56,13 +56,16 @@ namespace ChaosDice
         [SerializeField] private float spawnY = DefaultSpawnY;
         [SerializeField] private float baseY = 0f;
         [SerializeField, Range(0f, 1f)] private float baseProximityStart = 0.8f;
-        private const int EnemyWalkFrameCount = 8;
+        private const int PigeonWalkFrameCount = 8;
+        private const int SquirrelWalkFrameCount = 6;
+        private const int RaccoonWalkFrameCount = 5;
+        private const int CoyoteWalkFrameCount = 8;
 
         [SerializeField] private Sprite enemySprite;
-        [SerializeField] private Sprite[] pigeonWalkSprites = new Sprite[EnemyWalkFrameCount];
-        [SerializeField] private Sprite[] squirrelWalkSprites = new Sprite[EnemyWalkFrameCount];
-        [SerializeField] private Sprite[] raccoonWalkSprites = new Sprite[EnemyWalkFrameCount];
-        [SerializeField] private Sprite[] coyoteWalkSprites = new Sprite[EnemyWalkFrameCount];
+        [SerializeField] private Sprite[] pigeonWalkSprites = new Sprite[PigeonWalkFrameCount];
+        [SerializeField] private Sprite[] squirrelWalkSprites = new Sprite[SquirrelWalkFrameCount];
+        [SerializeField] private Sprite[] raccoonWalkSprites = new Sprite[RaccoonWalkFrameCount];
+        [SerializeField] private Sprite[] coyoteWalkSprites = new Sprite[CoyoteWalkFrameCount];
         [SerializeField] private ObjectPoolManager objectPool;
         [SerializeField] private BoardSystem board;
         [SerializeField] private RuleDraftSystem rules;
@@ -78,6 +81,7 @@ namespace ChaosDice
         private bool running;
         private float cachedBaseBoundaryY;
         private bool hasCachedBaseBoundary;
+        private EnemyStatusSystem status;
 
         public static event Action Changed;
         public static event Action<EnemyRuntime> EnemyKilled;
@@ -88,13 +92,15 @@ namespace ChaosDice
 
         private void Awake()
         {
-            LoadEnemyWalkSprites(ref pigeonWalkSprites, "pigeon");
-            LoadEnemyWalkSprites(ref squirrelWalkSprites, "squirrel");
-            LoadEnemyWalkSprites(ref raccoonWalkSprites, "raccoon");
-            // TODO(coyote-art): 워크 8프레임 재생성(지시서 §B) 후 "coyote"로 교체하고
-            //                   Assets/Resources/EnemyWalk/fox/ → coyote/ 폴더·파일 리네임(§A-3).
-            //                   지금 로드되는 8프레임은 폐기 예정인 구 이족 여우 아트다.
-            LoadEnemyWalkSprites(ref coyoteWalkSprites, "fox");
+            status = GetComponent<EnemyStatusSystem>();
+            if (status == null)
+            {
+                status = gameObject.AddComponent<EnemyStatusSystem>();
+            }
+            LoadEnemyWalkSprites(ref pigeonWalkSprites, "pigeon", PigeonWalkFrameCount);
+            LoadEnemyWalkSprites(ref squirrelWalkSprites, "squirrel", SquirrelWalkFrameCount);
+            LoadEnemyWalkSprites(ref raccoonWalkSprites, "raccoon", RaccoonWalkFrameCount);
+            LoadEnemyWalkSprites(ref coyoteWalkSprites, "coyote", CoyoteWalkFrameCount);
         }
 
         private void Start()
@@ -118,11 +124,11 @@ namespace ChaosDice
 
 
 
-        private static void LoadEnemyWalkSprites(ref Sprite[] frames, string resourceName)
+        private static void LoadEnemyWalkSprites(ref Sprite[] frames, string resourceName, int frameCount)
         {
-            if (frames == null || frames.Length != EnemyWalkFrameCount)
+            if (frames == null || frames.Length != frameCount)
             {
-                frames = new Sprite[EnemyWalkFrameCount];
+                frames = new Sprite[frameCount];
             }
 
             for (var i = 0; i < frames.Length; i++)
@@ -176,6 +182,7 @@ namespace ChaosDice
 
             enemies.Clear();
             currentWave = null;
+            status?.PurgeAll();
             spawned = 0;
             running = false;
             Changed?.Invoke();
@@ -184,7 +191,12 @@ namespace ChaosDice
         public void BeginWave(int waveNumber)
         {
             currentWave = ChaosDiceDefaults.CreateWave(waveNumber);
+            status?.PurgeAll();
             GameCueBus.Emit(CueKind.WaveStart, Vector2.zero, variant: waveNumber);
+            if (ChaosDiceDefaults.IsSpikeWave(waveNumber))
+            {
+                GameCueBus.Emit(CueKind.SpikeWarn, Vector2.zero);
+            }
             spawned = 0;
             spawnTimer = 0f;
             running = true;
@@ -232,18 +244,44 @@ namespace ChaosDice
             {
                 return;
             }
+            var deltaTime = Time.deltaTime;
 
-            spawnTimer -= Time.deltaTime;
+            // R10-1 — 만료 처리가 피해와 이동보다 먼저다.
+            status?.Tick(deltaTime);
+
+            // R10-2 — DoT 처치가 같은 틱에 다시 움직이지 않도록 역순으로 먼저 적용한다.
+            for (var i = enemies.Count - 1; i >= 0; i--)
+            {
+                var enemy = enemies[i];
+                var damagePerSecond = status != null ? status.GetDotDamagePerSecond(enemy.Id) : 0f;
+                if (damagePerSecond > 0f)
+                {
+                    DamageEnemy(enemy, damagePerSecond * deltaTime);
+                }
+            }
+
+
+            spawnTimer -= deltaTime;
             if (spawned < currentWave.SpawnQueue.Length && spawnTimer <= 0f)
             {
                 SpawnEnemy();
                 spawnTimer = currentWave.SpawnInterval;
             }
 
+            var worldLaneLength = GetWorldLaneLength();
             for (var i = enemies.Count - 1; i >= 0; i--)
             {
                 var enemy = enemies[i];
-                enemy.Position += Vector2.down * enemy.Definition.MoveSpeed * LaneSpeedBase * GetWorldLaneLength() * Time.deltaTime;
+                var moveSpeedActual = enemy.Definition.MoveSpeed * LaneSpeedBase * worldLaneLength;
+                var speedMult = status != null ? status.GetSpeedMultiplier(enemy.Id) : 1f;
+                enemy.Position += Vector2.down * moveSpeedActual * speedMult * deltaTime;
+
+                // R10-5 — 강제 이동은 speedMult를 거치지 않는다. 정지 중에도 적용된다.
+                var displace = status != null ? status.GetDisplacement(enemy.Id) : 0f;
+                if (!Mathf.Approximately(displace, 0f))
+                {
+                    enemy.Position += Vector2.up * displace * moveSpeedActual * deltaTime;
+                }
                 var boundaryY = GetBaseBoundaryY();
                 var laneLength = Mathf.Max(0.01f, spawnY - boundaryY);
                 var progress = Mathf.Clamp01((spawnY - enemy.Position.y) / laneLength);
@@ -254,6 +292,7 @@ namespace ChaosDice
 
                 if (HasEnteredBase(enemy))
                 {
+                    status?.PurgeEnemy(enemy.Id);
                     enemies.RemoveAt(i);
                     ReleaseEnemyView(enemy);
                     EnemyLeaked?.Invoke(enemy);
@@ -286,7 +325,7 @@ namespace ChaosDice
                 Definition = definition,
                 Hp = definition.MaxHp,
                 Position = CreateSpawnPosition(),
-                AnimPhase = UnityEngine.Random.value * EnemyWalkFrameCount
+                AnimPhase = UnityEngine.Random.value * GetEnemyWalkFrameCount(definition.Archetype)
             };
             enemies.Add(enemy);
             spawned++;
@@ -328,16 +367,23 @@ namespace ChaosDice
 
         private void KillEnemy(EnemyRuntime enemy)
         {
+            status?.PurgeEnemy(enemy.Id);
             enemies.Remove(enemy);
             ReleaseEnemyView(enemy);
             EnemyKilled?.Invoke(enemy);
-            var variant = enemy.Definition != null && (enemy.Definition.Archetype == EnemyArchetype.Brute || enemy.Definition.Archetype == EnemyArchetype.Boss) ? 1 : 0;
+            var variant = 0;
+            if (enemy.Definition != null)
+            {
+                if (enemy.Definition.Archetype == EnemyArchetype.Boss) variant = 2;
+                else if (enemy.Definition.Archetype == EnemyArchetype.Brute) variant = 1;
+            }
             GameCueBus.Emit(CueKind.EnemyKill, enemy.Position, variant: variant);
             Changed?.Invoke();
         }
 
         private void CompleteWave(WaveDefinition clearedWave)
         {
+            status?.PurgeAll();
             WaveCleared?.Invoke(clearedWave);
             GameCueBus.Emit(CueKind.WaveClear, Vector2.zero);
         }
@@ -347,6 +393,7 @@ namespace ChaosDice
         public bool DebugCompleteWave()
         {
             if (!running || currentWave == null) return false;
+            status?.PurgeAll();
             for (var i = enemies.Count - 1; i >= 0; i--) ReleaseEnemyView(enemies[i]);
             enemies.Clear();
             spawned = currentWave.SpawnQueue.Length;
@@ -361,15 +408,15 @@ namespace ChaosDice
 
         private void CreateEnemyView(EnemyRuntime enemy)
         {
-            var view = objectPool != null
-                ? objectPool.GetEnemyView(transform, $"Enemy_{enemy.Id}")
-                : new GameObject($"Enemy_{enemy.Id}");
             if (objectPool == null)
             {
-                view.transform.SetParent(transform, false);
-                view.AddComponent<SpriteRenderer>();
+                if (Application.isPlaying) Debug.LogError("[WaveSystem] ObjectPoolManager must be configured before creating enemy views.", this);
+                enemy.View = null;
+                return;
             }
 
+            var view = objectPool.GetEnemyView(transform, $"Enemy_{enemy.Id}");
+            if (view == null) return;
             enemy.View = view;
         }
 
@@ -380,7 +427,8 @@ namespace ChaosDice
                 return;
             }
 
-            var frameIndex = Mathf.FloorToInt(enemy.AnimPhase) % EnemyWalkFrameCount;
+            var frameCount = GetEnemyWalkFrameCount(enemy.Definition.Archetype);
+            var frameIndex = Mathf.FloorToInt(enemy.AnimPhase) % frameCount;
             var authoredSprite = GetEnemySprite(enemy.Definition.Archetype, frameIndex);
             var sprite = authoredSprite != null ? authoredSprite : ChaosVisuals.EnemySprite;
             var color = authoredSprite != null ? Color.white : enemy.Definition.Color;
@@ -391,31 +439,13 @@ namespace ChaosDice
                 color = Color.Lerp(color, HIT_FLASH_COLOR, strength * t);
             }
             var visualHeight = GetEnemyVisualHeight(enemy.Definition.Archetype);
-            if (objectPool != null)
+            if (objectPool == null)
             {
-                objectPool.ApplyView(enemy.View, sprite, color, string.Empty, enemy.Position, visualHeight, 2.2f, 10);
+                if (Application.isPlaying) Debug.LogError("[WaveSystem] ObjectPoolManager must be configured before applying enemy views.", this);
                 return;
             }
 
-            enemy.View.transform.position = enemy.Position;
-            enemy.View.transform.localScale = new Vector3(0.58f, 0.58f, 1f);
-
-            var renderer = enemy.View.GetComponent<SpriteRenderer>();
-            if (renderer == null)
-            {
-                renderer = enemy.View.AddComponent<SpriteRenderer>();
-            }
-            renderer.sprite = sprite;
-            renderer.color = color;
-            renderer.sortingOrder = 10;
-            FitViewHeight(enemy.View.transform, renderer, visualHeight);
-
-            var label = enemy.View.GetComponentInChildren<TextMeshPro>();
-            if (label != null)
-            {
-                label.text = string.Empty;
-                label.gameObject.SetActive(false);
-            }
+            objectPool.ApplyView(enemy.View, sprite, color, string.Empty, enemy.Position, visualHeight, 2.2f, 10);
         }
 
         private void RefreshEnemyViews(bool advanceWalkAnimation = false)
@@ -427,7 +457,8 @@ namespace ChaosDice
                 if (advanceWalkAnimation)
                 {
                     var animationFps = Mathf.Clamp(12f * enemy.Definition.MoveSpeed, 6f, 20f);
-                    enemy.AnimPhase = Mathf.Repeat(enemy.AnimPhase + animationFps * Time.deltaTime, EnemyWalkFrameCount);
+                    var frameCount = GetEnemyWalkFrameCount(enemy.Definition.Archetype);
+                    enemy.AnimPhase = Mathf.Repeat(enemy.AnimPhase + animationFps * Time.deltaTime, frameCount);
                     enemy.HitFlashRemaining = Mathf.Max(0f, enemy.HitFlashRemaining - Time.deltaTime);
                 }
                 ApplyEnemyView(enemy);
@@ -504,10 +535,13 @@ namespace ChaosDice
         private Sprite GetEnemySprite(EnemyArchetype archetype, int frameIndex)
         {
             var frames = GetEnemyWalkSprites(archetype);
-            var clampedIndex = Mathf.Clamp(frameIndex, 0, EnemyWalkFrameCount - 1);
-            if (frames != null && clampedIndex < frames.Length && frames[clampedIndex] != null)
+            if (frames != null && frames.Length > 0)
             {
-                return frames[clampedIndex];
+                var clampedIndex = Mathf.Clamp(frameIndex, 0, frames.Length - 1);
+                if (frames[clampedIndex] != null)
+                {
+                    return frames[clampedIndex];
+                }
             }
 
             return enemySprite;
@@ -525,6 +559,21 @@ namespace ChaosDice
                     return coyoteWalkSprites;
                 default:
                     return pigeonWalkSprites;
+            }
+        }
+
+        private static int GetEnemyWalkFrameCount(EnemyArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case EnemyArchetype.Runner:
+                    return SquirrelWalkFrameCount;
+                case EnemyArchetype.Brute:
+                    return RaccoonWalkFrameCount;
+                case EnemyArchetype.Boss:
+                    return CoyoteWalkFrameCount;
+                default:
+                    return PigeonWalkFrameCount;
             }
         }
 
@@ -667,6 +716,7 @@ namespace ChaosDice
 
 private void OnDisable()
         {
+            EmitFieldLoopStateIfActive();
             activeAreaDotFields.Clear();
             pendingHits.Clear();
             alleyStackStates.Clear();
@@ -681,6 +731,7 @@ private void Update()
 
             if (!wave.IsRunning)
             {
+                EmitFieldLoopStateIfActive();
                 activeAreaDotFields.Clear();
                 pendingHits.Clear();
                 alleyStackStates.Clear();
@@ -1199,10 +1250,12 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                 ChainDepth = Mathf.Max(0, chainDepth)
             });
             GameCueBus.Emit(CueKind.FieldDeploy, position, variant: (int)TowerFaction.Witch);
+            GameCueBus.Emit(CueKind.FieldLoopState, position, variant: activeAreaDotFields.Count);
         }
 
         private void UpdateAreaDotFields(float deltaTime)
         {
+            var countBeforeUpdate = activeAreaDotFields.Count;
             for (var i = activeAreaDotFields.Count - 1; i >= 0; i--)
             {
                 var field = activeAreaDotFields[i];
@@ -1218,6 +1271,19 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
                 {
                     activeAreaDotFields.RemoveAt(i);
                 }
+            }
+
+            if (activeAreaDotFields.Count != countBeforeUpdate)
+            {
+                GameCueBus.Emit(CueKind.FieldLoopState, Vector2.zero, variant: activeAreaDotFields.Count);
+            }
+        }
+
+        private void EmitFieldLoopStateIfActive()
+        {
+            if (activeAreaDotFields.Count > 0)
+            {
+                GameCueBus.Emit(CueKind.FieldLoopState, Vector2.zero, variant: 0);
             }
         }
 

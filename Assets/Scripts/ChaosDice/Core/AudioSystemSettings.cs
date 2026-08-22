@@ -20,6 +20,8 @@ namespace ChaosDice
         public AudioClip BgmGameOver;
         public AudioClip BgmBossLayer;
         public AudioClip YahtzeeFanfare;
-        public AudioClip RuleTel;
+        public AudioClip FieldLoop;
+        public AudioClip DangerEnter;
+        public AudioClip DangerLoop;
     }
 }

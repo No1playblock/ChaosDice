@@ -23,12 +23,18 @@ namespace ChaosDice
         private const float MinVolumeDb = -80f;
         private const float LogEpsilon = 0.0001f;
         private const float CrossfadeDuration = 1f;
+        internal const float FieldLoopBase = 0.25f;
+        internal const float FieldLoopStep = 0.35f;
+        internal const float FieldLoopMax = 0.80f;
+        internal const float FieldLoopFade = 0.30f;
         private const float BossLayerFadeDuration = 1f;
         private const float DuckAttack = 0.08f;
         private const float DuckRelease = 0.35f;
         private const int PitchPoolSize = 20; // ADR-0010 D2, 2026-07-20 재산정
 
         private static readonly int[] UnityPriorities = { 128, 0, 32, 64, 128, 200 };
+        // 정산 큐는 세기를 싣지 않는다. 카탈로그 Volume이 유일한 음량 축이다.
+        internal const float HandResolveMagnitude = 1f;
 
         [SerializeField] private AudioSystemSettings settings;
 
@@ -45,6 +51,7 @@ namespace ChaosDice
         private Coroutine crossfadeRoutine;
         private Coroutine bossLayerRoutine;
         private BgmTrack currentTrack;
+        private float fieldLoopTargetVolume;
 
         public BgmTrack CurrentTrack => currentTrack;
         public bool IsBossLayerActive { get; private set; }
@@ -121,8 +128,6 @@ private void Initialize()
             {
                 bossLayerSource = CreateSource("BGM_BossLayer", true, settings != null ? settings.BgmOutput : null, 0);
             }
-
-            // TODO(#24 R6): 클립 확보 시 볼륨 스케일(F5)·맥동 연결
             if (fieldLoopSource == null)
             {
                 fieldLoopSource = CreateSource("SFX_FieldLoop", true, settings != null ? settings.SfxOutput : null, 128);
@@ -182,6 +187,7 @@ private void Initialize()
 
         private void Update()
         {
+            UpdateFieldLoopVolume(Time.unscaledDeltaTime);
             for (var i = activePitchedSources.Count - 1; i >= 0; i--)
             {
                 var source = activePitchedSources[i];
@@ -281,6 +287,18 @@ private void Initialize()
 
         private void HandleGameCue(in GameCueSignal signal)
         {
+            if (signal.Kind == CueKind.DangerState)
+            {
+                HandleDangerState(signal.Variant);
+                return;
+            }
+
+            if (signal.Kind == CueKind.FieldLoopState)
+            {
+                HandleFieldLoopState(signal.Variant);
+                return;
+            }
+
             if (signal.Kind == CueKind.BossSpawn)
             {
                 SetBossLayer(true);
@@ -296,22 +314,54 @@ private void Initialize()
                 return;
             }
 
-            PlayEntry(in entry, signal.Magnitude);
+            var magnitude = signal.Kind switch
+            {
+                CueKind.RuleTel => GetRuleTelVolume(signal.Magnitude),
+                CueKind.LeakDamage => GetLeakVolume(signal.Magnitude),
+                _ => signal.Magnitude
+            };
+            PlayEntry(in entry, magnitude);
         }
 
         private void HandleRuleTel(RuleTelSignal signal)
         {
-            if (signal.Kind == TelKind.None || settings == null || settings.RuleTel == null)
+            if (signal.Kind == TelKind.None)
             {
                 return;
             }
 
-            PlayClip(settings.RuleTel, ThrottleGroup.RuleTel, Mathf.Clamp01(0.35f + 0.12f * signal.Magnitude), 1f, 128);
+            GameCueBus.Emit(
+                CueKind.RuleTel,
+                Vector2.zero,
+                magnitude: signal.Magnitude,
+                variant: (int)signal.Kind);
         }
+
+        internal static float GetRuleTelVolume(float magnitude)
+        {
+            return Mathf.Clamp01(0.35f + 0.12f * magnitude);
+        }
+
+        /// <summary>
+        /// LeakDamage는 magnitude로 "잃은 베이스 HP 비율"(Grunt 0.01 ~ Boss 0.05)을 보낸다.
+        /// 그대로 볼륨에 곱하면 들리지 않으므로 가청 대역으로 사상한다.
+        /// 피해가 클수록 크게 들리는 순서는 보존한다.
+        /// </summary>
+        internal static float GetLeakVolume(float hpFraction)
+        {
+            return Mathf.Clamp01(0.75f + 5f * Mathf.Clamp(hpFraction, 0f, 0.05f));
+        }
+
 
         private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
         {
-            if (rank != YahtzeeRank.Yahtzee || settings == null || settings.YahtzeeFanfare == null)
+            if (rank != YahtzeeRank.Yahtzee)
+            {
+                GameCueBus.Emit(CueKind.HandResolve, Vector2.zero, magnitude: HandResolveMagnitude, variant: (int)rank);
+                return;
+            }
+
+            if (settings == null || settings.YahtzeeFanfare == null)
             {
                 return;
             }
@@ -357,7 +407,7 @@ private void Initialize()
             PlayClip(entry.Clip, entry.ThrottleGroup, volume, pitch, PriorityToUnity(entry.Priority));
         }
 
-private void PlayClip(AudioClip clip, ThrottleGroup group, float volume, float pitch, int priority)
+        private void PlayClip(AudioClip clip, ThrottleGroup group, float volume, float pitch, int priority)
         {
             if (clip == null)
             {
@@ -578,5 +628,85 @@ private void PlayClip(AudioClip clip, ThrottleGroup group, float volume, float p
             }
             activePitchedSources.Clear();
         }
-    }
+
+        private void HandleDangerState(int variant)
+        {
+            Initialize();
+            if (variant > 0)
+            {
+                if (settings == null)
+                {
+                    return;
+                }
+
+                PlayClip(settings.DangerEnter, ThrottleGroup.None, 1f, 1f, 0);
+                if (settings.DangerLoop == null)
+                {
+                    return;
+                }
+
+                if (dangerLoopSource.clip != settings.DangerLoop)
+                {
+                    dangerLoopSource.clip = settings.DangerLoop;
+                }
+                dangerLoopSource.volume = 1f;
+                if (!dangerLoopSource.isPlaying)
+                {
+                    dangerLoopSource.Play();
+                }
+                return;
+            }
+
+            dangerLoopSource?.Stop();
+        }
+
+        private void HandleFieldLoopState(int activeFieldCount)
+        {
+            Initialize();
+            fieldLoopTargetVolume = GetFieldLoopVolume(activeFieldCount);
+            if (fieldLoopTargetVolume <= 0f || settings == null || settings.FieldLoop == null)
+            {
+                return;
+            }
+
+            if (fieldLoopSource.clip != settings.FieldLoop)
+            {
+                fieldLoopSource.clip = settings.FieldLoop;
+            }
+            if (!fieldLoopSource.isPlaying)
+            {
+                fieldLoopSource.volume = 0f;
+                fieldLoopSource.Play();
+            }
+        }
+
+        private void UpdateFieldLoopVolume(float deltaTime)
+        {
+            if (fieldLoopSource == null || !fieldLoopSource.isPlaying)
+            {
+                return;
+            }
+
+            fieldLoopSource.volume = Mathf.MoveTowards(
+                fieldLoopSource.volume,
+                fieldLoopTargetVolume,
+                Mathf.Max(0f, deltaTime) / FieldLoopFade);
+            if (fieldLoopTargetVolume <= 0f && fieldLoopSource.volume <= 0f)
+            {
+                fieldLoopSource.Stop();
+            }
+        }
+
+        internal static float GetFieldLoopVolume(int activeFieldCount)
+        {
+            if (activeFieldCount <= 0)
+            {
+                return 0f;
+            }
+
+            var volume = FieldLoopBase *
+                         (1f + Mathf.Log(activeFieldCount + 1f, 2f) * FieldLoopStep);
+            return Mathf.Min(volume, FieldLoopMax);
+        }
+}
 }

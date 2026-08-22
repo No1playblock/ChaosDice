@@ -11,7 +11,6 @@ namespace ChaosDice
         private enum RuleFeedbackPoolKind
         {
             Image,
-            Text,
             TelVfx,
             DraftVfx,
             ToastVfx,
@@ -79,7 +78,6 @@ namespace ChaosDice
         private readonly List<RuleFeedbackItem> ruleFeedbackItems = new List<RuleFeedbackItem>(128);
         private readonly Queue<RuleFeedbackItem> ruleFeedbackItemPool = new Queue<RuleFeedbackItem>(128);
         private readonly Queue<GameObject> ruleFeedbackImagePool = new Queue<GameObject>(24);
-        private readonly Queue<GameObject> ruleFeedbackTextPool = new Queue<GameObject>(12);
         private readonly Queue<RuleFeedbackVfxView>[] ruleTelVfxPools = CreateVfxPoolArray(RULE_TEL_KIND_COUNT);
         private readonly Queue<RuleFeedbackVfxView>[] ruleDraftVfxPools = CreateVfxPoolArray(3);
         private readonly Queue<RuleFeedbackVfxView> ruleToastVfxPool = new Queue<RuleFeedbackVfxView>(4);
@@ -252,6 +250,7 @@ namespace ChaosDice
                 graphics[i].raycastTarget = false;
             }
 
+            GameCueBus.Emit(CueKind.RuleClaim, Vector2.zero);
             AddRuleFeedback(clone, start, GetProfileAnchorCenter(), startSize, new Vector2(endWidth, endHeight), RULE_CLAIM_FLY_DURATION, true, true, RuleFeedbackPoolKind.Destroy, 0, null, cloneRect, group, true, 1f, 0.92f);
             PulseProfile(RULE_CLAIM_FLY_DURATION * 0.78f);
         }
@@ -274,7 +273,11 @@ namespace ChaosDice
             var end = start + new Vector2(0f, 82f);
             var color = active ? RuleFeedbackTierColor(rule.Tier) : new Color(0.52f, 0.54f, 0.60f, 0.92f);
             var message = rule.RuleName + (active ? " \uBC1C\uB3D9" : " \uD574\uC81C");
-            view.Configure(color, rule.IconId, message);
+            view.Configure(color, AugmentFamilySprite(rule.IconId), message);
+            if (active)
+            {
+                GameCueBus.Emit(CueKind.RuleTrigger, Vector2.zero);
+            }
             AddRuleFeedback(view.gameObject, start, end, new Vector2(430f, 112f), new Vector2(430f, 112f), RULE_TRIGGER_TOAST_DURATION, true, false, RuleFeedbackPoolKind.ToastVfx, 0, view, view.Rect, view.CanvasGroup, true, 0.92f, 1f);
         }
 
@@ -519,7 +522,6 @@ namespace ChaosDice
             ruleFeedbackItems.Clear();
             ruleFeedbackItemPool.Clear();
             ruleFeedbackImagePool.Clear();
-            ruleFeedbackTextPool.Clear();
             for (var i = 0; i < ruleTelVfxPools.Length; i++)
             {
                 ruleTelVfxPools[i].Clear();
@@ -664,29 +666,7 @@ namespace ChaosDice
             return go;
         }
 
-        private GameObject CreateRuleFeedbackText(string name, string value, Color color, float size)
-        {
-            EnsureRuleFeedbackLayer();
-            var go = ruleFeedbackTextPool.Count > 0 ? ruleFeedbackTextPool.Dequeue() : new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI), typeof(Outline));
-            go.name = name;
-            go.transform.SetParent(ruleFeedbackLayer.transform, false);
-            go.transform.localScale = Vector3.one;
-            go.SetActive(true);
-            var text = go.GetComponent<TextMeshProUGUI>();
-            text.text = value;
-            text.fontSize = size;
-            text.enableAutoSizing = true;
-            text.fontSizeMin = Mathf.Max(16f, size * 0.62f);
-            text.fontSizeMax = size;
-            text.alignment = TextAlignmentOptions.Center;
-            text.color = color;
-            text.raycastTarget = false;
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = new Color(0.06f, 0.04f, 0.06f, 0.88f);
-            outline.effectDistance = new Vector2(2f, -2f);
-            outline.useGraphicAlpha = false;
-            return go;
-        }
+
 
         private void AddRuleFeedback(GameObject view, Vector2 start, Vector2 end, Vector2 startSize, Vector2 endSize, float duration, bool move, bool resize, RuleFeedbackPoolKind poolKind, int poolIndex = 0, RuleFeedbackVfxView vfxView = null, RectTransform rect = null, CanvasGroup canvasGroup = null, bool scale = false, float startScale = 1f, float endScale = 1f, float delay = 0f)
         {
@@ -834,9 +814,6 @@ namespace ChaosDice
 
                     switch (item.PoolKind)
                     {
-                        case RuleFeedbackPoolKind.Text:
-                            ruleFeedbackTextPool.Enqueue(item.View);
-                            break;
                         case RuleFeedbackPoolKind.TelVfx:
                             ruleTelVfxPools[item.PoolIndex].Enqueue(item.VfxView);
                             break;

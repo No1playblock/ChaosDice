@@ -284,7 +284,7 @@ MonoBehaviour:
   CatAnimator: {fileID: 858988784989009461}
   AttackNotifyRelay: {fileID: 1082660492701301916}
   TierLabel: {fileID: 4179480193704987731}
-  IdleSprite: {fileID: 21300000, guid: 12eb2d6d56dfa0349b2904ebdb04e5e8, type: 3}
+  IdleSprite: {fileID: 21300000, guid: 722654869025f0d42a3869469b58188f, type: 3}
   AnimatorController: {fileID: 9100000, guid: f9af906b89d06974cad199b9ba5d093a, type: 2}
 --- !u!1 &5089616161128406896
 GameObject:
@@ -462,8 +462,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 5.3, y: 97.5}
-  m_SizeDelta: {x: 177.5383, y: 304.3515}
+  m_AnchoredPosition: {x: 9.1635, y: 74}
+  m_SizeDelta: {x: 162.35, y: 272.55}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1961764611909626286
 CanvasRenderer:
@@ -493,7 +493,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 12eb2d6d56dfa0349b2904ebdb04e5e8, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 722654869025f0d42a3869469b58188f, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1

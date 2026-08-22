@@ -10,11 +10,15 @@ namespace ChaosDice
     {
         internal const float BASE_HP_DANGER_THRESHOLD = 0.30f;
         internal const float BASE_HP_DANGER_PULSE = 0.8f;
-        internal const float BASE_HP_DANGER_MAX_ALPHA = 0.5f;
+        internal const float BASE_HP_DANGER_MAX_ALPHA = 0.22f;
+        internal const float BASE_HP_DANGER_REDUCED_MOTION_ALPHA = 0.18f;
         internal const float BASE_HP_DANGER_FADE_DELAY = 0.2f;
         internal const float YAHTZEE_FLASH_DURATION = 0.3f;
         internal const int YAHTZEE_MAX_PARTICLES = 200;
         internal const float ULT_SCREEN_FLASH_ALPHA = 0.25f;
+        internal const int GOLD_PER_TICK = 50;
+        internal const int TICK_MIN = 4;
+        internal const int TICK_MAX = 40;
 
         private const string YahtzeeConfettiResourcePath = "Combat/YahtzeeConfettiParticles";
         private static readonly Color DangerRed = new Color32(0xD8, 0x20, 0x00, 0xFF);
@@ -72,6 +76,19 @@ namespace ChaosDice
                 ? profile
                 : SettlementProfiles[YahtzeeRank.None];
         }
+        internal static int GetPayoutTickCount(int payout)
+        {
+            return payout > 0
+                ? Mathf.Clamp(Mathf.RoundToInt(payout / (float)GOLD_PER_TICK), TICK_MIN, TICK_MAX)
+                : 0;
+        }
+
+        internal static float GetPayoutTickInterval(int payout, float duration)
+        {
+            var tickCount = GetPayoutTickCount(payout);
+            return tickCount > 0 ? Mathf.Max(0f, duration) * 0.6f / tickCount : 0f;
+        }
+
 
         private void BindScreenVfxEvents()
         {
@@ -226,6 +243,10 @@ namespace ChaosDice
             var ratio = maxHp > 0 ? Mathf.Clamp01((float)manager.BaseHp.Hp / maxHp) : 0f;
             if (ratio <= BASE_HP_DANGER_THRESHOLD)
             {
+                if (!dangerVisible)
+                {
+                    GameCueBus.Emit(CueKind.DangerState, Vector2.zero, variant: 1);
+                }
                 dangerVisible = true;
                 dangerRecoveryTime = 0f;
             }
@@ -246,7 +267,7 @@ namespace ChaosDice
 
             dangerPulseTime += Time.deltaTime;
             var alpha = SaveManager.LoadReducedMotion()
-                ? 0.42f
+                ? BASE_HP_DANGER_REDUCED_MOTION_ALPHA
                 : BASE_HP_DANGER_MAX_ALPHA
                   * (0.75f + 0.25f * Mathf.Sin(2f * Mathf.PI * dangerPulseTime / BASE_HP_DANGER_PULSE));
             if (ratio > BASE_HP_DANGER_THRESHOLD)
@@ -260,8 +281,13 @@ namespace ChaosDice
             if (screenVfxLayerPanel == null || dangerVignetteLayerPanel == null) EnsureScreenVfxLayers();
         }
 
-        private void SetDangerColor(float alpha)
+private void SetDangerColor(float alpha)
         {
+            if (dangerVignetteImage == null || dangerWarningIcon == null) return;
+
+            if (dangerVignetteImage.sprite == null)
+                dangerVignetteImage.sprite = ChaosVisuals.DangerVignetteSprite;
+
             var color = DangerRed;
             color.a = Mathf.Clamp01(alpha);
             dangerVignetteImage.color = color;
@@ -283,6 +309,10 @@ namespace ChaosDice
 
         private void HideDangerVfx()
         {
+            if (dangerVisible)
+            {
+                GameCueBus.Emit(CueKind.DangerState, Vector2.zero, variant: 0);
+            }
             dangerVisible = false;
             dangerRecoveryTime = 0f;
             dangerPulseTime = 0f;
@@ -322,9 +352,20 @@ private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
             ConfigureSettlementLabels(rank, stake, payout);
             EmitYahtzeeConfetti(particleCount);
 
+            var payoutTickCount = !isLoss ? GetPayoutTickCount(payout) : 0;
+            var payoutTickInterval = GetPayoutTickInterval(payout, duration);
+            var emittedPayoutTicks = 0;
+            var nextPayoutTickTime = payoutTickInterval;
             var elapsed = 0f;
             while (elapsed < duration)
             {
+                while (emittedPayoutTicks < payoutTickCount && elapsed >= nextPayoutTickTime)
+                {
+                    GameCueBus.Emit(CueKind.PayoutTick, Vector2.zero);
+                    emittedPayoutTicks++;
+                    nextPayoutTickTime = payoutTickInterval * (emittedPayoutTicks + 1);
+                }
+
                 var flashT = Mathf.Clamp01(elapsed / YAHTZEE_FLASH_DURATION);
                 SetScreenFlashAlpha(flashAlpha * Mathf.Sin(flashT * Mathf.PI));
                 if (burstAmount != null)

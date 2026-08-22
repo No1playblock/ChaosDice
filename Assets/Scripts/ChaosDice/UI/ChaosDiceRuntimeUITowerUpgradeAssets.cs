@@ -387,6 +387,11 @@ private void RefreshTowerUpgradeAssetBranches(TowerInstance tower, TowerUpgradeS
                 {
                     towerUpgradeBranchTitleTexts[i].text = show ? BranchNames[id] : string.Empty;
                 }
+                if (towerUpgradeBranchTagTexts[i] != null)
+                {
+                    var letter = show ? BranchOffsetLetters[option.BranchId % 6].ToUpperInvariant() : string.Empty;
+                    towerUpgradeBranchTagTexts[i].text = show ? letter + " - " + BranchNames[id] : string.Empty;
+                }
                 if (towerUpgradeBranchEffectTexts[i] != null)
                 {
                     towerUpgradeBranchEffectTexts[i].text = show
@@ -404,9 +409,7 @@ private void RefreshTowerUpgradeAssetBranches(TowerInstance tower, TowerUpgradeS
 
                 var image = towerUpgradeBranchIllustrations[i];
                 if (image == null) continue;
-                var sprite = tower != null && tower.Faction == TowerFaction.Sniper && skin != null
-                    ? i == 0 ? skin.TowerUpgradeHighPenetrationIllustration : skin.TowerUpgradeBeamExplosionIllustration
-                    : null;
+                var sprite = show ? AbilityIconSprite(TowerBranchIconKey(option.BranchId)) : null;
                 image.sprite = sprite;
                 image.color = Color.white;
                 image.gameObject.SetActive(show && sprite != null);

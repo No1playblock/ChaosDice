@@ -33,7 +33,12 @@ namespace ChaosDice.Tests.EditMode
 
                 Invoke(ui, "EnsureScreenVfxLayers");
 
-                AssertLayer(root.transform.Find("DangerVignetteLayer"), 44);
+                var dangerLayer = root.transform.Find("DangerVignetteLayer");
+                AssertLayer(dangerLayer, 44);
+                var vignette = dangerLayer.Find("DangerVignette").GetComponent<Image>();
+                vignette.sprite = null;
+                Invoke(ui, "SetDangerColor", .22f);
+                Assert.That(vignette.sprite, Is.SameAs(ChaosVisuals.DangerVignetteSprite));
                 AssertLayer(root.transform.Find("ScreenVfxLayer"), 54);
             }
             finally
@@ -92,14 +97,25 @@ namespace ChaosDice.Tests.EditMode
             Assert.That(particles.main.gravityModifier.constant, Is.GreaterThan(0f));
         }
 
-        [Test]
-        public void DangerVignetteSprite_IsTransparentInCenter_AndOpaqueAtEdge()
+[Test]
+        public void DangerVignetteSprite_OnlyUsesLeftAndRightEdges_AtComfortableAlpha()
         {
             var texture = ChaosVisuals.DangerVignetteSprite.texture;
             Assert.That(texture.width, Is.EqualTo(64));
             Assert.That(texture.height, Is.EqualTo(64));
             Assert.That(texture.GetPixel(32, 32).a, Is.LessThan(.05f));
-            Assert.That(texture.GetPixel(0, 0).a, Is.GreaterThan(.9f));
+            Assert.That(texture.GetPixel(32, 0).a, Is.LessThan(.05f));
+            Assert.That(texture.GetPixel(32, 63).a, Is.LessThan(.05f));
+            Assert.That(texture.GetPixel(0, 32).a, Is.GreaterThan(.9f));
+            Assert.That(texture.GetPixel(63, 32).a, Is.GreaterThan(.9f));
+            var maxAlphaField = typeof(ChaosDiceRuntimeUI).GetField("BASE_HP_DANGER_MAX_ALPHA", StaticAny);
+            var reducedAlphaField = typeof(ChaosDiceRuntimeUI).GetField("BASE_HP_DANGER_REDUCED_MOTION_ALPHA", StaticAny);
+            Assert.That(maxAlphaField, Is.Not.Null);
+            Assert.That(reducedAlphaField, Is.Not.Null);
+            var maxAlpha = (float)maxAlphaField.GetRawConstantValue();
+            var reducedAlpha = (float)reducedAlphaField.GetRawConstantValue();
+            Assert.That(maxAlpha, Is.LessThanOrEqualTo(.22f));
+            Assert.That(reducedAlpha, Is.LessThan(maxAlpha));
         }
 
         [Test]

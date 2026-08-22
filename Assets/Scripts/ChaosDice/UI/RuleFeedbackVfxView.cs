@@ -69,7 +69,7 @@ namespace ChaosDice
             family = value;
         }
 
-        public void Configure(Color tint, string iconId = null, string message = null)
+        public void Configure(Color tint, Sprite augmentIcon = null, string message = null)
         {
             EnsureCached();
             cachedCanvasGroup.alpha = 1f;
@@ -85,23 +85,27 @@ namespace ChaosDice
                 }
 
                 var name = image.gameObject.name;
-                image.sprite = UsesCircleSprite(name) ? ChaosVisuals.CircleSprite : ChaosVisuals.SquareSprite;
+                var isAugmentIcon = augmentIcon != null
+                    && name.Equals("IconCoreCircle", StringComparison.Ordinal);
+                image.sprite = isAugmentIcon
+                    ? augmentIcon
+                    : UsesCircleSprite(name) ? ChaosVisuals.CircleSprite : ChaosVisuals.SquareSprite;
                 image.raycastTarget = false;
-                image.preserveAspect = false;
+                image.preserveAspect = isAugmentIcon;
 
                 var brightness = name.IndexOf("Core", StringComparison.OrdinalIgnoreCase) >= 0
                     || name.IndexOf("Accent", StringComparison.OrdinalIgnoreCase) >= 0
                     || name.IndexOf("Icon", StringComparison.OrdinalIgnoreCase) >= 0
                     ? 0.34f
                     : 0f;
-                var color = Color.Lerp(tint, Color.white, brightness);
+                var color = isAugmentIcon ? Color.white : Color.Lerp(tint, Color.white, brightness);
                 color.a = authoredAlphas[i];
                 image.color = color;
             }
 
             if (iconLabel != null)
             {
-                iconLabel.text = string.IsNullOrWhiteSpace(iconId) ? string.Empty : iconId;
+                iconLabel.text = string.Empty;
                 iconLabel.color = Color.Lerp(tint, Color.white, 0.58f);
             }
 

@@ -26,4 +26,6 @@ MonoBehaviour:
   BgmGameOver: {fileID: 8300000, guid: 4b2175eda200d234abcbddcba5a8294e, type: 3}
   BgmBossLayer: {fileID: 8300000, guid: f8b6f8ff3d0140341af2c3e0646e2056, type: 3}
   YahtzeeFanfare: {fileID: 8300000, guid: 9ebbe25fe51ae6640b2ca6abe9ad8930, type: 3}
-  RuleTel: {fileID: 0}
+  FieldLoop: {fileID: 0}
+  DangerEnter: {fileID: 0}
+  DangerLoop: {fileID: 0}

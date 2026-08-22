@@ -1,6 +1,8 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ChaosDice.Tests
 {
@@ -9,8 +11,16 @@ namespace ChaosDice.Tests
         private IEnumerator Start()
         {
             var owner = new GameObject("TowerFieldVfxRuntimeProbeOwner");
+            var canvasGo = new GameObject("EntityLayer", typeof(RectTransform), typeof(Canvas));
+            var uiRoot = canvasGo.GetComponent<RectTransform>();
+            var background = new GameObject("GameplayBackground", typeof(RectTransform), typeof(Image));
+            background.transform.SetParent(uiRoot, false);
+            var fakeEntity = new GameObject("FakeEntity", typeof(RectTransform), typeof(Image));
+            fakeEntity.transform.SetParent(uiRoot, false);
+
             var combat = owner.AddComponent<TowerCombat>();
             var pool = owner.AddComponent<ObjectPoolManager>();
+            pool.SetUiRoot(uiRoot);
             pool.SetAreaDotFieldSource(combat);
 
             var flags = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -20,21 +30,20 @@ namespace ChaosDice.Tests
             list.Add(CreateField(fieldType, new Vector2(0.5f, 2f), 0.75f));
             yield return null;
 
-            var root = owner.transform.Find("TowerFieldVfxRoot");
-            var initial = CountActiveParticles(root);
-            var renderContractValid = initial == 2 && ValidateParticles(root);
+            var initial = CountActiveFieldImages(uiRoot);
+            var renderContractValid = initial == 2 && ValidateFieldImages(uiRoot, background.transform, fakeEntity.transform);
 
             list.RemoveAt(0);
             yield return new WaitForSeconds(0.2f);
-            var afterOneRemoval = CountActiveParticles(root);
+            var afterOneRemoval = CountActiveFieldImages(uiRoot);
 
             list.Clear();
             yield return new WaitForSeconds(0.2f);
-            var afterClear = CountActiveParticles(root);
+            var afterClear = CountActiveFieldImages(uiRoot);
 
             if (renderContractValid && afterOneRemoval == 1 && afterClear == 0)
             {
-                Debug.Log("[TowerFieldVfxRuntimeProbe] PASS initial=2 afterOneRemoval=1 afterClear=0 sortingOrder=15 alphaBaseline=0.55");
+                Debug.Log("[TowerFieldVfxRuntimeProbe] PASS initial=2 afterOneRemoval=1 afterClear=0 parent=EntityLayer siblingBetween=background<field<entity alphaBaseline=0.55");
             }
             else
             {
@@ -42,6 +51,7 @@ namespace ChaosDice.Tests
             }
 
             Destroy(owner);
+            Destroy(canvasGo);
             Destroy(gameObject);
         }
 
@@ -57,18 +67,13 @@ namespace ChaosDice.Tests
             return field;
         }
 
-        private static int CountActiveParticles(Transform root)
+        private static int CountActiveFieldImages(RectTransform root)
         {
-            if (root == null)
-            {
-                return 0;
-            }
-
             var count = 0;
-            var systems = root.GetComponentsInChildren<ParticleSystem>(true);
-            for (var i = 0; i < systems.Length; i++)
+            var images = root.GetComponentsInChildren<Image>(true);
+            for (var i = 0; i < images.Length; i++)
             {
-                if (systems[i].gameObject.activeSelf)
+                if (images[i].gameObject.name == "WitchFieldVfx" && images[i].gameObject.activeSelf)
                 {
                     count++;
                 }
@@ -76,30 +81,38 @@ namespace ChaosDice.Tests
             return count;
         }
 
-        private static bool ValidateParticles(Transform root)
+        private static bool ValidateFieldImages(RectTransform root, Transform background, Transform entity)
         {
-            var systems = root.GetComponentsInChildren<ParticleSystem>(true);
-            for (var i = 0; i < systems.Length; i++)
+            var sizes = new List<float>();
+            var images = root.GetComponentsInChildren<Image>(true);
+            for (var i = 0; i < images.Length; i++)
             {
-                if (!systems[i].gameObject.activeSelf)
+                var image = images[i];
+                if (image.gameObject.name != "WitchFieldVfx" || !image.gameObject.activeSelf)
                 {
                     continue;
                 }
 
-                var renderer = systems[i].GetComponent<ParticleSystemRenderer>();
-                var buffer = new ParticleSystem.Particle[1];
-                if (renderer == null || renderer.sortingOrder != 15 || systems[i].GetParticles(buffer) != 1)
+                if (image.transform.parent != root
+                    || background.GetSiblingIndex() >= image.transform.GetSiblingIndex()
+                    || image.transform.GetSiblingIndex() >= entity.GetSiblingIndex()
+                    || image.sprite == null
+                    || image.raycastTarget
+                    || !image.preserveAspect
+                    || image.type != Image.Type.Simple
+                    || image.color.a < 0.49f
+                    || image.color.a > 0.61f)
                 {
                     return false;
                 }
 
-                var alpha = buffer[0].startColor.a / 255f;
-                if (alpha < 0.49f || alpha > 0.61f)
-                {
-                    return false;
-                }
+                sizes.Add(image.rectTransform.sizeDelta.x);
             }
-            return true;
+
+            sizes.Sort();
+            return sizes.Count == 2
+                && Mathf.Abs(sizes[0] - 0.75f * 2f * ObjectPoolManager.PixelsPerWorldUnit) <= 0.5f
+                && Mathf.Abs(sizes[1] - 1.25f * 2f * ObjectPoolManager.PixelsPerWorldUnit) <= 0.5f;
         }
     }
 }

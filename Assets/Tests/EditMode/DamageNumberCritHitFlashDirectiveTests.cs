@@ -84,8 +84,12 @@ namespace ChaosDice.Tests
             try
             {
                 var wave = owner.AddComponent<WaveSystem>();
-                var view = new GameObject("EnemyView", typeof(SpriteRenderer));
-                view.transform.SetParent(owner.transform, false);
+                var pool = owner.AddComponent<ObjectPoolManager>();
+                var uiRoot = new GameObject("UiRoot", typeof(RectTransform)).GetComponent<RectTransform>();
+                uiRoot.SetParent(owner.transform, false);
+                typeof(ObjectPoolManager).GetMethod("SetUiRootForTest", PrivateInstance).Invoke(pool, new object[] { uiRoot });
+                wave.Configure(pool);
+                var view = pool.GetEnemyView(owner.transform, "EnemyView");
                 var baseColor = new Color(0.2f, 0.4f, 0.6f, 1f);
                 var enemy = new EnemyRuntime
                 {
@@ -107,7 +111,7 @@ namespace ChaosDice.Tests
                 Assert.That(enemy.Hp, Is.EqualTo(90f));
                 Assert.That(enemy.HitFlashRemaining, Is.EqualTo(0.12f).Within(0.0001f));
 
-                var flashed = view.GetComponent<SpriteRenderer>().color;
+                var flashed = view.GetComponent<Image>().color;
                 var target = new Color32(0xD8, 0x20, 0x00, 0xFF);
                 var full = Color.Lerp(baseColor, target, 0.85f);
                 var reduced = Color.Lerp(baseColor, target, 0.425f);
@@ -130,9 +134,8 @@ namespace ChaosDice.Tests
                     Id = 11,
                     Definition = enemy.Definition,
                     Hp = 5f,
-                    View = new GameObject("LethalEnemyView", typeof(SpriteRenderer))
+                    View = pool.GetEnemyView(owner.transform, "LethalEnemyView")
                 };
-                lethal.View.transform.SetParent(owner.transform, false);
                 enemies.Add(lethal);
                 Assert.That(wave.DamageEnemy(lethal, 5f), Is.True);
                 Assert.That(lethal.HitFlashRemaining, Is.Zero);
@@ -166,7 +169,7 @@ namespace ChaosDice.Tests
             
 
             Assert.That((int)CueKind.TowerCrit, Is.GreaterThan((int)CueKind.UiTap));
-            Assert.That((int)CueKind.TowerCrit, Is.EqualTo(System.Enum.GetValues(typeof(CueKind)).Length - 1));
+            Assert.That((int)CueKind.TowerCrit, Is.EqualTo(22));
         }
 
         private static float ColorDistance(Color left, Color right)

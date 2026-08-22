@@ -25,8 +25,23 @@ namespace ChaosDice
         UltimateActivate,
         DraftOpen,
         RuleSelect,
-        UiTap,
-        TowerCrit
+        UiTap,              // 21
+        TowerCrit,          // 22
+        HandResolve,        // 23
+        BetTick,            // 24
+        BetConfirm,         // 25
+        DiceReroll,         // 26
+        GambleLocked,       // 27
+        PayoutTick,         // 28
+        SpikeWarn,          // 29
+        DangerState,        // 30
+        FieldLoopState,     // 31
+        GoldBurst,          // 32
+        RuleClaim,          // 33
+        RuleTrigger,        // 34
+        RuleTel,            // 35
+        UiReject,           // 36
+        BellGain            // 37
     }
 
     public readonly struct GameCueSignal

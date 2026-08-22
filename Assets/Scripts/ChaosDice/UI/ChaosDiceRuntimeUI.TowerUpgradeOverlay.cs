@@ -14,7 +14,6 @@ namespace ChaosDice
             AxisKind.D, AxisKind.S, AxisKind.R, AxisKind.M
         };
 
-        private readonly GameObject[] boardSlotBackplates = new GameObject[SlotLayout.Count];
         private readonly GameObject[] towerUpgradeCards = new GameObject[3];
         private readonly TextMeshProUGUI[] towerUpgradeCardTexts = new TextMeshProUGUI[3];
         private readonly GameObject[] towerUpgradeBranchCards = new GameObject[2];
@@ -73,23 +72,6 @@ namespace ChaosDice
             "맹독 확산", "역병", "농축독"
         };
 
-        private void EnsureBoardUpgradeUi()
-        {
-            if (runPanel == null) return;
-            var field = FindChild(runPanel.transform, "PlayField");
-            if (field == null) return;
-
-            var slotRoot = FindChild(field.transform, "BoardSlotGrid");
-            if (slotRoot == null)
-            {
-                // Cold start only: runtime construction may create UI that does not exist.
-                AddBoardUpgradeUi(runPanel.transform, field.transform);
-                return;
-            }
-
-            // Existing UI is scene-owned. Runtime lookup must never re-apply authored values.
-            CacheBoardUpgradeUiOnly();
-        }
 
         private void CacheBoardUpgradeUiOnly()
         {
@@ -97,13 +79,6 @@ namespace ChaosDice
             var field = FindChild(runPanel.transform, "PlayField");
             if (field == null) return;
 
-            var slotRoot = FindChild(field.transform, "BoardSlotGrid");
-            for (var i = 0; i < boardSlotBackplates.Length; i++)
-            {
-                boardSlotBackplates[i] = slotRoot != null
-                    ? FindChild(slotRoot.transform, "BoardSlot_" + i)
-                    : null;
-            }
 
             boardFullIndicator = FindChild(field.transform, "BoardFullIndicator");
 
@@ -127,94 +102,9 @@ namespace ChaosDice
             else Object.DestroyImmediate(target);
         }
 
-        private void ApplyBoardUpgradeUiSpec(Transform mainHud, Transform field, Transform slotRoot)
-        {
-            for (var childIndex = slotRoot.childCount - 1; childIndex >= 0; childIndex--)
-            {
-                var child = slotRoot.GetChild(childIndex);
-                if (!child.name.StartsWith("BoardSlot_", System.StringComparison.Ordinal)) continue;
-                if (!int.TryParse(child.name.Substring("BoardSlot_".Length), out var slotIndex)
-                    || slotIndex < 0 || slotIndex >= SlotLayout.Count)
-                {
-                    DestroyUiObject(child.gameObject);
-                }
-            }
-
-            var slotRootRect = slotRoot.GetComponent<RectTransform>();
-            if (slotRootRect != null) slotRootRect.sizeDelta = new Vector2(1042f, 180f);
-            for (var i = 0; i < boardSlotBackplates.Length; i++)
-            {
-                boardSlotBackplates[i] = FindChild(slotRoot, "BoardSlot_" + i);
-                var rect = boardSlotBackplates[i] != null ? boardSlotBackplates[i].GetComponent<RectTransform>() : null;
-                if (rect != null)
-                {
-                    rect.anchoredPosition = BoardSlotPosition(i);
-                    rect.sizeDelta = new Vector2(170f, 170f);
-                }
-
-                var image = boardSlotBackplates[i] != null ? boardSlotBackplates[i].GetComponent<Image>() : null;
-                if (image != null)
-                {
-                    image.color = Color.clear;
-                    image.raycastTarget = false;
-                    image.enabled = false;
-                }
-
-                var number = boardSlotBackplates[i] != null ? FindChild(boardSlotBackplates[i].transform, "SlotNumber") : null;
-                if (number != null) DestroyUiObject(number);
-            }
-
-            boardFullIndicator = FindChild(field.transform, "BoardFullIndicator");
-            var legacyRemoveZone = FindChild(field.transform, "REMOVE_ZONE");
-            if (legacyRemoveZone != null) DestroyUiObject(legacyRemoveZone);
-
-            towerUpgradeOverlay = FindChild(mainHud, "TowerUpgradeOverlay");
-            if (towerUpgradeOverlay == null)
-            {
-                BuildTowerUpgradeOverlay(mainHud);
-                return;
-            }
-
-            ConfigureTowerUpgradeOverlayBlocker();
-
-            var bakedSheet = FindChild(towerUpgradeOverlay.transform, "TowerUpgradeSheet");
-            if (bakedSheet == null)
-            {
-                RebuildTowerUpgradeOverlayChildren();
-                return;
-            }
-
-            var bakedQuote = FindChild(bakedSheet.transform, "Quoting");
-            var hasQuotingV2 = bakedQuote != null
-                && FindChild(bakedQuote.transform, "PriceTitle") != null
-                && FindChild(bakedQuote.transform, "AxisIcon_0") != null
-                && FindChild(bakedQuote.transform, "PriceCoin") != null;
-            if (FindChild(towerUpgradeOverlay.transform, TowerUpgradeUxVersionMarker) == null)
-            {
-                RebuildTowerUpgradeOverlayChildren();
-            }
-            else if (!hasQuotingV2)
-            {
-                RebuildTowerUpgradeQuoting(bakedSheet.transform);
-            }
-            else
-            {
-                CacheTowerUpgradeOverlayReferences();
-            }
-        }
 
         private void AddBoardUpgradeUi(Transform mainHud, Transform field)
         {
-            var slotRoot = AddPixelPanel(field, "BoardSlotGrid", 0, -135, 1042, 180, Color.clear, null);
-            for (var i = 0; i < SlotLayout.Count; i++)
-            {
-                var position = BoardSlotPosition(i);
-                var slot = AddPixelPanel(slotRoot.transform, "BoardSlot_" + i, position.x, position.y, 170, 170, Color.clear, null);
-                var image = slot.GetComponent<Image>();
-                image.raycastTarget = false;
-                image.enabled = false;
-                boardSlotBackplates[i] = slot;
-            }
 
             boardFullIndicator = AddPixelPanel(field, "BoardFullIndicator", 0, 105, 560, 70, new Color(0.72f, 0.18f, 0.12f, 0.94f), null);
             AddPixelText(boardFullIndicator.transform, "Text", "보드 가득 참 · 타워를 눌러 팔 수 있어요", 0, 0, 520, 56, 29, Color.white, TextAlignmentOptions.Center);
@@ -742,22 +632,10 @@ private void BuildQuotingRoot(Transform sheet)
             outline.useGraphicAlpha = true;
         }
 
-        private static Vector2 BoardSlotPosition(int slotIndex)
-        {
-            return new Vector2((slotIndex - (SlotLayout.Count - 1) * 0.5f) * 180f, 0f);
-        }
 
         private void RefreshBoardUpgradeUi()
         {
             if (manager == null || manager.Board == null) return;
-            for (var i = 0; i < boardSlotBackplates.Length; i++)
-            {
-                var image = boardSlotBackplates[i] != null ? boardSlotBackplates[i].GetComponent<Image>() : null;
-                if (image == null) continue;
-                image.color = Color.clear;
-                image.raycastTarget = false;
-                image.enabled = false;
-            }
             if (boardFullIndicator != null) boardFullIndicator.SetActive(manager.Board.IsFull);
 
             var upgrades = manager.Upgrades;

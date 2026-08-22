@@ -73,6 +73,39 @@ namespace ChaosDice
         }
     }
 
+    public sealed class ThriftyMerchantBehavior : RuleBehaviorBase, IRuleTowerSoldBehavior
+    {
+        public override string Key => "ThriftyMerchant";
+
+        public override void ContributeMods(RuleContext context, ref RuleMods mods)
+        {
+            var rule = context.Rule;
+            if (rule == null)
+            {
+                return;
+            }
+
+            var sales = context.RuntimeState.Get(rule.RuleId).StackCount;
+            mods.SellRefundRateAdd +=
+                rule.EffectValue * UpgradeTuning.ThriftyRampPercentPointScale * sales;
+        }
+
+        public void OnTowerSold(RuleContext context, Vector2 worldPosition)
+        {
+            var rule = context.Rule;
+            if (rule == null)
+            {
+                return;
+            }
+
+            var entry = context.RuntimeState.Get(rule.RuleId);
+            entry.StackCount++;
+            entry.ResetFlags |= RuleRuntimeReset.OnWaveEnd;
+            context.RuntimeState.Set(rule.RuleId, entry);
+            context.EmitTel(worldPosition, entry.StackCount);
+        }
+    }
+
     public sealed class OneHeartBehavior : RuleBehaviorBase
     {
         public override string Key => "OneHeart";
