@@ -33,6 +33,8 @@ namespace ChaosDice
         private const int PitchPoolSize = 20; // ADR-0010 D2, 2026-07-20 재산정
 
         private static readonly int[] UnityPriorities = { 128, 0, 32, 64, 128, 200 };
+        // 정산 큐는 세기를 싣지 않는다. 카탈로그 Volume이 유일한 음량 축이다.
+        internal const float HandResolveMagnitude = 1f;
 
         [SerializeField] private AudioSystemSettings settings;
 
@@ -312,9 +314,12 @@ private void Initialize()
                 return;
             }
 
-            var magnitude = signal.Kind == CueKind.RuleTel
-                ? GetRuleTelVolume(signal.Magnitude)
-                : signal.Magnitude;
+            var magnitude = signal.Kind switch
+            {
+                CueKind.RuleTel => GetRuleTelVolume(signal.Magnitude),
+                CueKind.LeakDamage => GetLeakVolume(signal.Magnitude),
+                _ => signal.Magnitude
+            };
             PlayEntry(in entry, magnitude);
         }
 
@@ -337,12 +342,22 @@ private void Initialize()
             return Mathf.Clamp01(0.35f + 0.12f * magnitude);
         }
 
+        /// <summary>
+        /// LeakDamage는 magnitude로 "잃은 베이스 HP 비율"(Grunt 0.01 ~ Boss 0.05)을 보낸다.
+        /// 그대로 볼륨에 곱하면 들리지 않으므로 가청 대역으로 사상한다.
+        /// 피해가 클수록 크게 들리는 순서는 보존한다.
+        /// </summary>
+        internal static float GetLeakVolume(float hpFraction)
+        {
+            return Mathf.Clamp01(0.75f + 5f * Mathf.Clamp(hpFraction, 0f, 0.05f));
+        }
+
 
         private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
         {
             if (rank != YahtzeeRank.Yahtzee)
             {
-                GameCueBus.Emit(CueKind.HandResolve, Vector2.zero, magnitude: 0f, variant: (int)rank);
+                GameCueBus.Emit(CueKind.HandResolve, Vector2.zero, magnitude: HandResolveMagnitude, variant: (int)rank);
                 return;
             }
 
