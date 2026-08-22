@@ -298,6 +298,18 @@ namespace ChaosDice
                 case UiCommand.ProfileTab:
                     button.onClick.AddListener(() => SetInGameProfileTab(param));
                     break;
+                case UiCommand.OpenAvatarPicker:
+                    button.onClick.AddListener(OpenAvatarPicker);
+                    break;
+                case UiCommand.AvatarSelect:
+                    button.onClick.AddListener(() => SelectAvatarCell(param));
+                    break;
+                case UiCommand.AvatarApply:
+                    button.onClick.AddListener(ApplyAvatarSelection);
+                    break;
+                case UiCommand.CloseAvatarPicker:
+                    button.onClick.AddListener(CloseAvatarPicker);
+                    break;
                 case UiCommand.OpenFriendAdd:
                     button.onClick.AddListener(() => SetVisible(friendAddPanel, true));
                     break;

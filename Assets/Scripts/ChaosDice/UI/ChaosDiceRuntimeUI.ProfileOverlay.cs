@@ -85,6 +85,8 @@ namespace ChaosDice
                 commandBindingsChanged = true;
             }
 
+            RefreshAvatarSurfaces();
+
             if (commandBindingsChanged)
             {
                 BindButtonActions();
@@ -152,6 +154,7 @@ namespace ChaosDice
         {
             if (profileOverlayPanel != null && profileOverlayPanel.activeInHierarchy
                 && (settingsOverlayPanel == null || !settingsOverlayPanel.activeInHierarchy)
+                && (avatarPickerPanel == null || !avatarPickerPanel.activeInHierarchy)
                 && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 HideMockupOverlays();

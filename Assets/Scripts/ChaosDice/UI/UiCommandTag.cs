@@ -47,7 +47,14 @@ namespace ChaosDice
         UpgradeBranchSelect,
         UpgradeSell,
         UpgradeSellCancel,
+
         UpgradeSellConfirm,
+
+        // 2026-08-20 아바타 선택 시트. 씬에 정수로 직렬화되므로 반드시 맨 끝에만 추가할 것.
+        OpenAvatarPicker,
+        AvatarSelect,
+        AvatarApply,
+        CloseAvatarPicker,
     }
 
     [DisallowMultipleComponent]

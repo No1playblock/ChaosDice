@@ -22,7 +22,7 @@ private void AddMainLobbyV4Profile(Transform lobby)
             profileRect.anchoredPosition = new Vector2(24f, -16f);
             profileRect.sizeDelta = new Vector2(300f, 88f);
 
-            AddPixelImage(profile.transform, "ProfilePortrait", skin != null ? skin.GetCommanderPortraitSprite(0) : null, -106, 0, 92, 92, Color.white, true);
+            AddPixelImage(profile.transform, "ProfilePortrait", skin != null ? skin.GetAvatarSprite(AvatarCatalog.DefaultAvatarId) : null, -106, 0, 92, 92, Color.white, true);
             AddPixelImage(profile.transform, "ProfilePortraitBorder", skin != null ? skin.MainLobbyV4PortraitBorder : null, -106, 0, 112, 113, Color.white, true);
             var name = AddPixelText(profile.transform, "ProfileName", "\uB0E5\uC774\uB300\uC7A5", 22, 0, 200, 44, 30, InkText(), TextAlignmentOptions.Left);
             name.fontStyle = FontStyles.Bold;

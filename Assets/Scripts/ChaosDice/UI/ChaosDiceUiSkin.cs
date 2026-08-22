@@ -39,6 +39,8 @@ namespace ChaosDice
         public Sprite[] CommanderFullBodies = new Sprite[6];
         public Sprite[] CommanderNapBodies = new Sprite[6];
 
+        // 2026-08-20 아바타 선택 세트. 인덱스 = AvatarCatalog.Entries 순서.
+        public Sprite[] AvatarPortraits = new Sprite[14];
         public Sprite[] CommanderPortraits = new Sprite[6];
         public Sprite CommanderUpgradeCardPanel;
         public Sprite CommanderUpgradeFeatureTagPanel;
@@ -116,6 +118,7 @@ namespace ChaosDice
         public Sprite TowerUpgradeBeamExplosionIllustration;
 public Sprite[] TowerUpgradeAxisIcons = new Sprite[4];
         public Sprite InGameHudSilverBellIcon;
+        public Sprite CurrencyDropBellIcon;
         public Sprite InGameHudPauseButton;
         public Sprite InGameHudPortraitPanel;
         public Sprite InGameHudCommanderPortraitRing;
@@ -350,6 +353,14 @@ public Sprite[] TowerUpgradeAxisIcons = new Sprite[4];
             return GetCommanderSpriteAt(CommanderPortraits, index);
         }
 
+        public Sprite GetAvatarSprite(string avatarId)
+        {
+            var index = AvatarCatalog.IndexOf(avatarId);
+            return index >= 0 && AvatarPortraits != null && index < AvatarPortraits.Length
+                ? AvatarPortraits[index]
+                : null;
+        }
+
         public Sprite GetCommanderPortraitSprite(CommanderProfile commander)
         {
             return commander == null
@@ -413,7 +424,7 @@ public Sprite[] TowerUpgradeAxisIcons = new Sprite[4];
             MainLobbyV4LobbyIcon = Load("Assets/Art/UIAssets/Main/icon_nav_lobby.png", MainLobbyV4LobbyIcon);
             MainLobbyV4LeaderboardIcon = Load("Assets/Art/UIAssets/Main/icon_nav_ranking.png", MainLobbyV4LeaderboardIcon);
             MainLobbyV4PortraitBorder = Load("Assets/Art/UIAssets/Main/profile_avatar_border.png", MainLobbyV4PortraitBorder);
-            IconPermanentBell = Load("Assets/Art/UIAssets/Main/icon_currency_bell.png", IconPermanentBell);
+            IconPermanentBell = Load("Assets/Art/UIAssets/Main/icon_currency_bell_1.png", IconPermanentBell);
             IconChuru = Load("Assets/Art/UIAssets/Main/icon_currency_churu_open_70.png", IconChuru);
 
             var commanders = ChaosDiceDefaults.CreateCommanders();
@@ -600,6 +611,13 @@ InGameHudGoldIcon = Load("Assets/Art/UIAssets/InGameHUD/gold_icon.png", InGameHu
             LeaderboardRank3Icon = Load("Assets/Art/UIAssets/LeaderBoards/rank_medal_3.png", LeaderboardRank3Icon);
             LeaderboardPanelBackground = Load("Assets/Art/UIAssets/LeaderBoards/leaderboard_list_panel.png", LeaderboardPanelBackground);
             LeaderboardMyRankPanel = Load("Assets/Art/UIAssets/LeaderBoards/row_self_sticky_9slice.png", LeaderboardMyRankPanel);
+
+            EnsureSpriteArray(ref AvatarPortraits, AvatarCatalog.Entries.Count);
+            for (var i = 0; i < AvatarCatalog.Entries.Count; i++)
+            {
+                var entry = AvatarCatalog.Entries[i];
+                AvatarPortraits[i] = Load(entry.AssetPath, AvatarPortraits[i]);
+            }
             LeaderboardPlayerPortrait = Load("Assets/Art/UIAssets/LeaderBoards/portrait_cat_player.png", LeaderboardPlayerPortrait);
 
             LeaderboardPortraitCircle = Load("Assets/Art/UIAssets/LeaderBoards/avatar_frame_border_only.png", LeaderboardPortraitCircle);

@@ -29,6 +29,7 @@ namespace ChaosDice
         private const string KeyReducedMotion = "ChaosDice.Save.ReducedMotion";
         private const string KeyLastCommander = "ChaosDice.Save.LastCommander";
         private const string KeyGpgsSignedIn = "ChaosDice.Save.GpgsSignedIn";
+        private const string KeyAvatarId = "ChaosDice.Save.AvatarId";
         private const string KeyNicknameCache = "ChaosDice.Save.NicknameCache";
         private const string KeyMetaGold = "ChaosDice.Save.MetaGold";
         private const string KeyGems = "ChaosDice.Save.Gems";
@@ -249,6 +250,25 @@ namespace ChaosDice
             EnsureInitialized();
             return PlayerPrefs.GetString(KeyNicknameCache, string.Empty);
         }
+
+        public static void SaveAvatarId(string avatarId)
+        {
+            // 선택 불가·알 수 없는 값은 저장하지 않는다(은퇴 아바타·손상 대비).
+            if (!AvatarCatalog.IsSelectable(avatarId))
+            {
+                return;
+            }
+
+            PlayerPrefs.SetString(KeyAvatarId, avatarId);
+            PlayerPrefs.Save();
+        }
+
+        public static string LoadAvatarId()
+        {
+            var stored = PlayerPrefs.GetString(KeyAvatarId, string.Empty);
+            return AvatarCatalog.IsSelectable(stored) ? stored : AvatarCatalog.DefaultAvatarId;
+        }
+
 
         public static void SaveMetaGold(int value)
         {

@@ -252,6 +252,7 @@ private void LateUpdate()
             UpdateNextWaveBadgePulse();
             UpdateChuruUi();
             UpdateProfileOverlayInput();
+            UpdateAvatarPickerInput();
             UpdateTowerUpgradeSellInput();
             if (pendingRefreshAreas == UiRefreshArea.None)
             {
@@ -560,6 +561,8 @@ private void LateUpdate()
                     gambleDiceImages[i] = images[i];
                 }
             }
+
+            RefreshAvatarSurfaces();
         }
         private void CacheBoardUpgradeUiReferences()
         {
@@ -880,7 +883,9 @@ private void BindButtonActions()
                 currencyVfxLayerPanel != null ? currencyVfxLayerPanel.GetComponent<RectTransform>() : null);
             manager.ObjectPool.SetCurrencyDropIcons(
                 skin != null ? skin.InGameHudGoldIcon : null,
-                skin != null ? skin.InGameHudSilverBellIcon : null);
+                skin != null
+                    ? (skin.CurrencyDropBellIcon != null ? skin.CurrencyDropBellIcon : skin.InGameHudSilverBellIcon)
+                    : null);
             lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
         }
 

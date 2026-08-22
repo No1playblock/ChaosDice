@@ -83,6 +83,7 @@ private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
             friendRequestPanel = FindChild(canvas.transform, "FriendRequestInbox");
             pauseOverlayPanel = FindChild(canvas.transform, "PauseOverlay");
             settingsOverlayPanel = FindChild(canvas.transform, "SettingsOverlay");
+            avatarPickerPanel = FindChild(canvas.transform, "AvatarPickerOverlay");
             CacheSettingsOverlayReferences();
             mockupDiceOverlayPanel = FindChild(canvas.transform, "MockupDiceOverlay");
         }
@@ -126,6 +127,7 @@ private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
         private void ShowLeaderboardScreen()
         {
             activeLobbyScreen = LobbyScreenLeaderboard;
+            RefreshAvatarSurfaces();
             RefreshLeaderboardScope();
             ApplyMockupScreenRuntimeVisibility(GameState.CommanderSelect);
         }
@@ -223,6 +225,7 @@ private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
             SetVisible(friendRequestPanel, false);
             SetVisible(pauseOverlayPanel, false);
             SetVisible(settingsOverlayPanel, false);
+            SetVisible(avatarPickerPanel, false);
             SetVisible(mockupDiceOverlayPanel, false);
             SetVisible(commanderDetailUpgradeOverlayPanel, false);
         }
@@ -1631,21 +1634,31 @@ private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, 
         {
             var mine = AddPixelPanel(parent, "MyRankRow", 0, -512, 980, 190, ChaosDiceUiPalette.PanelYellowSoft, skin != null ? skin.LeaderboardMyRankPanel : null);
             AddPixelText(mine.transform, "Rank", "27", -398, 0, 110, 112, 56, InkText(), TextAlignmentOptions.Center);
-            AddLeaderboardPortrait(mine.transform, "Portrait", -235, 0, 5, 124);
+            AddLeaderboardPortrait(mine.transform, "Portrait", -235, 0, 0, 124, isSelf: true);
             AddPixelText(mine.transform, "Name", "나(닉네임)", -8, 0, 320, 90, 34, InkText(), TextAlignmentOptions.Left);
             AddPixelText(mine.transform, "Wave", "웨이브 12", 330, 0, 260, 90, 34, InkText(), TextAlignmentOptions.Right);
         }
 
-        private void AddLeaderboardPortrait(Transform parent, string name, float x, float y, int commanderIndex, float size)
+        private void AddLeaderboardPortrait(Transform parent, string name, float x, float y, int commanderIndex, float size, bool isSelf = false)
         {
             var frame = AddPixelImage(parent, name + "Frame", skin != null ? skin.LeaderboardPortraitCircle : null, x, y, size, size, Color.white, true);
             Sprite portrait = null;
             if (skin != null)
             {
-                portrait = commanderIndex == 5 && skin.LeaderboardPlayerPortrait != null
-                    ? skin.LeaderboardPlayerPortrait
-                    : skin.GetCommanderPortraitSprite(commanderIndex);
+                if (isSelf)
+                {
+                    portrait = skin.GetAvatarSprite(SaveManager.LoadAvatarId());
+                    if (portrait == null)
+                    {
+                        portrait = skin.LeaderboardPlayerPortrait;
+                    }
+                }
+                else
+                {
+                    portrait = skin.GetCommanderPortraitSprite(commanderIndex);
+                }
             }
+
             if (portrait == null && skin != null)
             {
                 portrait = skin.IconCommanderUpgrade;
