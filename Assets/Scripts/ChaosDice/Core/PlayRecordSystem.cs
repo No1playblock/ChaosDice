@@ -194,5 +194,12 @@ namespace ChaosDice
             var sum = (long)left + right;
             return sum >= int.MaxValue ? int.MaxValue : (int)sum;
         }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
+        }
     }
 }

@@ -380,7 +380,7 @@ namespace ChaosDice
             return profile;
         }
 
-private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
+        private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
         {
             switch (profile.Archetype)
             {
@@ -850,9 +850,9 @@ private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
                 UnityEngine.Object.DestroyImmediate(view);
             }
         }
-    
 
-public static Sprite DangerVignetteSprite
+
+        public static Sprite DangerVignetteSprite
         {
             get
             {
@@ -890,5 +890,15 @@ public static Sprite DangerVignetteSprite
                 return dangerVignetteSprite;
             }
         }
-}
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            squareSprite = null;
+            enemySprite = null;
+            circleSprite = null;
+            dangerVignetteSprite = null;
+        }
+    }
 }

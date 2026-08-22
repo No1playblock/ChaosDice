@@ -70,6 +70,13 @@ namespace ChaosDice
             Changed?.Invoke();
             rules?.UpdateCurrentGold(Gold);
         }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
+        }
     }
 
     public sealed class BaseHPSystem : MonoBehaviour
@@ -126,6 +133,14 @@ namespace ChaosDice
             Hp = Mathf.Min(MaxHp, Hp + Mathf.Max(0, amount));
             Changed?.Invoke();
         }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
+            Destroyed = null;
+        }
     }
 
     public sealed class ScoreSystem : MonoBehaviour
@@ -161,6 +176,13 @@ namespace ChaosDice
         {
             DamageDealt += Mathf.Max(0, Mathf.RoundToInt(amount));
             Changed?.Invoke();
+        }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
         }
     }
 
@@ -324,6 +346,13 @@ namespace ChaosDice
 
             SaveManager.FlushSilverBell();
             _hasPendingBellWrite = false;
+        }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
         }
     }
 }

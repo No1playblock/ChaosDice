@@ -182,7 +182,39 @@ namespace ChaosDice
             GambleEntryRequested?.Invoke(request);
             return request.Succeeded;
         }
-}
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            EnterCommanderSelectRequested = null;
+            StartRunRequested = null;
+            RestartRunRequested = null;
+            PauseRequested = null;
+            ResumeRequested = null;
+            GameSpeedRequested = null;
+            CommanderBranchUpgradeRequested = null;
+            RollTowerRequested = null;
+            UpgradeRequested = null;
+            UpgradePaymentRequested = null;
+            UpgradeCardSelected = null;
+            UpgradeCloseRequested = null;
+            UpgradeSellRequested = null;
+            UpgradeSellCancelRequested = null;
+            UpgradeSellConfirmRequested = null;
+            StartWaveRequested = null;
+            GambleRequested = null;
+            GambleStakeSpendRequested = null;
+            GambleEntryRequested = null;
+            GambleChargeRequested = null;
+            OpenGambleResolveRequested = null;
+            ManualGambleStartRequested = null;
+            ManualGambleRerollRequested = null;
+            UltimateRequested = null;
+            RuleChoiceRequested = null;
+            RuleRefreshRequested = null;
+        }
+    }
 
     public sealed class GameLoopManager : MonoBehaviour
     {
@@ -364,7 +396,7 @@ namespace ChaosDice
         {
             if (upgrades != null && upgrades.BeginSell()) NotifyBoardChanged();
         }
-private void HandleUpgradeSellCancelRequested()
+        private void HandleUpgradeSellCancelRequested()
         {
             if (upgrades == null || upgrades.Phase != UpgradePhase.Selling) return;
             upgrades.CancelSell();
@@ -385,7 +417,7 @@ private void HandleUpgradeSellCancelRequested()
         }
 
         private void HandleOpenGambleResolveRequested(GambleResolutionRequest request) => request.Result = ResolveOpenGamble(request.Stake);
-private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
+        private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
         {
             request.FreeRerolls = 2
                                   + (commanderAbility != null ? commanderAbility.ConsumeFreeRerollsForGamble() : 0)
@@ -1078,5 +1110,14 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
                                 && gamble != null
                                 && gamble.TryOpenGambleEntry();
         }
-}
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            OnStateChanged = null;
+            OnSnapshotChanged = null;
+            OnBootCompleted = null;
+        }
+    }
 }

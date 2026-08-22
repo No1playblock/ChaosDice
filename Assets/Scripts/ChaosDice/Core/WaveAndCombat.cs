@@ -618,6 +618,18 @@ namespace ChaosDice
             var scale = spriteHeight > 0.001f ? desiredHeight / spriteHeight : desiredHeight;
             target.localScale = Vector3.one * scale;
         }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
+            EnemyKilled = null;
+            EnemyLeaked = null;
+            WaveCleared = null;
+            SpawnProgressed = null;
+            RoundBoundaryReached = null;
+        }
     }
 
     public sealed class TowerCombat : MonoBehaviour, IRuleDotProcessor
@@ -714,7 +726,7 @@ namespace ChaosDice
             Configure(boardSystem, waveSystem, scoreSystem, ruleSystem, objectPool);
         }
 
-private void OnDisable()
+        private void OnDisable()
         {
             EmitFieldLoopStateIfActive();
             activeAreaDotFields.Clear();
@@ -722,7 +734,7 @@ private void OnDisable()
             alleyStackStates.Clear();
         }
 
-private void Update()
+        private void Update()
         {
             if (board == null || wave == null)
             {
@@ -823,7 +835,7 @@ private void Update()
             return enemyPosition.x * enemyPosition.x + depth * depth <= radius * radius;
         }
 
-private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime target)
+        private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime target)
         {
             var towerPosition = board.GetTowerWorldPosition(tower);
             var targetPosition = target.Position;
@@ -983,14 +995,14 @@ private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime 
             }
         }
 
-private List<EnemyRuntime> BuildPierceCandidates(
-            Vector2 origin,
-            EnemyRuntime primary,
-            float range,
-            IReadOnlyList<EnemyRuntime> enemies,
-            bool alignForMostHits,
-            int excludedAimTargetId,
-            out int aimTargetId)
+        private List<EnemyRuntime> BuildPierceCandidates(
+                    Vector2 origin,
+                    EnemyRuntime primary,
+                    float range,
+                    IReadOnlyList<EnemyRuntime> enemies,
+                    bool alignForMostHits,
+                    int excludedAimTargetId,
+                    out int aimTargetId)
         {
             var result = new List<EnemyRuntime>();
             aimTargetId = primary != null ? primary.Id : -1;
@@ -1067,7 +1079,7 @@ private List<EnemyRuntime> BuildPierceCandidates(
             return result;
         }
 
-private EnemyRuntime FindAlternateTarget(EnemyRuntime primary, float range)
+        private EnemyRuntime FindAlternateTarget(EnemyRuntime primary, float range)
         {
             if (wave == null || primary == null)
             {
@@ -1222,13 +1234,13 @@ private EnemyRuntime FindAlternateTarget(EnemyRuntime primary, float range)
             return Mathf.Max(0f, damage);
         }
 
-private void SpawnAreaDotFields(TowerDefinition definition, TowerInstance sourceTower, Vector2 position, float radius)
+        private void SpawnAreaDotFields(TowerDefinition definition, TowerInstance sourceTower, Vector2 position, float radius)
         {
             // G3-dependent branch IDs 12-14 are deliberately not offered. Existing
             // saved bits therefore do not reactivate their retired multi-field behavior.
             SpawnAreaDotField(definition, sourceTower, position, radius);
         }
-private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceTower, Vector2 position, float radius, int chainDepth = 0, float damageScale = 1f)
+        private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceTower, Vector2 position, float radius, int chainDepth = 0, float damageScale = 1f)
         {
             if (wave == null || !wave.IsRunning || definition == null)
             {
@@ -1922,7 +1934,7 @@ private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceT
         }
 
 
-private float GetAlleyStackDamageMultiplier(TowerInstance tower, EnemyRuntime enemy)
+        private float GetAlleyStackDamageMultiplier(TowerInstance tower, EnemyRuntime enemy)
         {
             if (tower == null || enemy == null || tower.Upgrade == null
                 || (!tower.Upgrade.HasBranch(3) && !tower.Upgrade.HasBranch(4)))
@@ -1951,9 +1963,9 @@ private float GetAlleyStackDamageMultiplier(TowerInstance tower, EnemyRuntime en
         }
 
 
-internal static bool ShouldSniperProjectileContinue(int hitsThisLine, int pierceCount)
+        internal static bool ShouldSniperProjectileContinue(int hitsThisLine, int pierceCount)
         {
             return hitsThisLine > 0 && hitsThisLine < pierceCount;
         }
-}
+    }
 }

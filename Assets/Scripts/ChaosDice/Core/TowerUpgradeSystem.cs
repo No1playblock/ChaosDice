@@ -54,7 +54,7 @@ namespace ChaosDice
         public float MMult => NormalizeGain(MGain) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, MCut));
         public float RMult => NormalizeGain(RGain) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, RCut));
 
-public void AddGain(AxisKind axis, float value)
+        public void AddGain(AxisKind axis, float value)
         {
             value = Mathf.Max(0f, value);
             if (value <= 0f) return;
@@ -67,7 +67,7 @@ public void AddGain(AxisKind axis, float value)
             }
         }
 
-private static float NormalizeGain(float value)
+        private static float NormalizeGain(float value)
         {
             // Legacy run data used zero as the additive identity. In the multiplicative
             // model it migrates to one when read or when the next upgrade is applied.
@@ -181,7 +181,7 @@ private static float NormalizeGain(float value)
             return Mathf.Max(0f, baseRange) * (state != null ? state.RMult : 1f);
         }
 
-public static bool IsRangeCardRetired(TowerInstance tower, float baseRange, float laneLength)
+        public static bool IsRangeCardRetired(TowerInstance tower, float baseRange, float laneLength)
         {
             if (tower == null) return false;
             var range = TowerRange(baseRange, tower.Upgrade);
@@ -256,25 +256,25 @@ public static bool IsRangeCardRetired(TowerInstance tower, float baseRange, floa
             return 1;
         }
 
-        
-public static float AlleyCritChance(float baseCritChance, UpgradeState state)
+
+        public static float AlleyCritChance(float baseCritChance, UpgradeState state)
         {
             return Mathf.Max(0f, baseCritChance) * ExpectedMultiOutput(state);
         }
 
-public static int SniperPierceCount(int basePierceCount, UpgradeState state)
+        public static int SniperPierceCount(int basePierceCount, UpgradeState state)
         {
             var target = Mathf.Max(1, basePierceCount) * (state != null ? state.MMult : 1f);
             return Mathf.Max(1, Mathf.RoundToInt(target));
         }
 
-public static float SniperPierceDamageScale(int basePierceCount, UpgradeState state)
+        public static float SniperPierceDamageScale(int basePierceCount, UpgradeState state)
         {
             var target = Mathf.Max(1, basePierceCount) * (state != null ? state.MMult : 1f);
             return target / Mathf.Max(1, SniperPierceCount(basePierceCount, state));
         }
 
-public static float SniperPierceDamageScaleForHits(int basePierceCount, UpgradeState state, int hitCount)
+        public static float SniperPierceDamageScaleForHits(int basePierceCount, UpgradeState state, int hitCount)
         {
             return hitCount <= 1 ? 1f : SniperPierceDamageScale(basePierceCount, state);
         }
@@ -306,7 +306,7 @@ public static float SniperPierceDamageScaleForHits(int basePierceCount, UpgradeS
 
 
 
-public static float BranchExpectedOutputRatio(int branchId)
+        public static float BranchExpectedOutputRatio(int branchId)
         {
             switch (branchId)
             {
@@ -319,7 +319,7 @@ public static float BranchExpectedOutputRatio(int branchId)
             }
         }
 
-public static float WeightedPierceDamageMultiplier(int hitIndex, int hitCount)
+        public static float WeightedPierceDamageMultiplier(int hitIndex, int hitCount)
         {
             var t = hitCount > 1
                 ? (Mathf.Clamp(hitIndex, 1, hitCount) - 1f) / (hitCount - 1f)
@@ -328,13 +328,13 @@ public static float WeightedPierceDamageMultiplier(int hitIndex, int hitCount)
             return Mathf.Max(BranchFallbackFloor, multiplier);
         }
 
-public static bool IsBranchBlockedByG3(int branchId)
+        public static bool IsBranchBlockedByG3(int branchId)
         {
             // TODO(G3): clear this list after enemy slow, stop, pull, and bleed channels exist.
             return branchId == 5 || branchId == 12 || branchId == 13 || branchId == 14;
         }
 
-public static int[] GetBranchOfferIds(TowerFaction faction, int tier, int firstBranch)
+        public static int[] GetBranchOfferIds(TowerFaction faction, int tier, int firstBranch)
         {
             var factionBase = (int)faction * 6;
             var raw = tier == BranchTier1
@@ -359,7 +359,7 @@ public static int[] GetBranchOfferIds(TowerFaction faction, int tier, int firstB
             return result;
         }
 
-public static bool ShouldAutoSelectBranch(TowerFaction faction, int tier, int firstBranch)
+        public static bool ShouldAutoSelectBranch(TowerFaction faction, int tier, int firstBranch)
         {
             return GetBranchOfferIds(faction, tier, firstBranch).Length == 1;
         }
@@ -550,7 +550,7 @@ public static bool ShouldAutoSelectBranch(TowerFaction faction, int tier, int fi
             return tower != null ? UpgradeTuning.UpgradeCost(tower.Tier + 1) : 0;
         }
 
-public bool ConfirmPayment()
+        public bool ConfirmPayment()
         {
             if (Phase != UpgradePhase.Quoting || board == null || economy == null)
             {
@@ -684,7 +684,7 @@ public bool ConfirmPayment()
             }
         }
 
-private static UpgradeOption CreateCard(int id, int tier)
+        private static UpgradeOption CreateCard(int id, int tier)
         {
             // Every tier is one multiplicative step; tier is kept in the signature so
             // the draw call remains explicit about which upgrade is being offered.
@@ -699,7 +699,7 @@ private static UpgradeOption CreateCard(int id, int tier)
             };
         }
 
-private void DrawBranches(TowerInstance tower, int tier)
+        private void DrawBranches(TowerInstance tower, int tier)
         {
             ClearOptions();
             var ids = UpgradeTuning.GetBranchOfferIds(tower.Faction, tier, tower.Upgrade.Branch1);
@@ -737,7 +737,7 @@ private void DrawBranches(TowerInstance tower, int tier)
             PlayerPrefs.Save();
         }
 
-private void TryRestorePending()
+        private void TryRestorePending()
         {
             if (Phase != UpgradePhase.Idle || board == null || !PlayerPrefs.HasKey(PendingKey))
             {
@@ -820,6 +820,13 @@ private void TryRestorePending()
         {
             PlayerPrefs.DeleteKey(PendingKey);
             PlayerPrefs.Save();
+        }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
         }
     }
 }

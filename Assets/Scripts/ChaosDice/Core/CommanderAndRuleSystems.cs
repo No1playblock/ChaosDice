@@ -109,7 +109,7 @@ namespace ChaosDice
             AddCharge(ChargePerGamble);
         }
 
-public bool ActivateUltimate(EconomySystem economy, YahtzeeGambleSystem gamble)
+        public bool ActivateUltimate(EconomySystem economy, YahtzeeGambleSystem gamble)
         {
             if (!CanActivateUltimate(gamble))
             {
@@ -219,17 +219,17 @@ public bool ActivateUltimate(EconomySystem economy, YahtzeeGambleSystem gamble)
             if (changed) Changed?.Invoke();
         }
 
-public int GetJanggoNoSixReliefRerolls()
+        public int GetJanggoNoSixReliefRerolls()
         {
             return 0;
         }
 
-public int GetRecoveryAttemptCount()
+        public int GetRecoveryAttemptCount()
         {
             return commander != null && commander.Archetype == CommanderArchetype.ExtraRoll ? 1 : 0;
         }
 
-public YahtzeeRank GetRecoveryTriggerRank()
+        public YahtzeeRank GetRecoveryTriggerRank()
         {
             return commander != null && commander.Archetype == CommanderArchetype.ExtraRoll
                 ? YahtzeeRank.OnePair
@@ -241,13 +241,13 @@ public YahtzeeRank GetRecoveryTriggerRank()
             return 0;
         }
 
-public float GetRecoveryTriggerProbability()
+        public float GetRecoveryTriggerProbability()
         {
             if (commander == null || commander.Archetype != CommanderArchetype.ExtraRoll) return 0f;
             return GetRankedValue("passive_a", OttugiTriggerP, 0.74f, 0.79f, 0.83f, 0.88f, 0.92f);
         }
 
-public bool ShouldTriggerRecovery(YahtzeeRank rank, YahtzeeGambleSystem gamble)
+        public bool ShouldTriggerRecovery(YahtzeeRank rank, YahtzeeGambleSystem gamble)
         {
             if (gamble == null || commander == null || commander.Archetype != CommanderArchetype.ExtraRoll) return false;
             var chance = GetRecoveryTriggerProbability();
@@ -293,7 +293,7 @@ public bool ShouldTriggerRecovery(YahtzeeRank rank, YahtzeeGambleSystem gamble)
 
 
 
-public void ApplyPreSettlementModifiers(GambleResult result, YahtzeeGambleSystem gamble = null)
+        public void ApplyPreSettlementModifiers(GambleResult result, YahtzeeGambleSystem gamble = null)
         {
             if (commander == null || result == null || commander.Archetype != CommanderArchetype.Jackpot || pendingRankLadderUses <= 0)
             {
@@ -311,7 +311,7 @@ public void ApplyPreSettlementModifiers(GambleResult result, YahtzeeGambleSystem
             Changed?.Invoke();
         }
 
-public void ApplySettlementModifiers(GambleResult result, YahtzeeGambleSystem gamble = null, int unusedFreeRerolls = 0)
+        public void ApplySettlementModifiers(GambleResult result, YahtzeeGambleSystem gamble = null, int unusedFreeRerolls = 0)
         {
             if (commander == null || result == null) return;
 
@@ -404,7 +404,7 @@ public void ApplySettlementModifiers(GambleResult result, YahtzeeGambleSystem ga
             if (changed) Changed?.Invoke();
         }
 
-private static float GetLuckyTierWeight(YahtzeeRank rank)
+        private static float GetLuckyTierWeight(YahtzeeRank rank)
         {
             switch (rank)
             {
@@ -417,7 +417,7 @@ private static float GetLuckyTierWeight(YahtzeeRank rank)
         }
 
 
-public GambleResult PreviewSettlement(int stake, YahtzeeRank rank, RuleDraftSystem rules, IReadOnlyList<int> diceValues = null, int balanceBeforeStake = 0)
+        public GambleResult PreviewSettlement(int stake, YahtzeeRank rank, RuleDraftSystem rules, IReadOnlyList<int> diceValues = null, int balanceBeforeStake = 0)
         {
             stake = Mathf.Max(1, stake);
             var previewRank = commander != null && commander.Archetype == CommanderArchetype.Jackpot && pendingRankLadderUses > 0
@@ -457,7 +457,7 @@ public GambleResult PreviewSettlement(int stake, YahtzeeRank rank, RuleDraftSyst
             return result;
         }
 
-private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
+        private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
         {
             var bonusCharge = 0f;
             if (commander != null)
@@ -506,7 +506,7 @@ private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool 
             AddCharge(ChargePerGamble + bonusCharge);
         }
 
-private bool ApplyPassive(GambleResult result)
+        private bool ApplyPassive(GambleResult result)
         {
             switch (commander.Archetype)
             {
@@ -697,6 +697,13 @@ private bool ApplyPassive(GambleResult result)
             pendingComboIncrement = 0;
             betSizeLossCarry = 0f;
             ultimatePendingResolution = false;
+        }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
         }
     }
 
@@ -1857,6 +1864,16 @@ private bool ApplyPassive(GambleResult result)
                 R(72, "불사의핵", RuleTier.Platinum, RuleDomain.Defense, SynergyTag.Base, RuleTrigger.OnWaveClear, RuleCondition.None, 0f, RuleEffect.Scripted, 1.03f, 0.10f, RuleValueKind.Multiplier, 0, "UndyingCore", "베이스가 버틸수록 회복하고 모든 타워가 영구히 강해진다.", "bastion", RuleVisualMarker.None, false, TelKind.Guard),
                 // </auto-generated-rule-data>
             };
+        }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
+            DraftOpened = null;
+            RuleSelected = null;
+            RuleActivationChanged = null;
         }
     }
 }

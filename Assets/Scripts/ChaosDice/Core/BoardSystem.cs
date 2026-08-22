@@ -97,6 +97,13 @@ namespace ChaosDice
 
             return best >= 0 ? best : (int?)null;
         }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            origin = new Vector2(0f, -3.2f);
+        }
     }
 
     public sealed class BoardSystem : MonoBehaviour
@@ -108,7 +115,8 @@ namespace ChaosDice
         };
 
         [SerializeField] private Vector2 origin = new Vector2(0f, -3.2f);
-        [SerializeField] private Vector2[] slotOffsets =
+        [SerializeField]
+        private Vector2[] slotOffsets =
         {
             new Vector2(-2.531f, 0f), new Vector2(-1.519f, 0f), new Vector2(-0.506f, 0f),
             new Vector2(0.506f, 0f), new Vector2(1.519f, 0f), new Vector2(2.531f, 0f)
@@ -597,6 +605,16 @@ namespace ChaosDice
             var spriteHeight = renderer.sprite != null ? renderer.sprite.bounds.size.y : 1f;
             var scale = spriteHeight > 0.001f ? desiredHeight / spriteHeight : desiredHeight;
             target.localScale = Vector3.one * scale;
+        }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
+            TowerSpawned = null;
+            TowerRemoved = null;
+            TowerUpgraded = null;
         }
     }
 }

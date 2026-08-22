@@ -1,3 +1,4 @@
+using UnityEngine;
 using System;
 
 namespace ChaosDice
@@ -127,6 +128,13 @@ namespace ChaosDice
             SaveManager.SaveChuru(balance);
             SaveManager.SaveChuruNextRegenAt(nextRegenAt);
             SaveManager.SaveChuruLastSavedAt(lastSavedAt);
+        }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            UtcNowProvider = null;
         }
     }
 }
