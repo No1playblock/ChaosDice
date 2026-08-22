@@ -1803,7 +1803,7 @@ private void RefreshCommander()
 
             var title = FindFirstLabel(FindChild(card.transform, "Title")) ?? FindLabel(card, 0);
             var tierName = GetRuleTierName(rule.Tier);
-            RefreshRuleCardSprites(index, card, tierName);
+            RefreshRuleCardSprites(index, card, tierName, rule);
             if (title != null)
             {
                 title.text = rule.RuleName;
@@ -1978,7 +1978,7 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
             }
         }
 
-        private void RefreshRuleCardSprites(int index, GameObject card, string tierName)
+        private void RefreshRuleCardSprites(int index, GameObject card, string tierName, RuleDefinition rule)
         {
             if (skin == null || card == null)
             {
@@ -1992,10 +1992,12 @@ private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, strin
                 ApplyAspectSprite(tierBadge.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
             }
 
+            // TierIcon is the GDD augment-family medal slot. Its legacy scene-baked name must remain.
             var tierIcon = FindChild(card.transform, "TierIcon");
             if (tierIcon != null)
             {
-                ApplyAspectSprite(tierIcon.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
+                ApplyAspectSprite(tierIcon.GetComponent<Image>(),
+                    AugmentFamilySprite(rule != null ? rule.IconId : null), Color.white);
             }
 
             var tierPill = FindChild(card.transform, "TierPill");

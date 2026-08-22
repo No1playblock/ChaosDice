@@ -273,7 +273,7 @@ namespace ChaosDice
             var end = start + new Vector2(0f, 82f);
             var color = active ? RuleFeedbackTierColor(rule.Tier) : new Color(0.52f, 0.54f, 0.60f, 0.92f);
             var message = rule.RuleName + (active ? " \uBC1C\uB3D9" : " \uD574\uC81C");
-            view.Configure(color, rule.IconId, message);
+            view.Configure(color, AugmentFamilySprite(rule.IconId), message);
             if (active)
             {
                 GameCueBus.Emit(CueKind.RuleTrigger, Vector2.zero);

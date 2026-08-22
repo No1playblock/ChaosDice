@@ -1,5 +1,6 @@
 using ChaosDice.UI;
 
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -323,7 +324,7 @@ namespace ChaosDice
                 skin != null ? skin.InGameHudCommanderPortraitRing : null, 0, 0, 160, 160, ChaosDiceUiPalette.BgWallSlot, false);
             ultimateRingBackground.color = ChaosDiceUiPalette.BgWallSlot;
             ultimateIconImage = AddPixelImage(ultimateButton.transform, "UltimateIcon",
-                skin != null ? skin.InGameHudUltimateIcon : null, 0, 0, 83, 83, Color.white, true);
+                AbilityIconSprite("abil_ultimate"), 0, 0, 83, 83, Color.white, true);
             ultimateRingFill = AddPixelImage(ultimateButton.transform, "UltimateRingFill",
                 skin != null ? skin.InGameHudCommanderPortraitRing : null, 0, 0, 160, 160, ChaosDiceUiPalette.UltGaugeFill, false);
             ultimateRingFill.color = ChaosDiceUiPalette.UltGaugeFill;
@@ -582,7 +583,8 @@ namespace ChaosDice
             SetUiCommand(card, UiCommand.RuleChoice, index);
             AddPixelImage(card.transform, "TierBadge", RuleTierIconSprite(tier), 0, 282, 85.76f, 85.76f, Color.white, true);
             AddPixelText(card.transform, "Title", title, -4, 11, 286, 82, 37, RuleTitleColor(tier), TextAlignmentOptions.Center);
-            AddPixelImage(card.transform, "TierIcon", RuleTierIconSprite(tier), 0, 152, 157.19f, 157.19f, Color.white, true);
+            // The legacy name is scene-baked; runtime refresh fills this with the augment family icon.
+            AddPixelImage(card.transform, "TierIcon", null, 0, 152, 157.19f, 157.19f, Color.white, true);
             AddPixelText(card.transform, "Description", description, 0, -118, 278, 176, 25, RuleDescriptionColor(tier), TextAlignmentOptions.Center);
             AddRuleBranchContainer(card.transform, tier);
             MakeRuleRefreshButton(parent, GetRuleRefreshButtonName(index), tier, RuleRefreshX(tier, x), -455);
@@ -670,6 +672,82 @@ namespace ChaosDice
             }
 
             return tier == "Platinum" ? skin.RuleTierIconPlatinum : tier == "Silver" ? skin.RuleTierIconSilver : skin.RuleTierIconGold;
+        }
+
+        // Augment family icons shared by RuleData.IconId (claw/aim/pierce/dot/splash/mark/
+        // growth/die/hand/coin/jackpot/risk/bastion).
+        // Canonical design: design/gdd/규칙-데이터베이스.md §증강 아이콘 체계
+        private readonly Dictionary<string, Sprite> augmentFamilySprites = new Dictionary<string, Sprite>();
+
+        private Sprite AugmentFamilySprite(string iconId)
+        {
+            if (string.IsNullOrWhiteSpace(iconId))
+            {
+                return null;
+            }
+
+            if (augmentFamilySprites.TryGetValue(iconId, out var cached))
+            {
+                return cached;
+            }
+
+            var sprite = Resources.Load<Sprite>("UI/AugmentIcons/aug_fam_" + iconId);
+            if (sprite == null)
+            {
+                Debug.LogError("[AugmentIcon] sprite not found for IconId=" + iconId
+                    + " (expected Assets/Resources/UI/AugmentIcons/aug_fam_" + iconId + ".png)");
+            }
+
+            augmentFamilySprites[iconId] = sprite;
+            return sprite;
+        }
+
+        // 어빌리티·갈래 아이콘 23종.
+        // 정본: design/gdd/개체-강화-시스템.md §갈래 18종 · 커맨더-어빌리티-데이터.md §R8
+        private readonly Dictionary<string, Sprite> abilityIconSprites = new Dictionary<string, Sprite>();
+
+        private Sprite AbilityIconSprite(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return null;
+            }
+
+            if (abilityIconSprites.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            var sprite = Resources.Load<Sprite>("UI/AbilityIcons/" + key);
+            if (sprite == null)
+            {
+                Debug.LogError("[AbilityIcon] sprite not found: " + key
+                    + " (expected Assets/Resources/UI/AbilityIcons/" + key + ".png)");
+            }
+
+            abilityIconSprites[key] = sprite;
+            return sprite;
+        }
+
+        // GetBranchOfferIds()의 실제 배치: 0=A, 1=C, 2=D, 3=B, 4=E, 5=F.
+        private static readonly string[] BranchFactionSlugs = { "alley", "sniper", "witch" };
+        private static readonly string[] BranchOffsetLetters = { "a", "c", "d", "b", "e", "f" };
+
+        private static string TowerBranchIconKey(int branchId)
+        {
+            if (branchId < 0)
+            {
+                return null;
+            }
+
+            var faction = branchId / 6;
+            var offset = branchId % 6;
+            if (faction >= BranchFactionSlugs.Length)
+            {
+                return null;
+            }
+
+            return "twr_branch_" + BranchFactionSlugs[faction] + "_" + BranchOffsetLetters[offset];
         }
 
         private static Color RuleTint(string tier)

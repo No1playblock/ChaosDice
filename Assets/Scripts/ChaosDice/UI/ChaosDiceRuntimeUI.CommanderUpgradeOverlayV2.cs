@@ -346,6 +346,18 @@ namespace ChaosDice
         }
 
 
+        // 메타 강화 3축 — A 효과강화 / B 효율·회전 / C 고유 (커맨더-어빌리티-데이터.md §R8)
+        private static string MetaBranchIconKey(int index)
+        {
+            switch (index)
+            {
+                case 0: return "meta_amplify";
+                case 1: return "meta_cycle";
+                case 2: return "meta_unique";
+                default: return null;
+            }
+        }
+
         private void RefreshCommanderUpgradeV2BranchCard(Transform modal, CommanderProfile commander, int index, CommanderBranchDisplay data)
         {
             var letter = ((char)('A' + index)).ToString();
@@ -357,7 +369,7 @@ namespace ChaosDice
 
             var rank = GetCommanderBranchRank(commander, CommanderBranchIdV2(commanderDetailUltimateTab, index));
             SetChildLabelText(card.transform, "Title", data.Name);
-            SetChildImageSprite(card.transform, "Icon", CommanderDetailOptionIcon(data.Icon));
+            SetChildImageSprite(card.transform, "Icon", AbilityIconSprite(MetaBranchIconKey(index)));
             var current = rank > 0 && data.Values != null && data.Values.Length >= rank ? data.Values[rank - 1] : string.Empty;
             SetChildLabelText(card.transform, "Description", rank == 0 ? "미해금 — 강화하면 열려요." : data.Description.Replace("{v}", current));
             SetLabelColor(card.transform, "Description", rank == 0 ? ChaosDiceUiPalette.TextDisabled : ChaosDiceUiPalette.TextBody);
