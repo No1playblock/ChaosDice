@@ -55,7 +55,7 @@ namespace ChaosDice
         {
             if (!ChuruWallet.TrySpendRunCost())
             {
-                ShowChuruNapPopover();
+                churuScreen?.ShowChuruNapPopover();
                 return;
             }
 

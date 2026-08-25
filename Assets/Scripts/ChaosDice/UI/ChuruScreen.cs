@@ -9,13 +9,20 @@ using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    /// <summary>
+    /// 츄르 재화 UI(로비 칩·낮잠 팝오버·시작 버튼 상태).
+    /// ChaosDiceRuntimeUI가 소유·생성한다. MonoBehaviour가 아니다.
+    /// </summary>
+    internal sealed class ChuruScreen
     {
+        private readonly ChaosDiceUiSkin skin;
+        private readonly Canvas canvas;
+        private readonly System.Func<bool> isChuruUiVisible;
+        private readonly System.Func<string> currentCommanderName;
+        private readonly System.Action<bool> applyStartButtonState;
+
         private readonly List<TextMeshProUGUI> lobbyChuruAmountLabels = new List<TextMeshProUGUI>(2);
         private readonly List<TextMeshProUGUI> lobbyChuruTimerLabels = new List<TextMeshProUGUI>(2);
-        private readonly Dictionary<Button, string> churuReadyButtonLabels = new Dictionary<Button, string>();
-        private readonly Dictionary<Button, Color> churuReadyButtonColors = new Dictionary<Button, Color>();
-        private readonly Dictionary<Button, Color> churuReadyButtonLabelColors = new Dictionary<Button, Color>();
 
 
         private GameObject churuNapPopover;
@@ -25,7 +32,21 @@ namespace ChaosDice
         private bool churuNapPopoverShownThisSession;
         private float nextChuruUiTickAt;
 
-        private void CacheChuruUiReferences()
+        internal ChuruScreen(
+            ChaosDiceUiSkin skin,
+            Canvas canvas,
+            System.Func<bool> isChuruUiVisible,
+            System.Func<string> currentCommanderName,
+            System.Action<bool> applyStartButtonState)
+        {
+            this.skin = skin;
+            this.canvas = canvas;
+            this.isChuruUiVisible = isChuruUiVisible;
+            this.currentCommanderName = currentCommanderName;
+            this.applyStartButtonState = applyStartButtonState;
+        }
+
+        internal void CacheChuruUiReferences()
         {
             if (canvas == null)
             {
@@ -99,13 +120,13 @@ namespace ChaosDice
         }
 
 
-        private void InvalidateChuruUiReferenceCache()
+        internal void InvalidateChuruUiReferenceCache()
         {
             churuUiReferencesCached = false;
             CacheChuruUiReferences();
         }
 
-        private void RefreshLobbyChuruAmountLabels()
+        internal void RefreshLobbyChuruAmountLabels()
         {
             CacheChuruUiReferences();
             var value = FormatChuruBalance(ChuruWallet.Balance);
@@ -140,7 +161,7 @@ namespace ChaosDice
             return string.Format("{0}:{1:00}", seconds / 60, seconds % 60);
         }
 
-        private void UpdateChuruUi()
+        internal void UpdateChuruUi()
         {
             if (!Application.isPlaying)
             {
@@ -155,10 +176,7 @@ namespace ChaosDice
                 HideChuruNapPopover();
             }
 
-            var mainLobbyVisible = commanderPanel != null && commanderPanel.activeInHierarchy;
-            var commanderUpgradeVisible = commanderUpgradePanel != null && commanderUpgradePanel.activeInHierarchy;
-            if ((!mainLobbyVisible && !commanderUpgradeVisible)
-                || Time.unscaledTime < nextChuruUiTickAt)
+            if (!isChuruUiVisible() || Time.unscaledTime < nextChuruUiTickAt)
             {
                 return;
             }
@@ -172,75 +190,12 @@ namespace ChaosDice
             RefreshLobbyChuruAmountLabels();
         }
 
-        private void CacheChuruReadyButtonState(Button button)
+        internal void RefreshChuruStartButtonVisuals()
         {
-            if (button == null)
-            {
-                return;
-            }
-
-            if (!churuReadyButtonColors.ContainsKey(button))
-            {
-                churuReadyButtonColors.Add(
-                    button,
-                    button.targetGraphic != null ? button.targetGraphic.color : Color.white);
-            }
-
-            if (!churuReadyButtonLabels.ContainsKey(button))
-            {
-                var label = FindFirstLabel(button.gameObject);
-                churuReadyButtonLabels.Add(button, label != null ? label.text : string.Empty);
-            }
-
-            if (!churuReadyButtonLabelColors.ContainsKey(button))
-            {
-                var label = FindFirstLabel(button.gameObject);
-                churuReadyButtonLabelColors.Add(button, label != null ? label.color : Color.white);
-            }
-
-        }
-
-        private void RefreshChuruStartButtonVisuals()
-        {
-            var index = (int)UiCommand.StartRun;
-            if (index <= 0 || index >= buttonsByCommand.Length)
-            {
-                return;
-            }
-
-            var buttons = buttonsByCommand[index];
-            if (buttons == null)
-            {
-                return;
-            }
-
             var canStart = ChuruWallet.Balance >= ChuruConfig.RunCost;
-            for (var i = 0; i < buttons.Count; i++)
-            {
-                var button = buttons[i];
-                if (button == null)
-                {
-                    continue;
-                }
-
-                CacheChuruReadyButtonState(button);
-                button.interactable = true;
-                if (button.targetGraphic != null)
-                {
-                    button.targetGraphic.color = canStart
-                        ? churuReadyButtonColors[button]
-                        : ChaosDiceUiPalette.BtnDisabled;
-                }
-
-                var label = FindFirstLabel(button.gameObject);
-                if (label != null)
-                {
-                    label.text = canStart ? churuReadyButtonLabels[button] : "회복 중";
-                    label.color = canStart ? churuReadyButtonLabelColors[button] : ChaosDiceUiPalette.TextDisabled;
-                }
-            }
+            applyStartButtonState(canStart);
         }
-        private void BindChuruNapPopoverActions()
+        internal void BindChuruNapPopoverActions()
         {
             CacheChuruUiReferences();
             if (churuNapPopover == null)
@@ -256,7 +211,7 @@ namespace ChaosDice
             }
         }
 
-        private void ShowChuruNapPopover()
+        internal void ShowChuruNapPopover()
         {
             if (churuNapPopoverShownThisSession)
             {
@@ -270,10 +225,7 @@ namespace ChaosDice
             }
 
             churuNapPopoverShownThisSession = true;
-            var profiles = GetCommanderProfiles();
-            var commanderNameValue = profiles != null && profiles.Length > 0
-                ? profiles[Mathf.Clamp(selectedCommanderIndex, 0, profiles.Length - 1)].DisplayName
-                : "커맨더";
+            var commanderNameValue = currentCommanderName();
             if (churuNapTitle != null)
             {
                 churuNapTitle.text = commanderNameValue + "이가 낮잠 자는 중";
@@ -289,12 +241,124 @@ namespace ChaosDice
             churuNapPopover.SetActive(true);
         }
 
-        private void HideChuruNapPopover()
+        internal void HideChuruNapPopover()
         {
             if (churuNapPopover != null)
             {
                 churuNapPopover.SetActive(false);
             }
+        }
+
+        private GameObject FindLobbyTopBar(Transform screenRoot)
+        {
+            return FindChild(screenRoot, "TopResourceBar") ?? FindChild(screenRoot, "TopNavBar");
+        }
+
+        private void ConfigureLobbyChuruChip(GameObject slot)
+        {
+            if (slot == null)
+            {
+                return;
+            }
+
+            Place(slot.GetComponent<RectTransform>(), -120f, 0f, 240f, 92f);
+            var background = slot.GetComponent<Image>();
+            if (background != null)
+            {
+                background.sprite = null;
+                background.color = Color.clear;
+                background.raycastTarget = false;
+            }
+
+            var iconObject = FindChild(slot.transform, "ChuruIcon");
+            if (iconObject != null)
+            {
+                Place(iconObject.GetComponent<RectTransform>(), -78f, 14f, 48f, 48f);
+                var icon = iconObject.GetComponent<Image>();
+                if (icon != null)
+                {
+                    icon.sprite = skin != null ? skin.IconChuru : null;
+                    icon.color = Color.white;
+                    icon.preserveAspect = true;
+                    icon.raycastTarget = false;
+                    iconObject.SetActive(icon.sprite != null);
+                }
+            }
+
+            ConfigureLobbyChuruText(
+                FindChild(slot.transform, "LobbyChuruAmount"),
+                26f,
+                14f,
+                150f,
+                44f,
+                30f,
+                ChaosDiceUiPalette.TextBody);
+            ConfigureLobbyChuruText(
+                FindChild(slot.transform, "LobbyChuruTimer"),
+                0f,
+                -28f,
+                200f,
+                30f,
+                22f,
+                ChaosDiceUiPalette.TextSecondary);
+        }
+
+        private static void ConfigureLobbyChuruText(
+            GameObject holder,
+            float x,
+            float y,
+            float width,
+            float height,
+            float fontSize,
+            Color color)
+        {
+            if (holder == null)
+            {
+                return;
+            }
+
+            Place(holder.GetComponent<RectTransform>(), x, y, width, height);
+            var label = FindFirstLabel(holder);
+            if (label != null)
+            {
+                label.fontSize = fontSize;
+                label.fontSizeMax = fontSize;
+                label.color = color;
+                label.alignment = TextAlignmentOptions.Center;
+                label.raycastTarget = false;
+            }
+
+            var holderGraphic = holder.GetComponent<Graphic>();
+            if (holderGraphic != null)
+            {
+                holderGraphic.raycastTarget = false;
+            }
+        }
+
+        private static bool SetProfileElementGeometry(
+            Transform profile,
+            string objectName,
+            float x,
+            float y,
+            float width,
+            float height)
+        {
+            var target = FindChild(profile, objectName);
+            var rect = target != null ? target.GetComponent<RectTransform>() : null;
+            if (rect == null)
+            {
+                return false;
+            }
+
+            var position = new Vector2(x, y);
+            var size = new Vector2(width, height);
+            if (rect.anchoredPosition == position && rect.sizeDelta == size)
+            {
+                return false;
+            }
+
+            Place(rect, x, y, width, height);
+            return true;
         }
     }
 }

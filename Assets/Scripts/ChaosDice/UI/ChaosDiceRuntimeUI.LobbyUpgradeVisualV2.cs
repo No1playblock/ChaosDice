@@ -52,8 +52,6 @@ namespace ChaosDice
             }
 
             changed |= EnsureLobbyNotificationBadgeVisualV2(commanderPanel.transform);
-            changed |= EnsureLobbyProfileChipSize(commanderPanel.transform);
-            changed |= EnsureLobbyChuruChip(commanderPanel.transform);
             changed |= EnsureLobbySelectedPointerVisualV2(commanderPanel.transform);
             MarkLobbyVisualV2Dirty(changed);
         }
@@ -155,7 +153,6 @@ namespace ChaosDice
             }
 
             changed |= EnsureLobbySelectedPointerVisualV2(commanderUpgradePanel.transform);
-            changed |= EnsureLobbyChuruChip(commanderUpgradePanel.transform);
             MarkLobbyVisualV2Dirty(changed);
         }
 

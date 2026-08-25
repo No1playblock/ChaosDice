@@ -12,7 +12,7 @@ namespace ChaosDice
 
         private void ShowCommanderUpgradeScreen()
         {
-            HideChuruNapPopover();
+            churuScreen?.HideChuruNapPopover();
             activeLobbyScreen = LobbyScreenCommanderUpgrade;
             EnsureCommanderUpgradeRoster();
             BindButtonActions();
@@ -36,7 +36,6 @@ namespace ChaosDice
                 AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
             }
 
-            EnsureLobbyChuruChip(panel.transform);
             AddPixelImage(panel.transform, "CommanderUpgradeTitleArt", skin != null ? skin.CommanderUpgradeTitle : null, 0, 595, 620, 158, Color.white, true);
             AddPixelImage(panel.transform, "TitlePawLeft", skin != null ? skin.LeaderboardPawTitleIcon : null, -360, 592, 62, 62, new Color(1f, 0.86f, 0.52f, 0.98f), true);
             AddPixelImage(panel.transform, "TitlePawRight", skin != null ? skin.LeaderboardPawTitleIcon : null, 360, 592, 62, 62, new Color(1f, 0.86f, 0.52f, 0.98f), true);

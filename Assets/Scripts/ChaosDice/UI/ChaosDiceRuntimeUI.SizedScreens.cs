@@ -51,7 +51,6 @@ namespace ChaosDice
             PlaceAnchored(goldSlot.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), -260, 0, 452, 86);
             AddPixelImage(goldSlot.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, -154, 0, 70, 72, Color.white, true);
             lobbySilverBellText = AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            EnsureLobbyChuruChip(panel.transform);
             AddMainLobbyV4Profile(panel.transform);
 
             var selector = AddPixelPanel(panel.transform, "CharacterSelector", 0, 0, 1080, 1260, new Color(0f, 0f, 0f, 0f), null);

@@ -170,7 +170,9 @@ namespace ChaosDice.Tests
         [Test]
         public void test_partial_balance_display_and_button()
         {
-            var format = typeof(ChaosDiceRuntimeUI).GetMethod("FormatChuruBalance", PrivateStatic);
+            var format = typeof(ChaosDiceRuntimeUI).Assembly
+                .GetType("ChaosDice.ChuruScreen")
+                ?.GetMethod("FormatChuruBalance", PrivateStatic);
             Assert.That(format, Is.Not.Null);
 
             SetWallet(3, now + ChuruConfig.RegenIntervalSeconds, now);

@@ -34,6 +34,7 @@ namespace ChaosDice.Tests
             ["RuleFeedback"] = "ChaosDiceRuntimeUI.RuleFeedback.cs",
             ["SizedScreens"] = "ChaosDiceRuntimeUI.SizedScreens.cs",
             ["SettingsScreen"] = "SettingsScreen.cs",
+            ["ChuruScreen"] = "ChuruScreen.cs",
             ["TowerUpgradeOverlay"] = "ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs",
             ["ScreenVfx"] = "ChaosDiceRuntimeUI.ScreenVfx.cs",
             ["TowerSell"] = "ChaosDiceRuntimeUI.TowerSell.cs",

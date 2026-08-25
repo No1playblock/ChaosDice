@@ -32,7 +32,7 @@ namespace ChaosDice
             EnsureCommanderRosterVisualV2();
             EnsureCommanderDetailVisualV2();
             RetrofitTowerUpgradeOverlayForEditor();
-            InvalidateChuruUiReferenceCache();
+            churuScreen?.InvalidateChuruUiReferenceCache();
         }
     }
 }

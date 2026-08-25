@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using ChaosDice.UI;
 using TMPro;
@@ -50,6 +51,10 @@ namespace ChaosDice
         [SerializeField] private GameLoopManager manager;
         [SerializeField] private ChaosDiceUiSkin skin;
         private SettingsScreen settingsScreen;
+        private ChuruScreen churuScreen;
+        private readonly Dictionary<Button, string> churuReadyButtonLabels = new Dictionary<Button, string>();
+        private readonly Dictionary<Button, Color> churuReadyButtonColors = new Dictionary<Button, Color>();
+        private readonly Dictionary<Button, Color> churuReadyButtonLabelColors = new Dictionary<Button, Color>();
 
         private Canvas canvas;
         private GameObject commanderPanel;
@@ -251,7 +256,7 @@ namespace ChaosDice
                         CancelScreenVfx();
                     }
                     UpdateNextWaveBadgePulse();
-                    UpdateChuruUi();
+                    churuScreen?.UpdateChuruUi();
                     UpdateProfileOverlayInput();
                     UpdateAvatarPickerInput();
                     UpdateTowerUpgradeSellInput();
@@ -456,7 +461,8 @@ namespace ChaosDice
             rulePanel = FindChild(canvas.transform, "RuleDraft");
             gameOverPanel = FindChild(canvas.transform, "GameOver");
             CacheMockupScreens();
-            InvalidateChuruUiReferenceCache();
+            InitializeChuruScreen();
+            churuScreen.InvalidateChuruUiReferenceCache();
 
             inGameProfileOverlayPanel = FindChild(canvas.transform, "InGameProfileOverlay");
             debugStatePanel = FindChild(canvas.transform, "DebugStateOverlay");
@@ -581,7 +587,7 @@ namespace ChaosDice
                         return;
                     }
 
-                    CacheChuruUiReferences();
+                    churuScreen?.CacheChuruUiReferences();
                     ClearButtonCommandCache();
                     var tags = canvas.GetComponentsInChildren<UiCommandTag>(true);
                     for (var i = 0; i < tags.Length; i++)
@@ -600,7 +606,7 @@ namespace ChaosDice
                         CacheButtonCommand(tag.Command, button);
                     }
 
-                    BindChuruNapPopoverActions();
+                    churuScreen?.BindChuruNapPopoverActions();
                     settingsScreen.BindSettingsOverlayActions();
                     if (diceStakeSlider != null)
                     {
@@ -1305,7 +1311,7 @@ namespace ChaosDice
             if ((areas & UiRefreshArea.LobbyCurrency) != 0)
             {
                 RefreshLobbySilverBellAmountLabels();
-                RefreshLobbyChuruAmountLabels();
+                churuScreen?.RefreshLobbyChuruAmountLabels();
 
             }
 
@@ -1476,7 +1482,7 @@ namespace ChaosDice
                         commanderFullBodyFallbackText.gameObject.SetActive(displayedFullBody == null);
                     }
 
-                    RefreshLobbyChuruAmountLabels();
+                    churuScreen?.RefreshLobbyChuruAmountLabels();
                 }
 
         private CommanderProfile[] GetCommanderProfiles()
@@ -1771,6 +1777,95 @@ namespace ChaosDice
             {
                 payoutTableText.text = "\uBC30\uB2F9\uD45C  \uD398\uC5B4x0.10  \uD22C\uD398\uC5B4x0.20  \uD2B8\uB9AC\uD50Cx0.40  \uD480\uD558\uC6B0\uC2A4x1.10  \uD3EC\uCE74\uB4DCx1.50  \uC2A4\uD2B8x2.20  \uC57C\uCD94x4.00";
             }
+        }
+
+        private void InitializeChuruScreen()
+        {
+            if (churuScreen != null || canvas == null)
+            {
+                return;
+            }
+
+            churuScreen = new ChuruScreen(
+                skin,
+                canvas,
+                () => (commanderPanel != null && commanderPanel.activeInHierarchy)
+                    || (commanderUpgradePanel != null && commanderUpgradePanel.activeInHierarchy),
+                () =>
+                {
+                    var profiles = GetCommanderProfiles();
+                    var commanderNameValue = profiles != null && profiles.Length > 0
+                        ? profiles[Mathf.Clamp(selectedCommanderIndex, 0, profiles.Length - 1)].DisplayName
+                        : "커맨더";
+                    return commanderNameValue;
+                },
+                canStart =>
+                {
+                    var index = (int)UiCommand.StartRun;
+                    if (index <= 0 || index >= buttonsByCommand.Length)
+                    {
+                        return;
+                    }
+
+                    var buttons = buttonsByCommand[index];
+                    if (buttons == null)
+                    {
+                        return;
+                    }
+
+                    for (var i = 0; i < buttons.Count; i++)
+                    {
+                        var button = buttons[i];
+                        if (button == null)
+                        {
+                            continue;
+                        }
+
+                        CacheChuruReadyButtonState(button);
+                        button.interactable = true;
+                        if (button.targetGraphic != null)
+                        {
+                            button.targetGraphic.color = canStart
+                                ? churuReadyButtonColors[button]
+                                : ChaosDiceUiPalette.BtnDisabled;
+                        }
+
+                        var label = FindFirstLabel(button.gameObject);
+                        if (label != null)
+                        {
+                            label.text = canStart ? churuReadyButtonLabels[button] : "회복 중";
+                            label.color = canStart ? churuReadyButtonLabelColors[button] : ChaosDiceUiPalette.TextDisabled;
+                        }
+                    }
+                });
+        }
+
+        private void CacheChuruReadyButtonState(Button button)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            if (!churuReadyButtonColors.ContainsKey(button))
+            {
+                churuReadyButtonColors.Add(
+                    button,
+                    button.targetGraphic != null ? button.targetGraphic.color : Color.white);
+            }
+
+            if (!churuReadyButtonLabels.ContainsKey(button))
+            {
+                var label = FindFirstLabel(button.gameObject);
+                churuReadyButtonLabels.Add(button, label != null ? label.text : string.Empty);
+            }
+
+            if (!churuReadyButtonLabelColors.ContainsKey(button))
+            {
+                var label = FindFirstLabel(button.gameObject);
+                churuReadyButtonLabelColors.Add(button, label != null ? label.color : Color.white);
+            }
+
         }
 
         private void UpdateHudSpeedLabel(int speed)
@@ -2160,7 +2255,7 @@ namespace ChaosDice
             SetButtonInteractable(UiCommand.StartWave, inPrep);
             SetButtonInteractable(UiCommand.HudSpeedToggle, inRun);
             SetButtonInteractable(UiCommand.Ultimate, inRun && manager.CommanderAbility != null && manager.CommanderAbility.CanActivateUltimate(manager.Gamble));
-            RefreshChuruStartButtonVisuals();
+            churuScreen?.RefreshChuruStartButtonVisuals();
 
         }
 
@@ -2191,7 +2286,7 @@ namespace ChaosDice
 
                     if (!ChuruWallet.TrySpendRunCost())
                     {
-                        ShowChuruNapPopover();
+                        churuScreen?.ShowChuruNapPopover();
                         return;
                     }
 
