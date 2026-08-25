@@ -1,8 +1,9 @@
-using ChaosDice.UI;
+﻿using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {

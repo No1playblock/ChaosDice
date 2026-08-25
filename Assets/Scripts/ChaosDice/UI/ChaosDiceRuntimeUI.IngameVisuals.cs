@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {
@@ -803,12 +804,6 @@ namespace ChaosDice
             {
                 image.color = color;
             }
-        }
-
-        private static void SetTextColor(Transform root, string name, Color color)
-        {
-            var target = FindChild(root, name);
-            SetFirstLabelColor(target, color);
         }
 
         private static void SetFirstLabelColor(GameObject target, Color color)

@@ -1,8 +1,9 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {
@@ -417,13 +418,6 @@ namespace ChaosDice
                 image.raycastTarget = false;
             }
             return panel;
-        }
-
-        private static void PlaceNamed(Transform root, string name, float x, float y, float width, float height)
-        {
-            var target = FindChild(root, name);
-            var rect = target != null ? target.GetComponent<RectTransform>() : null;
-            if (rect != null) Place(rect, x, y, width, height);
         }
 
         private void EnsureUltimateChargeSegments(Transform ultimate)

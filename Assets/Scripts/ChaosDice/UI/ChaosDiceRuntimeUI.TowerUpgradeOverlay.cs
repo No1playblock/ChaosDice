@@ -1,7 +1,8 @@
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using ChaosDice.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {
@@ -622,14 +623,6 @@ namespace ChaosDice
             }
             CacheTowerUpgradeBranchPresentingAssetReferences();
 
-        }
-
-        private static void AddBorder(GameObject target, Color color, float width)
-        {
-            var outline = target.GetComponent<Outline>() ?? target.AddComponent<Outline>();
-            outline.effectColor = color;
-            outline.effectDistance = new Vector2(width, -width);
-            outline.useGraphicAlpha = true;
         }
 
 

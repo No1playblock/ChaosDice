@@ -1,3 +1,5 @@
+﻿using static ChaosDice.ChaosDiceUiKit;
+
 namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI

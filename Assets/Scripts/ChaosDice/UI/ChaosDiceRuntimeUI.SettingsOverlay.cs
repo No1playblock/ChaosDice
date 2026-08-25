@@ -1,7 +1,8 @@
-using ChaosDice.UI;
+﻿using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {
@@ -492,23 +493,6 @@ namespace ChaosDice
             }
         }
 
-        private static bool IsChildOf(Transform candidate, Transform parent)
-        {
-            if (candidate == null || parent == null)
-            {
-                return false;
-            }
-
-            for (var current = candidate; current != null; current = current.parent)
-            {
-                if (current == parent)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
 
         private static void StretchWithOffsets(RectTransform rect, float left, float right, float bottom, float top)
         {

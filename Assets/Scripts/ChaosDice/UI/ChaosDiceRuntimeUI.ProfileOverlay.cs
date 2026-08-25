@@ -1,8 +1,9 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ChaosDice.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {

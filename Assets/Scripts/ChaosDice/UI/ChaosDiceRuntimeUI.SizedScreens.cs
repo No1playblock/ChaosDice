@@ -1,4 +1,5 @@
-using ChaosDice.UI;
+﻿using ChaosDice.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 using System.Collections.Generic;
 using TMPro;
@@ -821,45 +822,6 @@ namespace ChaosDice
             text.fontSizeMax = 30;
         }
 
-        private GameObject AddPixelPanel(Transform parent, string name, float x, float y, float width, float height, Color color, Sprite sprite, UiCommand command = UiCommand.None, int param = 0)
-        {
-            var panel = CreatePanel(name, parent, color);
-            ApplySprite(panel.GetComponent<Image>(), sprite, color);
-            if (command != UiCommand.None)
-            {
-                SetUiCommand(panel, command, param);
-            }
-            Place(panel.GetComponent<RectTransform>(), x, y, width, height);
-            return panel;
-        }
-
-        private TextMeshProUGUI AddPixelText(Transform parent, string name, string text, float x, float y, float width, float height, float size, Color color, TextAlignmentOptions alignment)
-        {
-            var holder = new GameObject(name, typeof(RectTransform));
-            holder.transform.SetParent(parent, false);
-            Place(holder.GetComponent<RectTransform>(), x, y, width, height);
-            var label = AddLabel(holder.transform, text, size, alignment);
-            label.color = color;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = Mathf.Max(12f, size * 0.55f);
-            label.fontSizeMax = size;
-            Stretch(label.GetComponent<RectTransform>());
-            return label;
-        }
-
-        private Image AddPixelImage(Transform parent, string name, Sprite sprite, float x, float y, float width, float height, Color color, bool preserveAspect)
-        {
-            var holder = new GameObject(name, typeof(RectTransform), typeof(Image));
-            holder.transform.SetParent(parent, false);
-            Place(holder.GetComponent<RectTransform>(), x, y, width, height);
-            var image = holder.GetComponent<Image>();
-            image.sprite = sprite;
-            image.color = sprite != null ? color : new Color(color.r, color.g, color.b, Mathf.Min(color.a, 0.22f));
-            image.preserveAspect = preserveAspect;
-            image.raycastTarget = false;
-            return image;
-        }
-
         private static void ConfigureDiceActionButtonPressFeedback(Button button)
         {
             if (button == null)
@@ -890,22 +852,5 @@ namespace ChaosDice
             return button;
         }
 
-        private static void Place(RectTransform rect, float x, float y, float width, float height)
-        {
-            rect.anchorMin = new Vector2(0.5f, 0.5f);
-            rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = new Vector2(x, y);
-            rect.sizeDelta = new Vector2(width, height);
-        }
-
-        private static void PlaceAnchored(RectTransform rect, Vector2 anchor, Vector2 pivot, float x, float y, float width, float height)
-        {
-            rect.anchorMin = anchor;
-            rect.anchorMax = anchor;
-            rect.pivot = pivot;
-            rect.anchoredPosition = new Vector2(x, y);
-            rect.sizeDelta = new Vector2(width, height);
-        }
     }
 }

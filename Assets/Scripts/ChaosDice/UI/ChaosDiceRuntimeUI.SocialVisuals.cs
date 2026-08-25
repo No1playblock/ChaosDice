@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.Linq;
 using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {

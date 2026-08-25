@@ -1,0 +1,312 @@
+﻿using ChaosDice.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ChaosDice
+{
+    /// <summary>
+    /// 화면에 종속되지 않는 순수 UI 유틸리티. 도메인 지식(규칙·커맨더·타워 등)을 담지 않는다.
+    /// 도메인을 아는 헬퍼는 각 화면 코드에 남긴다.
+    /// </summary>
+    internal static class ChaosDiceUiKit
+    {
+        internal static GameObject FindChild(Transform root, string childName)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            for (var i = 0; i < root.childCount; i++)
+            {
+                var child = root.GetChild(i);
+                if (child.name == childName)
+                {
+                    return child.gameObject;
+                }
+
+                var nested = FindChild(child, childName);
+                if (nested != null)
+                {
+                    return nested;
+                }
+            }
+
+            return null;
+        }
+
+        internal static TextMeshProUGUI FindLabel(GameObject root, int index)
+        {
+            if (root == null)
+            {
+                return null;
+            }
+
+            var labels = root.GetComponentsInChildren<TextMeshProUGUI>(true);
+            return index >= 0 && index < labels.Length ? labels[index] : null;
+        }
+
+        internal static TextMeshProUGUI FindFirstLabel(GameObject root)
+        {
+            return FindLabel(root, 0);
+        }
+
+        internal static bool IsChildOf(Transform candidate, Transform parent)
+        {
+            if (candidate == null || parent == null)
+            {
+                return false;
+            }
+
+            for (var current = candidate; current != null; current = current.parent)
+            {
+                if (current == parent)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        internal static void SetVisible(GameObject target, bool visible)
+        {
+            if (target != null)
+            {
+                target.SetActive(visible);
+            }
+        }
+
+        internal static void DestroyUiObject(GameObject target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Object.Destroy(target);
+            }
+            else
+            {
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        internal static void Place(RectTransform rect, float x, float y, float width, float height)
+        {
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        internal static void PlaceAnchored(RectTransform rect, Vector2 anchor, Vector2 pivot, float x, float y, float width, float height)
+        {
+            rect.anchorMin = anchor;
+            rect.anchorMax = anchor;
+            rect.pivot = pivot;
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        internal static void PlaceNamed(Transform root, string name, float x, float y, float width, float height)
+        {
+            var target = FindChild(root, name);
+            var rect = target != null ? target.GetComponent<RectTransform>() : null;
+            if (rect != null) Place(rect, x, y, width, height);
+        }
+
+        internal static void Stretch(RectTransform rect, float left = 0f, float right = 0f, float top = 0f, float bottom = 0f)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(left, bottom);
+            rect.offsetMax = new Vector2(-right, -top);
+        }
+
+        internal static void Anchor(RectTransform rect, Vector2 min, Vector2 max)
+        {
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        internal static void ApplySprite(Image image, Sprite sprite, Color fallbackColor)
+        {
+            if (image == null)
+            {
+                return;
+            }
+
+            image.sprite = sprite;
+            image.color = sprite != null ? Color.white : fallbackColor;
+            image.type = sprite != null && sprite.border != Vector4.zero
+                ? Image.Type.Sliced
+                : Image.Type.Simple;
+            image.preserveAspect = false;
+        }
+
+        internal static UiCommandTag SetUiCommand(GameObject target, UiCommand command, int param = 0)
+        {
+            if (target == null)
+            {
+                return null;
+            }
+
+            var tag = target.GetComponent<UiCommandTag>();
+            if (tag == null)
+            {
+                tag = target.AddComponent<UiCommandTag>();
+            }
+
+            tag.Command = command;
+            tag.Param = param;
+            return tag;
+        }
+
+        internal static void SetTextColor(Transform root, string name, Color color)
+        {
+            var target = FindChild(root, name);
+            var label = FindFirstLabel(target);
+            if (label != null)
+            {
+                label.color = color;
+            }
+        }
+
+        internal static void SetChildLabelText(Transform root, string childName, string value)
+        {
+            var child = FindChild(root, childName);
+            var label = FindFirstLabel(child);
+            if (label != null)
+            {
+                label.text = value;
+            }
+        }
+
+        internal static void SetChildImageSprite(Transform root, string childName, Sprite sprite)
+        {
+            var child = FindChild(root, childName);
+            var image = child != null ? child.GetComponent<Image>() : null;
+            if (image != null)
+            {
+                image.sprite = sprite;
+                image.color = sprite != null ? Color.white : image.color;
+            }
+        }
+
+        internal static GameObject AddPixelPanel(Transform parent, string name, float x, float y, float width, float height, Color color, Sprite sprite, UiCommand command = UiCommand.None, int param = 0)
+        {
+            var panel = CreatePanel(name, parent, color);
+            ApplySprite(panel.GetComponent<Image>(), sprite, color);
+            if (command != UiCommand.None)
+            {
+                SetUiCommand(panel, command, param);
+            }
+            Place(panel.GetComponent<RectTransform>(), x, y, width, height);
+            return panel;
+        }
+
+        internal static TextMeshProUGUI AddPixelText(Transform parent, string name, string text, float x, float y, float width, float height, float size, Color color, TextAlignmentOptions alignment)
+        {
+            var holder = new GameObject(name, typeof(RectTransform));
+            holder.transform.SetParent(parent, false);
+            Place(holder.GetComponent<RectTransform>(), x, y, width, height);
+            var label = AddLabel(holder.transform, text, size, alignment);
+            label.color = color;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = Mathf.Max(12f, size * 0.55f);
+            label.fontSizeMax = size;
+            Stretch(label.GetComponent<RectTransform>());
+            return label;
+        }
+
+        internal static Image AddPixelImage(Transform parent, string name, Sprite sprite, float x, float y, float width, float height, Color color, bool preserveAspect)
+        {
+            var holder = new GameObject(name, typeof(RectTransform), typeof(Image));
+            holder.transform.SetParent(parent, false);
+            Place(holder.GetComponent<RectTransform>(), x, y, width, height);
+            var image = holder.GetComponent<Image>();
+            image.sprite = sprite;
+            image.color = sprite != null ? color : new Color(color.r, color.g, color.b, Mathf.Min(color.a, 0.22f));
+            image.preserveAspect = preserveAspect;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        internal static TextMeshProUGUI AddLabel(Transform parent, string text, float size, TextAlignmentOptions alignment)
+        {
+            var go = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            var label = go.GetComponent<TextMeshProUGUI>();
+            label.text = text;
+            label.fontSize = size;
+            label.alignment = alignment;
+            label.color = new Color(0.94f, 0.96f, 0.98f);
+            label.enableWordWrapping = true;
+            label.raycastTarget = false;
+            var layoutElement = go.AddComponent<LayoutElement>();
+            layoutElement.preferredHeight = Mathf.Max(70, size * 2.6f);
+            layoutElement.flexibleWidth = 1f;
+            layoutElement.minWidth = 24f;
+            Stretch(go.GetComponent<RectTransform>());
+            return label;
+        }
+
+        internal static Image AddIcon(Transform parent, string name, Sprite sprite, float size)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var image = go.GetComponent<Image>();
+            image.sprite = sprite;
+            image.color = sprite != null ? Color.white : new Color(1f, 1f, 1f, 0.12f);
+            image.preserveAspect = true;
+            var layout = go.AddComponent<LayoutElement>();
+            layout.preferredWidth = size;
+            layout.preferredHeight = size;
+            layout.minWidth = size;
+            return image;
+        }
+
+        internal static void AddBorder(GameObject target, Color color, float width)
+        {
+            var outline = target.GetComponent<Outline>() ?? target.AddComponent<Outline>();
+            outline.effectColor = color;
+            outline.effectDistance = new Vector2(width, -width);
+            outline.useGraphicAlpha = true;
+        }
+
+        internal static GameObject CreatePanel(string name, Transform parent, Color color)
+        {
+            var panel = new GameObject(name, typeof(RectTransform), typeof(Image));
+            panel.transform.SetParent(parent, false);
+            panel.GetComponent<Image>().color = color;
+            return panel;
+        }
+
+        internal static Color InkText()
+        {
+            return new Color(0.094f, 0.094f, 0.094f);
+        }
+
+        internal static Color CreamText()
+        {
+            return new Color(1f, 0.93f, 0.72f);
+        }
+
+        internal static Color CreamButton()
+        {
+            return new Color(1f, 0.92f, 0.78f, 1f);
+        }
+
+        internal static Color OrangeButton()
+        {
+            return new Color(0.96f, 0.62f, 0.08f, 1f);
+        }
+    }
+}

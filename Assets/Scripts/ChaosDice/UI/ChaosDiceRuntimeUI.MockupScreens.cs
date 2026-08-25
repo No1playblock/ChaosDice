@@ -1,8 +1,9 @@
-using ChaosDice.UI;
+﻿using ChaosDice.UI;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {
@@ -621,27 +622,6 @@ namespace ChaosDice
             }
         }
 
-        private void SetChildLabelText(Transform root, string childName, string value)
-        {
-            var child = FindChild(root, childName);
-            var label = FindFirstLabel(child);
-            if (label != null)
-            {
-                label.text = value;
-            }
-        }
-
-        private void SetChildImageSprite(Transform root, string childName, Sprite sprite)
-        {
-            var child = FindChild(root, childName);
-            var image = child != null ? child.GetComponent<Image>() : null;
-            if (image != null)
-            {
-                image.sprite = sprite;
-                image.color = sprite != null ? Color.white : image.color;
-            }
-        }
-
         private void BuildCommanderDetailUpgradeOverlay(Transform parent, int commanderIndex)
         {
             BuildCommanderDetailUpgradeOverlayV2(parent, commanderIndex);
@@ -1046,22 +1026,6 @@ namespace ChaosDice
             }
         }
 
-        private static void DestroyUiObject(GameObject target)
-        {
-            if (target == null)
-            {
-                return;
-            }
-
-            if (Application.isPlaying)
-            {
-                Destroy(target);
-            }
-            else
-            {
-                DestroyImmediate(target);
-            }
-        }
 
         private void AddCommanderRosterCard(Transform parent, CommanderProfile commander, int commanderIndex)
         {
@@ -2267,18 +2231,6 @@ namespace ChaosDice
             return button;
         }
 
-        private static void SetVisible(GameObject target, bool visible)
-        {
-            if (target != null)
-            {
-                target.SetActive(visible);
-            }
-        }
-
-        private static Color InkText()
-        {
-            return new Color(0.094f, 0.094f, 0.094f);
-        }
 
         private static Color OnDarkText()
         {
@@ -2290,24 +2242,10 @@ namespace ChaosDice
             return new Color(0.557f, 0.522f, 0.475f);
         }
 
-        private static Color CreamText()
-        {
-            return new Color(1f, 0.93f, 0.72f);
-        }
-
         private static Color GreenButton()
         {
             return new Color(0.39f, 0.67f, 0.17f, 1f);
         }
 
-        private static Color OrangeButton()
-        {
-            return new Color(0.96f, 0.62f, 0.08f, 1f);
-        }
-
-        private static Color CreamButton()
-        {
-            return new Color(1f, 0.92f, 0.78f, 1f);
-        }
     }
 }

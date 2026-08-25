@@ -1,31 +1,14 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
         private readonly List<Button>[] buttonsByCommand = new List<Button>[Enum.GetValues(typeof(UiCommand)).Length];
-
-        private static UiCommandTag SetUiCommand(GameObject target, UiCommand command, int param = 0)
-        {
-            if (target == null)
-            {
-                return null;
-            }
-
-            var tag = target.GetComponent<UiCommandTag>();
-            if (tag == null)
-            {
-                tag = target.AddComponent<UiCommandTag>();
-            }
-
-            tag.Command = command;
-            tag.Param = param;
-            return tag;
-        }
 
         internal static int GetUiTapVariant(UiCommand command)
         {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Linq;
 using ChaosDice.UI;
@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUiKit;
 
 #if UNITY_EDITOR
 using UnityEditor;
@@ -3125,47 +3126,6 @@ namespace ChaosDice
             eventSystem.AddComponent<InputSystemUIInputModule>();
         }
 
-        private static GameObject FindChild(Transform root, string childName)
-        {
-            if (root == null)
-            {
-                return null;
-            }
-
-            for (var i = 0; i < root.childCount; i++)
-            {
-                var child = root.GetChild(i);
-                if (child.name == childName)
-                {
-                    return child.gameObject;
-                }
-
-                var nested = FindChild(child, childName);
-                if (nested != null)
-                {
-                    return nested;
-                }
-            }
-
-            return null;
-        }
-
-        private static TextMeshProUGUI FindLabel(GameObject root, int index)
-        {
-            if (root == null)
-            {
-                return null;
-            }
-
-            var labels = root.GetComponentsInChildren<TextMeshProUGUI>(true);
-            return index >= 0 && index < labels.Length ? labels[index] : null;
-        }
-
-        private static TextMeshProUGUI FindFirstLabel(GameObject root)
-        {
-            return FindLabel(root, 0);
-        }
-
         private void SetButtonLabel(string buttonName, string label)
         {
             if (canvas == null)
@@ -3205,14 +3165,6 @@ namespace ChaosDice
             }
         }
 
-        private static GameObject CreatePanel(string name, Transform parent, Color color)
-        {
-            var panel = new GameObject(name, typeof(RectTransform), typeof(Image));
-            panel.transform.SetParent(parent, false);
-            panel.GetComponent<Image>().color = color;
-            return panel;
-        }
-
         private static GameObject CreateRow(Transform parent)
         {
             var row = CreatePanel("Row", parent, new Color(0f, 0f, 0f, 0f));
@@ -3239,25 +3191,6 @@ namespace ChaosDice
             return label;
         }
 
-        private static TextMeshProUGUI AddLabel(Transform parent, string text, float size, TextAlignmentOptions alignment)
-        {
-            var go = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(parent, false);
-            var label = go.GetComponent<TextMeshProUGUI>();
-            label.text = text;
-            label.fontSize = size;
-            label.alignment = alignment;
-            label.color = new Color(0.94f, 0.96f, 0.98f);
-            label.enableWordWrapping = true;
-            label.raycastTarget = false;
-            var layoutElement = go.AddComponent<LayoutElement>();
-            layoutElement.preferredHeight = Mathf.Max(70, size * 2.6f);
-            layoutElement.flexibleWidth = 1f;
-            layoutElement.minWidth = 24f;
-            Stretch(go.GetComponent<RectTransform>());
-            return label;
-        }
-
         private Image CreateDiceImage(Transform parent)
         {
             var go = new GameObject("Dice", typeof(RectTransform), typeof(Image));
@@ -3267,21 +3200,6 @@ namespace ChaosDice
             image.enabled = false;
             go.AddComponent<LayoutElement>().preferredWidth = 74;
             go.GetComponent<LayoutElement>().preferredHeight = 74;
-            return image;
-        }
-
-        private Image AddIcon(Transform parent, string name, Sprite sprite, float size)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var image = go.GetComponent<Image>();
-            image.sprite = sprite;
-            image.color = sprite != null ? Color.white : new Color(1f, 1f, 1f, 0.12f);
-            image.preserveAspect = true;
-            var layout = go.AddComponent<LayoutElement>();
-            layout.preferredWidth = size;
-            layout.preferredHeight = size;
-            layout.minWidth = size;
             return image;
         }
 
@@ -3430,37 +3348,6 @@ namespace ChaosDice
                 image.preserveAspect = true;
             }
         }
-        private static void ApplySprite(Image image, Sprite sprite, Color fallbackColor)
-        {
-            if (image == null)
-            {
-                return;
-            }
-
-            image.sprite = sprite;
-            image.color = sprite != null ? Color.white : fallbackColor;
-            image.type = sprite != null && sprite.border != Vector4.zero
-                ? Image.Type.Sliced
-                : Image.Type.Simple;
-            image.preserveAspect = false;
-        }
-
-        private static void Stretch(RectTransform rect, float left = 0f, float right = 0f, float top = 0f, float bottom = 0f)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = new Vector2(left, bottom);
-            rect.offsetMax = new Vector2(-right, -top);
-        }
-
-        private static void Anchor(RectTransform rect, Vector2 min, Vector2 max)
-        {
-            rect.anchorMin = min;
-            rect.anchorMax = max;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
-
 
         private void RefreshCurrencyHudAnchors(bool force)
         {
