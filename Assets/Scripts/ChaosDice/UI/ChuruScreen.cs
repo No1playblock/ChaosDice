@@ -228,7 +228,7 @@ namespace ChaosDice
             var commanderNameValue = currentCommanderName();
             if (churuNapTitle != null)
             {
-                churuNapTitle.text = commanderNameValue + "이가 낮잠 자는 중";
+                churuNapTitle.text = commanderNameValue + SubjectParticle(commanderNameValue) + " 낮잠 자는 중";
             }
 
             var seconds = ChuruWallet.SecondsToNextChuru();

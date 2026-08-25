@@ -347,6 +347,26 @@ namespace ChaosDice
             }
         }
 
+        /// <summary>
+        /// 한국어 주격 조사를 앞 글자의 받침 유무로 선택한다. 받침 있으면 "이가", 없으면 "가".
+        /// 한글이 아닌 문자로 끝나면 받침 없음으로 간주한다.
+        /// </summary>
+        internal static string SubjectParticle(string word)
+        {
+            if (string.IsNullOrEmpty(word))
+            {
+                return "가";
+            }
+
+            var last = word[word.Length - 1];
+            if (last < 0xAC00 || last > 0xD7A3)
+            {
+                return "가";
+            }
+
+            return (last - 0xAC00) % 28 != 0 ? "이가" : "가";
+        }
+
         internal static string SettingsVersionLabel()
         {
             var version = string.IsNullOrWhiteSpace(Application.version) ? "0.0.0" : Application.version;
