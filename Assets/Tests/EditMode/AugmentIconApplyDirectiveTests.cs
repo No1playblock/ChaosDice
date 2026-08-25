@@ -111,7 +111,7 @@ namespace ChaosDice.Tests
 
             Assert.That(sizedScreens, Does.Contain(
                 "AddPixelImage(card.transform, \"TierIcon\", null"));
-            Assert.That(sizedScreens, Does.Not.Contain(
+            Assert.That(TestSourceReader.AllUi(), Does.Not.Contain(
                 "AddPixelImage(card.transform, \"TierIcon\", RuleTierIconSprite"));
             Assert.That(profileOverlay, Does.Contain(
                 "SetChildImageSprite(slot.transform, \"Icon\", AugmentFamilySprite(rule.IconId));"));

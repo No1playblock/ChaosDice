@@ -146,7 +146,7 @@ namespace ChaosDice.Tests
 
             StringAssert.Contains("using UnityEngine.InputSystem;", source);
             StringAssert.Contains("Keyboard.current", source);
-            StringAssert.DoesNotContain("Input.GetKeyDown", source);
+            StringAssert.DoesNotContain("Input.GetKeyDown", TestSourceReader.AllUi());
         }
 
 

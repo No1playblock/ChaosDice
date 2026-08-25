@@ -162,13 +162,13 @@ namespace ChaosDice.Tests
         public void Source_HasNoSceneTemplateDependencyOrDeadMockupBuilders()
         {
             var source = TestSourceReader.Ui("MockupScreens");
-            StringAssert.DoesNotContain("SynchronizeLeaderboardRowsFromTemplate", source);
-            StringAssert.DoesNotContain("FindLeaderboardRankRowTemplate", source);
-            StringAssert.DoesNotContain("EnsureFriendRequestRowTemplate", source);
-            StringAssert.DoesNotContain("FindFriendRequestRowTemplate", source);
-            StringAssert.DoesNotContain("RemoveLegacyFriendRequestRows", source);
-            StringAssert.DoesNotContain("templateRect", source);
-            StringAssert.DoesNotContain("FindChild(card, \"\\uBC24\\uBE44\\uB0E5\")", source);
+            StringAssert.DoesNotContain("SynchronizeLeaderboardRowsFromTemplate", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("FindLeaderboardRankRowTemplate", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("EnsureFriendRequestRowTemplate", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("FindFriendRequestRowTemplate", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("RemoveLegacyFriendRequestRows", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("templateRect", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("FindChild(card, \"\\uBC24\\uBE44\\uB0E5\")", TestSourceReader.AllUi());
             StringAssert.Contains("LeaderboardRankRowPrefabResourcePath", source);
             StringAssert.Contains("FriendRequestRowPrefabResourcePath", source);
 
@@ -181,7 +181,7 @@ namespace ChaosDice.Tests
             };
             foreach (var method in removedMethods)
             {
-                StringAssert.DoesNotContain(method, source, method);
+                StringAssert.DoesNotContain(method, TestSourceReader.AllUi(), method);
             }
         }
     }

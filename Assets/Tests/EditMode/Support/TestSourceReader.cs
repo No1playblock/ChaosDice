@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.IO;
 using NUnit.Framework;
@@ -42,6 +43,15 @@ namespace ChaosDice.Tests
                 $"소스 파일이 없다: {path} (파일이 옮겨졌다면 TestSourceReader.UiFiles를 갱신할 것)");
             return File.ReadAllText(path);
         }
+
+        /// <summary>
+        /// UI 계층 소스 전체를 이어붙여 돌려준다.
+        /// "이 심볼은 UI 어디에도 없어야 한다"는 부정 단언 전용.
+        /// 파일이 옮겨져도 단언이 무효화되지 않는다.
+        /// ⚠️ 긍정 단언(Contains)에는 쓰지 말 것 — 어느 파일에든 있으면 통과해 버려 의미가 약해진다.
+        /// </summary>
+        internal static string AllUi() =>
+            string.Join("\n", UiFiles.Keys.Select(Ui));
 
         internal static string CombatSources() =>
             Read("WaveSystem.cs") + "\n" + Read("TowerCombat.cs");

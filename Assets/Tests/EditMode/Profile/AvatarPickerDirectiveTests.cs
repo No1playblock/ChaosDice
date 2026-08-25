@@ -94,7 +94,7 @@ namespace ChaosDice.Tests
         {
             var source = TestSourceReader.Ui("MockupScreens");
 
-            Assert.That(source, Does.Not.Contain("commanderIndex == 5"));
+            Assert.That(TestSourceReader.AllUi(), Does.Not.Contain("commanderIndex == 5"));
             Assert.That(source, Does.Contain("bool isSelf = false"));
         }
     
@@ -102,15 +102,13 @@ namespace ChaosDice.Tests
 [Test]
         public void test_avatar_picker_is_authored_in_scene_without_runtime_creation_calls()
         {
-            var pickerSource = TestSourceReader.Ui("AvatarPicker");
-            var screensSource = TestSourceReader.Ui("MockupScreens");
+            var allUi = TestSourceReader.AllUi();
             var scenePath = Path.Combine(Application.dataPath, "Scenes/SampleScene.unity");
             var scene = File.ReadAllText(scenePath);
 
-            Assert.That(pickerSource, Does.Not.Contain("avatarPickerPanel = CreateAvatarPickerSheet"));
-            Assert.That(screensSource, Does.Not.Contain("avatarPickerPanel = CreateAvatarPickerSheet"));
-            Assert.That(screensSource, Does.Not.Contain("EnsureAvatarTapTarget();"));
-            Assert.That(screensSource, Does.Not.Contain("var avatarTap = AddPixelPanel"));
+            Assert.That(allUi, Does.Not.Contain("avatarPickerPanel = CreateAvatarPickerSheet"));
+            Assert.That(allUi, Does.Not.Contain("EnsureAvatarTapTarget();"));
+            Assert.That(allUi, Does.Not.Contain("var avatarTap = AddPixelPanel"));
             Assert.That(scene, Does.Contain("m_Name: AvatarPickerOverlay"));
             Assert.That(scene, Does.Contain("m_Name: AVATAR TAP"));
             Assert.That(scene, Does.Contain("m_Name: AvatarCell_1"));

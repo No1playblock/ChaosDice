@@ -69,7 +69,7 @@ namespace ChaosDice.Tests
 
             StringAssert.Contains("if (manager.State == GameState.PrepPhase && gamble != null)", source);
             StringAssert.Contains("SetButtonLabel(\"GAMBLE 40\", $\"도박 x{gamble.GamblesAvailable}\");", source);
-            StringAssert.DoesNotContain("SetButtonLabel(\"GAMBLE 40\", \"\\uB3C4\\uBC15\")", source);
+            StringAssert.DoesNotContain("SetButtonLabel(\"GAMBLE 40\", \"\\uB3C4\\uBC15\")", TestSourceReader.AllUi());
         }
 
     
