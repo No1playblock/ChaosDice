@@ -204,7 +204,7 @@ namespace ChaosDice.Tests
         [Test]
         public void T18_RailTierGlyphIsHollowDiamond()
         {
-            var source = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs");
+            var source = TestSourceReader.Ui("TowerUpgradeOverlay");
             StringAssert.Contains("tierLabel.text = $\"◇ {occupant.Tier}\";", source);
             StringAssert.DoesNotContain("tierLabel.text = $\"◈", source);
         }
@@ -216,7 +216,7 @@ namespace ChaosDice.Tests
             CollectionAssert.AreEqual(
                 new[] { 55, 93, 157, 266, 450, 762 },
                 Enumerable.Range(1, 6).Select(UpgradeTuning.UpgradeCost).ToArray());
-            var source = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs");
+            var source = TestSourceReader.Ui("TowerUpgradeOverlay");
             StringAssert.Contains("nextPrice >= 10000", source);
             StringAssert.Contains("hideCoinForOverflow", source);
             StringAssert.Contains("FormatRailPrice", source);
@@ -247,7 +247,7 @@ namespace ChaosDice.Tests
         [Test]
         public void T19_QuoteRefreshPreservesSceneOwnedUpgradeButtonImage()
         {
-            var source = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerUpgradeAssets.cs");
+            var source = TestSourceReader.Ui("TowerUpgradeAssets");
             var methodStart = source.IndexOf("private void RefreshTowerUpgradeAssetQuote", StringComparison.Ordinal);
             var methodEnd = source.IndexOf("private void RefreshTowerUpgradeAssetBranches", methodStart, StringComparison.Ordinal);
 
@@ -269,17 +269,17 @@ namespace ChaosDice.Tests
             Assert.That(UnityEditor.AssetDatabase.GetAssetPath(sceneSkin.TowerUpgradeRailSelected),
                 Is.EqualTo("Assets/Art/UIAssets/towerUpgrade/9-sliced/cell_price_selected_9slice_160x210.png"));
 
-            var assetSource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerUpgradeAssets.cs");
+            var assetSource = TestSourceReader.Ui("TowerUpgradeAssets");
             StringAssert.Contains("var cellSprite = selected ? skin.TowerUpgradeRailSelected : skin.TowerUpgradeRailNormal;", assetSource);
             StringAssert.Contains("cellImage.sprite = cellSprite;", assetSource);
             StringAssert.Contains("towerUpgradeRailCells[i].transform.localScale = selected ? Vector3.one * 1.06f : Vector3.one;", assetSource);
 
             StringAssert.DoesNotContain("towerUpgradeRailOutlines", assetSource);
 
-            var overlaySource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs");
+            var overlaySource = TestSourceReader.Ui("TowerUpgradeOverlay");
             StringAssert.DoesNotContain("cell.AddComponent<Outline>()", overlaySource);
 
-            var skinSource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceUiSkin.cs");
+            var skinSource = TestSourceReader.Ui("Skin");
             StringAssert.Contains("towerUpgrade/9-sliced/cell_price_selected_9slice_160x210.png", skinSource);
         }
 

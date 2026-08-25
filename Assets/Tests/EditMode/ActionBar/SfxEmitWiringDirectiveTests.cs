@@ -110,8 +110,7 @@ namespace ChaosDice.Tests
         [Test]
         public void DangerEntry_SourceGuardsFalseToTrueEdge()
         {
-            var source = File.ReadAllText(
-                Path.Combine(Application.dataPath, "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI_ScreenVfx.cs"));
+            var source = TestSourceReader.Ui("ScreenVfx");
             var guard = source.IndexOf("if (!dangerVisible)", StringComparison.Ordinal);
             var emit = source.IndexOf("GameCueBus.Emit(CueKind.DangerState, Vector2.zero, variant: 1)", StringComparison.Ordinal);
             Assert.That(guard, Is.GreaterThanOrEqualTo(0));
@@ -161,8 +160,7 @@ namespace ChaosDice.Tests
         [Test]
         public void BellGain_IsNotWiredIntoCommanderRefund()
         {
-            var source = File.ReadAllText(
-                Path.Combine(Application.dataPath, "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.CommanderUpgradeOverlayV2.cs"));
+            var source = TestSourceReader.Ui("CommanderUpgradeOverlayV2");
             Assert.That(source, Does.Contain("meta.AddSilverBell(refund)"));
             Assert.That(source, Does.Not.Contain("CueKind.BellGain"));
         }

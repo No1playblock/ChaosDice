@@ -23,14 +23,8 @@ namespace ChaosDice.Tests
             Assert.That(loss.texture.width, Is.EqualTo(26));
             Assert.That(loss.texture.height, Is.EqualTo(26));
 
-            var runtimePath = Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerUpgradeAssets.cs");
-            var skinPath = Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceUiSkin.cs");
-            var runtimeSource = File.ReadAllText(runtimePath);
-            var skinSource = File.ReadAllText(skinPath);
+            var runtimeSource = TestSourceReader.Ui("TowerUpgradeAssets");
+            var skinSource = TestSourceReader.Ui("Skin");
 
             StringAssert.Contains("Image[] towerUpgradeChoiceGainValueArrows", runtimeSource);
             StringAssert.Contains("Image[] towerUpgradeChoiceLossValueArrows", runtimeSource);
@@ -48,10 +42,7 @@ namespace ChaosDice.Tests
             var slash = AssetDatabase.LoadAssetAtPath<Sprite>(slashPath);
             Assert.That(slash, Is.Not.Null, slashPath);
 
-            var runtimePath = Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerUpgradeAssets.cs");
-            var runtimeSource = File.ReadAllText(runtimePath);
+            var runtimeSource = TestSourceReader.Ui("TowerUpgradeAssets");
 
             StringAssert.Contains("Image[] towerUpgradeChoiceSlashes", runtimeSource);
             StringAssert.Contains("towerUpgradeChoiceSlashes[i].gameObject.SetActive(hasLoss)", runtimeSource);
@@ -61,10 +52,7 @@ namespace ChaosDice.Tests
         [Test]
         public void PresentingRankBadge_ActivatesAuthoredBadgeAndNestedTextRoot()
         {
-            var runtimePath = Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerUpgradeAssets.cs");
-            var runtimeSource = File.ReadAllText(runtimePath);
+            var runtimeSource = TestSourceReader.Ui("TowerUpgradeAssets");
 
             StringAssert.Contains("var badgeRoot = FindChild(card != null ? card.transform : null, \"RankBadgeArt\")", runtimeSource);
             StringAssert.Contains("var textRoot = FindChild(badgeRoot != null ? badgeRoot.transform : null, \"Text\")", runtimeSource);
@@ -106,12 +94,8 @@ namespace ChaosDice.Tests
                 Assert.That(sprite.rect.height, Is.EqualTo(sprite.texture.height), path);
             }
 
-            var runtimeSource = File.ReadAllText(Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerUpgradeAssets.cs"));
-            var quoteSource = File.ReadAllText(Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs"));
+            var runtimeSource = TestSourceReader.Ui("TowerUpgradeAssets");
+            var quoteSource = TestSourceReader.Ui("TowerUpgradeOverlay");
 
             StringAssert.Contains("TowerUpgradeCriticalIllustration", runtimeSource);
             StringAssert.Contains("TowerUpgradePenetrationIllustration", runtimeSource);
@@ -125,15 +109,9 @@ namespace ChaosDice.Tests
 [Test]
         public void TowerUpgradeStateText_DoesNotUseDecorativeUnicodeCharacters()
         {
-            var sellSource = File.ReadAllText(Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerSell.cs"));
-            var assetsSource = File.ReadAllText(Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerUpgradeAssets.cs"));
-            var overlaySource = File.ReadAllText(Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs"));
+            var sellSource = TestSourceReader.Ui("TowerSell");
+            var assetsSource = TestSourceReader.Ui("TowerUpgradeAssets");
+            var overlaySource = TestSourceReader.Ui("TowerUpgradeOverlay");
 
             StringAssert.DoesNotContain("🐾", sellSource);
             StringAssert.DoesNotContain("A · 확실성", assetsSource);

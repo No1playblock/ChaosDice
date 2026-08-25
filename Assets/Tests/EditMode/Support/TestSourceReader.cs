@@ -1,0 +1,63 @@
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+
+[assembly: InternalsVisibleTo("ChaosDice.EditMode.UpgradeTests")]
+[assembly: InternalsVisibleTo("ChaosDice.EditMode.Tests")]
+[assembly: InternalsVisibleTo("ChaosDice.EditMode.ProfileTests")]
+
+namespace ChaosDice.Tests
+{
+    // ActionBar tests compile in their own asmdef, so they need the shared source reader in this assembly too.
+    internal static class TestSourceReader
+    {
+        private const string CoreDir = "Assets/Scripts/ChaosDice/Core/";
+        private const string UiDir = "Scripts/ChaosDice/UI/";
+
+        private static readonly Dictionary<string, string> UiFiles = new()
+        {
+            ["Root"] = "ChaosDiceRuntimeUI.cs",
+            ["AvatarPicker"] = "ChaosDiceRuntimeUI.AvatarPicker.cs",
+            ["CommanderUpgradeOverlayV2"] = "ChaosDiceRuntimeUI.CommanderUpgradeOverlayV2.cs",
+            ["InGameProfileOverlay"] = "ChaosDiceRuntimeUI.InGameProfileOverlay.cs",
+            ["MockupScreens"] = "ChaosDiceRuntimeUI.MockupScreens.cs",
+            ["RuleFeedback"] = "ChaosDiceRuntimeUI.RuleFeedback.cs",
+            ["SizedScreens"] = "ChaosDiceRuntimeUI.SizedScreens.cs",
+            ["TowerUpgradeOverlay"] = "ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs",
+            ["ScreenVfx"] = "ChaosDiceRuntimeUI.ScreenVfx.cs",
+            ["TowerSell"] = "ChaosDiceRuntimeUI.TowerSell.cs",
+            ["TowerUpgradeAssets"] = "ChaosDiceRuntimeUI.TowerUpgradeAssets.cs",
+            ["UiCommands"] = "ChaosDiceRuntimeUI.UiCommands.cs",
+            ["Skin"] = "ChaosDiceUiSkin.cs",
+        };
+
+        internal static string Ui(string logicalName)
+        {
+            Assert.That(UiFiles.ContainsKey(logicalName), Is.True,
+                $"TestSourceReader에 등록되지 않은 논리 이름: {logicalName}");
+            var path = Path.Combine(Application.dataPath, UiDir + UiFiles[logicalName]);
+            Assert.That(File.Exists(path), Is.True,
+                $"소스 파일이 없다: {path} (파일이 옮겨졌다면 TestSourceReader.UiFiles를 갱신할 것)");
+            return File.ReadAllText(path);
+        }
+
+        internal static string CombatSources() =>
+            Read("WaveSystem.cs") + "\n" + Read("TowerCombat.cs");
+
+        internal static string CommanderRuleSources() =>
+            Read("CommanderAbilitySystem.cs") + "\n" + Read("RuleTypes.cs") + "\n" + Read("RuleDraftSystem.cs");
+
+        internal static string EconomySources() =>
+            Read("EconomySystem.cs") + "\n" + Read("BaseHPSystem.cs") + "\n"
+            + Read("ScoreSystem.cs") + "\n" + Read("MetaProgressionManager.cs");
+
+        private static string Read(string file)
+        {
+            var path = System.IO.Path.Combine(CoreDir, file);
+            Assert.That(System.IO.File.Exists(path), Is.True, $"소스 파일 없음: {path}");
+            return System.IO.File.ReadAllText(path);
+        }
+    }
+}

@@ -15,7 +15,7 @@ namespace ChaosDice
         
         private const string LeaderboardRankRowPrefabResourcePath = "UI/Rows/LeaderboardRankRow";
         private const string FriendRequestRowPrefabResourcePath = "UI/Rows/FriendRequestRow";
-private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
+        private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
         private const string CommanderUpgradeBranchId = "passive";
         private const string CommanderUpgradeAbilityBranchId = "ultimate";
         // #19 v6 (2026-07-23): 값은 MetaConstants가 단일 소유한다 — 여기서 재정의하지 말 것.
@@ -1207,66 +1207,66 @@ private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
             requestBadgeCount.gameObject.SetActive(false);
         }
 
-private void EnsureLeaderboardRowsVisible()
-        {
-            if (leaderboardPanel == null)
-            {
-                return;
-            }
-
-            var list = FindChild(leaderboardPanel.transform, "LeaderboardList");
-            var viewport = FindChild(list != null ? list.transform : null, "Viewport");
-            var content = FindChild(viewport != null ? viewport.transform : null, "Content");
-            if (list == null || viewport == null || content == null)
-            {
-                return;
-            }
-
-            var scrollRect = list.GetComponent<ScrollRect>();
-            if (scrollRect != null)
-            {
-                scrollRect.viewport = viewport.GetComponent<RectTransform>();
-                scrollRect.content = content.GetComponent<RectTransform>();
-            }
-
-            var oldMask = viewport.GetComponent<Mask>();
-            if (oldMask != null)
-            {
-                oldMask.enabled = false;
-            }
-
-            if (viewport.GetComponent<RectMask2D>() == null)
-            {
-                viewport.AddComponent<RectMask2D>();
-            }
-
-            var prefab = Resources.Load<GameObject>(LeaderboardRankRowPrefabResourcePath);
-            var prefabRect = prefab != null ? prefab.GetComponent<RectTransform>() : null;
-            if (prefabRect == null)
-            {
-                Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", this);
-                return;
-            }
-
-            for (var i = content.transform.childCount - 1; i >= 0; i--)
-            {
-                var child = content.transform.GetChild(i).gameObject;
-                if (child.name == "RankRowTemplate" || child.name.StartsWith("Rank", System.StringComparison.Ordinal))
+        private void EnsureLeaderboardRowsVisible()
                 {
-                    child.name += "_Legacy";
-                    child.SetActive(false);
-                    DestroyUiObject(child);
-                }
-            }
+                    if (leaderboardPanel == null)
+                    {
+                        return;
+                    }
 
-            var firstRankY = prefabRect.anchoredPosition.y;
-            var rowStep = prefabRect.sizeDelta.y + LeaderboardRankRowGap;
-            AddLeaderboardRankRow(content.transform, 1, "nicknameA", 28, string.Empty, 0, firstRankY);
-            AddLeaderboardRankRow(content.transform, 2, "nicknameB", 26, "친구요청", 1, firstRankY - rowStep);
-            AddLeaderboardRankRow(content.transform, 3, "nicknameC", 24, "요청됨", 2, firstRankY - rowStep * 2f);
-            AddLeaderboardRankRow(content.transform, 4, "nicknameD", 22, "친구", 3, firstRankY - rowStep * 3f);
-            AddLeaderboardRankRow(content.transform, 5, "nicknameE", 21, string.Empty, 4, firstRankY - rowStep * 4f);
-        }
+                    var list = FindChild(leaderboardPanel.transform, "LeaderboardList");
+                    var viewport = FindChild(list != null ? list.transform : null, "Viewport");
+                    var content = FindChild(viewport != null ? viewport.transform : null, "Content");
+                    if (list == null || viewport == null || content == null)
+                    {
+                        return;
+                    }
+
+                    var scrollRect = list.GetComponent<ScrollRect>();
+                    if (scrollRect != null)
+                    {
+                        scrollRect.viewport = viewport.GetComponent<RectTransform>();
+                        scrollRect.content = content.GetComponent<RectTransform>();
+                    }
+
+                    var oldMask = viewport.GetComponent<Mask>();
+                    if (oldMask != null)
+                    {
+                        oldMask.enabled = false;
+                    }
+
+                    if (viewport.GetComponent<RectMask2D>() == null)
+                    {
+                        viewport.AddComponent<RectMask2D>();
+                    }
+
+                    var prefab = Resources.Load<GameObject>(LeaderboardRankRowPrefabResourcePath);
+                    var prefabRect = prefab != null ? prefab.GetComponent<RectTransform>() : null;
+                    if (prefabRect == null)
+                    {
+                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", this);
+                        return;
+                    }
+
+                    for (var i = content.transform.childCount - 1; i >= 0; i--)
+                    {
+                        var child = content.transform.GetChild(i).gameObject;
+                        if (child.name == "RankRowTemplate" || child.name.StartsWith("Rank", System.StringComparison.Ordinal))
+                        {
+                            child.name += "_Legacy";
+                            child.SetActive(false);
+                            DestroyUiObject(child);
+                        }
+                    }
+
+                    var firstRankY = prefabRect.anchoredPosition.y;
+                    var rowStep = prefabRect.sizeDelta.y + LeaderboardRankRowGap;
+                    AddLeaderboardRankRow(content.transform, 1, "nicknameA", 28, string.Empty, 0, firstRankY);
+                    AddLeaderboardRankRow(content.transform, 2, "nicknameB", 26, "친구요청", 1, firstRankY - rowStep);
+                    AddLeaderboardRankRow(content.transform, 3, "nicknameC", 24, "요청됨", 2, firstRankY - rowStep * 2f);
+                    AddLeaderboardRankRow(content.transform, 4, "nicknameD", 22, "친구", 3, firstRankY - rowStep * 3f);
+                    AddLeaderboardRankRow(content.transform, 5, "nicknameE", 21, string.Empty, 4, firstRankY - rowStep * 4f);
+                }
 
 
 
@@ -1422,29 +1422,29 @@ private void EnsureLeaderboardRowsVisible()
             return content.transform;
         }
 
-private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, int wave, string action, int portraitIndex, float y)
-        {
-            var prefab = Resources.Load<GameObject>(LeaderboardRankRowPrefabResourcePath);
-            if (prefab == null)
-            {
-                Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", this);
-                return;
-            }
+        private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, int wave, string action, int portraitIndex, float y)
+                {
+                    var prefab = Resources.Load<GameObject>(LeaderboardRankRowPrefabResourcePath);
+                    if (prefab == null)
+                    {
+                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", this);
+                        return;
+                    }
 
-            var row = Instantiate(prefab, parent, false);
-            row.name = $"Rank{rank}";
-            row.SetActive(true);
-            var rowRect = row.GetComponent<RectTransform>();
-            if (rowRect == null)
-            {
-                Debug.LogError("[ChaosDiceRuntimeUI] LeaderboardRankRow prefab is missing RectTransform.", row);
-                DestroyUiObject(row);
-                return;
-            }
+                    var row = Instantiate(prefab, parent, false);
+                    row.name = $"Rank{rank}";
+                    row.SetActive(true);
+                    var rowRect = row.GetComponent<RectTransform>();
+                    if (rowRect == null)
+                    {
+                        Debug.LogError("[ChaosDiceRuntimeUI] LeaderboardRankRow prefab is missing RectTransform.", row);
+                        DestroyUiObject(row);
+                        return;
+                    }
 
-            rowRect.anchoredPosition = new Vector2(rowRect.anchoredPosition.x, y);
-            ApplyLeaderboardRankRowData(row, rank, nickname, wave, action, portraitIndex);
-        }
+                    rowRect.anchoredPosition = new Vector2(rowRect.anchoredPosition.x, y);
+                    ApplyLeaderboardRankRowData(row, rank, nickname, wave, action, portraitIndex);
+                }
 
 
 
@@ -2036,29 +2036,29 @@ private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, 
 
 
 
-private void AddFriendRequestInboxRow(Transform parent, string nickname, string code, int portraitIndex, int requestIndex, float y)
-        {
-            var prefab = Resources.Load<GameObject>(FriendRequestRowPrefabResourcePath);
-            if (prefab == null)
-            {
-                Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + FriendRequestRowPrefabResourcePath + ".prefab", this);
-                return;
-            }
+        private void AddFriendRequestInboxRow(Transform parent, string nickname, string code, int portraitIndex, int requestIndex, float y)
+                {
+                    var prefab = Resources.Load<GameObject>(FriendRequestRowPrefabResourcePath);
+                    if (prefab == null)
+                    {
+                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + FriendRequestRowPrefabResourcePath + ".prefab", this);
+                        return;
+                    }
 
-            var row = Instantiate(prefab, parent, false);
-            row.name = "FriendRequestRow_" + requestIndex;
-            row.SetActive(true);
-            var rowRect = row.GetComponent<RectTransform>();
-            if (rowRect == null)
-            {
-                Debug.LogError("[ChaosDiceRuntimeUI] FriendRequestRow prefab is missing RectTransform.", row);
-                DestroyUiObject(row);
-                return;
-            }
+                    var row = Instantiate(prefab, parent, false);
+                    row.name = "FriendRequestRow_" + requestIndex;
+                    row.SetActive(true);
+                    var rowRect = row.GetComponent<RectTransform>();
+                    if (rowRect == null)
+                    {
+                        Debug.LogError("[ChaosDiceRuntimeUI] FriendRequestRow prefab is missing RectTransform.", row);
+                        DestroyUiObject(row);
+                        return;
+                    }
 
-            rowRect.anchoredPosition = new Vector2(rowRect.anchoredPosition.x, y);
-            ApplyFriendRequestRowData(row, nickname, code, portraitIndex, requestIndex);
-        }
+                    rowRect.anchoredPosition = new Vector2(rowRect.anchoredPosition.x, y);
+                    ApplyFriendRequestRowData(row, nickname, code, portraitIndex, requestIndex);
+                }
 
         private void ApplyFriendRequestRowData(GameObject row, string nickname, string code, int portraitIndex, int requestIndex)
         {

@@ -209,36 +209,36 @@ namespace ChaosDice
             towerUpgradeSellConfirmButton = FindChild(towerUpgradeSellRoot.transform, "Btn_ConfirmSell");
         }
 
-private void RefreshUpgradeSell(TowerInstance tower, TowerDefinition definition)
-        {
-            var invested = Mathf.Max(0, tower.TotalInvested);
-            manager.GetTowerRollCost();
-            var refund = manager.Board.GetSellRefund(tower);
-            var loss = Mathf.Max(0, invested - refund);
+        private void RefreshUpgradeSell(TowerInstance tower, TowerDefinition definition)
+                {
+                    var invested = Mathf.Max(0, tower.TotalInvested);
+                    manager.GetTowerRollCost();
+                    var refund = manager.Board.GetSellRefund(tower);
+                    var loss = Mathf.Max(0, invested - refund);
 
-            var confirmButton = towerUpgradeSellConfirmButton != null
-                ? towerUpgradeSellConfirmButton.GetComponent<Button>()
-                : null;
-            if (confirmButton != null) confirmButton.interactable = true;
+                    var confirmButton = towerUpgradeSellConfirmButton != null
+                        ? towerUpgradeSellConfirmButton.GetComponent<Button>()
+                        : null;
+                    if (confirmButton != null) confirmButton.interactable = true;
 
-            if (towerUpgradeSellSubtitle != null) towerUpgradeSellSubtitle.text = $"슬롯 {tower.Slot + 1} · {tower.Tier}등급";
-            if (towerUpgradeSellInvestedValue != null) towerUpgradeSellInvestedValue.text = $"{invested:N0}";
-            if (towerUpgradeSellRefundValue != null) towerUpgradeSellRefundValue.text = $"{refund:N0}";
-            if (towerUpgradeSellLossValue != null) towerUpgradeSellLossValue.text = $"-{loss:N0}";
-            if (towerUpgradeSellWarning != null) towerUpgradeSellWarning.text = "강화한 등급과 선택한 갈래는 되돌릴 수 없습니다";
+                    if (towerUpgradeSellSubtitle != null) towerUpgradeSellSubtitle.text = $"슬롯 {tower.Slot + 1} · {tower.Tier}등급";
+                    if (towerUpgradeSellInvestedValue != null) towerUpgradeSellInvestedValue.text = $"{invested:N0}";
+                    if (towerUpgradeSellRefundValue != null) towerUpgradeSellRefundValue.text = $"{refund:N0}";
+                    if (towerUpgradeSellLossValue != null) towerUpgradeSellLossValue.text = $"-{loss:N0}";
+                    if (towerUpgradeSellWarning != null) towerUpgradeSellWarning.text = "강화한 등급과 선택한 갈래는 되돌릴 수 없습니다";
 
-            if (towerUpgradeSellPortraitBackground != null)
-            {
-                towerUpgradeSellPortraitBackground.color = new Color(definition.Color.r, definition.Color.g, definition.Color.b, 1f);
-            }
-            if (towerUpgradeSellPortrait != null)
-            {
-                var portraitSprite = GetTowerUpgradePortrait(tower.Faction);
-                towerUpgradeSellPortrait.sprite = portraitSprite;
-                towerUpgradeSellPortrait.color = Color.white;
-                towerUpgradeSellPortrait.gameObject.SetActive(portraitSprite != null);
-            }
-        }
+                    if (towerUpgradeSellPortraitBackground != null)
+                    {
+                        towerUpgradeSellPortraitBackground.color = new Color(definition.Color.r, definition.Color.g, definition.Color.b, 1f);
+                    }
+                    if (towerUpgradeSellPortrait != null)
+                    {
+                        var portraitSprite = GetTowerUpgradePortrait(tower.Faction);
+                        towerUpgradeSellPortrait.sprite = portraitSprite;
+                        towerUpgradeSellPortrait.color = Color.white;
+                        towerUpgradeSellPortrait.gameObject.SetActive(portraitSprite != null);
+                    }
+                }
 
         private void RefreshTowerUpgradeSellQuote(TowerInstance tower)
         {

@@ -669,148 +669,148 @@ namespace ChaosDice
             areaDotFieldSource = source;
         }
 
-private void UpdatePersistentFieldVfx(float deltaTime)
-        {
-            if (!Application.isPlaying || areaDotFieldSource == null || activeUiRoot == null)
-            {
-                return;
-            }
-
-            var fields = areaDotFieldSource.ActiveAreaDotFields;
-            var reducedMotion = SaveManager.LoadReducedMotion();
-            seenAreaDotFields.Clear();
-            for (var i = 0; i < fields.Count; i++)
-            {
-                var field = fields[i];
-                if (field == null)
+        private void UpdatePersistentFieldVfx(float deltaTime)
                 {
-                    continue;
-                }
-
-                seenAreaDotFields.Add(field);
-                if (!fieldVfxByField.TryGetValue(field, out var item))
-                {
-                    item = AcquireFieldVfx();
-                    if (item == null)
+                    if (!Application.isPlaying || areaDotFieldSource == null || activeUiRoot == null)
                     {
-                        continue;
+                        return;
                     }
 
-                    item.Field = field;
-                    item.FadeRemaining = 0f;
-                    fieldVfxByField.Add(field, item);
-                    activeFieldVfx.Add(item);
+                    var fields = areaDotFieldSource.ActiveAreaDotFields;
+                    var reducedMotion = SaveManager.LoadReducedMotion();
+                    seenAreaDotFields.Clear();
+                    for (var i = 0; i < fields.Count; i++)
+                    {
+                        var field = fields[i];
+                        if (field == null)
+                        {
+                            continue;
+                        }
+
+                        seenAreaDotFields.Add(field);
+                        if (!fieldVfxByField.TryGetValue(field, out var item))
+                        {
+                            item = AcquireFieldVfx();
+                            if (item == null)
+                            {
+                                continue;
+                            }
+
+                            item.Field = field;
+                            item.FadeRemaining = 0f;
+                            fieldVfxByField.Add(field, item);
+                            activeFieldVfx.Add(item);
+                        }
+
+                        ApplyFieldVfx(item, field, reducedMotion);
+                    }
+
+                    deltaTime = Mathf.Max(0f, deltaTime);
+                    for (var i = activeFieldVfx.Count - 1; i >= 0; i--)
+                    {
+                        var item = activeFieldVfx[i];
+                        if (item.Field != null && !seenAreaDotFields.Contains(item.Field))
+                        {
+                            fieldVfxByField.Remove(item.Field);
+                            item.Field = null;
+                            item.FadeRemaining = FIELD_FADE_OUT;
+                        }
+
+                        if (item.Field != null)
+                        {
+                            continue;
+                        }
+
+                        item.FadeRemaining -= deltaTime;
+                        if (item.FadeRemaining <= 0f)
+                        {
+                            activeFieldVfx.RemoveAt(i);
+                            ReleaseFieldVfx(item);
+                            continue;
+                        }
+
+                        SetFieldImage(item, item.LastSize, item.LastAlpha * Mathf.Clamp01(item.FadeRemaining / FIELD_FADE_OUT));
+                    }
+
+                    var background = activeUiRoot.Find("GameplayBackground");
+                    var baseIndex = background != null ? background.GetSiblingIndex() + 1 : 0;
+                    for (var i = 0; i < activeFieldVfx.Count; i++)
+                    {
+                        var view = activeFieldVfx[i].View;
+                        if (view == null || !view.activeSelf)
+                        {
+                            continue;
+                        }
+
+                        view.transform.SetSiblingIndex(Mathf.Clamp(baseIndex + i, 0, activeUiRoot.childCount - 1));
+                    }
                 }
 
-                ApplyFieldVfx(item, field, reducedMotion);
-            }
-
-            deltaTime = Mathf.Max(0f, deltaTime);
-            for (var i = activeFieldVfx.Count - 1; i >= 0; i--)
-            {
-                var item = activeFieldVfx[i];
-                if (item.Field != null && !seenAreaDotFields.Contains(item.Field))
+        private FieldVfxItem AcquireFieldVfx()
                 {
-                    fieldVfxByField.Remove(item.Field);
-                    item.Field = null;
-                    item.FadeRemaining = FIELD_FADE_OUT;
+                    if (activeUiRoot == null)
+                    {
+                        return null;
+                    }
+
+                    var item = fieldVfxPool.Count > 0 ? fieldVfxPool.Dequeue() : CreateFieldVfx();
+                    if (item == null)
+                    {
+                        return null;
+                    }
+
+                    item.View.transform.SetParent(activeUiRoot, false);
+                    item.RectTransform.localScale = Vector3.one;
+                    item.RectTransform.localRotation = Quaternion.identity;
+                    item.Image.sprite = LoadFieldSprite() ?? ChaosVisuals.CircleSprite;
+                    item.Image.raycastTarget = false;
+                    item.Image.preserveAspect = true;
+                    item.Image.type = Image.Type.Simple;
+                    item.View.SetActive(true);
+                    return item;
                 }
 
-                if (item.Field != null)
+        private FieldVfxItem CreateFieldVfx()
                 {
-                    continue;
+                    var prefab = LoadRequiredCombatPrefab(ref combatVfxImagePrefab, CombatVfxImagePrefabResourcePath);
+                    if (prefab == null)
+                    {
+                        return null;
+                    }
+
+                    var view = Instantiate(prefab);
+                    view.name = "WitchFieldVfx";
+                    var rect = view.GetComponent<RectTransform>();
+                    var image = view.GetComponent<Image>();
+                    if (rect == null || image == null)
+                    {
+                        Debug.LogError("[ObjectPoolManager] CombatVfxImage prefab must contain RectTransform and Image.");
+                        ChaosVisuals.DestroyView(view);
+                        return null;
+                    }
+
+                    view.transform.SetParent(activeUiRoot, false);
+                    return new FieldVfxItem
+                    {
+                        View = view,
+                        RectTransform = rect,
+                        Image = image
+                    };
                 }
 
-                item.FadeRemaining -= deltaTime;
-                if (item.FadeRemaining <= 0f)
+        private void ApplyFieldVfx(FieldVfxItem item, TowerCombat.AreaDotField field, bool reducedMotion)
                 {
-                    activeFieldVfx.RemoveAt(i);
-                    ReleaseFieldVfx(item);
-                    continue;
+                    item.RectTransform.anchoredPosition = WorldToUiPosition(field.Position);
+                    var interval = Mathf.Max(0.01f, field.TickInterval);
+                    var timeUntilTick = Mathf.Clamp(field.NextTickAt - field.Elapsed, 0f, interval);
+                    var progress = 1f - timeUntilTick / interval;
+                    var pulse = reducedMotion ? 0f : Mathf.Sin(progress * Mathf.PI * 2f) * FIELD_TICK_PULSE;
+                    var alpha = Mathf.Clamp01(FIELD_BASE_ALPHA + pulse);
+                    var diameter = Mathf.Max(0f, field.Radius) * 2f * PixelsPerWorldUnit;
+                    item.LastAlpha = alpha;
+                    item.LastSize = diameter;
+                    SetFieldImage(item, diameter, alpha);
                 }
-
-                SetFieldImage(item, item.LastSize, item.LastAlpha * Mathf.Clamp01(item.FadeRemaining / FIELD_FADE_OUT));
-            }
-
-            var background = activeUiRoot.Find("GameplayBackground");
-            var baseIndex = background != null ? background.GetSiblingIndex() + 1 : 0;
-            for (var i = 0; i < activeFieldVfx.Count; i++)
-            {
-                var view = activeFieldVfx[i].View;
-                if (view == null || !view.activeSelf)
-                {
-                    continue;
-                }
-
-                view.transform.SetSiblingIndex(Mathf.Clamp(baseIndex + i, 0, activeUiRoot.childCount - 1));
-            }
-        }
-
-private FieldVfxItem AcquireFieldVfx()
-        {
-            if (activeUiRoot == null)
-            {
-                return null;
-            }
-
-            var item = fieldVfxPool.Count > 0 ? fieldVfxPool.Dequeue() : CreateFieldVfx();
-            if (item == null)
-            {
-                return null;
-            }
-
-            item.View.transform.SetParent(activeUiRoot, false);
-            item.RectTransform.localScale = Vector3.one;
-            item.RectTransform.localRotation = Quaternion.identity;
-            item.Image.sprite = LoadFieldSprite() ?? ChaosVisuals.CircleSprite;
-            item.Image.raycastTarget = false;
-            item.Image.preserveAspect = true;
-            item.Image.type = Image.Type.Simple;
-            item.View.SetActive(true);
-            return item;
-        }
-
-private FieldVfxItem CreateFieldVfx()
-        {
-            var prefab = LoadRequiredCombatPrefab(ref combatVfxImagePrefab, CombatVfxImagePrefabResourcePath);
-            if (prefab == null)
-            {
-                return null;
-            }
-
-            var view = Instantiate(prefab);
-            view.name = "WitchFieldVfx";
-            var rect = view.GetComponent<RectTransform>();
-            var image = view.GetComponent<Image>();
-            if (rect == null || image == null)
-            {
-                Debug.LogError("[ObjectPoolManager] CombatVfxImage prefab must contain RectTransform and Image.");
-                ChaosVisuals.DestroyView(view);
-                return null;
-            }
-
-            view.transform.SetParent(activeUiRoot, false);
-            return new FieldVfxItem
-            {
-                View = view,
-                RectTransform = rect,
-                Image = image
-            };
-        }
-
-private void ApplyFieldVfx(FieldVfxItem item, TowerCombat.AreaDotField field, bool reducedMotion)
-        {
-            item.RectTransform.anchoredPosition = WorldToUiPosition(field.Position);
-            var interval = Mathf.Max(0.01f, field.TickInterval);
-            var timeUntilTick = Mathf.Clamp(field.NextTickAt - field.Elapsed, 0f, interval);
-            var progress = 1f - timeUntilTick / interval;
-            var pulse = reducedMotion ? 0f : Mathf.Sin(progress * Mathf.PI * 2f) * FIELD_TICK_PULSE;
-            var alpha = Mathf.Clamp01(FIELD_BASE_ALPHA + pulse);
-            var diameter = Mathf.Max(0f, field.Radius) * 2f * PixelsPerWorldUnit;
-            item.LastAlpha = alpha;
-            item.LastSize = diameter;
-            SetFieldImage(item, diameter, alpha);
-        }
 
         private static void SetFieldImage(FieldVfxItem item, float size, float alpha)
         {
@@ -823,24 +823,24 @@ private void ApplyFieldVfx(FieldVfxItem item, TowerCombat.AreaDotField field, bo
             item.Image.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
         }
 
-private void ReleaseFieldVfx(FieldVfxItem item)
-        {
-            if (item == null)
-            {
-                return;
-            }
+        private void ReleaseFieldVfx(FieldVfxItem item)
+                {
+                    if (item == null)
+                    {
+                        return;
+                    }
 
-            item.Field = null;
-            item.FadeRemaining = 0f;
-            item.LastAlpha = 0f;
-            item.LastSize = 0f;
-            if (item.View != null)
-            {
-                item.View.SetActive(false);
-                item.View.transform.SetParent(inactiveRoot, false);
-            }
-            fieldVfxPool.Enqueue(item);
-        }
+                    item.Field = null;
+                    item.FadeRemaining = 0f;
+                    item.LastAlpha = 0f;
+                    item.LastSize = 0f;
+                    if (item.View != null)
+                    {
+                        item.View.SetActive(false);
+                        item.View.transform.SetParent(inactiveRoot, false);
+                    }
+                    fieldVfxPool.Enqueue(item);
+                }
 
         private void ClearPersistentFieldVfx()
         {
@@ -1445,37 +1445,37 @@ private void ReleaseFieldVfx(FieldVfxItem item)
         }
 
 
-public void ShowDamageNumber(Vector2 worldPosition, float amount, float delay = 0f, int critStacks = 0)
-        {
-            if (activeUiRoot == null || amount <= 0f) return;
-            var view = GetCombatTextView("DamageNumber");
-            if (view == null) return;
-            var rect = view.GetComponent<RectTransform>();
-            var text = view.GetComponent<TextMeshProUGUI>();
-            var outline = view.GetComponent<Outline>();
-            if (rect == null || text == null || outline == null)
-            {
-                Debug.LogError("[ObjectPoolManager] CombatDamageText prefab is missing RectTransform, TextMeshProUGUI, or Outline.");
-                return;
-            }
+        public void ShowDamageNumber(Vector2 worldPosition, float amount, float delay = 0f, int critStacks = 0)
+                {
+                    if (activeUiRoot == null || amount <= 0f) return;
+                    var view = GetCombatTextView("DamageNumber");
+                    if (view == null) return;
+                    var rect = view.GetComponent<RectTransform>();
+                    var text = view.GetComponent<TextMeshProUGUI>();
+                    var outline = view.GetComponent<Outline>();
+                    if (rect == null || text == null || outline == null)
+                    {
+                        Debug.LogError("[ObjectPoolManager] CombatDamageText prefab is missing RectTransform, TextMeshProUGUI, or Outline.");
+                        return;
+                    }
 
-            var randomOffset = UnityEngine.Random.insideUnitCircle * DamageNumberSpawnRadius;
-            var start = WorldToUiPosition(worldPosition) + DamageNumberBaseOffset + randomOffset;
-            var end = start + new Vector2(0f, 72f);
-            var color = critStacks > 0 ? CRIT_NUM_COLOR : DAMAGE_NUM_COLOR;
-            var visualScale = GetCritVisualScale(critStacks);
-            var fontSize = damageNumberBaseFontSize * visualScale;
+                    var randomOffset = UnityEngine.Random.insideUnitCircle * DamageNumberSpawnRadius;
+                    var start = WorldToUiPosition(worldPosition) + DamageNumberBaseOffset + randomOffset;
+                    var end = start + new Vector2(0f, 72f);
+                    var color = critStacks > 0 ? CRIT_NUM_COLOR : DAMAGE_NUM_COLOR;
+                    var visualScale = GetCritVisualScale(critStacks);
+                    var fontSize = damageNumberBaseFontSize * visualScale;
 
-            text.text = Mathf.RoundToInt(amount).ToString();
-            text.fontSize = fontSize;
-            text.color = color;
-            outline.effectDistance = new Vector2(2.5f, -2.5f) * visualScale;
+                    text.text = Mathf.RoundToInt(amount).ToString();
+                    text.fontSize = fontSize;
+                    text.color = color;
+                    outline.effectDistance = new Vector2(2.5f, -2.5f) * visualScale;
 
-            rect.anchoredPosition = start;
-            rect.sizeDelta = DAMAGE_NUM_BASE_BOX_SIZE * (fontSize / DAMAGE_NUM_LAYOUT_REFERENCE_SIZE);
-            if (critStacks > 0) ShowCriticalImpact(start, critStacks, delay);
-            AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color, 0.82f, true, false, true, delay);
-        }
+                    rect.anchoredPosition = start;
+                    rect.sizeDelta = DAMAGE_NUM_BASE_BOX_SIZE * (fontSize / DAMAGE_NUM_LAYOUT_REFERENCE_SIZE);
+                    if (critStacks > 0) ShowCriticalImpact(start, critStacks, delay);
+                    AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color, 0.82f, true, false, true, delay);
+                }
 
         private GameObject CheckoutEnemyView(Transform parent, string viewName)
         {
@@ -1651,24 +1651,24 @@ public void ShowDamageNumber(Vector2 worldPosition, float amount, float delay = 
             return true;
         }
 
-private EnemyHealthBarWidget CreateEnemyHealthBarWidget(int index)
-        {
-            var prefab = LoadRequiredCombatPrefab(ref enemyHpBarPrefab, EnemyHpBarPrefabResourcePath);
-            if (prefab == null) return null;
+        private EnemyHealthBarWidget CreateEnemyHealthBarWidget(int index)
+                {
+                    var prefab = LoadRequiredCombatPrefab(ref enemyHpBarPrefab, EnemyHpBarPrefabResourcePath);
+                    if (prefab == null) return null;
 
-            var view = Instantiate(prefab);
-            view.name = $"EnemyHpBar_{index:00}";
-            view.transform.SetParent(enemyOverlayRoot, false);
-            if (!TryGetEnemyHealthBarWidget(view, out var widget))
-            {
-                Debug.LogError("[ObjectPoolManager] EnemyHpBar prefab is missing its root Image or Fill child Image.");
-                ChaosVisuals.DestroyView(view);
-                return null;
-            }
+                    var view = Instantiate(prefab);
+                    view.name = $"EnemyHpBar_{index:00}";
+                    view.transform.SetParent(enemyOverlayRoot, false);
+                    if (!TryGetEnemyHealthBarWidget(view, out var widget))
+                    {
+                        Debug.LogError("[ObjectPoolManager] EnemyHpBar prefab is missing its root Image or Fill child Image.");
+                        ChaosVisuals.DestroyView(view);
+                        return null;
+                    }
 
-            view.SetActive(false);
-            return widget;
-        }
+                    view.SetActive(false);
+                    return widget;
+                }
 
         private void ClearEnemyHealthBars(bool destroyRoot)
         {
@@ -1813,60 +1813,60 @@ private EnemyHealthBarWidget CreateEnemyHealthBarWidget(int index)
             }
         }
 
-private void PlayFactionProjectiles(
-            TowerFaction faction,
-            Vector2 fromWorld,
-            IReadOnlyList<Vector2> targets,
-            IReadOnlyList<bool> continuePastTargets,
-            GameObject towerView)
-        {
-            if (faction == TowerFaction.Witch || targets == null || targets.Count == 0 || !EnsureCombatParticleSystems()) return;
-            var isSniper = faction == TowerFaction.Sniper;
-            var particles = isSniper ? bulletParticles : pebbleParticles;
-            var startOffset = GetMuzzleUiOffset(faction, towerView);
-            var color = Color.white;
-            var size = isSniper ? 0.38f : 0.20f;
-            var reducedMotion = SaveManager.LoadReducedMotion();
-            if (isSniper)
-            {
-                var trails = bulletParticles.trails;
-                trails.enabled = !reducedMotion;
-            }
-            EmitMuzzle(fromWorld, faction, towerView);
-            for (var i = 0; i < targets.Count; i++)
-            {
-                var startUi = WorldToUiPosition(fromWorld) + startOffset;
-                var impactUi = WorldToUiPosition(targets[i]) + new Vector2(0f, 18f);
-                var continueToEdge = isSniper
-                    && continuePastTargets != null
-                    && i < continuePastTargets.Count
-                    && continuePastTargets[i];
-                var endUi = continueToEdge
-                    ? ExtendProjectileToUiEdge(activeUiRoot.rect, startUi, impactUi)
-                    : impactUi;
-                var impactDistance = Vector2.Distance(startUi, impactUi);
-                var totalDistance = Vector2.Distance(startUi, endUi);
-                var duration = PROJECTILE_FLIGHT_TIME;
-                if (continueToEdge && impactDistance > 0.001f)
+        private void PlayFactionProjectiles(
+                    TowerFaction faction,
+                    Vector2 fromWorld,
+                    IReadOnlyList<Vector2> targets,
+                    IReadOnlyList<bool> continuePastTargets,
+                    GameObject towerView)
                 {
-                    duration *= Mathf.Max(1f, totalDistance / impactDistance);
-                }
+                    if (faction == TowerFaction.Witch || targets == null || targets.Count == 0 || !EnsureCombatParticleSystems()) return;
+                    var isSniper = faction == TowerFaction.Sniper;
+                    var particles = isSniper ? bulletParticles : pebbleParticles;
+                    var startOffset = GetMuzzleUiOffset(faction, towerView);
+                    var color = Color.white;
+                    var size = isSniper ? 0.38f : 0.20f;
+                    var reducedMotion = SaveManager.LoadReducedMotion();
+                    if (isSniper)
+                    {
+                        var trails = bulletParticles.trails;
+                        trails.enabled = !reducedMotion;
+                    }
+                    EmitMuzzle(fromWorld, faction, towerView);
+                    for (var i = 0; i < targets.Count; i++)
+                    {
+                        var startUi = WorldToUiPosition(fromWorld) + startOffset;
+                        var impactUi = WorldToUiPosition(targets[i]) + new Vector2(0f, 18f);
+                        var continueToEdge = isSniper
+                            && continuePastTargets != null
+                            && i < continuePastTargets.Count
+                            && continuePastTargets[i];
+                        var endUi = continueToEdge
+                            ? ExtendProjectileToUiEdge(activeUiRoot.rect, startUi, impactUi)
+                            : impactUi;
+                        var impactDistance = Vector2.Distance(startUi, impactUi);
+                        var totalDistance = Vector2.Distance(startUi, endUi);
+                        var duration = PROJECTILE_FLIGHT_TIME;
+                        if (continueToEdge && impactDistance > 0.001f)
+                        {
+                            duration *= Mathf.Max(1f, totalDistance / impactDistance);
+                        }
 
-                var pending = new PendingProjectileVfx
-                {
-                    ParticleSystem = particles,
-                    Start = UiToWorldPosition(startUi),
-                    End = UiToWorldPosition(endUi),
-                    Color = color,
-                    Size = size,
-                    Delay = i * MULTISHOT_STAGGER,
-                    Duration = duration,
-                    Rotate = !reducedMotion
-                };
-                if (pending.Delay <= 0f) EmitProjectile(pending);
-                else pendingProjectiles.Add(pending);
-            }
-        }
+                        var pending = new PendingProjectileVfx
+                        {
+                            ParticleSystem = particles,
+                            Start = UiToWorldPosition(startUi),
+                            End = UiToWorldPosition(endUi),
+                            Color = color,
+                            Size = size,
+                            Delay = i * MULTISHOT_STAGGER,
+                            Duration = duration,
+                            Rotate = !reducedMotion
+                        };
+                        if (pending.Delay <= 0f) EmitProjectile(pending);
+                        else pendingProjectiles.Add(pending);
+                    }
+                }
 
         internal void ShowTowerHitImpact(Vector2 worldPosition, TowerImpactVfxKind kind, TowerFaction faction, float delay = 0f, int critStacks = 0)
         {
@@ -2092,25 +2092,25 @@ private void PlayFactionProjectiles(
             }
         }
 
-private void EmitProjectile(PendingProjectileVfx pending)
-        {
-            if (pending.ParticleSystem == null) return;
-            ReserveProjectileSlot();
-            var duration = pending.Duration > 0f ? pending.Duration : PROJECTILE_FLIGHT_TIME;
-            duration = Mathf.Max(0.01f, duration);
-            var delta = pending.End - pending.Start;
-            var emit = new ParticleSystem.EmitParams
-            {
-                position = pending.Start,
-                velocity = delta / duration,
-                startColor = pending.Color,
-                startLifetime = duration,
-                startSize = pending.Size,
-                rotation = GetProjectileRotationDegrees(delta),
-                angularVelocity = pending.Rotate && pending.ParticleSystem == pebbleParticles ? 360f : 0f
-            };
-            pending.ParticleSystem.Emit(emit, 1);
-        }
+        private void EmitProjectile(PendingProjectileVfx pending)
+                {
+                    if (pending.ParticleSystem == null) return;
+                    ReserveProjectileSlot();
+                    var duration = pending.Duration > 0f ? pending.Duration : PROJECTILE_FLIGHT_TIME;
+                    duration = Mathf.Max(0.01f, duration);
+                    var delta = pending.End - pending.Start;
+                    var emit = new ParticleSystem.EmitParams
+                    {
+                        position = pending.Start,
+                        velocity = delta / duration,
+                        startColor = pending.Color,
+                        startLifetime = duration,
+                        startSize = pending.Size,
+                        rotation = GetProjectileRotationDegrees(delta),
+                        angularVelocity = pending.Rotate && pending.ParticleSystem == pebbleParticles ? 360f : 0f
+                    };
+                    pending.ParticleSystem.Emit(emit, 1);
+                }
 
         private static void EmitImpact(PendingImpactVfx pending)
         {
@@ -2625,128 +2625,128 @@ private void EmitProjectile(PendingProjectileVfx pending)
         }
 
 
-private GameObject GetRuleMarkerView(int index, string viewName)
-        {
-            while (ruleMarkerViews.Count <= index)
-            {
-                var prefab = LoadRequiredCombatPrefab(ref ruleBoardMarkerPrefab, RuleBoardMarkerPrefabResourcePath);
-                if (prefab == null) break;
-                var view = Instantiate(prefab);
-                view.transform.SetParent(activeUiRoot, false);
-                if (view.GetComponent<Canvas>() == null || view.GetComponent<Image>() == null
-                    || view.GetComponentInChildren<TextMeshProUGUI>(true) == null)
+        private GameObject GetRuleMarkerView(int index, string viewName)
                 {
-                    Debug.LogError("[ObjectPoolManager] RuleBoardMarker prefab is missing Canvas, Image, or Text child.");
-                    ChaosVisuals.DestroyView(view);
-                    break;
+                    while (ruleMarkerViews.Count <= index)
+                    {
+                        var prefab = LoadRequiredCombatPrefab(ref ruleBoardMarkerPrefab, RuleBoardMarkerPrefabResourcePath);
+                        if (prefab == null) break;
+                        var view = Instantiate(prefab);
+                        view.transform.SetParent(activeUiRoot, false);
+                        if (view.GetComponent<Canvas>() == null || view.GetComponent<Image>() == null
+                            || view.GetComponentInChildren<TextMeshProUGUI>(true) == null)
+                        {
+                            Debug.LogError("[ObjectPoolManager] RuleBoardMarker prefab is missing Canvas, Image, or Text child.");
+                            ChaosVisuals.DestroyView(view);
+                            break;
+                        }
+
+                        view.SetActive(false);
+                        ruleMarkerViews.Add(view);
+                    }
+
+                    if (index < 0 || index >= ruleMarkerViews.Count) return null;
+                    var marker = ruleMarkerViews[index];
+                    marker.name = viewName;
+                    marker.transform.SetParent(activeUiRoot, false);
+                    marker.transform.SetAsLastSibling();
+                    marker.SetActive(true);
+                    return marker;
                 }
 
-                view.SetActive(false);
-                ruleMarkerViews.Add(view);
-            }
+        private static void ApplyRuleImageMarker(GameObject marker, Vector2 position, float size, Color color, Sprite sprite)
+                {
+                    if (marker == null) return;
+                    var rect = marker.GetComponent<RectTransform>();
+                    var image = marker.GetComponent<Image>();
+                    var text = marker.GetComponentInChildren<TextMeshProUGUI>(true);
+                    if (rect != null)
+                    {
+                        rect.anchoredPosition = position;
+                        rect.sizeDelta = new Vector2(size, size);
+                        rect.localRotation = Quaternion.identity;
+                    }
 
-            if (index < 0 || index >= ruleMarkerViews.Count) return null;
-            var marker = ruleMarkerViews[index];
-            marker.name = viewName;
-            marker.transform.SetParent(activeUiRoot, false);
-            marker.transform.SetAsLastSibling();
-            marker.SetActive(true);
-            return marker;
-        }
+                    if (image != null)
+                    {
+                        image.enabled = true;
+                        image.sprite = sprite;
+                        image.color = color;
+                    }
 
-private static void ApplyRuleImageMarker(GameObject marker, Vector2 position, float size, Color color, Sprite sprite)
-        {
-            if (marker == null) return;
-            var rect = marker.GetComponent<RectTransform>();
-            var image = marker.GetComponent<Image>();
-            var text = marker.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (rect != null)
-            {
-                rect.anchoredPosition = position;
-                rect.sizeDelta = new Vector2(size, size);
-                rect.localRotation = Quaternion.identity;
-            }
+                    if (text != null) text.enabled = false;
+                }
 
-            if (image != null)
-            {
-                image.enabled = true;
-                image.sprite = sprite;
-                image.color = color;
-            }
+        private static void ApplyRuleTextMarker(GameObject marker, Vector2 position, string value, Color color)
+                {
+                    if (marker == null) return;
+                    var rect = marker.GetComponent<RectTransform>();
+                    var image = marker.GetComponent<Image>();
+                    var text = marker.GetComponentInChildren<TextMeshProUGUI>(true);
+                    if (rect != null)
+                    {
+                        rect.anchoredPosition = position;
+                        rect.sizeDelta = new Vector2(64f, 64f);
+                        rect.localRotation = Quaternion.identity;
+                    }
 
-            if (text != null) text.enabled = false;
-        }
+                    if (image != null)
+                    {
+                        image.enabled = true;
+                        image.sprite = ChaosVisuals.CircleSprite;
+                        image.color = new Color(color.r, color.g, color.b, 0.18f);
+                    }
 
-private static void ApplyRuleTextMarker(GameObject marker, Vector2 position, string value, Color color)
-        {
-            if (marker == null) return;
-            var rect = marker.GetComponent<RectTransform>();
-            var image = marker.GetComponent<Image>();
-            var text = marker.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (rect != null)
-            {
-                rect.anchoredPosition = position;
-                rect.sizeDelta = new Vector2(64f, 64f);
-                rect.localRotation = Quaternion.identity;
-            }
+                    if (text != null)
+                    {
+                        text.enabled = true;
+                        text.text = value;
+                        text.fontSize = 42f;
+                        text.color = color;
+                    }
+                }
 
-            if (image != null)
-            {
-                image.enabled = true;
-                image.sprite = ChaosVisuals.CircleSprite;
-                image.color = new Color(color.r, color.g, color.b, 0.18f);
-            }
+        private GameObject GetCombatImageView(string viewName)
+                {
+                    GameObject view;
+                    if (combatImagePool.Count > 0)
+                    {
+                        view = combatImagePool.Dequeue();
+                    }
+                    else
+                    {
+                        var prefab = LoadRequiredCombatPrefab(ref combatVfxImagePrefab, CombatVfxImagePrefabResourcePath);
+                        if (prefab == null) return null;
+                        view = Instantiate(prefab);
+                    }
 
-            if (text != null)
-            {
-                text.enabled = true;
-                text.text = value;
-                text.fontSize = 42f;
-                text.color = color;
-            }
-        }
+                    view.name = viewName;
+                    view.transform.SetParent(activeUiRoot, false);
+                    view.transform.localScale = Vector3.one;
+                    view.SetActive(true);
+                    return view;
+                }
 
-private GameObject GetCombatImageView(string viewName)
-        {
-            GameObject view;
-            if (combatImagePool.Count > 0)
-            {
-                view = combatImagePool.Dequeue();
-            }
-            else
-            {
-                var prefab = LoadRequiredCombatPrefab(ref combatVfxImagePrefab, CombatVfxImagePrefabResourcePath);
-                if (prefab == null) return null;
-                view = Instantiate(prefab);
-            }
+        private GameObject GetCombatTextView(string viewName)
+                {
+                    GameObject view;
+                    if (combatTextPool.Count > 0)
+                    {
+                        view = combatTextPool.Dequeue();
+                    }
+                    else
+                    {
+                        var prefab = GetCombatDamageTextPrefab();
+                        if (prefab == null) return null;
+                        view = Instantiate(prefab);
+                    }
 
-            view.name = viewName;
-            view.transform.SetParent(activeUiRoot, false);
-            view.transform.localScale = Vector3.one;
-            view.SetActive(true);
-            return view;
-        }
-
-private GameObject GetCombatTextView(string viewName)
-        {
-            GameObject view;
-            if (combatTextPool.Count > 0)
-            {
-                view = combatTextPool.Dequeue();
-            }
-            else
-            {
-                var prefab = GetCombatDamageTextPrefab();
-                if (prefab == null) return null;
-                view = Instantiate(prefab);
-            }
-
-            view.name = viewName;
-            view.transform.SetParent(activeUiRoot, false);
-            view.transform.localScale = Vector3.one;
-            view.SetActive(true);
-            return view;
-        }
+                    view.name = viewName;
+                    view.transform.SetParent(activeUiRoot, false);
+                    view.transform.localScale = Vector3.one;
+                    view.SetActive(true);
+                    return view;
+                }
 
         private void ReleaseCombatVfx(CombatVfxItem item)
         {
@@ -3354,19 +3354,19 @@ private GameObject GetCombatTextView(string viewName)
         }
 
 
-private GameObject LoadRequiredCombatPrefab(ref GameObject cachedPrefab, string resourcePath)
-        {
-            if (cachedPrefab == null)
-            {
-                cachedPrefab = Resources.Load<GameObject>(resourcePath);
-                if (cachedPrefab == null)
+        private GameObject LoadRequiredCombatPrefab(ref GameObject cachedPrefab, string resourcePath)
                 {
-                    Debug.LogError("[ObjectPoolManager] Missing combat prefab at Resources/" + resourcePath + ".prefab");
-                }
-            }
+                    if (cachedPrefab == null)
+                    {
+                        cachedPrefab = Resources.Load<GameObject>(resourcePath);
+                        if (cachedPrefab == null)
+                        {
+                            Debug.LogError("[ObjectPoolManager] Missing combat prefab at Resources/" + resourcePath + ".prefab");
+                        }
+                    }
 
-            return cachedPrefab;
-        }
+                    return cachedPrefab;
+                }
 
         private GameObject GetCombatDamageTextPrefab()
         {
@@ -3389,21 +3389,21 @@ private GameObject LoadRequiredCombatPrefab(ref GameObject cachedPrefab, string 
         }
 
 
-internal static Vector2 ExtendProjectileToUiEdge(Rect bounds, Vector2 start, Vector2 impact)
-        {
-            var offset = impact - start;
-            var distance = offset.magnitude;
-            if (distance <= 0.001f) return impact;
+        internal static Vector2 ExtendProjectileToUiEdge(Rect bounds, Vector2 start, Vector2 impact)
+                {
+                    var offset = impact - start;
+                    var distance = offset.magnitude;
+                    if (distance <= 0.001f) return impact;
 
-            var direction = offset / distance;
-            var boundaryDistance = float.PositiveInfinity;
-            if (direction.x > 0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.xMax - start.x) / direction.x);
-            else if (direction.x < -0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.xMin - start.x) / direction.x);
-            if (direction.y > 0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.yMax - start.y) / direction.y);
-            else if (direction.y < -0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.yMin - start.y) / direction.y);
+                    var direction = offset / distance;
+                    var boundaryDistance = float.PositiveInfinity;
+                    if (direction.x > 0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.xMax - start.x) / direction.x);
+                    else if (direction.x < -0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.xMin - start.x) / direction.x);
+                    if (direction.y > 0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.yMax - start.y) / direction.y);
+                    else if (direction.y < -0.0001f) boundaryDistance = Mathf.Min(boundaryDistance, (bounds.yMin - start.y) / direction.y);
 
-            if (float.IsInfinity(boundaryDistance) || boundaryDistance < 0f) boundaryDistance = distance;
-            return start + direction * (Mathf.Max(distance, boundaryDistance) + SNIPER_SCREEN_EXIT_PADDING);
-        }
+                    if (float.IsInfinity(boundaryDistance) || boundaryDistance < 0f) boundaryDistance = distance;
+                    return start + direction * (Mathf.Max(distance, boundaryDistance) + SNIPER_SCREEN_EXIT_PADDING);
+                }
 }
 }

@@ -142,10 +142,7 @@ namespace ChaosDice.Tests
         [Test]
         public void SellInput_UsesInputSystemWithoutLegacyInput()
         {
-            var path = Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerSell.cs");
-            var source = File.ReadAllText(path);
+            var source = TestSourceReader.Ui("TowerSell");
 
             StringAssert.Contains("using UnityEngine.InputSystem;", source);
             StringAssert.Contains("Keyboard.current", source);
@@ -156,14 +153,8 @@ namespace ChaosDice.Tests
         [Test]
         public void SellUi_ReenablesConfirmButtonForEachSellingSession()
         {
-            var sellPath = Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerSell.cs");
-            var commandPath = Path.Combine(
-                Application.dataPath,
-                "Scripts/ChaosDice/UI/ChaosDiceRuntimeUIUiCommands.cs");
-            var sellSource = File.ReadAllText(sellPath);
-            var commandSource = File.ReadAllText(commandPath);
+            var sellSource = TestSourceReader.Ui("TowerSell");
+            var commandSource = TestSourceReader.Ui("UiCommands");
 
             StringAssert.Contains("if (confirmButton != null) confirmButton.interactable = true;", sellSource);
             StringAssert.Contains("button.interactable = false;", commandSource);

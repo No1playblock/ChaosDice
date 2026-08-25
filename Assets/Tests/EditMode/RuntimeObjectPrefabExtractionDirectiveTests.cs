@@ -184,9 +184,9 @@ namespace ChaosDice.Tests
             var waveSource = TestSourceReader.CombatSources();
             StringAssert.DoesNotContain("new GameObject($\"Enemy_", waveSource);
 
-            var uiSource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.cs");
+            var uiSource = TestSourceReader.Ui("Root");
             StringAssert.DoesNotContain("CreateRuleBranchPanel", uiSource);
-            var feedbackSource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.RuleFeedback.cs");
+            var feedbackSource = TestSourceReader.Ui("RuleFeedback");
             StringAssert.DoesNotContain("CreateRuleFeedbackText", feedbackSource);
             StringAssert.DoesNotContain("ruleFeedbackTextPool", feedbackSource);
         }

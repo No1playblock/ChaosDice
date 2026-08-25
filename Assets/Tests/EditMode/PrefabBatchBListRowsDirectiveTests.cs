@@ -161,7 +161,7 @@ namespace ChaosDice.Tests
         [Test]
         public void Source_HasNoSceneTemplateDependencyOrDeadMockupBuilders()
         {
-            var source = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.MockupScreens.cs");
+            var source = TestSourceReader.Ui("MockupScreens");
             StringAssert.DoesNotContain("SynchronizeLeaderboardRowsFromTemplate", source);
             StringAssert.DoesNotContain("FindLeaderboardRankRowTemplate", source);
             StringAssert.DoesNotContain("EnsureFriendRequestRowTemplate", source);

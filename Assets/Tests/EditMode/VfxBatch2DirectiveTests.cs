@@ -182,10 +182,7 @@ namespace ChaosDice.Tests.EditMode
 [Test]
         public void SettlementHandler_IsPresentationOnly_AndDoesNotBranchOnLiveOrEconomy()
         {
-            var script = AssetDatabase.LoadAssetAtPath<MonoScript>(
-                "Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI_ScreenVfx.cs");
-            Assert.That(script, Is.Not.Null);
-            var source = script.text;
+            var source = TestSourceReader.Ui("ScreenVfx");
             var start = source.IndexOf("private void HandleGambleSettlementVfx", StringComparison.Ordinal);
             var end = source.IndexOf("internal void StartSettlementBurst", start, StringComparison.Ordinal);
             Assert.That(start, Is.GreaterThanOrEqualTo(0));

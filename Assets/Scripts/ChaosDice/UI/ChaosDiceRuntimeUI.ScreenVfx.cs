@@ -281,20 +281,20 @@ namespace ChaosDice
             if (screenVfxLayerPanel == null || dangerVignetteLayerPanel == null) EnsureScreenVfxLayers();
         }
 
-private void SetDangerColor(float alpha)
-        {
-            if (dangerVignetteImage == null || dangerWarningIcon == null) return;
+        private void SetDangerColor(float alpha)
+                {
+                    if (dangerVignetteImage == null || dangerWarningIcon == null) return;
 
-            if (dangerVignetteImage.sprite == null)
-                dangerVignetteImage.sprite = ChaosVisuals.DangerVignetteSprite;
+                    if (dangerVignetteImage.sprite == null)
+                        dangerVignetteImage.sprite = ChaosVisuals.DangerVignetteSprite;
 
-            var color = DangerRed;
-            color.a = Mathf.Clamp01(alpha);
-            dangerVignetteImage.color = color;
-            dangerWarningIcon.color = color;
-            dangerVignetteImage.gameObject.SetActive(color.a > 0f);
-            dangerWarningIcon.gameObject.SetActive(color.a > 0f);
-        }
+                    var color = DangerRed;
+                    color.a = Mathf.Clamp01(alpha);
+                    dangerVignetteImage.color = color;
+                    dangerWarningIcon.color = color;
+                    dangerVignetteImage.gameObject.SetActive(color.a > 0f);
+                    dangerWarningIcon.gameObject.SetActive(color.a > 0f);
+                }
 
         private void PositionDangerWarningIcon()
         {
@@ -328,87 +328,87 @@ private void SetDangerColor(float alpha)
             }
         }
 
-private void HandleGambleSettlementVfx(YahtzeeRank rank, int stake, int payout, bool isLive)
-        {
-            StartSettlementBurst(rank, stake, payout);
-        }
-
-internal void StartSettlementBurst(YahtzeeRank rank, int stake, int payout)
-        {
-            EnsureScreenVfxLayersIfMissing();
-            StopTransientScreenVfx();
-            settlementBurstCoroutine = StartCoroutine(
-                RunSettlementBurst(rank, Mathf.Max(0, stake), Mathf.Max(0, payout)));
-        }
-
-private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
-        {
-            var profile = GetSettlementVfxProfile(rank);
-            var reducedMotion = SaveManager.LoadReducedMotion();
-            var duration = profile.Duration * (reducedMotion ? 0.7f : 1f);
-            var flashAlpha = reducedMotion ? 0f : profile.FlashAlpha;
-            var particleCount = reducedMotion ? Mathf.CeilToInt(profile.ParticleCount * 0.25f) : profile.ParticleCount;
-            var isLoss = IsLosingSettlement(stake, payout);
-            ConfigureSettlementLabels(rank, stake, payout);
-            EmitYahtzeeConfetti(particleCount);
-
-            var payoutTickCount = !isLoss ? GetPayoutTickCount(payout) : 0;
-            var payoutTickInterval = GetPayoutTickInterval(payout, duration);
-            var emittedPayoutTicks = 0;
-            var nextPayoutTickTime = payoutTickInterval;
-            var elapsed = 0f;
-            while (elapsed < duration)
-            {
-                while (emittedPayoutTicks < payoutTickCount && elapsed >= nextPayoutTickTime)
+        private void HandleGambleSettlementVfx(YahtzeeRank rank, int stake, int payout, bool isLive)
                 {
-                    GameCueBus.Emit(CueKind.PayoutTick, Vector2.zero);
-                    emittedPayoutTicks++;
-                    nextPayoutTickTime = payoutTickInterval * (emittedPayoutTicks + 1);
+                    StartSettlementBurst(rank, stake, payout);
                 }
 
-                var flashT = Mathf.Clamp01(elapsed / YAHTZEE_FLASH_DURATION);
-                SetScreenFlashAlpha(flashAlpha * Mathf.Sin(flashT * Mathf.PI));
-                if (burstAmount != null)
+        internal void StartSettlementBurst(YahtzeeRank rank, int stake, int payout)
                 {
-                    var countT = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, duration * 0.6f));
-                    var amount = GetSettlementDisplayAmount(stake, payout, countT, profile.CountUp);
-                    burstAmount.text = isLoss
-                        ? amount.ToString("N0")
-                        : payout > 0 ? "+" + amount.ToString("N0") : string.Empty;
-                    var fade = 1f - Mathf.Clamp01((elapsed - duration + 0.25f) / 0.25f);
-                    var amountColor = burstAmount.color;
-                    amountColor.a = fade;
-                    burstAmount.color = amountColor;
-                    if (burstLabel != null)
+                    EnsureScreenVfxLayersIfMissing();
+                    StopTransientScreenVfx();
+                    settlementBurstCoroutine = StartCoroutine(
+                        RunSettlementBurst(rank, Mathf.Max(0, stake), Mathf.Max(0, payout)));
+                }
+
+        private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
+                {
+                    var profile = GetSettlementVfxProfile(rank);
+                    var reducedMotion = SaveManager.LoadReducedMotion();
+                    var duration = profile.Duration * (reducedMotion ? 0.7f : 1f);
+                    var flashAlpha = reducedMotion ? 0f : profile.FlashAlpha;
+                    var particleCount = reducedMotion ? Mathf.CeilToInt(profile.ParticleCount * 0.25f) : profile.ParticleCount;
+                    var isLoss = IsLosingSettlement(stake, payout);
+                    ConfigureSettlementLabels(rank, stake, payout);
+                    EmitYahtzeeConfetti(particleCount);
+
+                    var payoutTickCount = !isLoss ? GetPayoutTickCount(payout) : 0;
+                    var payoutTickInterval = GetPayoutTickInterval(payout, duration);
+                    var emittedPayoutTicks = 0;
+                    var nextPayoutTickTime = payoutTickInterval;
+                    var elapsed = 0f;
+                    while (elapsed < duration)
                     {
-                        var labelColor = burstLabel.color;
-                        labelColor.a = fade;
-                        burstLabel.color = labelColor;
+                        while (emittedPayoutTicks < payoutTickCount && elapsed >= nextPayoutTickTime)
+                        {
+                            GameCueBus.Emit(CueKind.PayoutTick, Vector2.zero);
+                            emittedPayoutTicks++;
+                            nextPayoutTickTime = payoutTickInterval * (emittedPayoutTicks + 1);
+                        }
+
+                        var flashT = Mathf.Clamp01(elapsed / YAHTZEE_FLASH_DURATION);
+                        SetScreenFlashAlpha(flashAlpha * Mathf.Sin(flashT * Mathf.PI));
+                        if (burstAmount != null)
+                        {
+                            var countT = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, duration * 0.6f));
+                            var amount = GetSettlementDisplayAmount(stake, payout, countT, profile.CountUp);
+                            burstAmount.text = isLoss
+                                ? amount.ToString("N0")
+                                : payout > 0 ? "+" + amount.ToString("N0") : string.Empty;
+                            var fade = 1f - Mathf.Clamp01((elapsed - duration + 0.25f) / 0.25f);
+                            var amountColor = burstAmount.color;
+                            amountColor.a = fade;
+                            burstAmount.color = amountColor;
+                            if (burstLabel != null)
+                            {
+                                var labelColor = burstLabel.color;
+                                labelColor.a = fade;
+                                burstLabel.color = labelColor;
+                            }
+                        }
+                        yield return null;
+                        elapsed += Time.deltaTime;
                     }
+
+                    HideTransientScreenVfx();
+                    settlementBurstCoroutine = null;
                 }
-                yield return null;
-                elapsed += Time.deltaTime;
-            }
 
-            HideTransientScreenVfx();
-            settlementBurstCoroutine = null;
-        }
-
-private void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
-        {
-            if (burstLabel == null || burstAmount == null) return;
-            var isLoss = IsLosingSettlement(stake, payout);
-            burstLabel.gameObject.SetActive(true);
-            burstAmount.gameObject.SetActive(true);
-            burstLabel.text = GetSettlementLabel(rank);
-            burstAmount.text = isLoss
-                ? stake.ToString("N0")
-                : payout > 0 ? "+" + payout.ToString("N0") : string.Empty;
-            var accent = rank == YahtzeeRank.None ? SettlementGray
-                : rank == YahtzeeRank.FourOfAKind || rank == YahtzeeRank.Yahtzee ? SettlementGold : Color.white;
-            burstLabel.color = accent;
-            burstAmount.color = isLoss ? DangerRed : accent;
-        }
+        private void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
+                {
+                    if (burstLabel == null || burstAmount == null) return;
+                    var isLoss = IsLosingSettlement(stake, payout);
+                    burstLabel.gameObject.SetActive(true);
+                    burstAmount.gameObject.SetActive(true);
+                    burstLabel.text = GetSettlementLabel(rank);
+                    burstAmount.text = isLoss
+                        ? stake.ToString("N0")
+                        : payout > 0 ? "+" + payout.ToString("N0") : string.Empty;
+                    var accent = rank == YahtzeeRank.None ? SettlementGray
+                        : rank == YahtzeeRank.FourOfAKind || rank == YahtzeeRank.Yahtzee ? SettlementGold : Color.white;
+                    burstLabel.color = accent;
+                    burstAmount.color = isLoss ? DangerRed : accent;
+                }
 
         private static string GetSettlementLabel(YahtzeeRank rank)
         {
@@ -556,10 +556,10 @@ private void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
         }
     
 
-internal static bool IsLosingSettlement(int stake, int payout)
-        {
-            return stake > 0 && payout < stake;
-        }
+        internal static bool IsLosingSettlement(int stake, int payout)
+                {
+                    return stake > 0 && payout < stake;
+                }
 
         internal static int GetSettlementDisplayAmount(int stake, int payout, float progress, bool countUp)
         {

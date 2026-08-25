@@ -323,19 +323,19 @@ namespace ChaosDice
             return Mathf.Max(0, PlayerPrefs.GetInt(KeySilverBell, DefaultSilverBell));
         }
 
-public static int LoadChuru()
-        {
-            EnsureInitialized();
-            var value = PlayerPrefs.GetInt(KeyChuru, int.MinValue);
-            if (value >= 0)
-            {
-                return value;
-            }
+        public static int LoadChuru()
+                {
+                    EnsureInitialized();
+                    var value = PlayerPrefs.GetInt(KeyChuru, int.MinValue);
+                    if (value >= 0)
+                    {
+                        return value;
+                    }
 
-            PlayerPrefs.SetInt(KeyChuru, ChuruConfig.RecoveryBalance);
-            PlayerPrefs.Save();
-            return ChuruConfig.RecoveryBalance;
-        }
+                    PlayerPrefs.SetInt(KeyChuru, ChuruConfig.RecoveryBalance);
+                    PlayerPrefs.Save();
+                    return ChuruConfig.RecoveryBalance;
+                }
 
         public static void SaveChuru(int value)
         {
@@ -589,18 +589,18 @@ public static int LoadChuru()
             PlayerPrefs.Save();
         }
 
-private static void MigrateChuruGrant()
-        {
-            if (PlayerPrefs.HasKey(KeyChuru))
-            {
-                return;
-            }
+        private static void MigrateChuruGrant()
+                {
+                    if (PlayerPrefs.HasKey(KeyChuru))
+                    {
+                        return;
+                    }
 
-            PlayerPrefs.SetInt(KeyChuru, ChuruConfig.NewPlayerGrant + ChuruConfig.NewPlayerBonus);
-            PlayerPrefs.SetString(KeyChuruNextRegenAt, string.Empty);
-            PlayerPrefs.SetString(KeyChuruLastSavedAt, string.Empty);
-            PlayerPrefs.Save();
-        }
+                    PlayerPrefs.SetInt(KeyChuru, ChuruConfig.NewPlayerGrant + ChuruConfig.NewPlayerBonus);
+                    PlayerPrefs.SetString(KeyChuruNextRegenAt, string.Empty);
+                    PlayerPrefs.SetString(KeyChuruLastSavedAt, string.Empty);
+                    PlayerPrefs.Save();
+                }
 
 
         private static void CopyIntIfMissing(string sourceKey, string destinationKey)
