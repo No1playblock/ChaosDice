@@ -315,22 +315,26 @@ namespace ChaosDice
                     button.onClick.AddListener(ResumeFromPauseOverlay);
                     break;
                 case UiCommand.HudSpeedToggle:
-                    button.onClick.AddListener(() => SetSettingsGameSpeed(CurrentGameSpeed() >= 2 ? 1 : 2));
+                    button.onClick.AddListener(() => settingsScreen.SetSettingsGameSpeed(settingsScreen.CurrentGameSpeed() >= 2 ? 1 : 2));
                     break;
                 case UiCommand.SettingsOpen:
-                    button.onClick.AddListener(() => OpenSettingsOverlay(IsChildOf(button.transform, pauseOverlayPanel != null ? pauseOverlayPanel.transform : null)));
+                    button.onClick.AddListener(() =>
+                    {
+                        settingsScreen.OpenSettingsOverlay(IsChildOf(button.transform, pauseOverlayPanel != null ? pauseOverlayPanel.transform : null));
+                        RefreshAvatarSurfaces();
+                    });
                     break;
                 case UiCommand.SettingsBack:
-                    button.onClick.AddListener(CloseSettingsOverlay);
+                    button.onClick.AddListener(settingsScreen.CloseSettingsOverlay);
                     break;
                 case UiCommand.SettingsSpeed:
-                    button.onClick.AddListener(() => SetSettingsGameSpeed(param));
+                    button.onClick.AddListener(() => settingsScreen.SetSettingsGameSpeed(param));
                     break;
                 case UiCommand.SettingsMotionToggle:
-                    button.onClick.AddListener(ToggleSettingsReducedMotion);
+                    button.onClick.AddListener(settingsScreen.ToggleSettingsReducedMotion);
                     break;
                 case UiCommand.SettingsLogout:
-                    button.onClick.AddListener(LogoutFromSettings);
+                    button.onClick.AddListener(settingsScreen.LogoutFromSettings);
                     break;
                 case UiCommand.SettingsTerms:
                     button.onClick.AddListener(() => Debug.LogWarning("SettingsOverlay: \uC11C\uBE44\uC2A4 \uC774\uC6A9\uC57D\uAD00 URL\uC774 \uC544\uC9C1 \uC124\uC815\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4."));
@@ -339,10 +343,10 @@ namespace ChaosDice
                     button.onClick.AddListener(() => Debug.LogWarning("SettingsOverlay: \uAC1C\uC778\uC815\uBCF4 \uCC98\uB9AC\uBC29\uCE68 URL\uC774 \uC544\uC9C1 \uC124\uC815\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4."));
                     break;
                 case UiCommand.SettingsResetOpen:
-                    button.onClick.AddListener(OpenSettingsResetConfirmation);
+                    button.onClick.AddListener(settingsScreen.OpenSettingsResetConfirmation);
                     break;
                 case UiCommand.SettingsResetClose:
-                    button.onClick.AddListener(CloseSettingsResetConfirmation);
+                    button.onClick.AddListener(settingsScreen.CloseSettingsResetConfirmation);
                     break;
                 case UiCommand.CloseOverlay:
                     button.onClick.AddListener(HideMockupOverlays);

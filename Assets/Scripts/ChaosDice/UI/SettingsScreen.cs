@@ -6,8 +6,17 @@ using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    /// <summary>
+    /// 설정 오버레이 화면. ChaosDiceRuntimeUI가 소유하고 생성한다.
+    /// MonoBehaviour가 아니다 — 씬에 컴포넌트를 추가하지 않는다.
+    /// </summary>
+    internal sealed class SettingsScreen
     {
+        private readonly ChaosDiceUiSkin skin;
+        private readonly GameLoopManager manager;
+        private readonly GameObject settingsOverlayPanel;
+        private readonly System.Action<int> onGameSpeedChanged;
+
         private const float SettingsViewportCenterY = -95f;
         private const float SettingsViewportHeight = 1730f;
 
@@ -31,9 +40,21 @@ namespace ChaosDice
         private int settingsGameSpeed = 1;
         private static readonly Color SettingsMotionOffColor = new Color32(0xCF, 0xC6, 0xB8, 0xFF);
 
-        private GameObject CreateSettingsOverlay(Transform parent)
+        internal SettingsScreen(
+            ChaosDiceUiSkin skin,
+            GameLoopManager manager,
+            GameObject settingsOverlayPanel,
+            System.Action<int> onGameSpeedChanged)
         {
-            var overlay = AddPixelPanel(parent, "SettingsOverlay", 0, 0, 1080, 1920, ChaosDiceUiPalette.BgYard, skin != null ? skin.SettingsBodyPanel : null);
+            this.skin = skin;
+            this.manager = manager;
+            this.settingsOverlayPanel = settingsOverlayPanel;
+            this.onGameSpeedChanged = onGameSpeedChanged;
+        }
+
+        internal GameObject CreateSettingsOverlay(Transform parent)
+        {
+            var overlay = settingsOverlayPanel;
             overlay.GetComponent<Image>().raycastTarget = true;
 
             var bodyScroll = AddPixelPanel(overlay.transform, "SettingsBodyScroll", 0, SettingsViewportCenterY, 1080, SettingsViewportHeight, new Color(1f, 1f, 1f, 0f), null);
@@ -255,7 +276,7 @@ namespace ChaosDice
             return dim;
         }
 
-        private void CacheSettingsOverlayReferences()
+        internal void CacheSettingsOverlayReferences()
         {
             if (settingsOverlayPanel == null)
             {
@@ -281,7 +302,7 @@ namespace ChaosDice
             settingsResetConfirmation = FindChild(settingsOverlayPanel.transform, "SettingsResetConfirmation");
         }
 
-        private void BindSettingsOverlayActions()
+        internal void BindSettingsOverlayActions()
         {
             if (settingsBgmSlider != null)
             {
@@ -296,7 +317,7 @@ namespace ChaosDice
             }
         }
 
-        private void OpenSettingsOverlay(bool fromPause)
+        internal void OpenSettingsOverlay(bool fromPause)
         {
             settingsOpenedFromPause = fromPause;
             CacheSettingsOverlayReferences();
@@ -314,14 +335,13 @@ namespace ChaosDice
             }
 
             RefreshSettingsOverlayState();
-            RefreshAvatarSurfaces();
             if (settingsOverlayPanel != null)
             {
                 settingsOverlayPanel.SetActive(true);
             }
         }
 
-        private void CloseSettingsOverlay()
+        internal void CloseSettingsOverlay()
         {
             CloseSettingsResetConfirmation();
             SetVisible(settingsOverlayPanel, false);
@@ -330,7 +350,7 @@ namespace ChaosDice
         private void SetSettingsBgmVolume(float value)
         {
             SaveManager.SaveBgmVolume(value);
-            var audioSystem = FindFirstObjectByType<AudioSystem>();
+            var audioSystem = Object.FindFirstObjectByType<AudioSystem>();
             if (audioSystem != null)
             {
                 audioSystem.SetBgmVolume(value);
@@ -341,7 +361,7 @@ namespace ChaosDice
         private void SetSettingsSfxVolume(float value)
         {
             SaveManager.SaveSfxVolume(value);
-            var audioSystem = FindFirstObjectByType<AudioSystem>();
+            var audioSystem = Object.FindFirstObjectByType<AudioSystem>();
             if (audioSystem != null)
             {
                 audioSystem.SetSfxVolume(value);
@@ -349,7 +369,7 @@ namespace ChaosDice
             RefreshSettingsVolumeState();
         }
 
-        private void SetSettingsGameSpeed(int value)
+        internal void SetSettingsGameSpeed(int value)
         {
             settingsGameSpeed = value >= 2 ? 2 : 1;
             if (manager != null)
@@ -364,14 +384,14 @@ namespace ChaosDice
             RefreshGameSpeedUi();
         }
 
-        private void ToggleSettingsReducedMotion()
+        internal void ToggleSettingsReducedMotion()
         {
             settingsReducedMotion = !settingsReducedMotion;
             SaveManager.SaveReducedMotion(settingsReducedMotion);
             RefreshSettingsOverlayState();
         }
 
-        private void LogoutFromSettings()
+        internal void LogoutFromSettings()
         {
             if (settingsOpenedFromPause)
             {
@@ -382,7 +402,7 @@ namespace ChaosDice
             RefreshSettingsOverlayState();
         }
 
-        private void OpenSettingsResetConfirmation()
+        internal void OpenSettingsResetConfirmation()
         {
             if (!settingsOpenedFromPause)
             {
@@ -390,7 +410,7 @@ namespace ChaosDice
             }
         }
 
-        private void CloseSettingsResetConfirmation()
+        internal void CloseSettingsResetConfirmation()
         {
             SetVisible(settingsResetConfirmation, false);
         }
@@ -422,7 +442,7 @@ namespace ChaosDice
             }
         }
 
-        private int CurrentGameSpeed()
+        internal int CurrentGameSpeed()
         {
             var currentSpeed = manager != null ? manager.GameSpeed : settingsGameSpeed;
             return currentSpeed >= 2 ? 2 : 1;
@@ -431,10 +451,7 @@ namespace ChaosDice
         private void RefreshGameSpeedUi()
         {
             settingsGameSpeed = CurrentGameSpeed();
-            if (hudSpeedLabel != null)
-            {
-                hudSpeedLabel.text = settingsGameSpeed + "x";
-            }
+            onGameSpeedChanged?.Invoke(settingsGameSpeed);
 
             if (settingsSpeedTabsBackground != null && skin != null)
             {

@@ -304,6 +304,62 @@ namespace ChaosDice
             return new Color(1f, 0.92f, 0.78f, 1f);
         }
 
+        internal static Button MakePixelButton(Transform parent, string commandName, string display, float x, float y, float width, float height, Color color, float fontSize, Sprite sprite = null, UiCommand command = UiCommand.None, int param = 0)
+        {
+            var buttonObject = AddPixelPanel(parent, commandName, x, y, width, height, color, sprite);
+            var button = buttonObject.AddComponent<Button>();
+            button.targetGraphic = buttonObject.GetComponent<Image>();
+            SetUiCommand(buttonObject, command, param);
+            var label = AddPixelText(buttonObject.transform, "Text", display ?? GetButtonDisplayText(commandName), 0, 0, width - 24, height - 18, fontSize, color == CreamButton() ? InkText() : Color.white, TextAlignmentOptions.Center);
+            label.raycastTarget = false;
+            return button;
+        }
+
+        internal static string GetButtonDisplayText(string label)
+        {
+            switch (label)
+            {
+                case "START RUN":
+                case "PLAY":
+                    return "\uAC8C\uC784 \uC2DC\uC791";
+                case "COMMANDERS":
+                    return "\uCEE4\uB9E8\uB354 \uAC15\uD654";
+                case "LEADERBOARD":
+                case "RANK":
+                    return "\uC21C\uC704";
+                case "LOBBY":
+                case "HOME":
+                    return "\uBA54\uC778 \uB85C\uBE44";
+                case "ROLL TOWER":
+                    return "\uD0C0\uC6CC \uC0DD\uC131";
+                case "MERGE":
+                    return "\uD569\uC131";
+                case "GAMBLE 40":
+                    return "\uB3C4\uBC15";
+                case "START WAVE":
+                    return "\uC804\uD22C \uC2DC\uC791";
+                case "ULTIMATE":
+                    return "\uAD81\uADF9\uAE30";
+                case "RETRY":
+                    return "\uB2E4\uC2DC \uC2DC\uC791";
+                default:
+                    return label;
+            }
+        }
+
+        internal static string SettingsVersionLabel()
+        {
+            var version = string.IsNullOrWhiteSpace(Application.version) ? "0.0.0" : Application.version;
+#if UNITY_EDITOR
+            var build = UnityEditor.PlayerSettings.Android.bundleVersionCode.ToString();
+#else
+            var build = string.IsNullOrWhiteSpace(Application.buildGUID)
+                ? "0"
+                : Application.buildGUID.Substring(0, Mathf.Min(8, Application.buildGUID.Length));
+#endif
+            return "v" + version + " (build " + build + ")";
+        }
+
         internal static Color OrangeButton()
         {
             return new Color(0.96f, 0.62f, 0.08f, 1f);

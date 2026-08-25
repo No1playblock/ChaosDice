@@ -49,6 +49,7 @@ namespace ChaosDice
 
         [SerializeField] private GameLoopManager manager;
         [SerializeField] private ChaosDiceUiSkin skin;
+        private SettingsScreen settingsScreen;
 
         private Canvas canvas;
         private GameObject commanderPanel;
@@ -140,7 +141,6 @@ namespace ChaosDice
                 return;
             }
 
-            settingsGameSpeed = SaveManager.LoadGameSpeed();
             EnsureEventSystem();
             EnsureCanvasBuilt();
         }
@@ -601,7 +601,7 @@ namespace ChaosDice
                     }
 
                     BindChuruNapPopoverActions();
-                    BindSettingsOverlayActions();
+                    settingsScreen.BindSettingsOverlayActions();
                     if (diceStakeSlider != null)
                     {
                         diceStakeSlider.onValueChanged.RemoveAllListeners();
@@ -1662,11 +1662,7 @@ namespace ChaosDice
                 nextWaveText.color = InkText();
             }
 
-            settingsGameSpeed = manager.GameSpeed >= 2 ? 2 : 1;
-            if (hudSpeedLabel != null)
-            {
-                hudSpeedLabel.text = settingsGameSpeed >= 2 ? "2x" : "1x";
-            }
+            UpdateHudSpeedLabel(manager.GameSpeed);
 
             if (phaseText != null)
             {
@@ -1774,6 +1770,14 @@ namespace ChaosDice
             if (payoutTableText != null)
             {
                 payoutTableText.text = "\uBC30\uB2F9\uD45C  \uD398\uC5B4x0.10  \uD22C\uD398\uC5B4x0.20  \uD2B8\uB9AC\uD50Cx0.40  \uD480\uD558\uC6B0\uC2A4x1.10  \uD3EC\uCE74\uB4DCx1.50  \uC2A4\uD2B8x2.20  \uC57C\uCD94x4.00";
+            }
+        }
+
+        private void UpdateHudSpeedLabel(int speed)
+        {
+            if (hudSpeedLabel != null)
+            {
+                hudSpeedLabel.text = speed >= 2 ? "2x" : "1x";
             }
         }
 
@@ -3294,38 +3298,6 @@ namespace ChaosDice
                     return skin.GameOverSecondaryButton;
                 default:
                     return null;
-            }
-        }
-
-        private static string GetButtonDisplayText(string label)
-        {
-            switch (label)
-            {
-                case "START RUN":
-                case "PLAY":
-                    return "\uAC8C\uC784 \uC2DC\uC791";
-                case "COMMANDERS":
-                    return "\uCEE4\uB9E8\uB354 \uAC15\uD654";
-                case "LEADERBOARD":
-                case "RANK":
-                    return "\uC21C\uC704";
-                case "LOBBY":
-                case "HOME":
-                    return "\uBA54\uC778 \uB85C\uBE44";
-                case "ROLL TOWER":
-                    return "\uD0C0\uC6CC \uC0DD\uC131";
-                case "MERGE":
-                    return "\uD569\uC131";
-                case "GAMBLE 40":
-                    return "\uB3C4\uBC15";
-                case "START WAVE":
-                    return "\uC804\uD22C \uC2DC\uC791";
-                case "ULTIMATE":
-                    return "\uAD81\uADF9\uAE30";
-                case "RETRY":
-                    return "\uB2E4\uC2DC \uC2DC\uC791";
-                default:
-                    return label;
             }
         }
 

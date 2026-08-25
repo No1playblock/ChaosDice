@@ -841,16 +841,5 @@ namespace ChaosDice
             button.transition = Selectable.Transition.ColorTint;
         }
 
-        private Button MakePixelButton(Transform parent, string commandName, string display, float x, float y, float width, float height, Color color, float fontSize, Sprite sprite = null, UiCommand command = UiCommand.None, int param = 0)
-        {
-            var buttonObject = AddPixelPanel(parent, commandName, x, y, width, height, color, sprite);
-            var button = buttonObject.AddComponent<Button>();
-            button.targetGraphic = buttonObject.GetComponent<Image>();
-            SetUiCommand(buttonObject, command, param);
-            var label = AddPixelText(buttonObject.transform, "Text", display ?? GetButtonDisplayText(commandName), 0, 0, width - 24, height - 18, fontSize, color == CreamButton() ? InkText() : Color.white, TextAlignmentOptions.Center);
-            label.raycastTarget = false;
-            return button;
-        }
-
     }
 }
