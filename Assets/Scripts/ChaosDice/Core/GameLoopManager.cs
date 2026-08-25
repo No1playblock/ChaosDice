@@ -277,6 +277,8 @@ namespace ChaosDice
         public YahtzeeGambleSystem Gamble => gamble;
         public CommanderAbilitySystem CommanderAbility => commanderAbility;
         public RuleDraftSystem Rules => rules;
+        public bool IsPrepActionAvailable =>
+            State == GameState.PrepPhase && (rules == null || !rules.IsPanelOpen);
         public ObjectPoolManager ObjectPool => objectPool;
         public PlayRecordSystem PlayRecord => playRecord;
         public bool IsBootReady => bootReady;
@@ -407,7 +409,7 @@ namespace ChaosDice
         private void HandleGambleStakeSpendRequested(GambleStakeRequest request) => request.Succeeded = TrySpendGambleStake(request.Stake);
         private void HandleGambleChargeRequested(GambleChargeRequest request)
         {
-            request.Succeeded = State == GameState.PrepPhase
+            request.Succeeded = IsPrepActionAvailable
                                 && gamble != null
                                 && gamble.TryConsumeGambleCharge();
             if (request.Succeeded)
@@ -572,7 +574,7 @@ namespace ChaosDice
 
         public bool RollTower()
         {
-            if (State != GameState.PrepPhase && State != GameState.WaveCombat)
+            if (State != GameState.WaveCombat && !IsPrepActionAvailable)
             {
                 GameCueBus.Emit(CueKind.UiReject, Vector2.zero, variant: 0);
                 return false;
@@ -621,7 +623,7 @@ namespace ChaosDice
 
         public void StartWave()
         {
-            if (State != GameState.PrepPhase)
+            if (!IsPrepActionAvailable)
             {
                 return;
             }
@@ -634,7 +636,7 @@ namespace ChaosDice
 
         public GambleResult GambleGold(int stake)
         {
-            if (State != GameState.PrepPhase)
+            if (!IsPrepActionAvailable)
             {
                 return null;
             }
@@ -674,7 +676,7 @@ namespace ChaosDice
 
         public bool TrySpendGambleStake(int stake)
         {
-            if (State != GameState.PrepPhase)
+            if (!IsPrepActionAvailable)
             {
                 return false;
             }
@@ -702,7 +704,7 @@ namespace ChaosDice
 
         public GambleResult ResolveOpenGamble(int stake)
         {
-            if (State != GameState.PrepPhase || gamble == null || !gamble.HasOpenGambleEntry)
+            if (!IsPrepActionAvailable || gamble == null || !gamble.HasOpenGambleEntry)
             {
                 return null;
             }
@@ -848,7 +850,7 @@ namespace ChaosDice
 
         public void ApplyRuleChoice(int index)
         {
-            if (State != GameState.RuleDraft)
+            if (State != GameState.PrepPhase || rules == null || !rules.IsPanelOpen)
             {
                 return;
             }
@@ -863,7 +865,7 @@ namespace ChaosDice
 
         public bool RefreshRuleChoice(int index)
         {
-            if (State != GameState.RuleDraft)
+            if (State != GameState.PrepPhase || rules == null || !rules.IsPanelOpen)
             {
                 return false;
             }
@@ -974,14 +976,11 @@ namespace ChaosDice
                 WaveSystem.EmitRoundBoundary(roundIndex);
             }
 
+            SetState(GameState.PrepPhase);
             if (rules != null && WaveSystem.IsRuleDraftWave(currentWave))
             {
                 rules.OpenDraft(currentWave);
-                SetState(GameState.RuleDraft);
-                return;
             }
-
-            SetState(GameState.PrepPhase);
         }
 
         private void HandleBaseDestroyed()
@@ -1108,7 +1107,7 @@ namespace ChaosDice
 
         private void HandleGambleEntryRequested(GambleChargeRequest request)
         {
-            request.Succeeded = State == GameState.PrepPhase
+            request.Succeeded = IsPrepActionAvailable
                                 && gamble != null
                                 && gamble.TryOpenGambleEntry();
         }
