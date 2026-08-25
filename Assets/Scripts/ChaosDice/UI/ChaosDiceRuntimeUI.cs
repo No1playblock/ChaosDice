@@ -112,22 +112,13 @@ namespace ChaosDice
         private TextMeshProUGUI gameOverWaveCountText;
         private TextMeshProUGUI debugStateText;
         private readonly Image[] gambleDiceImages = new Image[5];
-        private readonly Image[] overlayDiceImages = new Image[5];
         private readonly GameObject[] overlayDiceSpinObjects = new GameObject[5];
-        private readonly Image[] overlayDiceBorders = new Image[5];
-        private readonly Image[] overlayPresetImages = new Image[3];
-        private readonly Image[] overlayPayoutRows = new Image[8];
-        private readonly TextMeshProUGUI[] overlayPayoutTexts = new TextMeshProUGUI[8];
-        private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[8];
-        private readonly bool[] overlayHeldDice = new bool[5];
         private readonly int[] overlayDiceHighlightGroups = new int[5];
         private Slider diceStakeSlider;
         private Image diceStakeSliderFill;
         private int selectedCommanderIndex;
         private int overlayStake = 10;
-        private int overlaySelectedPreset;
         private int overlayPrepRerolls;
-        private bool overlayRollStarted;
 
         private Coroutine diceRollPresentationCoroutine;
         private bool restoredSavedCommanderSelection;
@@ -2337,67 +2328,7 @@ namespace ChaosDice
             }
         }
 
-        private void OpenDiceOverlay()
-        {
-            if (diceOverlayPanel == null || manager == null || manager.Economy == null || manager.Gamble == null)
-            {
-                return;
-            }
 
-            if (diceOverlayPanel.activeSelf || !manager.IsPrepActionAvailable)
-            {
-                return;
-            }
-
-            if (!GameLoopRequestBus.RequestOpenGambleEntry())
-            {
-                return;
-            }
-
-            CancelDiceRollPresentation();
-            overlayRollStarted = false;
-            overlayPrepRerolls = 2
-                + (manager.CommanderAbility != null ? manager.CommanderAbility.GetPendingFreeRerolls() : 0)
-                + (manager.Rules != null ? manager.Rules.PrepRerollBonus : 0);
-            overlaySelectedPreset = 0;
-            for (var i = 0; i < overlayHeldDice.Length; i++)
-            {
-                overlayHeldDice[i] = false;
-                overlayDiceHighlightGroups[i] = 0;
-            }
-
-            SetDiceStake(Mathf.Min(Mathf.Max(10, overlayStake), Mathf.Max(10, manager.Economy.Gold)), 0);
-            if (diceOverlayHintText != null)
-            {
-                diceOverlayHintText.text = "고정할 주사위를 클릭하세요";
-            }
-
-            diceOverlayPanel.SetActive(true);
-            RefreshDiceOverlay();
-        }
-
-        private void CloseDiceOverlay()
-        {
-            if (diceOverlayPanel == null)
-            {
-                return;
-            }
-
-            CancelDiceRollPresentation();
-
-            if (overlayRollStarted)
-            {
-                if (diceOverlayHintText != null)
-                {
-                    diceOverlayHintText.text = "굴림 후에는 확정해야 합니다";
-                }
-
-                return;
-            }
-
-            manager?.Gamble?.CancelOpenGambleEntry();
-            diceOverlayPanel.SetActive(false);
-        }
 
         private void SelectDiceStakePreset(int preset)
         {
@@ -2498,189 +2429,14 @@ namespace ChaosDice
 
 
 
-        private void RollDiceOverlay()
-        {
-            if (manager == null || manager.Gamble == null)
-            {
-                return;
-            }
 
-            if (!overlayRollStarted)
-            {
-                TryStartDiceRoll();
-                return;
-            }
 
-            if (AreAllOverlayDiceHeld())
-            {
-                if (diceOverlayHintText != null)
-                {
-                    diceOverlayHintText.text = "모든 주사위가 고정되어 있습니다";
-                }
 
-                RefreshDiceOverlay();
-                return;
-            }
-
-            if (overlayPrepRerolls <= 0)
-            {
-                return;
-            }
-
-            overlayPrepRerolls--;
-            GameCueBus.Emit(CueKind.DiceReroll, Vector2.zero, variant: overlayPrepRerolls <= 0 ? 1 : 0);
-            GameLoopRequestBus.RequestManualGambleReroll(overlayHeldDice);
-            RefreshDiceOverlay();
-            StartDiceRollPresentation();
-        }
-
-        private bool TryStartDiceRoll()
-        {
-            if (manager == null || manager.Gamble == null || manager.Economy == null)
-            {
-                return false;
-            }
-
-            if (manager.Economy.Gold < overlayStake || !GameLoopRequestBus.RequestGambleStakeSpend(overlayStake))
-            {
-                if (diceOverlayHintText != null)
-                {
-                    diceOverlayHintText.text = "골드가 부족합니다";
-                }
-
-                RefreshDiceOverlay();
-                return false;
-            }
-
-            GameCueBus.Emit(CueKind.BetConfirm, Vector2.zero);
-            overlayRollStarted = true;
-            for (var i = 0; i < overlayHeldDice.Length; i++)
-            {
-                overlayHeldDice[i] = false;
-                overlayDiceHighlightGroups[i] = 0;
-            }
-
-            var request = GameLoopRequestBus.RequestManualGambleStart();
-            overlayPrepRerolls = request.FreeRerolls;
-            RefreshDiceOverlay();
-            StartDiceRollPresentation();
-            return true;
-        }
-
-        private void ConfirmDiceOverlay()
-                {
-                    if (!overlayRollStarted && !TryStartDiceRoll()) return;
-
-                    if (manager != null && manager.Gamble != null)
-                    {
-                        manager.Gamble.SetManualHolds(overlayHeldDice);
-                    }
-
-                    if (manager != null && manager.Gamble != null && overlayPrepRerolls <= 0
-                        && manager.Gamble.TryReviveManual(manager.CommanderAbility))
-                    {
-                        overlayPrepRerolls = manager.Gamble.ManualFreeRerollsRemaining;
-                        if (diceOverlayHintText != null) diceOverlayHintText.text = "재기! 주사위를 다시 굴릴 수 있습니다";
-                        RefreshDiceOverlay();
-                        return;
-                    }
-
-                    CancelDiceRollPresentation();
-                    var result = GameLoopRequestBus.RequestOpenGambleResolve(overlayStake);
-                    ShowGamble(result);
-                    overlayRollStarted = false;
-                    if (diceOverlayPanel != null) diceOverlayPanel.SetActive(false);
-                    for (var i = 0; i < overlayDiceHighlightGroups.Length; i++) overlayDiceHighlightGroups[i] = 0;
-                }
-
-        private void ToggleOverlayDie(int index)
-        {
-            if (IsDiceRollPresentationActive || !overlayRollStarted || index < 0 || index >= overlayHeldDice.Length)
-            {
-                return;
-            }
-
-            overlayHeldDice[index] = !overlayHeldDice[index];
-            GameCueBus.Emit(CueKind.DiceHold, Vector2.zero, variant: overlayHeldDice[index] ? 0 : 1);
-            RefreshDiceOverlay();
-        }
 
         private bool IsDiceRollPresentationActive => diceRollPresentationCoroutine != null;
 
-        private GameObject CreateDiceSpinLayer(Transform parent, GameObject face, GameObject border, int slot)
-        {
-            if (parent == null)
-            {
-                return null;
-            }
 
-            var sprite = skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0
-                ? skin.DiceSpinFrames[0]
-                : null;
-            var image = AddPixelImage(parent, $"DICE_SPIN_{slot}", sprite, 0, 0, DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT, Color.white, true);
-            var spin = image.gameObject;
-            if (border != null)
-            {
-                spin.transform.SetSiblingIndex(border.transform.GetSiblingIndex());
-            }
-            else if (face != null)
-            {
-                spin.transform.SetSiblingIndex(face.transform.GetSiblingIndex() + 1);
-            }
 
-            spin.SetActive(false);
-            return spin;
-        }
-
-        private void ConfigureDiceSpinLayer(GameObject spin)
-        {
-            if (spin == null)
-            {
-                return;
-            }
-
-            var rect = spin.GetComponent<RectTransform>();
-            if (rect != null)
-            {
-                rect.sizeDelta = new Vector2(DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT);
-            }
-
-            var image = spin.GetComponent<Image>();
-            if (image != null)
-            {
-                image.raycastTarget = false;
-                if (image.sprite == null && skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0)
-                {
-                    image.sprite = skin.DiceSpinFrames[0];
-                    image.color = Color.white;
-                }
-            }
-
-            var animator = spin.GetComponent<Animator>();
-            if (animator == null)
-            {
-                animator = spin.AddComponent<Animator>();
-            }
-
-            if (animator.runtimeAnimatorController == null && skin != null)
-            {
-                animator.runtimeAnimatorController = skin.DiceSpinController;
-            }
-        }
-
-        private void StartDiceRollPresentation()
-        {
-            CancelDiceRollPresentation();
-            var rollingSlots = new int[overlayHeldDice.Length];
-            var rollingCount = CollectRollingDiceSlots(overlayHeldDice, rollingSlots);
-            if (rollingCount == 0)
-            {
-                return;
-            }
-
-            SetRollingDiceSpinObjectsActive(rollingSlots, rollingCount, true);
-            diceRollPresentationCoroutine = StartCoroutine(RunDiceRollPresentation(rollingSlots, rollingCount));
-        }
 
         private static int CollectRollingDiceSlots(bool[] heldMask, int[] rollingSlots)
         {
@@ -2738,34 +2494,7 @@ namespace ChaosDice
             }
         }
 
-        private void SetAllDiceSpinObjectsActive(bool active)
-        {
-            for (var slot = 0; slot < overlayDiceSpinObjects.Length; slot++)
-            {
-                SetDiceSpinObjectActive(slot, active);
-            }
-        }
 
-        private void SetDiceSpinObjectActive(int slot, bool active)
-        {
-            if (slot < 0 || slot >= overlayDiceSpinObjects.Length)
-            {
-                return;
-            }
-
-            var spin = overlayDiceSpinObjects[slot];
-            var showSpin = active && spin != null;
-            if (spin != null)
-            {
-                spin.SetActive(showSpin);
-            }
-
-            var face = overlayDiceImages[slot];
-            if (face != null)
-            {
-                face.gameObject.SetActive(!showSpin);
-            }
-        }
 
         private static void EmitUiTap(UiCommand command)
         {
@@ -2779,105 +2508,6 @@ namespace ChaosDice
             GameCueBus.Emit(CueKind.UiTap, Vector2.zero, variant: variant);
         }
 
-        private void RefreshDiceOverlay()
-        {
-            if (manager == null || manager.Economy == null)
-            {
-                return;
-            }
-
-            if (diceOverlayGoldText != null)
-            {
-                diceOverlayGoldText.text = $"보유 골드: {manager.Economy.Gold:N0}";
-            }
-
-            if (diceStakeInput != null)
-            {
-                if (!diceStakeInput.isFocused)
-                {
-                    diceStakeInput.SetTextWithoutNotify($"{overlayStake:N0}");
-                }
-            }
-            else if (diceOverlayStakeText != null)
-            {
-                diceOverlayStakeText.text = $"{overlayStake:N0}";
-            }
-
-            if (diceStakeSliderFill != null && diceStakeSlider != null)
-            {
-                var range = Mathf.Max(1f, diceStakeSlider.maxValue - diceStakeSlider.minValue);
-                diceStakeSliderFill.fillAmount = Mathf.Clamp01((overlayStake - diceStakeSlider.minValue) / range);
-            }
-
-            RefreshDiceStakePresets(overlaySelectedPreset);
-            var diceValues = GetOverlayDiceValues();
-            var rank = overlayRollStarted ? YahtzeeGambleSystem.EvaluateRank(diceValues) : YahtzeeRank.None;
-            RefreshOverlayDiceSprites(diceValues, rank);
-            RefreshOverlayPayoutTable(rank);
-
-            var settlementPreview = overlayRollStarted ? PreviewOverlaySettlement(rank, diceValues) : null;
-            var multiplier = settlementPreview != null ? settlementPreview.Multiplier : 0f;
-            var payout = settlementPreview != null ? settlementPreview.ReturnAmount : 0;
-            var net = payout - overlayStake;
-            if (diceOverlayRankText != null)
-            {
-                diceOverlayRankText.text = overlayRollStarted
-                    ? settlementPreview != null && settlementPreview.Rank != rank
-                        ? $"{GetRankDisplayName(rank)} -> {GetRankDisplayName(settlementPreview.Rank)}"
-                        : GetRankDisplayName(rank)
-                    : "굴리기 전";
-            }
-
-            if (diceOverlayPayoutFormulaText != null)
-            {
-                diceOverlayPayoutFormulaText.text = overlayRollStarted
-                    ? $"{overlayStake:N0} x {multiplier:0.##} ="
-                    : $"베팅 {overlayStake:N0} =";
-            }
-
-            if (diceOverlayPayoutText != null)
-            {
-                diceOverlayPayoutText.text = overlayRollStarted ? $"{payout:N0}" : $"{overlayStake:N0}";
-                diceOverlayPayoutText.color = overlayRollStarted
-                    ? net >= 0 ? new Color(0.42f, 1f, 0.58f) : new Color(1f, 0.50f, 0.42f)
-                    : new Color(0.22f, 0.55f, 0.16f);
-            }
-
-            if (diceOverlayNetText != null)
-            {
-                diceOverlayNetText.text = overlayRollStarted ? FormatSigned(net) : "0";
-                diceOverlayNetText.color = overlayRollStarted
-                    ? net >= 0 ? new Color(0.22f, 0.62f, 0.18f) : new Color(0.78f, 0.10f, 0.07f)
-                    : ChaosDiceUiPalette.TextBody;
-            }
-
-            if (diceOverlayRollText != null)
-            {
-                diceOverlayRollText.text = $"굴리기 ({overlayPrepRerolls})";
-            }
-
-            if (diceOverlayHintText != null && string.IsNullOrEmpty(diceOverlayHintText.text))
-            {
-                diceOverlayHintText.text = "고정할 주사위를 클릭하세요";
-            }
-
-            var canRoll = !overlayRollStarted || !AreAllOverlayDiceHeld() && overlayPrepRerolls > 0;
-            var canConfirm = overlayRollStarted || manager.Economy.Gold >= overlayStake;
-            SetButtonInteractable(UiCommand.DiceRoll, canRoll);
-            SetButtonInteractable(UiCommand.DiceConfirm, canConfirm);
-
-            SetButtonInteractable(UiCommand.DiceClose, !overlayRollStarted);
-            SetButtonInteractable(UiCommand.StakePreset, !overlayRollStarted);
-            SetButtonInteractable(UiCommand.StakeAdjust, !overlayRollStarted);
-            if (diceStakeSlider != null)
-            {
-                diceStakeSlider.interactable = !overlayRollStarted;
-            }
-            if (diceStakeInput != null)
-            {
-                diceStakeInput.interactable = !overlayRollStarted;
-            }
-        }
 
         private int[] GetOverlayDiceValues()
         {
@@ -2892,110 +2522,8 @@ namespace ChaosDice
         }
 
 
-        private void RefreshOverlayDiceSprites(int[] diceValues, YahtzeeRank rank)
-        {
-            var groups = BuildStableDiceHighlightGroups(diceValues, rank);
-            for (var i = 0; i < overlayDiceImages.Length; i++)
-            {
-                if (overlayDiceImages[i] != null)
-                {
-                    overlayDiceImages[i].sprite = GetOverlayDiceSprite(diceValues[i], groups[i]);
-                    overlayDiceImages[i].enabled = overlayDiceImages[i].sprite != null;
-                }
 
-                if (overlayDiceBorders[i] != null)
-                {
-                    if (overlayDiceBorders[i].sprite == null && skin != null)
-                    {
-                        overlayDiceBorders[i].sprite = skin.DiceBorder;
-                    }
 
-                    overlayDiceBorders[i].enabled = overlayRollStarted && overlayHeldDice[i];
-                }
-
-                if (overlayHoldLabels[i] != null)
-                {
-                    overlayHoldLabels[i].SetActive(overlayRollStarted && overlayHeldDice[i]);
-                }
-            }
-        }
-
-        private void SyncDiceHoldBordersWithReference()
-        {
-            if (overlayDiceBorders.Length <= 3 || overlayDiceBorders[3] == null)
-            {
-                return;
-            }
-
-            var referenceImage = overlayDiceBorders[3];
-            var referenceRect = referenceImage.GetComponent<RectTransform>();
-            for (var i = 0; i < overlayDiceBorders.Length; i++)
-            {
-                var border = overlayDiceBorders[i];
-                if (border == null || border == referenceImage)
-                {
-                    continue;
-                }
-
-                border.sprite = referenceImage.sprite;
-                border.type = referenceImage.type;
-                border.preserveAspect = referenceImage.preserveAspect;
-                var rect = border.GetComponent<RectTransform>();
-                if (referenceRect != null && rect != null)
-                {
-                    rect.anchorMin = referenceRect.anchorMin;
-                    rect.anchorMax = referenceRect.anchorMax;
-                    rect.pivot = referenceRect.pivot;
-                    rect.sizeDelta = referenceRect.sizeDelta;
-                    rect.anchoredPosition = referenceRect.anchoredPosition;
-                    rect.localScale = referenceRect.localScale;
-                    rect.localRotation = referenceRect.localRotation;
-                }
-            }
-        }
-
-        private void RefreshOverlayPayoutTable(YahtzeeRank currentRank)
-        {
-            var previewDice = overlayRollStarted ? GetOverlayDiceValues() : null;
-            var ranks = OverlayPayoutRankOrder;
-
-            if (diceRankMedal != null)
-            {
-                diceRankMedal.color = RankColor(currentRank);
-            }
-
-            for (var i = 0; i < ranks.Length; i++)
-            {
-                var rank = ranks[i];
-                var preview = PreviewOverlaySettlement(rank, previewDice);
-                var rowMultiplier = preview.Multiplier;
-                var rowPayout = preview.ReturnAmount;
-                if (overlayPayoutNameTexts[i] != null)
-                {
-                    overlayPayoutNameTexts[i].text = GetRankDisplayName(rank);
-                    overlayPayoutNameTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
-                }
-
-                if (overlayPayoutTexts[i] != null)
-                {
-                    overlayPayoutTexts[i].text = $"×{rowMultiplier:0.##}   {rowPayout:N0}";
-                    overlayPayoutTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
-                }
-
-                var isCurrent = overlayRollStarted && rank == currentRank;
-                if (overlayPayoutRows[i] != null)
-                {
-                    overlayPayoutRows[i].sprite = skin != null ? skin.DiceMultiplierTableRow : overlayPayoutRows[i].sprite;
-                    overlayPayoutRows[i].color = Color.white;
-                    overlayPayoutRows[i].enabled = isCurrent;
-                }
-
-                if (overlayPayoutOutlines[i] != null)
-                {
-                    overlayPayoutOutlines[i].enabled = true;
-                }
-            }
-        }
 
         private GambleResult PreviewOverlaySettlement(YahtzeeRank rank, int[] diceValues = null)
         {
@@ -3041,88 +2569,6 @@ namespace ChaosDice
             return skin.DiceWhite != null && skin.DiceWhite.Length > index ? skin.DiceWhite[index] : null;
         }
 
-        private int[] BuildStableDiceHighlightGroups(int[] diceValues, YahtzeeRank rank)
-        {
-            var groups = new int[5];
-            if (rank == YahtzeeRank.None || diceValues == null || diceValues.Length < 5)
-            {
-                ClearOverlayDiceHighlightGroups();
-                return groups;
-            }
-
-            if (rank == YahtzeeRank.Straight)
-            {
-                for (var i = 0; i < groups.Length; i++)
-                {
-                    groups[i] = 1;
-                }
-
-                CopyOverlayDiceHighlightGroups(groups);
-                return groups;
-            }
-
-            var counts = new int[7];
-            for (var i = 0; i < diceValues.Length; i++)
-            {
-                counts[Mathf.Clamp(diceValues[i], 1, 6)]++;
-            }
-
-            var highlightFaces = new int[2];
-            for (var face = 1; face <= 6; face++)
-            {
-                if (IsHighlightedFace(rank, counts[face]))
-                {
-                    if (highlightFaces[0] == 0)
-                    {
-                        highlightFaces[0] = face;
-                    }
-                    else if (highlightFaces[1] == 0)
-                    {
-                        highlightFaces[1] = face;
-                    }
-                }
-            }
-
-            var preferredGroupByFace = new int[7];
-            for (var i = 0; i < overlayHeldDice.Length && i < diceValues.Length && i < overlayDiceHighlightGroups.Length; i++)
-            {
-                var face = Mathf.Clamp(diceValues[i], 1, 6);
-                var previousGroup = overlayDiceHighlightGroups[i];
-                if (overlayHeldDice[i] && previousGroup > 0 && preferredGroupByFace[face] == 0)
-                {
-                    preferredGroupByFace[face] = previousGroup;
-                }
-            }
-
-            var firstFace = highlightFaces[0];
-            var secondFace = highlightFaces[1];
-            if (firstFace > 0 && secondFace > 0)
-            {
-                var firstPreferred = preferredGroupByFace[firstFace];
-                var secondPreferred = preferredGroupByFace[secondFace];
-                if (firstPreferred == 2 || secondPreferred == 1)
-                {
-                    var swap = firstFace;
-                    firstFace = secondFace;
-                    secondFace = swap;
-                }
-            }
-
-            for (var i = 0; i < diceValues.Length; i++)
-            {
-                if (diceValues[i] == firstFace)
-                {
-                    groups[i] = 1;
-                }
-                else if (diceValues[i] == secondFace)
-                {
-                    groups[i] = 2;
-                }
-            }
-
-            CopyOverlayDiceHighlightGroups(groups);
-            return groups;
-        }
 
         private void CopyOverlayDiceHighlightGroups(int[] groups)
         {
@@ -3161,23 +2607,6 @@ namespace ChaosDice
             }
         }
 
-        private bool AreAllOverlayDiceHeld()
-        {
-            if (!overlayRollStarted)
-            {
-                return false;
-            }
-
-            for (var i = 0; i < overlayHeldDice.Length; i++)
-            {
-                if (!overlayHeldDice[i])
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
 
         private static string GetRankDisplayName(YahtzeeRank rank)
         {
