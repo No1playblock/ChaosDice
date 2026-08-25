@@ -135,7 +135,7 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void test_new_player_grant_totals_sixty()
+        public void test_new_player_grant_totals_twenty_five()
         {
             DeleteChuruKeys();
 
@@ -144,7 +144,7 @@ namespace ChaosDice.Tests
             SaveManager.EnsureInitialized();
 
             Assert.That(first, Is.EqualTo(ChuruConfig.NewPlayerGrant + ChuruConfig.NewPlayerBonus));
-            Assert.That(SaveManager.LoadChuru(), Is.EqualTo(60), "마이그레이션 재실행이 중복 지급하면 안 된다.");
+            Assert.That(SaveManager.LoadChuru(), Is.EqualTo(25), "마이그레이션 재실행이 중복 지급하면 안 된다.");
         }
 
         [Test]
