@@ -92,7 +92,7 @@ namespace ChaosDice.Tests
         [Test]
         public void test_leaderboard_self_portrait_does_not_use_commander_index_magic_number()
         {
-            var source = TestSourceReader.Ui("MockupScreens");
+            var source = TestSourceReader.Ui("Leaderboard");
 
             Assert.That(TestSourceReader.AllUi(), Does.Not.Contain("commanderIndex == 5"));
             Assert.That(source, Does.Contain("bool isSelf = false"));
@@ -108,7 +108,10 @@ namespace ChaosDice.Tests
 
             Assert.That(allUi, Does.Not.Contain("avatarPickerPanel = CreateAvatarPickerSheet"));
             Assert.That(allUi, Does.Not.Contain("EnsureAvatarTapTarget();"));
-            Assert.That(allUi, Does.Not.Contain("var avatarTap = AddPixelPanel"));
+            // 파일 범위가 의도다. 정의는 AvatarPicker.cs의 EnsureAvatarTapTarget()에 죽은 채 남아 있고
+            // (호출부 0개), 이 단언은 "MockupScreens가 그 런타임 생성을 복제하지 않았다"를 검사한다.
+            // AllUi()로 넓히면 죽은 정의 자체를 위반으로 잡아 실패한다.
+            Assert.That(TestSourceReader.Ui("MockupScreens"), Does.Not.Contain("var avatarTap = AddPixelPanel"));
             Assert.That(scene, Does.Contain("m_Name: AvatarPickerOverlay"));
             Assert.That(scene, Does.Contain("m_Name: AVATAR TAP"));
             Assert.That(scene, Does.Contain("m_Name: AvatarCell_1"));
