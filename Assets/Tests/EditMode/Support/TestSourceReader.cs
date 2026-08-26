@@ -29,14 +29,16 @@ namespace ChaosDice.Tests
             ["CommanderUpgrade"] = "ChaosDiceRuntimeUI.CommanderUpgrade.cs",
             ["ProfileMockup"] = "ChaosDiceRuntimeUI.ProfileMockup.cs",
             ["DiceGamble"] = "ChaosDiceRuntimeUI.DiceGamble.cs",
+            ["EntityVisibility"] = "CombatHud.cs",
+            ["IngameVisuals"] = "CombatHud.cs",
             ["LobbyNav"] = "ChaosDiceRuntimeUI.LobbyNav.cs",
             ["PauseOverlay"] = "ChaosDiceRuntimeUI.PauseOverlay.cs",
-            ["RuleFeedback"] = "ChaosDiceRuntimeUI.RuleFeedback.cs",
+            ["RuleFeedback"] = "CombatHud.cs",
             ["SizedScreens"] = "ChaosDiceRuntimeUI.SizedScreens.cs",
             ["SettingsScreen"] = "SettingsScreen.cs",
             ["ChuruScreen"] = "ChuruScreen.cs",
             ["TowerUpgradeOverlay"] = "ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs",
-            ["ScreenVfx"] = "ChaosDiceRuntimeUI.ScreenVfx.cs",
+            ["ScreenVfx"] = "CombatHud.cs",
             ["TowerSell"] = "ChaosDiceRuntimeUI.TowerSell.cs",
             ["TowerUpgradeAssets"] = "ChaosDiceRuntimeUI.TowerUpgradeAssets.cs",
             ["UiCommands"] = "ChaosDiceRuntimeUI.UiCommands.cs",
@@ -60,7 +62,9 @@ namespace ChaosDice.Tests
         /// ⚠️ 긍정 단언(Contains)에는 쓰지 말 것 — 어느 파일에든 있으면 통과해 버려 의미가 약해진다.
         /// </summary>
         internal static string AllUi() =>
-            string.Join("\n", UiFiles.Keys.Select(Ui));
+            string.Join("\n", UiFiles.Keys
+                .GroupBy(key => UiFiles[key])
+                .Select(group => Ui(group.First())));
 
         internal static string CombatSources() =>
             Read("WaveSystem.cs") + "\n" + Read("TowerCombat.cs");

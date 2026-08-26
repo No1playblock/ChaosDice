@@ -30,14 +30,15 @@ namespace ChaosDice.Tests.EditMode
                 run.transform.SetParent(root.transform, false);
                 SetField(ui, "canvas", canvasObject.GetComponent<Canvas>());
                 SetField(ui, "runPanel", run);
+                var combatHud = GetCombatHud(ui);
 
-                Invoke(ui, "EnsureScreenVfxLayers");
+                Invoke(combatHud, "EnsureScreenVfxLayers");
 
                 var dangerLayer = root.transform.Find("DangerVignetteLayer");
                 AssertLayer(dangerLayer, 44);
                 var vignette = dangerLayer.Find("DangerVignette").GetComponent<Image>();
                 vignette.sprite = null;
-                Invoke(ui, "SetDangerColor", .22f);
+                Invoke(combatHud, "SetDangerColor", .22f);
                 Assert.That(vignette.sprite, Is.SameAs(ChaosVisuals.DangerVignetteSprite));
                 AssertLayer(root.transform.Find("ScreenVfxLayer"), 54);
             }
@@ -50,7 +51,7 @@ namespace ChaosDice.Tests.EditMode
         [Test]
         public void SettlementProfiles_MatchDirective_AndStrengthIsMonotonic()
         {
-            var method = typeof(ChaosDiceRuntimeUI).GetMethod("GetSettlementVfxProfile", StaticAny);
+            var method = typeof(CombatHud).GetMethod("GetSettlementVfxProfile", StaticAny);
             Assert.That(method, Is.Not.Null);
             var ranks = new[]
             {
@@ -108,8 +109,8 @@ namespace ChaosDice.Tests.EditMode
             Assert.That(texture.GetPixel(32, 63).a, Is.LessThan(.05f));
             Assert.That(texture.GetPixel(0, 32).a, Is.GreaterThan(.9f));
             Assert.That(texture.GetPixel(63, 32).a, Is.GreaterThan(.9f));
-            var maxAlphaField = typeof(ChaosDiceRuntimeUI).GetField("BASE_HP_DANGER_MAX_ALPHA", StaticAny);
-            var reducedAlphaField = typeof(ChaosDiceRuntimeUI).GetField("BASE_HP_DANGER_REDUCED_MOTION_ALPHA", StaticAny);
+            var maxAlphaField = typeof(CombatHud).GetField("BASE_HP_DANGER_MAX_ALPHA", StaticAny);
+            var reducedAlphaField = typeof(CombatHud).GetField("BASE_HP_DANGER_REDUCED_MOTION_ALPHA", StaticAny);
             Assert.That(maxAlphaField, Is.Not.Null);
             Assert.That(reducedAlphaField, Is.Not.Null);
             var maxAlpha = (float)maxAlphaField.GetRawConstantValue();
@@ -171,6 +172,16 @@ namespace ChaosDice.Tests.EditMode
             field.SetValue(target, value);
         }
 
+        private static object GetCombatHud(ChaosDiceRuntimeUI ui)
+        {
+            Invoke(ui, "InitializeCombatHud");
+            var field = typeof(ChaosDiceRuntimeUI).GetField("combatHud", InstancePrivate);
+            Assert.That(field, Is.Not.Null, "combatHud");
+            var combatHud = field.GetValue(ui);
+            Assert.That(combatHud, Is.Not.Null, "combatHud");
+            return combatHud;
+        }
+
         private static object Invoke(object target, string name, params object[] args)
         {
             var method = target.GetType().GetMethod(name, InstancePrivate);
@@ -199,33 +210,34 @@ namespace ChaosDice.Tests.EditMode
         {
             var host = new GameObject("VfxBatch2UnsubscribeTest");
             var ui = host.AddComponent<ChaosDiceRuntimeUI>();
+            var combatHud = GetCombatHud(ui);
             try
             {
-                Invoke(ui, "BindScreenVfxEvents");
-                Assert.That(CountGambleHandlersOwnedBy(ui), Is.EqualTo(1));
-                Invoke(ui, "UnbindScreenVfxEvents");
-                Assert.That(CountGambleHandlersOwnedBy(ui), Is.EqualTo(0));
+                Invoke(combatHud, "BindScreenVfxEvents");
+                Assert.That(CountGambleHandlersOwnedBy(combatHud), Is.EqualTo(1));
+                Invoke(combatHud, "UnbindScreenVfxEvents");
+                Assert.That(CountGambleHandlersOwnedBy(combatHud), Is.EqualTo(0));
             }
             finally
             {
-                Invoke(ui, "UnbindScreenVfxEvents");
+                Invoke(combatHud, "UnbindScreenVfxEvents");
                 UnityEngine.Object.DestroyImmediate(host);
             }
         }
 
-        private static int CountGambleHandlersOwnedBy(ChaosDiceRuntimeUI ui)
+        private static int CountGambleHandlersOwnedBy(object owner)
         {
             var eventField = typeof(YahtzeeGambleSystem).GetField("OnGambleResolved", StaticAny);
             Assert.That(eventField, Is.Not.Null);
             var handlers = eventField.GetValue(null) as Delegate;
-            return handlers == null ? 0 : handlers.GetInvocationList().Count(handler => ReferenceEquals(handler.Target, ui));
+            return handlers == null ? 0 : handlers.GetInvocationList().Count(handler => ReferenceEquals(handler.Target, owner));
         }
 
 
 [Test]
         public void LosingSettlement_CountsDownStakeToPayout_InRedWithoutPlusPrefix()
         {
-            var amountMethod = typeof(ChaosDiceRuntimeUI).GetMethod("GetSettlementDisplayAmount", StaticAny);
+            var amountMethod = typeof(CombatHud).GetMethod("GetSettlementDisplayAmount", StaticAny);
             Assert.That(amountMethod, Is.Not.Null);
             var previous = 401;
             for (var i = 0; i <= 10; i++)
@@ -249,11 +261,12 @@ namespace ChaosDice.Tests.EditMode
                 run.transform.SetParent(root.transform, false);
                 SetField(ui, "canvas", canvasObject.GetComponent<Canvas>());
                 SetField(ui, "runPanel", run);
-                Invoke(ui, "EnsureScreenVfxLayers");
-                Invoke(ui, "ConfigureSettlementLabels", YahtzeeRank.TwoPair, 400, 80);
+                var combatHud = GetCombatHud(ui);
+                Invoke(combatHud, "EnsureScreenVfxLayers");
+                Invoke(combatHud, "ConfigureSettlementLabels", YahtzeeRank.TwoPair, 400, 80);
 
-                var amountText = (TextMeshProUGUI)typeof(ChaosDiceRuntimeUI)
-                    .GetField("burstAmount", InstancePrivate).GetValue(ui);
+                var amountText = (TextMeshProUGUI)typeof(CombatHud)
+                    .GetField("burstAmount", InstancePrivate).GetValue(combatHud);
                 Assert.That(amountText.text, Is.EqualTo("400"));
                 Assert.That((Color32)amountText.color, Is.EqualTo(new Color32(0xD8, 0x20, 0x00, 0xFF)));
             }

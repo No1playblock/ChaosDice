@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
@@ -203,11 +203,11 @@ namespace ChaosDice
                 AddPixelImage(row.transform, "Icon", HandRecordIcon(rank), -350, 0, 62, 62, Color.white, true);
                 AddPixelText(row.transform, "Name", HandRankDisplayName((int)rank), -250, 0, 190, 54, 31, InkText(), TextAlignmentOptions.Left);
                 AddPixelPanel(row.transform, "BarBack", HandRecordBarCenterX, 0, HandRecordBarMaxWidth, HandRecordBarHeight, ChaosDiceUiPalette.BgWallSlot, skin != null ? skin.InGameProfileUltimateProgressEmpty : null);
-                var fill = AddPixelPanel(row.transform, "BarFill", HandRecordBarLeftX, 0, HandRecordBarMinWidth, HandRecordBarHeight, HandBarColor(rank), skin != null ? skin.InGameProfileHandRecordBarFill : null);
+                var fill = AddPixelPanel(row.transform, "BarFill", HandRecordBarLeftX, 0, HandRecordBarMinWidth, HandRecordBarHeight, CombatHud.HandBarColor(rank), skin != null ? skin.InGameProfileHandRecordBarFill : null);
                 var fillImage = fill.GetComponent<Image>();
                 fillImage.type = Image.Type.Sliced;
                 fillImage.fillCenter = true;
-                fillImage.color = HandBarColor(rank);
+                fillImage.color = CombatHud.HandBarColor(rank);
                 fillImage.raycastTarget = false;
                 fill.GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
                 fill.SetActive(false);
@@ -357,7 +357,7 @@ namespace ChaosDice
                     badge = EnsureSizedPanel(hands.transform, "RunTotalChip", 320f, 505f, 180f, 52f, ChaosDiceUiPalette.BtnBuild);
                 }
                 Place(badge.GetComponent<RectTransform>(), 320f, 505f, 180f, 52f);
-                EnsureText(badge.transform, "Value", "총 0회", 0f, 0f, 160f, 42f, 24f,
+                combatHud.EnsureText(badge.transform, "Value", "총 0회", 0f, 0f, 160f, 42f, 24f,
                     ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
                 for (var i = 0; i < HandRecordDisplayOrder.Length; i++)
                 {
@@ -370,7 +370,7 @@ namespace ChaosDice
                     }
                 }
 
-                EnsureText(hands.transform, "SummaryTitle", "통산 요약", -200f, -265f, 400f, 56f, 38f,
+                combatHud.EnsureText(hands.transform, "SummaryTitle", "통산 요약", -200f, -265f, 400f, 56f, 38f,
                     ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
                 var summary = FindChild(hands.transform, "LifetimeSummary");
                 if (summary == null)
@@ -393,7 +393,7 @@ namespace ChaosDice
                     runWave.transform.SetParent(hands.transform, false);
                 }
                 PlaceNamed(hands.transform, "RunWave", 0f, -470f, 430f, 42f);
-                EnsureText(hands.transform, "EmptyState", "아직 도박 기록이 없어요", 0f, 100f, 600f, 64f, 28f,
+                combatHud.EnsureText(hands.transform, "EmptyState", "아직 도박 기록이 없어요", 0f, 100f, 600f, 64f, 28f,
                     ChaosDiceUiPalette.TextDisabled, TextAlignmentOptions.Center);
                 SetVisible(FindChild(hands.transform, "EmptyState"), false);
             }
@@ -630,6 +630,11 @@ namespace ChaosDice
 
         private void SetInGameProfileTab(int tab)
         {
+            if (combatHud == null)
+            {
+                InitializeCombatHud();
+            }
+
             inGameProfileTab = Mathf.Clamp(tab, 0, 2);
             if (inGameProfileOverlayPanel == null) return;
             SetVisible(FindChild(inGameProfileOverlayPanel.transform, "AugmentContent"), inGameProfileTab == 0);
@@ -721,7 +726,7 @@ namespace ChaosDice
             }
 
             var pointerName = GetInGameProfileSelectedPointerName(tabName);
-            var pointer = EnsureText(sheet, pointerName, "▼", tabRect != null ? tabRect.anchoredPosition.x : 0f,
+            var pointer = combatHud.EnsureText(sheet, pointerName, "▼", tabRect != null ? tabRect.anchoredPosition.x : 0f,
                 InGameProfileSelectedPointerY, 40f, 24f, 24f, ChaosDiceUiPalette.Ink, TextAlignmentOptions.Center);
             pointer.raycastTarget = false;
             selectedCheck.transform.SetAsLastSibling();
@@ -888,7 +893,7 @@ namespace ChaosDice
                 var image = bar != null ? bar.GetComponent<Image>() : null;
                 if (image != null)
                 {
-                    image.color = HandBarColor(rank);
+                    image.color = CombatHud.HandBarColor(rank);
                     bar.SetActive(value > 0);
                     if (value > 0)
                     {
@@ -945,6 +950,206 @@ namespace ChaosDice
                 case HandRank.Yacht: return "야추";
                 default: return "꽝";
             }
+        }
+
+
+
+        /// <summary>GDD F2 표시 순서. 행 위치와 HandRank 인덱스를 분리한다.</summary>
+        private static readonly HandRank[] HandRecordDisplayOrder =
+        {
+            HandRank.Yacht,
+            HandRank.FourKind,
+            HandRank.Straight,
+            HandRank.FullHouse,
+            HandRank.Triple,
+            HandRank.TwoPair,
+            HandRank.OnePair,
+            HandRank.None
+        };
+
+        private RectTransform inGameProfileReadyRect;
+
+        /// <summary>씬 베이크본과 런타임 생성본에 동일한 런 정보 비주얼을 멱등 적용한다.</summary>
+        private RectTransform RetrofitRunInfoVisuals()
+        {
+            if (inGameProfileOverlayPanel == null)
+            {
+                return null;
+            }
+
+            ApplyRunInfoLayoutV2();
+            var root = inGameProfileOverlayPanel.transform;
+            CombatHud.SetImageFallback(root, "RunInfoSheet", ChaosDiceUiPalette.PanelCream);
+            CombatHud.SetImageColor(root, "GrabHandle", ChaosDiceUiPalette.BtnSecondary);
+            CombatHud.SetImageColor(root, "ContentDivider", ChaosDiceUiPalette.PanelSunken);
+
+            var close = FindChild(root, "RUN INFO CLOSE");
+            if (close != null)
+            {
+                CombatHud.SetInvisibleGraphic(close);
+                combatHud.EnsureText(close.transform, "Glyph", "×", 0f, 0f, 72f, 72f, 48f,
+                    ChaosDiceUiPalette.Ink, TextAlignmentOptions.Center);
+                CombatHud.SetButtonTransitionNone(close);
+            }
+
+            var tabNames = new[] { "RUN INFO AUGMENT", "RUN INFO COMMANDER", "RUN INFO HANDS" };
+            for (var i = 0; i < tabNames.Length; i++)
+            {
+                var tab = FindChild(root, tabNames[i]);
+                if (tab == null) continue;
+                var image = tab.GetComponent<Image>();
+                if (image != null)
+                {
+                    image.color = i == inGameProfileTab
+                        ? Color.white
+                        : new Color(0.9411765f, 0.89411765f, 0.84705883f, 1f);
+                }
+                CombatHud.SetFirstLabelColor(tab, ChaosDiceUiPalette.TextBody);
+                CombatHud.SetButtonTransitionNone(tab);
+                CombatHud.SetImageColor(root, GetInGameProfileSelectedCheckName(tabNames[i]), ChaosDiceUiPalette.Ink);
+                SetTextColor(root, GetInGameProfileSelectedPointerName(tabNames[i]), ChaosDiceUiPalette.Ink);
+            }
+
+            RetrofitAugmentVisuals(root);
+            RetrofitCommanderVisuals(root);
+            RetrofitHandRecordVisuals(root);
+            return inGameProfileReadyRect;
+        }
+
+        private void RetrofitAugmentVisuals(Transform overlayRoot)
+        {
+            var root = FindChild(overlayRoot, "AugmentContent");
+            if (root == null) return;
+
+            CombatHud.SetImageColor(root.transform, "AugmentCountBadge", ChaosDiceUiPalette.BtnBuild);
+            SetTextColor(root.transform, "AugmentCountBadge", ChaosDiceUiPalette.TextOnDark);
+            SetTextColor(root.transform, "Footer", ChaosDiceUiPalette.TextSecondary);
+
+            for (var i = 0; i < WaveSystem.RuleDraftWaves.Count; i++)
+            {
+                var slot = FindChild(root.transform, "AugmentSlot" + i);
+                if (slot == null) continue;
+                CombatHud.SetImageFallback(slot, ChaosDiceUiPalette.PanelSunken);
+                SetTextColor(slot.transform, "Plus", ChaosDiceUiPalette.TextDisabled);
+                combatHud.EnsureAugmentChip(slot.transform, "RarityChip", 176f, 52f, 112f,
+                    ChaosDiceUiPalette.RaritySilver, "실버");
+                combatHud.EnsureAugmentChip(slot.transform, "BranchChip", 316f, 52f, 132f,
+                    ChaosDiceUiPalette.BtnBuild, "광역");
+                combatHud.EnsureAugmentChip(slot.transform, "NextWaveChip", 280f, -52f, 190f,
+                    ChaosDiceUiPalette.HighlightSelect, "다음 슬롯");
+            }
+        }
+
+        private void RetrofitCommanderVisuals(Transform overlayRoot)
+        {
+            var root = FindChild(overlayRoot, "CommanderContent");
+            if (root == null) return;
+
+            var style = FindChild(root.transform, "CommanderStyle");
+            if (style != null)
+            {
+                var styleImage = CombatHud.GetOrAddComponent<Image>(style);
+                styleImage.color = ChaosDiceUiPalette.BtnPrimaryCta;
+                styleImage.raycastTarget = false;
+                CombatHud.SetFirstLabelColor(style, ChaosDiceUiPalette.TextBody);
+            }
+
+            var passive = FindChild(root.transform, "PassiveBlock");
+            if (passive != null)
+            {
+                CombatHud.SetImageFallback(passive, ChaosDiceUiPalette.PanelSunken);
+                var icon = FindChild(passive.transform, "Icon");
+                var disc = FindChild(passive.transform, "IconDisc");
+                if (disc == null)
+                {
+                    disc = AddPixelPanel(passive.transform, "IconDisc", -344f, 0f, 136f, 136f,
+                        ChaosDiceUiPalette.PanelBrownDeep, null);
+                    if (icon != null) disc.transform.SetSiblingIndex(icon.transform.GetSiblingIndex());
+                }
+                CombatHud.SetImageColor(passive.transform, "IconDisc", ChaosDiceUiPalette.PanelBrownDeep);
+                CombatHud.SetImageColor(passive.transform, "Icon", ChaosDiceUiPalette.CreamLight);
+                SetTextColor(passive.transform, "Description", ChaosDiceUiPalette.TextSecondary);
+                SetTextColor(passive.transform, "Rank", ChaosDiceUiPalette.TextSecondary);
+            }
+
+            var ultimate = FindChild(root.transform, "UltimateBlock");
+            if (ultimate != null)
+            {
+                CombatHud.SetImageFallback(ultimate, ChaosDiceUiPalette.PanelSunken);
+                SetTextColor(ultimate.transform, "Description", ChaosDiceUiPalette.TextSecondary);
+
+                CombatHud.SetImageColor(ultimate.transform, "ProgressEmpty", ChaosDiceUiPalette.BgWallSlot);
+                for (var i = 0; i < CommanderAbilitySystem.UltimateChargeMax; i++)
+                {
+                    CombatHud.SetImageColor(ultimate.transform, "UltSegment_" + i, ChaosDiceUiPalette.UltGaugeFill);
+                }
+
+                var ready = FindChild(ultimate.transform, "ReadyState");
+                if (ready != null)
+                {
+                    CombatHud.SetImageColor(ready, ChaosDiceUiPalette.UltReady);
+                    SetTextColor(ready.transform, "Text", ChaosDiceUiPalette.TextBody);
+                    inGameProfileReadyRect = ready.GetComponent<RectTransform>();
+                    var outline = CombatHud.GetOrAddComponent<Outline>(ready);
+                    CombatHud.ConfigureOutline(outline, ChaosDiceUiPalette.UltReady, 8f);
+                    if (!Application.isPlaying || manager == null || manager.CommanderAbility == null)
+                    {
+                        ready.SetActive(false);
+                    }
+                }
+            }
+
+            SetTextColor(root.transform, "Footer", ChaosDiceUiPalette.TextSecondary);
+        }
+
+        private void RetrofitHandRecordVisuals(Transform overlayRoot)
+        {
+            var root = FindChild(overlayRoot, "HandRecordContent");
+            if (root == null) return;
+
+            CombatHud.SetImageColor(root.transform, "RunTotalChip", ChaosDiceUiPalette.BtnBuild);
+            SetTextColor(root.transform, "RunTotalChip", ChaosDiceUiPalette.TextOnDark);
+            for (var position = 0; position < HandRecordDisplayOrder.Length; position++)
+            {
+                var rank = HandRecordDisplayOrder[position];
+                var row = FindChild(root.transform, "HandRow" + position);
+                if (row == null) continue;
+                SetChildLabelText(row.transform, "Name", HandRankDisplayName((int)rank));
+                var icon = FindChild(row.transform, "Icon");
+                if (icon != null)
+                {
+                    var image = icon.GetComponent<Image>();
+                    if (image != null)
+                    {
+                        image.sprite = HandRecordIcon(rank);
+                        image.color = ChaosDiceUiPalette.Ink;
+                    }
+                }
+                CombatHud.SetImageFallback(row.transform, "BarBack", ChaosDiceUiPalette.BgWallSlot);
+                CombatHud.SetImageColor(row.transform, "BarFill", CombatHud.HandBarColor(rank));
+                if (position < HandRecordDisplayOrder.Length - 1)
+                {
+                    CombatHud.SetImageColor(root.transform, "HandRowDivider" + position, ChaosDiceUiPalette.PanelSunken);
+                    CombatHud.SetRectHeight(root.transform, "HandRowDivider" + position, HandRecordRowDividerHeight);
+                }
+            }
+
+            var summary = FindChild(root.transform, "LifetimeSummary");
+            if (summary != null)
+            {
+                foreach (var cardName in new[] { "LifetimeCardYacht", "LifetimeCardHighest", "LifetimeCardTotal" })
+                {
+                    var card = FindChild(summary.transform, cardName);
+                    CombatHud.SetImageFallback(card, ChaosDiceUiPalette.PanelSunken);
+                    CombatHud.SetImageColor(card != null ? card.transform : null, "Header", ChaosDiceUiPalette.PanelBrownDeep);
+                    SetTextColor(card != null ? card.transform : null, "Icon", ChaosDiceUiPalette.TextOnDark);
+                }
+                SetTextColor(summary.transform, "Yacht", ChaosDiceUiPalette.TextBody);
+                SetTextColor(summary.transform, "Highest", ChaosDiceUiPalette.TextBody);
+                SetTextColor(summary.transform, "Total", ChaosDiceUiPalette.TextBody);
+                SetTextColor(summary.transform, "RunWave", ChaosDiceUiPalette.TextSecondary);
+            }
+            SetTextColor(root.transform, "EmptyState", ChaosDiceUiPalette.TextDisabled);
         }
 
 

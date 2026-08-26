@@ -62,21 +62,21 @@ namespace ChaosDice.Tests
         public void PayoutTickTiming_UsesSharedConstants(int payout, float duration)
         {
             var expectedCount = Mathf.Clamp(
-                Mathf.RoundToInt(payout / (float)ChaosDiceRuntimeUI.GOLD_PER_TICK),
-                ChaosDiceRuntimeUI.TICK_MIN,
-                ChaosDiceRuntimeUI.TICK_MAX);
+                Mathf.RoundToInt(payout / (float)CombatHud.GOLD_PER_TICK),
+                CombatHud.TICK_MIN,
+                CombatHud.TICK_MAX);
             var expectedInterval = duration * 0.6f / expectedCount;
 
-            Assert.That(ChaosDiceRuntimeUI.GetPayoutTickCount(payout), Is.EqualTo(expectedCount));
-            Assert.That(ChaosDiceRuntimeUI.GetPayoutTickInterval(payout, duration), Is.EqualTo(expectedInterval).Within(0.000001f));
+            Assert.That(CombatHud.GetPayoutTickCount(payout), Is.EqualTo(expectedCount));
+            Assert.That(CombatHud.GetPayoutTickInterval(payout, duration), Is.EqualTo(expectedInterval).Within(0.000001f));
         }
 
         [TestCase(0)]
         [TestCase(-1)]
         public void NonPositivePayout_EmitsNoTicks(int payout)
         {
-            Assert.That(ChaosDiceRuntimeUI.GetPayoutTickCount(payout), Is.Zero);
-            Assert.That(ChaosDiceRuntimeUI.GetPayoutTickInterval(payout, 3.5f), Is.Zero);
+            Assert.That(CombatHud.GetPayoutTickCount(payout), Is.Zero);
+            Assert.That(CombatHud.GetPayoutTickInterval(payout, 3.5f), Is.Zero);
         }
 
         private static AudioCueCatalog LoadCatalog()

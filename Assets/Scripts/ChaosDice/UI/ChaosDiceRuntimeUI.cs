@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -52,6 +52,7 @@ namespace ChaosDice
         [SerializeField] private ChaosDiceUiSkin skin;
         private SettingsScreen settingsScreen;
         private ChuruScreen churuScreen;
+        private CombatHud combatHud;
         private readonly Dictionary<Button, string> churuReadyButtonLabels = new Dictionary<Button, string>();
         private readonly Dictionary<Button, Color> churuReadyButtonColors = new Dictionary<Button, Color>();
         private readonly Dictionary<Button, Color> churuReadyButtonLabelColors = new Dictionary<Button, Color>();
@@ -154,8 +155,8 @@ namespace ChaosDice
             GameLoopManager.OnStateChanged += HandleStateChanged;
             GameLoopManager.OnSnapshotChanged += HandleSnapshotChanged;
             GameLoopManager.OnBootCompleted += HandleBootCompleted;
-            BindRuleFeedbackEvents();
-            BindScreenVfxEvents();
+            combatHud?.BindRuleFeedbackEvents();
+            combatHud?.BindScreenVfxEvents();
             if (BalanceDatabaseBootstrap.IsLoaded)
             {
                 HandleBalanceLoaded();
@@ -176,13 +177,13 @@ namespace ChaosDice
             }
 
             CancelDiceRollPresentation();
-            CancelScreenVfx();
+            combatHud?.CancelScreenVfx();
 
             GameLoopManager.OnStateChanged -= HandleStateChanged;
             GameLoopManager.OnSnapshotChanged -= HandleSnapshotChanged;
             GameLoopManager.OnBootCompleted -= HandleBootCompleted;
-            UnbindRuleFeedbackEvents();
-            UnbindScreenVfxEvents();
+            combatHud?.UnbindRuleFeedbackEvents();
+            combatHud?.UnbindScreenVfxEvents();
             balanceUiInitialized = false;
             bootUiInitialized = false;
             pendingCommanderRunIndex = -1;
@@ -232,6 +233,16 @@ namespace ChaosDice
             RefreshLobbySilverBellAmountLabels();
         }
 
+        private void Update()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            combatHud?.Update();
+        }
+
         private void LateUpdate()
                 {
                     if (!Application.isPlaying)
@@ -240,11 +251,11 @@ namespace ChaosDice
                     }
 
                     RefreshCurrencyHudAnchorsIfNeeded();
-                    UpdateUltimateReadyPulse();
-                    UpdateDangerVignette();
+                    combatHud?.UpdateUltimateReadyPulse();
+                    combatHud?.UpdateDangerVignette();
                     if (manager != null && manager.IsPaused)
                     {
-                        CancelScreenVfx();
+                        combatHud?.CancelScreenVfx();
                     }
                     UpdateNextWaveBadgePulse();
                     churuScreen?.UpdateChuruUi();
@@ -285,7 +296,7 @@ namespace ChaosDice
 
         private void HandleStateChanged(GameState state)
         {
-            HandleRuleFeedbackStateChanged(state);
+            combatHud?.HandleRuleFeedbackStateChanged(state);
         }
 
         private void HandleSnapshotChanged(GameSnapshotChange changes)
@@ -315,7 +326,7 @@ namespace ChaosDice
 
             ConfigureCanvasRenderMode(canvas);
             CacheGeneratedReferences();
-            EnsureScreenVfxLayers();
+            combatHud.EnsureScreenVfxLayers();
             ApplyEntityLayerOrder();
             BindEntityLayerRuntimeReferences();
             if (Application.isPlaying && manager != null && manager.IsBootReady)
@@ -357,14 +368,16 @@ namespace ChaosDice
             ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
             entityLayerPanel = CreateEntityLayerPanel(root.transform);
             EnsureCurrencyVfxLayer();
-            EnsureScreenVfxLayers();
+            InitializeCombatHud();
+            combatHud.EnsureScreenVfxLayers();
             diceOverlayPanel = CreateDiceOverlayPanel(root.transform);
             rulePanel = CreateRuleSizedPanel(root.transform);
             gameOverPanel = CreateGameOverSizedPanel(root.transform);
             BuildMockupScreens(root.transform);
             inGameProfileOverlayPanel = CreateInGameProfileOverlay(root.transform);
             SetVisible(inGameProfileOverlayPanel, false);
-            RetrofitIngameVisuals();
+            InitializeCombatHud();
+            combatHud.RetrofitIngameVisuals();
             ApplyInGameProfileTypography();
             RetrofitSocialVisuals();
             CreateDebugStateOverlay(root.transform);
@@ -562,7 +575,41 @@ namespace ChaosDice
                 }
             }
 
+            InitializeCombatHud();
             RefreshAvatarSurfaces();
+        }
+
+        private void MarkRuleFeedbackOwnerDirty()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorUtility.SetDirty(this);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+#endif
+        }
+
+        private void InitializeCombatHud()
+        {
+            combatHud = new CombatHud(
+                skin,
+                manager,
+                canvas,
+                runPanel,
+                rulePanel,
+                entityLayerPanel,
+                baseHpFill,
+                commanderPortraitImage,
+                ultimateRingFill,
+                ultimateRingBackground,
+                ultimateReadyGlow,
+                InGameHudActionSlots,
+                RetrofitRunInfoVisuals,
+                RetrofitDiceOverlayVisuals,
+                StartCoroutine,
+                StopCoroutine,
+                ConfigureLayerCanvas,
+                MarkRuleFeedbackOwnerDirty,
+                AugmentFamilySprite,
+                FindRuleCard);
         }
         private void CacheBoardUpgradeUiReferences()
         {
@@ -1051,7 +1098,7 @@ namespace ChaosDice
 
                     ConfigureLayerCanvas(entityLayerPanel, 20, true);
                     ConfigureLayerCanvas(runPanel, 40, true);
-                    ConfigureLayerCanvas(dangerVignetteLayerPanel, 44, false);
+                    ConfigureLayerCanvas(combatHud?.DangerVignetteLayerPanel, 44, false);
                     ConfigureLayerCanvas(currencyVfxLayerPanel, 45, false);
 
                     // Gameplay entities and their full-screen interaction surfaces remain below
@@ -1063,7 +1110,7 @@ namespace ChaosDice
                     ConfigureLayerCanvas(diceOverlayPanel, 52, true);
                     ConfigureLayerCanvas(mockupDiceOverlayPanel, 52, true);
                     ConfigureLayerCanvas(pauseOverlayPanel, 53, true);
-                    ConfigureLayerCanvas(screenVfxLayerPanel, 54, false);
+                    ConfigureLayerCanvas(combatHud?.ScreenVfxLayerPanel, 54, false);
                 }
 
         private static void ConfigureLayerCanvas(GameObject layer, int sortingOrder, bool requiresRaycaster)
@@ -1371,7 +1418,7 @@ namespace ChaosDice
 
             if (manager.State == GameState.GameOver)
             {
-                CancelScreenVfx();
+                combatHud?.CancelScreenVfx();
             }
 
             ApplyMockupScreenRuntimeVisibility(manager.State);
@@ -1673,7 +1720,7 @@ namespace ChaosDice
                 ultimateRingFill.fillAmount = chargeMax > 0 ? Mathf.Clamp01(chargeValue / chargeMax) : 0f;
             }
 
-            RefreshUltimateRingVisuals(manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady);
+            combatHud?.RefreshUltimateRingVisuals(manager.CommanderAbility != null && manager.CommanderAbility.IsUltimateReady);
 
             if (waveText != null)
             {
@@ -1695,12 +1742,7 @@ namespace ChaosDice
                 baseText.text = $"\uAE30\uC9C0 HP {manager.BaseHp.Hp}/{manager.BaseHp.MaxHp}";
             }
 
-            if (baseHpFill != null)
-            {
-                var hpRatio = manager.BaseHp.MaxHp > 0 ? Mathf.Clamp01((float)manager.BaseHp.Hp / manager.BaseHp.MaxHp) : 0f;
-                baseHpFill.fillAmount = hpRatio;
-                baseHpFill.color = hpRatio <= BASE_HP_DANGER_THRESHOLD ? DangerRed : new Color(0.30f, 0.84f, 0.52f, 0.92f);
-            }
+            combatHud?.RefreshBaseHpFill();
 
             if (boardText != null)
             {
@@ -2397,7 +2439,7 @@ namespace ChaosDice
                     }
 
                     text.raycastTarget = true;
-                    var input = GetOrAddComponent<TMP_InputField>(host);
+                    var input = CombatHud.GetOrAddComponent<TMP_InputField>(host);
                     input.textComponent = text;
                     input.textViewport = host.GetComponent<RectTransform>();
                     input.targetGraphic = text;

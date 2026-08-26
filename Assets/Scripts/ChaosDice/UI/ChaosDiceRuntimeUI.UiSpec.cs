@@ -1,4 +1,4 @@
-﻿using static ChaosDice.ChaosDiceUiKit;
+using static ChaosDice.ChaosDiceUiKit;
 
 namespace ChaosDice
 {
@@ -24,7 +24,8 @@ namespace ChaosDice
             leaderboardPanel = FindChild(canvas.transform, "Leaderboard");
             profileOverlayPanel = FindChild(canvas.transform, "ProfileOverlay");
 
-            RetrofitIngameVisuals();
+            InitializeCombatHud();
+            combatHud.RetrofitIngameVisuals();
             RetrofitSocialVisuals();
             ApplyRunInfoLayoutV2();
             ApplyInGameProfileTypography();

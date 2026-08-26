@@ -94,11 +94,12 @@ namespace ChaosDice.Tests
         {
             var owner = new GameObject("DangerEdgeAudioTest");
             var ui = owner.AddComponent<ChaosDiceRuntimeUI>();
+            var combatHud = GetCombatHud(ui);
             try
             {
-                SetField(ui, "dangerVisible", true);
-                Invoke(ui, "HideDangerVfx");
-                Invoke(ui, "HideDangerVfx");
+                SetField(combatHud, "dangerVisible", true);
+                Invoke(combatHud, "HideDangerVfx");
+                Invoke(combatHud, "HideDangerVfx");
                 Assert.That(dangerExitCount, Is.EqualTo(1));
             }
             finally
@@ -209,6 +210,16 @@ namespace ChaosDice.Tests
                 BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null, methodName);
             return (float)method.Invoke(null, new[] { argument });
+        }
+
+        private static object GetCombatHud(ChaosDiceRuntimeUI ui)
+        {
+            Invoke(ui, "InitializeCombatHud");
+            var field = typeof(ChaosDiceRuntimeUI).GetField("combatHud", PrivateInstance);
+            Assert.That(field, Is.Not.Null, "combatHud");
+            var combatHud = field.GetValue(ui);
+            Assert.That(combatHud, Is.Not.Null, "combatHud");
+            return combatHud;
         }
 
         private static object Invoke(object target, string methodName, params object[] args)

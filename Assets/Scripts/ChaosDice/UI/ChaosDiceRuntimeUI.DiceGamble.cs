@@ -11,6 +11,18 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
+        private static readonly YahtzeeRank[] OverlayPayoutRankOrder =
+        {
+            YahtzeeRank.Yahtzee,
+            YahtzeeRank.Straight,
+            YahtzeeRank.FourOfAKind,
+            YahtzeeRank.FullHouse,
+            YahtzeeRank.Triple,
+            YahtzeeRank.TwoPair,
+            YahtzeeRank.OnePair,
+            YahtzeeRank.None
+        };
+
 
         private readonly Image[] overlayDiceImages = new Image[5];
         private readonly Image[] overlayDiceBorders = new Image[5];
@@ -491,7 +503,7 @@ namespace ChaosDice
 
             if (diceRankMedal != null)
             {
-                diceRankMedal.color = RankColor(currentRank);
+                diceRankMedal.color = CombatHud.RankColor(currentRank);
             }
 
             for (var i = 0; i < ranks.Length; i++)
@@ -719,14 +731,14 @@ namespace ChaosDice
             }
 
             var root = diceOverlayPanel.transform;
-            SetImageFallback(root, "DiceOverlaySheet", ChaosDiceUiPalette.PanelCream);
-            SetImageFallback(root, "BettingTitlePanel", ChaosDiceUiPalette.PanelCream);
-            SetImageFallback(root, "DiceStakeAmountPanel", ChaosDiceUiPalette.PanelSunken);
-            SetImageFallback(root, "RollTitlePanel", ChaosDiceUiPalette.PanelCream);
-            SetImageFallback(root, "MultiplierSection", ChaosDiceUiPalette.PanelCream);
-            SetImageFallback(root, "ExpectedPayoutSection", ChaosDiceUiPalette.PanelSunken);
-            SetImageColor(root, "SectionDivider", ChaosDiceUiPalette.Ink);
-            SetRectHeight(root, "SectionDivider", 4f);
+            CombatHud.SetImageFallback(root, "DiceOverlaySheet", ChaosDiceUiPalette.PanelCream);
+            CombatHud.SetImageFallback(root, "BettingTitlePanel", ChaosDiceUiPalette.PanelCream);
+            CombatHud.SetImageFallback(root, "DiceStakeAmountPanel", ChaosDiceUiPalette.PanelSunken);
+            CombatHud.SetImageFallback(root, "RollTitlePanel", ChaosDiceUiPalette.PanelCream);
+            CombatHud.SetImageFallback(root, "MultiplierSection", ChaosDiceUiPalette.PanelCream);
+            CombatHud.SetImageFallback(root, "ExpectedPayoutSection", ChaosDiceUiPalette.PanelSunken);
+            CombatHud.SetImageColor(root, "SectionDivider", ChaosDiceUiPalette.Ink);
+            CombatHud.SetRectHeight(root, "SectionDivider", 4f);
 
             foreach (var layoutName in new[]
                      {
@@ -734,16 +746,16 @@ namespace ChaosDice
                          "RankSummary", "ActionButtons"
                      })
             {
-                SetInvisibleGraphic(FindChild(root, layoutName));
+                CombatHud.SetInvisibleGraphic(FindChild(root, layoutName));
             }
 
             var close = FindChild(root, "DICE_CLOSE");
             if (close != null)
             {
-                SetInvisibleGraphic(close);
-                EnsureText(close.transform, "Glyph", "×", 0f, 0f, 70f, 70f, 48f,
+                CombatHud.SetInvisibleGraphic(close);
+                combatHud.EnsureText(close.transform, "Glyph", "×", 0f, 0f, 70f, 70f, 48f,
                     ChaosDiceUiPalette.Ink, TextAlignmentOptions.Center);
-                SetButtonTransitionNone(close);
+                CombatHud.SetButtonTransitionNone(close);
             }
 
             for (var i = 0; i < overlayPresetImages.Length; i++)
@@ -761,11 +773,11 @@ namespace ChaosDice
                     overlayPresetImages[i] = image;
                 }
 
-                SetFirstLabelColor(preset, ChaosDiceUiPalette.TextBody);
-                var outline = GetOrAddComponent<Outline>(preset);
-                ConfigureOutline(outline, ChaosDiceUiPalette.HighlightSelect, 8f);
+                CombatHud.SetFirstLabelColor(preset, ChaosDiceUiPalette.TextBody);
+                var outline = CombatHud.GetOrAddComponent<Outline>(preset);
+                CombatHud.ConfigureOutline(outline, ChaosDiceUiPalette.HighlightSelect, 8f);
                 outline.enabled = false;
-                SetButtonTransitionNone(preset);
+                CombatHud.SetButtonTransitionNone(preset);
             }
 
             var rankSummary = FindChild(root, "RankSummary");
@@ -839,11 +851,11 @@ namespace ChaosDice
             }
 
             var sliderBackground = FindChild(root, "Background");
-            SetImageFallback(sliderBackground, ChaosDiceUiPalette.BgWallSlot);
+            CombatHud.SetImageFallback(sliderBackground, ChaosDiceUiPalette.BgWallSlot);
             var sliderFill = FindChild(root, "DiceStakeSliderFill");
-            SetImageFallback(sliderFill, ChaosDiceUiPalette.HighlightSelect);
+            CombatHud.SetImageFallback(sliderFill, ChaosDiceUiPalette.HighlightSelect);
             var sliderHandle = FindChild(root, "Handle");
-            SetImageFallback(sliderHandle, ChaosDiceUiPalette.PanelCream);
+            CombatHud.SetImageFallback(sliderHandle, ChaosDiceUiPalette.PanelCream);
 
             for (var i = 0; i < overlayPayoutRows.Length; i++)
             {
@@ -870,10 +882,10 @@ namespace ChaosDice
                     DestroyUiObject(legacyText);
                 }
 
-                overlayPayoutNameTexts[i] = EnsureText(
+                overlayPayoutNameTexts[i] = combatHud.EnsureText(
                     row.transform, "Name", GetRankDisplayName(OverlayPayoutRankOrder[i]),
                     -118f, 0f, 170f, 38f, 22f, textColor, TextAlignmentOptions.Left);
-                overlayPayoutTexts[i] = EnsureText(
+                overlayPayoutTexts[i] = combatHud.EnsureText(
                     row.transform, "Value", string.Empty,
                     88f, 0f, 220f, 38f, 22f, textColor, TextAlignmentOptions.Right);
 
@@ -883,7 +895,7 @@ namespace ChaosDice
                     DestroyUiObject(separator);
                 }
 
-                var outline = GetOrAddComponent<Outline>(row);
+                var outline = CombatHud.GetOrAddComponent<Outline>(row);
                 outline.effectColor = new Color(0f, 1f, 0.139f, 1f);
                 outline.effectDistance = new Vector2(5f, 5f);
                 outline.useGraphicAlpha = false;
@@ -934,7 +946,7 @@ namespace ChaosDice
                     outline.enabled = false;
                 }
 
-                SetFirstLabelColor(image.gameObject, ChaosDiceUiPalette.TextBody);
+                CombatHud.SetFirstLabelColor(image.gameObject, ChaosDiceUiPalette.TextBody);
             }
         }
     }
