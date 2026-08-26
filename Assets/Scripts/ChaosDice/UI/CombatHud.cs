@@ -872,55 +872,11 @@ namespace ChaosDice
             }
         }
 
-        internal static Color RankColor(YahtzeeRank rank)
-        {
-            switch (rank)
-            {
-                case YahtzeeRank.Yahtzee:
-                    return ChaosDiceUiPalette.RankYahtzee;
-                case YahtzeeRank.FourOfAKind:
-                case YahtzeeRank.Straight:
-                case YahtzeeRank.FullHouse:
-                    return ChaosDiceUiPalette.RankMid;
-                case YahtzeeRank.Triple:
-                case YahtzeeRank.TwoPair:
-                case YahtzeeRank.OnePair:
-                    return ChaosDiceUiPalette.RankLow;
-                default:
-                    return ChaosDiceUiPalette.RankNone;
-            }
-        }
 
-        internal static Color HandBarColor(HandRank rank)
-        {
-            switch (rank)
-            {
-                case HandRank.Yacht:
-                    return ChaosDiceUiPalette.RankYahtzee;
-                case HandRank.FourKind:
-                case HandRank.Straight:
-                case HandRank.FullHouse:
-                    return ChaosDiceUiPalette.RankMid;
-                case HandRank.Triple:
-                case HandRank.TwoPair:
-                case HandRank.OnePair:
-                    return ChaosDiceUiPalette.RankLow;
-                default:
-                    return ChaosDiceUiPalette.RankNone;
-            }
-        }
 
-        internal static void ConfigureOutline(Outline outline, Color color, float thickness)
-        {
-            if (outline == null)
-            {
-                return;
-            }
 
-            outline.effectColor = color;
-            outline.effectDistance = new Vector2(thickness, -thickness);
-            outline.useGraphicAlpha = false;
-        }
+
+
 
 
 
@@ -972,32 +928,7 @@ namespace ChaosDice
             }
         }
 
-        internal TextMeshProUGUI EnsureText(
-            Transform parent,
-            string name,
-            string text,
-            float x,
-            float y,
-            float width,
-            float height,
-            float size,
-            Color color,
-            TextAlignmentOptions alignment)
-        {
-            var existing = FindChild(parent, name);
-            var label = FindFirstLabel(existing);
-            if (label == null)
-            {
-                label = AddPixelText(parent, name, text, x, y, width, height, size, color, alignment);
-            }
-            else
-            {
-                label.text = text;
-                label.color = color;
-            }
 
-            return label;
-        }
 
         internal static T GetOrAddComponent<T>(GameObject target) where T : Component
         {
@@ -1010,73 +941,21 @@ namespace ChaosDice
             return component != null ? component : target.AddComponent<T>();
         }
 
-        internal static void SetButtonTransitionNone(GameObject target)
-        {
-            var button = target != null ? target.GetComponent<Button>() : null;
-            if (button != null)
-            {
-                button.transition = Selectable.Transition.None;
-            }
-        }
 
-        internal static void SetInvisibleGraphic(GameObject target)
-        {
-            var image = target != null ? target.GetComponent<Image>() : null;
-            if (image == null)
-            {
-                return;
-            }
 
-            image.color = ChaosDiceUiPalette.Ink;
-            image.canvasRenderer.SetAlpha(0f);
-        }
 
-        internal static void SetImageFallback(Transform root, string name, Color fallback)
-        {
-            SetImageFallback(FindChild(root, name), fallback);
-        }
 
-        internal static void SetImageFallback(GameObject target, Color fallback)
-        {
-            var image = target != null ? target.GetComponent<Image>() : null;
-            if (image != null)
-            {
-                image.color = image.sprite != null ? Color.white : fallback;
-            }
-        }
 
-        internal static void SetImageColor(Transform root, string name, Color color)
-        {
-            SetImageColor(FindChild(root, name), color);
-        }
 
-        internal static void SetImageColor(GameObject target, Color color)
-        {
-            var image = target != null ? target.GetComponent<Image>() : null;
-            if (image != null)
-            {
-                image.color = color;
-            }
-        }
 
-        internal static void SetFirstLabelColor(GameObject target, Color color)
-        {
-            var label = FindFirstLabel(target);
-            if (label != null)
-            {
-                label.color = color;
-            }
-        }
 
-        internal static void SetRectHeight(Transform root, string name, float height)
-        {
-            var target = FindChild(root, name);
-            var rect = target != null ? target.GetComponent<RectTransform>() : null;
-            if (rect != null)
-            {
-                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
-            }
-        }
+
+
+
+
+
+
+
 
 
         private enum RuleFeedbackPoolKind
