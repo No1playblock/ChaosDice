@@ -1,5 +1,5 @@
 ﻿using ChaosDice.UI;
-using static ChaosDice.ChaosDiceUiKit;
+using static ChaosDice.ChaosDiceUGUIHelpers;
 
 using System.Collections.Generic;
 using TMPro;

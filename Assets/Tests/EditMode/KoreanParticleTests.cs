@@ -14,7 +14,7 @@ namespace ChaosDice.Tests
         [TestCase("Luna", "가")]
         public void SubjectParticle_SelectsByFinalConsonant(string word, string expected)
         {
-            Assert.That(ChaosDiceUiKit.SubjectParticle(word), Is.EqualTo(expected));
+            Assert.That(ChaosDiceUGUIHelpers.SubjectParticle(word), Is.EqualTo(expected));
         }
     }
 }

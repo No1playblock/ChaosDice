@@ -1,4 +1,4 @@
-using static ChaosDice.ChaosDiceUiKit;
+using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {

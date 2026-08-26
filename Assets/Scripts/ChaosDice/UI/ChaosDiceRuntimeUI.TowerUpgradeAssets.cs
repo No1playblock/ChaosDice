@@ -2,7 +2,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using ChaosDice.UI;
-using static ChaosDice.ChaosDiceUiKit;
+using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {

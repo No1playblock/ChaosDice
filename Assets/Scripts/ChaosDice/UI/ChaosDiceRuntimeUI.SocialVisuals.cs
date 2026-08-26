@@ -4,7 +4,7 @@ using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using static ChaosDice.ChaosDiceUiKit;
+using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {

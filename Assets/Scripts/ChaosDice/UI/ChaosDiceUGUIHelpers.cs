@@ -6,10 +6,11 @@ using UnityEngine.UI;
 namespace ChaosDice
 {
     /// <summary>
-    /// 화면에 종속되지 않는 순수 UI 유틸리티. 도메인 지식(규칙·커맨더·타워 등)을 담지 않는다.
+    /// 화면에 종속되지 않는 순수 UGUI 유틸리티. 도메인 지식(규칙·커맨더·타워 등)을 담지 않는다.
     /// 도메인을 아는 헬퍼는 각 화면 코드에 남긴다.
+    /// ⚠️ Unity의 UI Toolkit(UXML/USS)과 무관하다 — ADR-0002에 따라 이 프로젝트는 UGUI만 쓴다.
     /// </summary>
-    internal static class ChaosDiceUiKit
+    internal static class ChaosDiceUGUIHelpers
     {
         internal static GameObject FindChild(Transform root, string childName)
         {

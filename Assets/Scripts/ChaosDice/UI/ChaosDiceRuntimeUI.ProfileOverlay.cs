@@ -3,7 +3,7 @@ using ChaosDice.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
-using static ChaosDice.ChaosDiceUiKit;
+using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {
