@@ -29,7 +29,6 @@ namespace ChaosDice
         private readonly Action retrofitDiceOverlayVisuals;
         private readonly Func<IEnumerator, Coroutine> startCoroutine;
         private readonly Action<Coroutine> stopCoroutine;
-        private readonly Action<GameObject, int, bool> configureLayerCanvas;
         private readonly Action markOwnerDirty;
         private readonly Func<string, Sprite> augmentFamilySprite;
         private readonly Func<int, GameObject> findRuleCard;
@@ -54,7 +53,6 @@ namespace ChaosDice
             Action retrofitDiceOverlayVisuals,
             Func<IEnumerator, Coroutine> startCoroutine,
             Action<Coroutine> stopCoroutine,
-            Action<GameObject, int, bool> configureLayerCanvas,
             Action markOwnerDirty,
             Func<string, Sprite> augmentFamilySprite,
             Func<int, GameObject> findRuleCard)
@@ -75,7 +73,6 @@ namespace ChaosDice
             this.retrofitDiceOverlayVisuals = retrofitDiceOverlayVisuals;
             this.startCoroutine = startCoroutine;
             this.stopCoroutine = stopCoroutine;
-            this.configureLayerCanvas = configureLayerCanvas;
             this.markOwnerDirty = markOwnerDirty;
             this.augmentFamilySprite = augmentFamilySprite;
             this.findRuleCard = findRuleCard;
@@ -264,8 +261,8 @@ namespace ChaosDice
                 CacheTransientVfxReferences();
             }
 
-            configureLayerCanvas(dangerVignetteLayerPanel, 44, false);
-            configureLayerCanvas(screenVfxLayerPanel, 54, false);
+            ConfigureLayerCanvas(dangerVignetteLayerPanel, 44, false);
+            ConfigureLayerCanvas(screenVfxLayerPanel, 54, false);
             EnsureYahtzeeConfettiParticles();
             HideDangerVfx();
             HideTransientScreenVfx();
@@ -1414,7 +1411,7 @@ namespace ChaosDice
             }
 
             // Feedback renders above modal canvases without participating in raycasts.
-            configureLayerCanvas(ruleFeedbackLayer, 60, false);
+            ConfigureLayerCanvas(ruleFeedbackLayer, 60, false);
 
             EnsureRuleFeedbackPoolRoot();
             if (Application.isPlaying)

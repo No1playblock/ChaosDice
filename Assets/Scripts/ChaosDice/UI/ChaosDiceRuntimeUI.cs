@@ -606,7 +606,6 @@ namespace ChaosDice
                 RetrofitDiceOverlayVisuals,
                 StartCoroutine,
                 StopCoroutine,
-                ConfigureLayerCanvas,
                 MarkRuleFeedbackOwnerDirty,
                 AugmentFamilySprite,
                 FindRuleCard);
@@ -1113,28 +1112,7 @@ namespace ChaosDice
                     ConfigureLayerCanvas(combatHud?.ScreenVfxLayerPanel, 54, false);
                 }
 
-        private static void ConfigureLayerCanvas(GameObject layer, int sortingOrder, bool requiresRaycaster)
-                {
-                    if (layer == null)
-                    {
-                        return;
-                    }
 
-                    var layerCanvas = layer.GetComponent<Canvas>();
-                    if (layerCanvas == null)
-                    {
-                        layerCanvas = layer.AddComponent<Canvas>();
-                    }
-
-                    layerCanvas.overrideSorting = true;
-                    layerCanvas.sortingLayerName = "Default";
-                    layerCanvas.sortingOrder = sortingOrder;
-
-                    if (requiresRaycaster && layer.GetComponent<GraphicRaycaster>() == null)
-                    {
-                        layer.AddComponent<GraphicRaycaster>();
-                    }
-                }
 
 
         private void EnsureDebugStateOverlay()

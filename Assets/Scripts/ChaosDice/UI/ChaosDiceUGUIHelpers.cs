@@ -531,6 +531,27 @@ namespace ChaosDice
             }
         }
 
+        internal static void ConfigureLayerCanvas(GameObject layer, int sortingOrder, bool requiresRaycaster)
+                {
+                    if (layer == null)
+                    {
+                        return;
+                    }
 
+                    var layerCanvas = layer.GetComponent<Canvas>();
+                    if (layerCanvas == null)
+                    {
+                        layerCanvas = layer.AddComponent<Canvas>();
+                    }
+
+                    layerCanvas.overrideSorting = true;
+                    layerCanvas.sortingLayerName = "Default";
+                    layerCanvas.sortingOrder = sortingOrder;
+
+                    if (requiresRaycaster && layer.GetComponent<GraphicRaycaster>() == null)
+                    {
+                        layer.AddComponent<GraphicRaycaster>();
+                    }
+                }
     }
 }
