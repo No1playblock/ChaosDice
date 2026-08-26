@@ -19,6 +19,10 @@ namespace ChaosDice
         private readonly TextMeshProUGUI[] overlayPayoutTexts = new TextMeshProUGUI[8];
         private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[8];
         private readonly bool[] overlayHeldDice = new bool[5];
+        private readonly GameObject[] overlayHoldLabels = new GameObject[5];
+        private readonly GameObject[] overlayPayoutOutlineMarkers = new GameObject[8];
+        private readonly Outline[] overlayPayoutOutlines = new Outline[8];
+        private Image diceRankMedal;
         private int overlaySelectedPreset;
         private bool overlayRollStarted;
 

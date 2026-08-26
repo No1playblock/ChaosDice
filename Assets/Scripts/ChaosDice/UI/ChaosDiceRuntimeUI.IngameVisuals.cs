@@ -34,10 +34,6 @@ namespace ChaosDice
             HandRank.None
         };
 
-        private readonly GameObject[] overlayHoldLabels = new GameObject[5];
-        private readonly GameObject[] overlayPayoutOutlineMarkers = new GameObject[8];
-        private readonly Outline[] overlayPayoutOutlines = new Outline[8];
-        private Image diceRankMedal;
         private RectTransform ultimateButtonRect;
         private Outline ultimateReadyOutline;
         private bool ultimateReadyForVisuals;
