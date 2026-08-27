@@ -41,6 +41,23 @@ namespace ChaosDice
             inGameProfileReadyRect = value;
         }
 
+        /// <summary>
+        /// 궁극 버튼 RectTransform을 지연 해석한다. 리트로핏에서만 채우면 CombatHud가
+        /// 재생성될 때(CacheGeneratedReferences) 사라져 펄스가 멈춘다.
+        /// </summary>
+        private RectTransform ResolveUltimateButtonRect()
+        {
+            if (ultimateButtonRect != null)
+            {
+                return ultimateButtonRect;
+            }
+
+            var actionBar = FindChild(runPanel != null ? runPanel.transform : null, "Buttons");
+            var ultimate = FindChild(actionBar != null ? actionBar.transform : null, "ULTIMATE");
+            ultimateButtonRect = ultimate != null ? ultimate.GetComponent<RectTransform>() : null;
+            return ultimateButtonRect;
+        }
+
         internal void RetrofitUltimateRingVisuals()
         {
             var actionBar = FindChild(runPanel != null ? runPanel.transform : null, "Buttons");
@@ -112,18 +129,20 @@ namespace ChaosDice
                 ultimateReadyOutline.enabled = ready;
             }
 
-            if (!ready && ultimateButtonRect != null)
+            var buttonRect = ResolveUltimateButtonRect();
+            if (!ready && buttonRect != null)
             {
-                ultimateButtonRect.localScale = Vector3.one;
+                buttonRect.localScale = Vector3.one;
             }
         }
 
         internal void UpdateUltimateReadyPulse()
         {
-            if (ultimateButtonRect != null && ultimateReadyForVisuals)
+            var buttonRect = ResolveUltimateButtonRect();
+            if (buttonRect != null && ultimateReadyForVisuals)
             {
                 var scale = 1f + Mathf.Sin(Time.unscaledTime * 5f) * 0.035f;
-                ultimateButtonRect.localScale = new Vector3(scale, scale, 1f);
+                buttonRect.localScale = new Vector3(scale, scale, 1f);
             }
 
             if (inGameProfileReadyRect != null)
