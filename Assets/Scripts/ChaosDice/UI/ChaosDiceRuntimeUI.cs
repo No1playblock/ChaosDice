@@ -589,26 +589,45 @@ namespace ChaosDice
 
         private void InitializeCombatHud()
         {
+            var ultimateRingWidget = new UltimateRingWidget(
+                manager,
+                runPanel,
+                skin,
+                StartCoroutine,
+                ultimateRingFill,
+                ultimateRingBackground,
+                ultimateReadyGlow,
+                inGameProfileReadyRect);
+            var screenVfx = new CombatScreenVfx(
+                skin,
+                manager,
+                canvas,
+                runPanel,
+                baseHpFill,
+                StartCoroutine,
+                StopCoroutine);
+            var ruleFeedback = new CombatRuleFeedback(
+                AugmentFamilySprite,
+                canvas,
+                FindRuleCard,
+                manager,
+                MarkRuleFeedbackOwnerDirty,
+                rulePanel,
+                skin,
+                commanderPortraitImage);
             combatHud = new CombatHud(
                 skin,
                 manager,
                 canvas,
                 runPanel,
-                rulePanel,
                 entityLayerPanel,
                 baseHpFill,
-                commanderPortraitImage,
-                ultimateRingFill,
-                ultimateRingBackground,
-                ultimateReadyGlow,
+                ultimateRingWidget,
+                screenVfx,
+                ruleFeedback,
                 InGameHudActionSlots,
                 RetrofitRunInfoVisuals,
-                RetrofitDiceOverlayVisuals,
-                StartCoroutine,
-                StopCoroutine,
-                MarkRuleFeedbackOwnerDirty,
-                AugmentFamilySprite,
-                FindRuleCard);
+                RetrofitDiceOverlayVisuals);
         }
         private void CacheBoardUpgradeUiReferences()
         {
