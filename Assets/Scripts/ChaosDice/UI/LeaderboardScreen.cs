@@ -7,16 +7,73 @@ using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed class LeaderboardScreen
     {
+        private readonly System.Func<ChaosDiceUiSkin> skinAccessor;
+        private readonly System.Func<GameObject> leaderboardPanelAccessor;
+        private readonly System.Func<bool> leaderboardShowingFriendsAccessor;
+        private readonly System.Action<bool> leaderboardShowingFriendsSetter;
+        private readonly System.Action<string> activeLobbyScreenSetter;
+        private readonly System.Func<int> socialRequestCountAccessor;
+        private readonly string LobbyScreenLeaderboard;
+        private readonly bool SocialFriendFeaturesEnabled;
+        private readonly System.Action<GameState> applyMockupScreenRuntimeVisibility;
+        private readonly System.Action showSocialFeatureNotice;
+        private readonly System.Action refreshAvatarSurfaces;
+        private readonly System.Action<Transform, string, float> addSizedBottomNav;
+
+        internal LeaderboardScreen(
+            System.Func<ChaosDiceUiSkin> skinAccessor,
+            System.Func<GameObject> leaderboardPanelAccessor,
+            System.Func<bool> leaderboardShowingFriendsAccessor,
+            System.Action<bool> leaderboardShowingFriendsSetter,
+            System.Action<string> activeLobbyScreenSetter,
+            System.Func<int> socialRequestCountAccessor,
+            string lobbyScreenLeaderboard,
+            bool socialFriendFeaturesEnabled,
+            System.Action<GameState> applyMockupScreenRuntimeVisibility,
+            System.Action showSocialFeatureNotice,
+            System.Action refreshAvatarSurfaces,
+            System.Action<Transform, string, float> addSizedBottomNav)
+        {
+            this.skinAccessor = skinAccessor ?? throw new System.ArgumentNullException(nameof(skinAccessor));
+            this.leaderboardPanelAccessor = leaderboardPanelAccessor ?? throw new System.ArgumentNullException(nameof(leaderboardPanelAccessor));
+            this.leaderboardShowingFriendsAccessor = leaderboardShowingFriendsAccessor ?? throw new System.ArgumentNullException(nameof(leaderboardShowingFriendsAccessor));
+            this.leaderboardShowingFriendsSetter = leaderboardShowingFriendsSetter ?? throw new System.ArgumentNullException(nameof(leaderboardShowingFriendsSetter));
+            this.activeLobbyScreenSetter = activeLobbyScreenSetter ?? throw new System.ArgumentNullException(nameof(activeLobbyScreenSetter));
+            this.socialRequestCountAccessor = socialRequestCountAccessor ?? throw new System.ArgumentNullException(nameof(socialRequestCountAccessor));
+            LobbyScreenLeaderboard = lobbyScreenLeaderboard ?? throw new System.ArgumentNullException(nameof(lobbyScreenLeaderboard));
+            SocialFriendFeaturesEnabled = socialFriendFeaturesEnabled;
+            this.applyMockupScreenRuntimeVisibility = applyMockupScreenRuntimeVisibility ?? throw new System.ArgumentNullException(nameof(applyMockupScreenRuntimeVisibility));
+            this.showSocialFeatureNotice = showSocialFeatureNotice ?? throw new System.ArgumentNullException(nameof(showSocialFeatureNotice));
+            this.refreshAvatarSurfaces = refreshAvatarSurfaces ?? throw new System.ArgumentNullException(nameof(refreshAvatarSurfaces));
+            this.addSizedBottomNav = addSizedBottomNav ?? throw new System.ArgumentNullException(nameof(addSizedBottomNav));
+        }
+
+        private ChaosDiceUiSkin skin => skinAccessor();
+        private GameObject leaderboardPanel => leaderboardPanelAccessor();
+        private string activeLobbyScreen { set => activeLobbyScreenSetter(value); }
+        private int socialRequestCount => socialRequestCountAccessor();
+
+        private bool leaderboardShowingFriends
+        {
+            get => leaderboardShowingFriendsAccessor();
+            set => leaderboardShowingFriendsSetter(value);
+        }
+
+        private void ApplyMockupScreenRuntimeVisibility(GameState state) =>
+            applyMockupScreenRuntimeVisibility(state);
+        private void ShowSocialFeatureNotice() => showSocialFeatureNotice();
+        private void RefreshAvatarSurfaces() => refreshAvatarSurfaces();
+        private void AddSizedBottomNav(Transform parent, string selected, float bottom) =>
+            addSizedBottomNav(parent, selected, bottom);
+
         private const float LeaderboardRankRowGap = 8f;
         private const string LeaderboardRankRowPrefabResourcePath = "UI/Rows/LeaderboardRankRow";
         private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
-        private GameObject leaderboardPanel;
-        private bool leaderboardShowingFriends;
 
 
-        private void ShowLeaderboardScreen()
+        internal void ShowLeaderboardScreen()
         {
             activeLobbyScreen = LobbyScreenLeaderboard;
             RefreshAvatarSurfaces();
@@ -24,20 +81,20 @@ namespace ChaosDice
             ApplyMockupScreenRuntimeVisibility(GameState.CommanderSelect);
         }
 
-        private void ShowGlobalLeaderboard()
+        internal void ShowGlobalLeaderboard()
         {
             leaderboardShowingFriends = false;
             RefreshLeaderboardScope();
         }
 
-        private void ShowFriendsLeaderboard()
+        internal void ShowFriendsLeaderboard()
         {
             leaderboardShowingFriends = false;
             ShowSocialFeatureNotice();
             RefreshLeaderboardScope();
         }
 
-        private GameObject CreateLeaderboardMockup(Transform parent)
+        internal GameObject CreateLeaderboardMockup(Transform parent)
         {
             var panel = CreatePanel("Leaderboard", parent, new Color(0f, 0f, 0f, 0f));
             Stretch(panel.GetComponent<RectTransform>());
@@ -91,7 +148,7 @@ namespace ChaosDice
             requestBadgeCount.gameObject.SetActive(false);
         }
 
-        private void EnsureLeaderboardRowsVisible()
+        internal void EnsureLeaderboardRowsVisible()
                 {
                     if (leaderboardPanel == null)
                     {
@@ -128,7 +185,7 @@ namespace ChaosDice
                     var prefabRect = prefab != null ? prefab.GetComponent<RectTransform>() : null;
                     if (prefabRect == null)
                     {
-                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", this);
+                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", leaderboardPanel);
                         return;
                     }
 
@@ -213,7 +270,7 @@ namespace ChaosDice
             SetUiCommand(buttonObject, command);
         }
 
-        private void RefreshLeaderboardScope()
+        internal void RefreshLeaderboardScope()
         {
             if (leaderboardPanel == null)
             {
@@ -304,16 +361,16 @@ namespace ChaosDice
             return content.transform;
         }
 
-        private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, int wave, string action, int portraitIndex, float y)
+        internal void AddLeaderboardRankRow(Transform parent, int rank, string nickname, int wave, string action, int portraitIndex, float y)
                 {
                     var prefab = Resources.Load<GameObject>(LeaderboardRankRowPrefabResourcePath);
                     if (prefab == null)
                     {
-                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", this);
+                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", leaderboardPanel);
                         return;
                     }
 
-                    var row = Instantiate(prefab, parent, false);
+                    var row = Object.Instantiate(prefab, parent, false);
                     row.name = $"Rank{rank}";
                     row.SetActive(true);
                     var rowRect = row.GetComponent<RectTransform>();

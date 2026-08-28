@@ -57,6 +57,9 @@ namespace ChaosDice
         private TowerUpgradeScreen towerUpgradeScreen;
         private ProfileScreen profileScreen;
         private AvatarPickerScreen avatarPickerScreen;
+        private LeaderboardScreen leaderboardScreen;
+        private GameObject leaderboardPanel;
+        private bool leaderboardShowingFriends;
 
         private ProfileScreen Profile =>
             profileScreen ??= new ProfileScreen(
@@ -121,6 +124,31 @@ namespace ChaosDice
         private void SelectAvatarCell(int index) => AvatarPicker.SelectAvatarCell(index);
         private void ApplyAvatarSelection() => AvatarPicker.ApplyAvatarSelection();
         private void UpdateAvatarPickerInput() => AvatarPicker.UpdateAvatarPickerInput();
+
+        private LeaderboardScreen Leaderboard =>
+            leaderboardScreen ??= new LeaderboardScreen(
+                () => skin,
+                () => leaderboardPanel,
+                () => leaderboardShowingFriends,
+                value => leaderboardShowingFriends = value,
+                value => activeLobbyScreen = value,
+                () => socialRequestCount,
+                LobbyScreenLeaderboard,
+                SocialFriendFeaturesEnabled,
+                ApplyMockupScreenRuntimeVisibility,
+                ShowSocialFeatureNotice,
+                RefreshAvatarSurfaces,
+                AddSizedBottomNav);
+
+        private void ShowLeaderboardScreen() => Leaderboard.ShowLeaderboardScreen();
+        private void ShowGlobalLeaderboard() => Leaderboard.ShowGlobalLeaderboard();
+        private void ShowFriendsLeaderboard() => Leaderboard.ShowFriendsLeaderboard();
+        private GameObject CreateLeaderboardMockup(Transform parent) =>
+            Leaderboard.CreateLeaderboardMockup(parent);
+        private void EnsureLeaderboardRowsVisible() => Leaderboard.EnsureLeaderboardRowsVisible();
+        private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, int wave, string action, int portraitIndex, float y) =>
+            Leaderboard.AddLeaderboardRankRow(parent, rank, nickname, wave, action, portraitIndex, y);
+        private void RefreshLeaderboardScope() => Leaderboard.RefreshLeaderboardScope();
 
         private TowerUpgradeScreen TowerUpgrade =>
             towerUpgradeScreen ??= new TowerUpgradeScreen(
