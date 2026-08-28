@@ -9,6 +9,29 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
+        private const string LobbyScreenMain = "Lobby";
+        private const string LobbyScreenCommanderUpgrade = "CommanderUpgrade";
+        private const string LobbyScreenLeaderboard = "Leaderboard";
+
+        private string activeLobbyScreen = LobbyScreenMain;
+
+        private void HideMockupOverlays()
+        {
+            if (pauseOverlayPanel != null && pauseOverlayPanel.activeSelf && manager != null)
+            {
+                GameLoopRequestBus.RequestResume();
+            }
+
+            SetVisible(profileOverlayPanel, false);
+            SetVisible(friendAddPanel, false);
+            SetVisible(friendRequestPanel, false);
+            SetVisible(pauseOverlayPanel, false);
+            SetVisible(settingsOverlayPanel, false);
+            SetVisible(avatarPickerPanel, false);
+            SetVisible(mockupDiceOverlayPanel, false);
+            SetVisible(commanderDetailUpgradeOverlayPanel, false);
+        }
+
 
         private void ApplyMockupScreenEditPreview()
         {

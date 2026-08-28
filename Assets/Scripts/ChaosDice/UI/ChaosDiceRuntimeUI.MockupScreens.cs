@@ -7,9 +7,6 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
-        private const string LobbyScreenMain = "Lobby";
-        private const string LobbyScreenCommanderUpgrade = "CommanderUpgrade";
-        private const string LobbyScreenLeaderboard = "Leaderboard";
         private GameObject commanderUpgradePanel;
         private GameObject commanderDetailUpgradeOverlayPanel;
         private GameObject leaderboardPanel;
@@ -19,7 +16,6 @@ namespace ChaosDice
         private GameObject pauseOverlayPanel;
         private GameObject settingsOverlayPanel;
         private GameObject mockupDiceOverlayPanel;
-        private string activeLobbyScreen = LobbyScreenMain;
         private int commanderDetailUpgradeIndex;
         private int selectedDiceStake = 320;
         private int socialRequestCount = 3;
@@ -72,23 +68,6 @@ namespace ChaosDice
             settingsScreen = new SettingsScreen(skin, manager, settingsOverlayPanel, UpdateHudSpeedLabel);
             settingsScreen.CacheSettingsOverlayReferences();
             mockupDiceOverlayPanel = FindChild(canvas.transform, "MockupDiceOverlay");
-        }
-
-        private void HideMockupOverlays()
-        {
-            if (pauseOverlayPanel != null && pauseOverlayPanel.activeSelf && manager != null)
-            {
-                GameLoopRequestBus.RequestResume();
-            }
-
-            SetVisible(profileOverlayPanel, false);
-            SetVisible(friendAddPanel, false);
-            SetVisible(friendRequestPanel, false);
-            SetVisible(pauseOverlayPanel, false);
-            SetVisible(settingsOverlayPanel, false);
-            SetVisible(avatarPickerPanel, false);
-            SetVisible(mockupDiceOverlayPanel, false);
-            SetVisible(commanderDetailUpgradeOverlayPanel, false);
         }
 
         private void SetInfoPillLabel(Transform modal, string pillName, string value)
