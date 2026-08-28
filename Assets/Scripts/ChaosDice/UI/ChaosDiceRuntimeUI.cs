@@ -51,8 +51,69 @@ namespace ChaosDice
         private LeaderboardScreen leaderboardScreen;
         private FriendScreen friendScreen;
         private CommanderScreen commanderScreen;
+        private DiceGambleScreen diceGambleScreen;
         private GameObject leaderboardPanel;
         private bool leaderboardShowingFriends;
+
+        private DiceGambleScreen DiceGamble =>
+            diceGambleScreen ??= new DiceGambleScreen(
+                () => skin,
+                () => manager,
+                () => runPanel,
+                () => canvas,
+                () => overlayPrepRerolls,
+                value => overlayPrepRerolls = value,
+                StartCoroutine,
+                StopCoroutine,
+                SetButtonInteractable,
+                GetRankDisplayName,
+                CacheImageArray,
+                FormatSigned,
+                ConfigureDiceActionButtonPressFeedback);
+
+        private GameObject diceOverlayPanel
+        {
+            get => DiceGamble.DiceOverlayPanel;
+            set => DiceGamble.DiceOverlayPanel = value;
+        }
+
+        private Image[] gambleDiceImages
+        {
+            get => DiceGamble.GambleDiceImages;
+            set => DiceGamble.GambleDiceImages = value;
+        }
+
+        private GameObject mockupDiceOverlayPanel
+        {
+            get => DiceGamble.MockupDiceOverlayPanel;
+            set => DiceGamble.MockupDiceOverlayPanel = value;
+        }
+
+        private TextMeshProUGUI gambleText
+        {
+            get => DiceGamble.GambleText;
+            set => DiceGamble.GambleText = value;
+        }
+
+        private void OpenDiceOverlay() => DiceGamble.OpenDiceOverlay();
+        private void CloseDiceOverlay() => DiceGamble.CloseDiceOverlay();
+        private void RollDiceOverlay() => DiceGamble.RollDiceOverlay();
+        private void ConfirmDiceOverlay() => DiceGamble.ConfirmDiceOverlay();
+        private void RollDicePreview() => DiceGamble.RollDicePreview();
+        private void ConfirmMockupDiceOverlay() => DiceGamble.ConfirmMockupDiceOverlay();
+        private void ToggleOverlayDie(int index) => DiceGamble.ToggleOverlayDie(index);
+        private void SelectDiceStake(int stake) => DiceGamble.SelectDiceStake(stake);
+        private void SelectDiceStakePreset(int preset) => DiceGamble.SelectDiceStakePreset(preset);
+        private void AdjustDiceStake(int delta) => DiceGamble.AdjustDiceStake(delta);
+        private GameObject CreateDiceOverlayMockup(Transform parent) =>
+            DiceGamble.CreateDiceOverlayMockup(parent);
+        private void RetrofitDiceOverlayVisuals() => DiceGamble.RetrofitDiceOverlayVisuals();
+        private void CancelDiceRollPresentation() => DiceGamble.CancelDiceRollPresentation();
+        private Image CreateDiceImage(Transform parent) => DiceGamble.CreateDiceImage(parent);
+        private void CacheDiceOverlayReferences() => DiceGamble.CacheDiceOverlayReferences();
+        private void BindDiceOverlayInputs() => DiceGamble.BindDiceOverlayInputs();
+        private GameObject CreateDiceOverlayPanel(Transform parent) =>
+            DiceGamble.CreateDiceOverlayPanel(parent);
 
         private ProfileScreen Profile =>
             profileScreen ??= new ProfileScreen(

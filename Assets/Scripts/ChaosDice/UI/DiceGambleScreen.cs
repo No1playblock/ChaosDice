@@ -12,8 +12,95 @@ using static ChaosDice.RuntimeUiDomainQueries;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed class DiceGambleScreen
     {
+        private readonly Func<ChaosDiceUiSkin> skinAccessor;
+        private readonly Func<GameLoopManager> managerAccessor;
+        private readonly Func<GameObject> runPanelAccessor;
+        private readonly Func<Canvas> canvasAccessor;
+        private readonly Func<int> overlayPrepRerollsAccessor;
+        private readonly Action<int> overlayPrepRerollsSetter;
+        private readonly Func<IEnumerator, Coroutine> startCoroutine;
+        private readonly Action<Coroutine> stopCoroutine;
+        private readonly Action<UiCommand, bool> setButtonInteractable;
+        private readonly Func<YahtzeeRank, string> getRankDisplayName;
+        private readonly Action<string, Image[]> cacheImageArray;
+        private readonly Func<int, string> formatSigned;
+        private readonly Action<Button> configureDiceActionButtonPressFeedback;
+
+        internal DiceGambleScreen(
+            Func<ChaosDiceUiSkin> skinAccessor,
+            Func<GameLoopManager> managerAccessor,
+            Func<GameObject> runPanelAccessor,
+            Func<Canvas> canvasAccessor,
+            Func<int> overlayPrepRerollsAccessor,
+            Action<int> overlayPrepRerollsSetter,
+            Func<IEnumerator, Coroutine> startCoroutine,
+            Action<Coroutine> stopCoroutine,
+            Action<UiCommand, bool> setButtonInteractable,
+            Func<YahtzeeRank, string> getRankDisplayName,
+            Action<string, Image[]> cacheImageArray,
+            Func<int, string> formatSigned,
+            Action<Button> configureDiceActionButtonPressFeedback)
+        {
+            this.skinAccessor = skinAccessor ?? throw new ArgumentNullException(nameof(skinAccessor));
+            this.managerAccessor = managerAccessor ?? throw new ArgumentNullException(nameof(managerAccessor));
+            this.runPanelAccessor = runPanelAccessor ?? throw new ArgumentNullException(nameof(runPanelAccessor));
+            this.canvasAccessor = canvasAccessor ?? throw new ArgumentNullException(nameof(canvasAccessor));
+            this.overlayPrepRerollsAccessor = overlayPrepRerollsAccessor ?? throw new ArgumentNullException(nameof(overlayPrepRerollsAccessor));
+            this.overlayPrepRerollsSetter = overlayPrepRerollsSetter ?? throw new ArgumentNullException(nameof(overlayPrepRerollsSetter));
+            this.startCoroutine = startCoroutine ?? throw new ArgumentNullException(nameof(startCoroutine));
+            this.stopCoroutine = stopCoroutine ?? throw new ArgumentNullException(nameof(stopCoroutine));
+            this.setButtonInteractable = setButtonInteractable ?? throw new ArgumentNullException(nameof(setButtonInteractable));
+            this.getRankDisplayName = getRankDisplayName ?? throw new ArgumentNullException(nameof(getRankDisplayName));
+            this.cacheImageArray = cacheImageArray ?? throw new ArgumentNullException(nameof(cacheImageArray));
+            this.formatSigned = formatSigned ?? throw new ArgumentNullException(nameof(formatSigned));
+            this.configureDiceActionButtonPressFeedback = configureDiceActionButtonPressFeedback ?? throw new ArgumentNullException(nameof(configureDiceActionButtonPressFeedback));
+        }
+
+        private ChaosDiceUiSkin skin => skinAccessor();
+        private GameLoopManager manager => managerAccessor();
+        private GameObject runPanel => runPanelAccessor();
+        private Canvas canvas => canvasAccessor();
+        private int overlayPrepRerolls
+        {
+            get => overlayPrepRerollsAccessor();
+            set => overlayPrepRerollsSetter(value);
+        }
+
+        private Coroutine StartCoroutine(IEnumerator routine) => startCoroutine(routine);
+        private void StopCoroutine(Coroutine routine) => stopCoroutine(routine);
+        private void SetButtonInteractable(UiCommand command, bool interactable) =>
+            setButtonInteractable(command, interactable);
+        private string GetRankDisplayName(YahtzeeRank rank) => getRankDisplayName(rank);
+        private void CacheImageArray(string prefix, Image[] target) => cacheImageArray(prefix, target);
+        private string FormatSigned(int value) => formatSigned(value);
+        private void ConfigureDiceActionButtonPressFeedback(Button button) =>
+            configureDiceActionButtonPressFeedback(button);
+
+        internal GameObject DiceOverlayPanel
+        {
+            get => diceOverlayPanel;
+            set => diceOverlayPanel = value;
+        }
+
+        internal Image[] GambleDiceImages
+        {
+            get => gambleDiceImages;
+            set => gambleDiceImages = value;
+        }
+
+        internal GameObject MockupDiceOverlayPanel
+        {
+            get => mockupDiceOverlayPanel;
+            set => mockupDiceOverlayPanel = value;
+        }
+
+        internal TextMeshProUGUI GambleText
+        {
+            get => gambleText;
+            set => gambleText = value;
+        }
         // 12 authored spin frames at 48 fps form one 0.25-second loop.
         private const int DICE_SPIN_FPS = 48;
         // UX tuning knob: match the 0.60-second SFX_Dice_Roll clip (GDD F6).
@@ -37,7 +124,7 @@ namespace ChaosDice
         private TMP_InputField diceStakeInput;
         private TextMeshProUGUI diceOverlayRollText;
         private TextMeshProUGUI diceOverlayHintText;
-        private readonly Image[] gambleDiceImages = new Image[5];
+        private Image[] gambleDiceImages = new Image[5];
         private readonly GameObject[] overlayDiceSpinObjects = new GameObject[5];
         private readonly int[] overlayDiceHighlightGroups = new int[5];
         private Slider diceStakeSlider;
@@ -72,7 +159,7 @@ namespace ChaosDice
         private int overlaySelectedPreset;
         private bool overlayRollStarted;
 
-        private void CacheDiceOverlayReferences()
+        internal void CacheDiceOverlayReferences()
         {
             diceOverlayPanel = FindChild(canvas.transform, "DiceOverlay");
             gambleText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "GambleResult"));
@@ -126,7 +213,7 @@ namespace ChaosDice
             }
         }
 
-        private void BindDiceOverlayInputs()
+        internal void BindDiceOverlayInputs()
         {
             if (diceStakeSlider != null)
             {
@@ -149,7 +236,7 @@ namespace ChaosDice
             SetVisible(mockupDiceOverlayPanel, true);
         }
 
-        private void ConfirmMockupDiceOverlay()
+        internal void ConfirmMockupDiceOverlay()
         {
             if (manager != null)
             {
@@ -159,7 +246,7 @@ namespace ChaosDice
             SetVisible(mockupDiceOverlayPanel, false);
         }
 
-        private void SelectDiceStake(int stake)
+        internal void SelectDiceStake(int stake)
         {
             var gold = GetAvailableGold(manager);
             selectedDiceStake = Mathf.Clamp(stake, 1, Mathf.Max(1, gold));
@@ -168,7 +255,7 @@ namespace ChaosDice
             SetFirstLabelText(canvas, "Expected", $"\uC608\uC0C1 \uC815\uC0B0: {selectedDiceStake:N0} x 1.0 = {selectedDiceStake:N0} (+/-0)");
         }
 
-        private void RollDicePreview()
+        internal void RollDicePreview()
         {
             if (mockupDiceOverlayPanel == null || skin == null)
             {
@@ -191,7 +278,7 @@ namespace ChaosDice
             }
         }
 
-        private GameObject CreateDiceOverlayMockup(Transform parent)
+        internal GameObject CreateDiceOverlayMockup(Transform parent)
         {
             var overlay = CreateDimOverlay("MockupDiceOverlay", parent);
             var card = CreateCreamCard("DiceCard", overlay.transform, new Vector2(0.10f, 0.08f), new Vector2(0.90f, 0.93f));
@@ -254,7 +341,7 @@ namespace ChaosDice
             }
         }
 
-        private void ToggleOverlayDie(int index)
+        internal void ToggleOverlayDie(int index)
         {
             if (IsDiceRollPresentationActive || !overlayRollStarted || index < 0 || index >= overlayHeldDice.Length)
             {
@@ -319,7 +406,7 @@ namespace ChaosDice
             }
         }
 
-        private void CloseDiceOverlay()
+        internal void CloseDiceOverlay()
         {
             if (diceOverlayPanel == null)
             {
@@ -367,7 +454,7 @@ namespace ChaosDice
             return spin;
         }
 
-        private void ConfirmDiceOverlay()
+        internal void ConfirmDiceOverlay()
                 {
                     if (!overlayRollStarted && !TryStartDiceRoll()) return;
 
@@ -488,7 +575,7 @@ namespace ChaosDice
             }
         }
 
-        private void RollDiceOverlay()
+        internal void RollDiceOverlay()
         {
             if (manager == null || manager.Gamble == null)
             {
@@ -560,7 +647,7 @@ namespace ChaosDice
             }
         }
 
-        private void OpenDiceOverlay()
+        internal void OpenDiceOverlay()
         {
             if (diceOverlayPanel == null || manager == null || manager.Economy == null || manager.Gamble == null)
             {
@@ -826,7 +913,7 @@ namespace ChaosDice
         }
 
         /// <summary>씬 베이크본과 런타임 생성본에 동일한 도박 오버레이 비주얼을 멱등 적용한다.</summary>
-        private void RetrofitDiceOverlayVisuals()
+        internal void RetrofitDiceOverlayVisuals()
         {
             if (diceOverlayPanel == null)
             {
@@ -1084,7 +1171,7 @@ namespace ChaosDice
             }
         }
 
-        private void SelectDiceStakePreset(int preset)
+        internal void SelectDiceStakePreset(int preset)
         {
             if (manager == null || manager.Economy == null || overlayRollStarted)
             {
@@ -1105,7 +1192,7 @@ namespace ChaosDice
             SetDiceStake(stake, preset);
         }
 
-        private void AdjustDiceStake(int delta)
+        internal void AdjustDiceStake(int delta)
         {
             SetDiceStake(overlayStake + delta, -1);
         }
@@ -1218,7 +1305,7 @@ namespace ChaosDice
             diceRollPresentationCoroutine = null;
         }
 
-        private void CancelDiceRollPresentation()
+        internal void CancelDiceRollPresentation()
         {
             if (diceRollPresentationCoroutine != null)
             {
@@ -1330,7 +1417,7 @@ namespace ChaosDice
             }
         }
 
-        private Image CreateDiceImage(Transform parent)
+        internal Image CreateDiceImage(Transform parent)
         {
             var go = new GameObject("Dice", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
@@ -1342,7 +1429,7 @@ namespace ChaosDice
             return image;
         }
 
-        private GameObject CreateDiceOverlayPanel(Transform parent)
+        internal GameObject CreateDiceOverlayPanel(Transform parent)
         {
             var panel = CreatePanel("DiceOverlay", parent, new Color(0f, 0f, 0f, 0.66f));
             Stretch(panel.GetComponent<RectTransform>());

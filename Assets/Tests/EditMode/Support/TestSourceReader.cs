@@ -29,7 +29,7 @@ namespace ChaosDice.Tests
             ["CommanderUpgrade"] = "CommanderScreen.cs",
             ["ProfileMockup"] = "ProfileScreen.Mockup.cs",
             ["ProfileOverlay"] = "ProfileScreen.Overlay.cs",
-            ["DiceGamble"] = "ChaosDiceRuntimeUI.DiceGamble.cs",
+            ["DiceGamble"] = "DiceGambleScreen.cs",
             ["EntityVisibility"] = "CombatHud.cs",
             ["IngameVisuals"] = "CombatHud.cs",
             ["LobbyNav"] = "ChaosDiceRuntimeUI.LobbyNav.cs",
