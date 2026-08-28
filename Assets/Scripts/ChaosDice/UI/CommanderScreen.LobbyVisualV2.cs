@@ -7,16 +7,15 @@ using static ChaosDice.CommanderQueries;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed partial class CommanderScreen
     {
         private const string MainLobbyVisualV2MarkerName = "_LobbyVisualV2";
         private const string CommanderRosterVisualV2MarkerName = "_CommanderRosterVisualV2";
         private const string CommanderDetailVisualV2MarkerName = "_CommanderDetailVisualV2";
         private const string LobbyNotificationBadgeName = "ProfileNotificationBadge";
-        private const string LobbySelectedPointerName = "ActivePointer";
         private static readonly Color CommanderDetailSelectedTabColorV2 = new Color32(255, 246, 78, 255);
 
-        private void EnsureMainLobbyVisualV2()
+        internal void EnsureMainLobbyVisualV2()
         {
             if (commanderPanel == null)
             {
@@ -57,7 +56,7 @@ namespace ChaosDice
             MarkLobbyVisualV2Dirty(changed);
         }
 
-        private void EnsureCommanderRosterVisualV2()
+        internal void EnsureCommanderRosterVisualV2()
         {
             if (commanderUpgradePanel == null
                 || Application.isPlaying && !BalanceDatabaseBootstrap.IsLoaded)
@@ -157,7 +156,7 @@ namespace ChaosDice
             MarkLobbyVisualV2Dirty(changed);
         }
 
-        private void EnsureCommanderDetailVisualV2()
+        internal void EnsureCommanderDetailVisualV2()
         {
             if (commanderDetailUpgradeOverlayPanel == null
                 || Application.isPlaying && !BalanceDatabaseBootstrap.IsLoaded)
@@ -373,7 +372,7 @@ namespace ChaosDice
             return changed;
         }
 
-        private bool EnsureLobbyNotificationBadgeVisualV2(Transform lobby)
+        internal bool EnsureLobbyNotificationBadgeVisualV2(Transform lobby)
         {
             var profile = FindChild(lobby, "LobbyProfile");
             var portrait = FindChild(profile != null ? profile.transform : null, "ProfilePortrait");
@@ -415,7 +414,7 @@ namespace ChaosDice
             return changed;
         }
 
-        private void RefreshMainLobbyNotificationBadgeVisualV2()
+        internal void RefreshMainLobbyNotificationBadgeVisualV2()
         {
             if (commanderPanel != null)
             {
@@ -702,15 +701,5 @@ namespace ChaosDice
             return true;
         }
 
-        private void MarkLobbyVisualV2Dirty(bool changed)
-        {
-#if UNITY_EDITOR
-            if (changed && !Application.isPlaying)
-            {
-                UnityEditor.EditorUtility.SetDirty(this);
-                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
-            }
-#endif
-        }
     }
 }

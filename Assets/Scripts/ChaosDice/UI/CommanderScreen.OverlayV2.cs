@@ -8,8 +8,96 @@ using static ChaosDice.RuntimeUiDomainQueries;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed partial class CommanderScreen
     {
+        private readonly System.Func<ChaosDiceUiSkin> skinAccessor;
+        private readonly System.Func<GameLoopManager> managerAccessor;
+        private readonly System.Func<GameObject> commanderPanelAccessor;
+        private readonly System.Func<ChuruScreen> churuScreenAccessor;
+        private readonly System.Func<int> socialRequestCountAccessor;
+        private readonly System.Action<string> activeLobbyScreenSetter;
+        private readonly System.Action bindButtonActions;
+        private readonly System.Action refreshLobbySilverBellAmountLabels;
+        private readonly System.Func<Transform, bool> tryCloneMainLobbyTopResourceBar;
+        private readonly System.Action<GameState> applyMockupScreenRuntimeVisibility;
+        private readonly System.Action<Transform, string, float> addSizedBottomNav;
+        private readonly System.Func<string, Sprite> abilityIconSprite;
+        private readonly System.Action<bool> markLobbyVisualV2Dirty;
+
+        internal CommanderScreen(
+            System.Func<ChaosDiceUiSkin> skinAccessor,
+            System.Func<GameLoopManager> managerAccessor,
+            System.Func<GameObject> commanderPanelAccessor,
+            System.Func<ChuruScreen> churuScreenAccessor,
+            System.Func<int> socialRequestCountAccessor,
+            System.Action<string> activeLobbyScreenSetter,
+            string lobbyScreenCommanderUpgrade,
+            string lobbySelectedPointerName,
+            System.Action bindButtonActions,
+            System.Action refreshLobbySilverBellAmountLabels,
+            System.Func<Transform, bool> tryCloneMainLobbyTopResourceBar,
+            System.Action<GameState> applyMockupScreenRuntimeVisibility,
+            System.Action<Transform, string, float> addSizedBottomNav,
+            System.Func<string, Sprite> abilityIconSprite,
+            System.Action<bool> markLobbyVisualV2Dirty)
+        {
+            this.skinAccessor = skinAccessor ?? throw new System.ArgumentNullException(nameof(skinAccessor));
+            this.managerAccessor = managerAccessor ?? throw new System.ArgumentNullException(nameof(managerAccessor));
+            this.commanderPanelAccessor = commanderPanelAccessor ?? throw new System.ArgumentNullException(nameof(commanderPanelAccessor));
+            this.churuScreenAccessor = churuScreenAccessor ?? throw new System.ArgumentNullException(nameof(churuScreenAccessor));
+            this.socialRequestCountAccessor = socialRequestCountAccessor ?? throw new System.ArgumentNullException(nameof(socialRequestCountAccessor));
+            this.activeLobbyScreenSetter = activeLobbyScreenSetter ?? throw new System.ArgumentNullException(nameof(activeLobbyScreenSetter));
+            LobbyScreenCommanderUpgrade = lobbyScreenCommanderUpgrade ?? throw new System.ArgumentNullException(nameof(lobbyScreenCommanderUpgrade));
+            LobbySelectedPointerName = lobbySelectedPointerName ?? throw new System.ArgumentNullException(nameof(lobbySelectedPointerName));
+            this.bindButtonActions = bindButtonActions ?? throw new System.ArgumentNullException(nameof(bindButtonActions));
+            this.refreshLobbySilverBellAmountLabels = refreshLobbySilverBellAmountLabels ?? throw new System.ArgumentNullException(nameof(refreshLobbySilverBellAmountLabels));
+            this.tryCloneMainLobbyTopResourceBar = tryCloneMainLobbyTopResourceBar ?? throw new System.ArgumentNullException(nameof(tryCloneMainLobbyTopResourceBar));
+            this.applyMockupScreenRuntimeVisibility = applyMockupScreenRuntimeVisibility ?? throw new System.ArgumentNullException(nameof(applyMockupScreenRuntimeVisibility));
+            this.addSizedBottomNav = addSizedBottomNav ?? throw new System.ArgumentNullException(nameof(addSizedBottomNav));
+            this.abilityIconSprite = abilityIconSprite ?? throw new System.ArgumentNullException(nameof(abilityIconSprite));
+            this.markLobbyVisualV2Dirty = markLobbyVisualV2Dirty ?? throw new System.ArgumentNullException(nameof(markLobbyVisualV2Dirty));
+        }
+
+        private ChaosDiceUiSkin skin => skinAccessor();
+        private GameLoopManager manager => managerAccessor();
+        private GameObject commanderPanel => commanderPanelAccessor();
+        private ChuruScreen churuScreen => churuScreenAccessor();
+        private int socialRequestCount => socialRequestCountAccessor();
+        private string activeLobbyScreen { set => activeLobbyScreenSetter(value); }
+        private readonly string LobbyScreenCommanderUpgrade;
+        private readonly string LobbySelectedPointerName;
+
+        private void BindButtonActions() => bindButtonActions();
+        private void RefreshLobbySilverBellAmountLabels() => refreshLobbySilverBellAmountLabels();
+        private bool TryCloneMainLobbyTopResourceBar(Transform commanderUpgradeRoot) =>
+            tryCloneMainLobbyTopResourceBar(commanderUpgradeRoot);
+        private void ApplyMockupScreenRuntimeVisibility(GameState state) =>
+            applyMockupScreenRuntimeVisibility(state);
+        private void AddSizedBottomNav(Transform parent, string selected, float bottom) =>
+            addSizedBottomNav(parent, selected, bottom);
+        private Sprite AbilityIconSprite(string key) => abilityIconSprite(key);
+        private void MarkLobbyVisualV2Dirty(bool changed) => markLobbyVisualV2Dirty(changed);
+
+        private CommanderProfile[] GetCommanderProfiles() => CommanderQueries.GetCommanderProfiles(manager);
+        private int GetCommanderBranchRank(CommanderProfile commander, string branchId) =>
+            CommanderQueries.GetCommanderBranchRank(manager, commander, branchId);
+        private int GetCommanderTrackRankV2(CommanderProfile commander, bool ultimate) =>
+            CommanderQueries.GetCommanderTrackRankV2(manager, commander, ultimate);
+        private int GetCommanderMasteryRankV2(CommanderProfile commander) =>
+            CommanderQueries.GetCommanderMasteryRankV2(manager, commander);
+
+        internal GameObject CommanderUpgradePanel
+        {
+            get => commanderUpgradePanel;
+            set => commanderUpgradePanel = value;
+        }
+
+        internal GameObject CommanderDetailUpgradeOverlayPanel
+        {
+            get => commanderDetailUpgradeOverlayPanel;
+            set => commanderDetailUpgradeOverlayPanel = value;
+        }
+
         // #19 v6 (2026-07-23): 값은 MetaConstants가 단일 소유한다 — 여기서 재정의하지 말 것.
         private const int CommanderUpgradeV2BranchMaxRank = MetaConstants.MAX_RANK;
         private static readonly int CommanderUpgradeV2TrackMaxRank = MetaConstants.MAX_RANK * CommanderUpgradeV2BranchCount;
@@ -400,13 +488,13 @@ namespace ChaosDice
             }
         }
 
-        private void SetCommanderDetailTrack(bool ultimate)
+        internal void SetCommanderDetailTrack(bool ultimate)
         {
             commanderDetailUltimateTab = ultimate;
             RefreshCommanderDetailUpgradeOverlay();
         }
 
-        private void UpgradeCommanderDetailBranchV2(int branchIndex)
+        internal void UpgradeCommanderDetailBranchV2(int branchIndex)
         {
             var profiles = GetCommanderProfiles();
             if (manager == null || profiles == null || profiles.Length == 0)
@@ -428,7 +516,7 @@ namespace ChaosDice
             }
         }
 
-        private void OpenCommanderTrackResetConfirmation()
+        internal void OpenCommanderTrackResetConfirmation()
         {
             if (commanderDetailUpgradeOverlayPanel == null)
             {
@@ -442,7 +530,7 @@ namespace ChaosDice
             }
         }
 
-        private void CloseCommanderTrackResetConfirmation()
+        internal void CloseCommanderTrackResetConfirmation()
         {
             if (commanderDetailUpgradeOverlayPanel == null)
             {
@@ -456,7 +544,7 @@ namespace ChaosDice
             }
         }
 
-        private void ResetCommanderDetailTrackV2()
+        internal void ResetCommanderDetailTrackV2()
         {
             var profiles = GetCommanderProfiles();
             if (manager == null || profiles == null || profiles.Length == 0)

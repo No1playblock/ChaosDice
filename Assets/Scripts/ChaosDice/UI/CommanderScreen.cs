@@ -9,14 +9,14 @@ using static ChaosDice.RuntimeUiDomainQueries;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed partial class CommanderScreen
     {
         private GameObject commanderUpgradePanel;
         private GameObject commanderDetailUpgradeOverlayPanel;
         private int commanderDetailUpgradeIndex;
 
 
-        private void ShowCommanderUpgradeScreen()
+        internal void ShowCommanderUpgradeScreen()
         {
             churuScreen?.HideChuruNapPopover();
             activeLobbyScreen = LobbyScreenCommanderUpgrade;
@@ -25,7 +25,7 @@ namespace ChaosDice
             ApplyMockupScreenRuntimeVisibility(GameState.CommanderSelect);
         }
 
-        private GameObject CreateCommanderUpgradeMockup(Transform parent)
+        internal GameObject CreateCommanderUpgradeMockup(Transform parent)
         {
             var panel = CreatePanel("CommanderUpgrade", parent, new Color(0f, 0f, 0f, 0f));
             Stretch(panel.GetComponent<RectTransform>());
@@ -66,7 +66,7 @@ namespace ChaosDice
 
         }
 
-        private GameObject CreateCommanderDetailUpgradeOverlay(Transform parent)
+        internal GameObject CreateCommanderDetailUpgradeOverlay(Transform parent)
         {
             var overlay = AddPixelPanel(parent, "CommanderDetailUpgradeOverlay", 0, 0, 1080, 1780, ChaosDiceUiPalette.Scrim, null);
             var overlayRect = overlay.GetComponent<RectTransform>();
@@ -85,7 +85,7 @@ namespace ChaosDice
             return overlay;
         }
 
-        private void OpenCommanderDetailUpgrade(int commanderIndex)
+        internal void OpenCommanderDetailUpgrade(int commanderIndex)
         {
             var profiles = GetCommanderProfiles();
             if (profiles == null || profiles.Length == 0)
@@ -274,7 +274,7 @@ namespace ChaosDice
             }
         }
 
-        private void UpgradeCommanderDetailBranch(string branchId, int silverBellCost)
+        internal void UpgradeCommanderDetailBranch(string branchId, int silverBellCost)
         {
             if (manager == null)
             {
@@ -290,7 +290,7 @@ namespace ChaosDice
             }
         }
 
-        private void ResetCommanderDetailUpgrade()
+        internal void ResetCommanderDetailUpgrade()
         {
             if (manager == null)
             {
@@ -398,7 +398,7 @@ namespace ChaosDice
             grid.childAlignment = TextAnchor.UpperCenter;
         }
 
-        private void EnsureCommanderUpgradeRoster()
+        internal void EnsureCommanderUpgradeRoster()
         {
             if (commanderUpgradePanel == null)
             {

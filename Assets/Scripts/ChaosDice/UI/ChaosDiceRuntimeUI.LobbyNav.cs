@@ -12,6 +12,7 @@ namespace ChaosDice
         private const string LobbyScreenMain = "Lobby";
         private const string LobbyScreenCommanderUpgrade = "CommanderUpgrade";
         private const string LobbyScreenLeaderboard = "Leaderboard";
+        private const string LobbySelectedPointerName = "ActivePointer";
 
         private string activeLobbyScreen = LobbyScreenMain;
 

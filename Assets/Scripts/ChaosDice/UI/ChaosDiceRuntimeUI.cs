@@ -59,6 +59,7 @@ namespace ChaosDice
         private AvatarPickerScreen avatarPickerScreen;
         private LeaderboardScreen leaderboardScreen;
         private FriendScreen friendScreen;
+        private CommanderScreen commanderScreen;
         private GameObject leaderboardPanel;
         private bool leaderboardShowingFriends;
 
@@ -186,6 +187,70 @@ namespace ChaosDice
             Friend.CreateFriendRequestInboxPanel(parent);
         private void AddFriendRequestInboxRow(Transform parent, string nickname, string code, int portraitIndex, int requestIndex, float y) =>
             Friend.AddFriendRequestInboxRow(parent, nickname, code, portraitIndex, requestIndex, y);
+
+        private CommanderScreen Commander =>
+            commanderScreen ??= new CommanderScreen(
+                () => skin,
+                () => manager,
+                () => commanderPanel,
+                () => churuScreen,
+                () => socialRequestCount,
+                value => activeLobbyScreen = value,
+                LobbyScreenCommanderUpgrade,
+                LobbySelectedPointerName,
+                BindButtonActions,
+                RefreshLobbySilverBellAmountLabels,
+                TryCloneMainLobbyTopResourceBar,
+                ApplyMockupScreenRuntimeVisibility,
+                AddSizedBottomNav,
+                AbilityIconSprite,
+                MarkLobbyVisualV2Dirty);
+
+        private GameObject commanderUpgradePanel
+        {
+            get => Commander.CommanderUpgradePanel;
+            set => Commander.CommanderUpgradePanel = value;
+        }
+
+        private GameObject commanderDetailUpgradeOverlayPanel
+        {
+            get => Commander.CommanderDetailUpgradeOverlayPanel;
+            set => Commander.CommanderDetailUpgradeOverlayPanel = value;
+        }
+
+        private void ShowCommanderUpgradeScreen() => Commander.ShowCommanderUpgradeScreen();
+        private GameObject CreateCommanderUpgradeMockup(Transform parent) =>
+            Commander.CreateCommanderUpgradeMockup(parent);
+        private GameObject CreateCommanderDetailUpgradeOverlay(Transform parent) =>
+            Commander.CreateCommanderDetailUpgradeOverlay(parent);
+        private void OpenCommanderDetailUpgrade(int commanderIndex) => Commander.OpenCommanderDetailUpgrade(commanderIndex);
+        private void UpgradeCommanderDetailBranch(string branchId, int silverBellCost) =>
+            Commander.UpgradeCommanderDetailBranch(branchId, silverBellCost);
+        private void ResetCommanderDetailUpgrade() => Commander.ResetCommanderDetailUpgrade();
+        private void EnsureCommanderUpgradeRoster() => Commander.EnsureCommanderUpgradeRoster();
+
+        private void SetCommanderDetailTrack(bool ultimate) => Commander.SetCommanderDetailTrack(ultimate);
+        private void UpgradeCommanderDetailBranchV2(int branchIndex) => Commander.UpgradeCommanderDetailBranchV2(branchIndex);
+        private void OpenCommanderTrackResetConfirmation() => Commander.OpenCommanderTrackResetConfirmation();
+        private void CloseCommanderTrackResetConfirmation() => Commander.CloseCommanderTrackResetConfirmation();
+        private void ResetCommanderDetailTrackV2() => Commander.ResetCommanderDetailTrackV2();
+        private void EnsureMainLobbyVisualV2() => Commander.EnsureMainLobbyVisualV2();
+        private void EnsureCommanderRosterVisualV2() => Commander.EnsureCommanderRosterVisualV2();
+        private void EnsureCommanderDetailVisualV2() => Commander.EnsureCommanderDetailVisualV2();
+        private bool EnsureLobbyNotificationBadgeVisualV2(Transform lobby) =>
+            Commander.EnsureLobbyNotificationBadgeVisualV2(lobby);
+        private void RefreshMainLobbyNotificationBadgeVisualV2() => Commander.RefreshMainLobbyNotificationBadgeVisualV2();
+
+        private void MarkLobbyVisualV2Dirty(bool changed)
+        {
+#if UNITY_EDITOR
+            if (changed && !Application.isPlaying)
+            {
+                UnityEditor.EditorUtility.SetDirty(this);
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
+            }
+#endif
+        }
 
         private TowerUpgradeScreen TowerUpgrade =>
             towerUpgradeScreen ??= new TowerUpgradeScreen(
