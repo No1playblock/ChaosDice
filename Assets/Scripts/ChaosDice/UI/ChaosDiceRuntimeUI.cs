@@ -2451,7 +2451,6 @@ namespace ChaosDice
 
 
 
-        private bool IsDiceRollPresentationActive => diceRollPresentationCoroutine != null;
 
 
 
