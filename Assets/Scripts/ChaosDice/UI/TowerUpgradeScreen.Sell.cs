@@ -7,8 +7,36 @@ using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed partial class TowerUpgradeScreen
     {
+        private readonly ChaosDiceUiSkin skin;
+        private readonly GameLoopManager manager;
+        private readonly System.Func<GameObject> runPanelAccessor;
+        private readonly System.Func<Transform> hostTransformAccessor;
+        private readonly System.Func<string, Sprite> abilityIconSprite;
+
+        private GameObject runPanel => runPanelAccessor?.Invoke();
+        private Transform transform => hostTransformAccessor?.Invoke();
+
+        internal TowerUpgradeScreen(
+            ChaosDiceUiSkin skin,
+            GameLoopManager manager,
+            System.Func<GameObject> runPanelAccessor,
+            System.Func<Transform> hostTransformAccessor,
+            System.Func<string, Sprite> abilityIconSprite)
+        {
+            this.skin = skin;
+            this.manager = manager;
+            this.runPanelAccessor = runPanelAccessor;
+            this.hostTransformAccessor = hostTransformAccessor;
+            this.abilityIconSprite = abilityIconSprite;
+        }
+
+        private Sprite AbilityIconSprite(string key)
+        {
+            return abilityIconSprite?.Invoke(key);
+        }
+
         private GameObject towerUpgradeSellRoot;
         private GameObject towerUpgradeSellBackdrop;
         private GameObject towerUpgradeSellButton;
@@ -251,7 +279,7 @@ namespace ChaosDice
             if (button != null) button.interactable = true;
         }
 
-        private void UpdateTowerUpgradeSellInput()
+        internal void UpdateTowerUpgradeSellInput()
         {
             if (manager == null || manager.Upgrades == null || manager.Upgrades.Phase != UpgradePhase.Selling) return;
             var keyboard = Keyboard.current;

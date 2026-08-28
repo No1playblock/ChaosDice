@@ -53,6 +53,24 @@ namespace ChaosDice
         private SettingsScreen settingsScreen;
         private ChuruScreen churuScreen;
         private CombatHud combatHud;
+        private TowerUpgradeScreen towerUpgradeScreen;
+
+        private TowerUpgradeScreen TowerUpgrade =>
+            towerUpgradeScreen ??= new TowerUpgradeScreen(
+                skin,
+                manager,
+                () => runPanel,
+                () => transform,
+                AbilityIconSprite);
+
+        private void UpdateTowerUpgradeSellInput() => TowerUpgrade.UpdateTowerUpgradeSellInput();
+        private void AddBoardUpgradeUi(Transform mainHud, Transform field) =>
+            TowerUpgrade.AddBoardUpgradeUi(mainHud, field);
+        private void CacheBoardUpgradeUiOnly() => TowerUpgrade.CacheBoardUpgradeUiOnly();
+        private void RefreshBoardUpgradeUi() => TowerUpgrade.RefreshBoardUpgradeUi();
+        internal void RetrofitTowerUpgradeOverlayForEditor() =>
+            TowerUpgrade.RetrofitTowerUpgradeOverlayForEditor();
+
         private readonly Dictionary<Button, string> churuReadyButtonLabels = new Dictionary<Button, string>();
         private readonly Dictionary<Button, Color> churuReadyButtonColors = new Dictionary<Button, Color>();
         private readonly Dictionary<Button, Color> churuReadyButtonLabelColors = new Dictionary<Button, Color>();

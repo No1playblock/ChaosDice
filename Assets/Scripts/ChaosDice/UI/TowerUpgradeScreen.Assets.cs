@@ -6,7 +6,7 @@ using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed partial class TowerUpgradeScreen
     {
         private readonly Image[] towerUpgradeRailPortraits = new Image[SlotLayout.Count];
 

@@ -6,8 +6,29 @@ using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed partial class TowerUpgradeScreen
     {
+        // GetBranchOfferIds()의 실제 배치: 0=A, 1=C, 2=D, 3=B, 4=E, 5=F.
+        private static readonly string[] BranchFactionSlugs = { "alley", "sniper", "witch" };
+        private static readonly string[] BranchOffsetLetters = { "a", "c", "d", "b", "e", "f" };
+
+        private static string TowerBranchIconKey(int branchId)
+        {
+            if (branchId < 0)
+            {
+                return null;
+            }
+
+            var faction = branchId / 6;
+            var offset = branchId % 6;
+            if (faction >= BranchFactionSlugs.Length)
+            {
+                return null;
+            }
+
+            return "twr_branch_" + BranchFactionSlugs[faction] + "_" + BranchOffsetLetters[offset];
+        }
+
         internal const string TowerUpgradeUxVersionMarker = "TowerUpgradeUx_2026_08_04_v5";
         private const float UpgradeSheetCenterY = -344f;
         private static readonly AxisKind[] QuotingAxisOrder =
@@ -74,7 +95,7 @@ namespace ChaosDice
         };
 
 
-        private void CacheBoardUpgradeUiOnly()
+        internal void CacheBoardUpgradeUiOnly()
         {
             if (runPanel == null) return;
             var field = FindChild(runPanel.transform, "PlayField");
@@ -104,7 +125,7 @@ namespace ChaosDice
         }
 
 
-        private void AddBoardUpgradeUi(Transform mainHud, Transform field)
+        internal void AddBoardUpgradeUi(Transform mainHud, Transform field)
         {
 
             boardFullIndicator = AddPixelPanel(field, "BoardFullIndicator", 0, 105, 560, 70, new Color(0.72f, 0.18f, 0.12f, 0.94f), null);
@@ -626,7 +647,7 @@ namespace ChaosDice
         }
 
 
-        private void RefreshBoardUpgradeUi()
+        internal void RefreshBoardUpgradeUi()
         {
             if (manager == null || manager.Board == null) return;
             if (boardFullIndicator != null) boardFullIndicator.SetActive(manager.Board.IsFull);

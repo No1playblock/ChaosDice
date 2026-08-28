@@ -37,10 +37,10 @@ namespace ChaosDice.Tests
             ["SizedScreens"] = "ChaosDiceRuntimeUI.SizedScreens.cs",
             ["SettingsScreen"] = "SettingsScreen.cs",
             ["ChuruScreen"] = "ChuruScreen.cs",
-            ["TowerUpgradeOverlay"] = "ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs",
+            ["TowerUpgradeOverlay"] = "TowerUpgradeScreen.cs",
             ["ScreenVfx"] = "CombatScreenVfx.cs",
-            ["TowerSell"] = "ChaosDiceRuntimeUI.TowerSell.cs",
-            ["TowerUpgradeAssets"] = "ChaosDiceRuntimeUI.TowerUpgradeAssets.cs",
+            ["TowerSell"] = "TowerUpgradeScreen.Sell.cs",
+            ["TowerUpgradeAssets"] = "TowerUpgradeScreen.Assets.cs",
             ["UiCommands"] = "ChaosDiceRuntimeUI.UiCommands.cs",
             ["Skin"] = "ChaosDiceUiSkin.cs",
         };

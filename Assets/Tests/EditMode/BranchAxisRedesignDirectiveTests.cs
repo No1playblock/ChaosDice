@@ -257,7 +257,7 @@ namespace ChaosDice.Tests
         [Test]
         public void BranchNamesMatchCanon()
         {
-            var field = typeof(ChaosDiceRuntimeUI).GetField(
+            var field = typeof(TowerUpgradeScreen).GetField(
                 "BranchNames",
                 BindingFlags.NonPublic | BindingFlags.Static);
             Assert.That(field, Is.Not.Null);

@@ -24,26 +24,18 @@ namespace ChaosDice.Tests
                 skin.TowerUpgradePortraitSniper = faction == TowerFaction.Sniper ? sprite : null;
                 skin.TowerUpgradePortraitWitch = faction == TowerFaction.Witch ? sprite : null;
 
-                var runtimeUi = root.AddComponent<ChaosDiceRuntimeUI>();
-                SetField(runtimeUi, "skin", skin);
+                var screen = new TowerUpgradeScreen(skin, null, () => null, () => null, null);
 
-                var method = typeof(ChaosDiceRuntimeUI).GetMethod(
+                var method = typeof(TowerUpgradeScreen).GetMethod(
                     "GetTowerUpgradePortrait",
                     BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.That(method, Is.Not.Null);
-                Assert.That(method.Invoke(runtimeUi, new object[] { faction }), Is.SameAs(sprite));
+                Assert.That(method.Invoke(screen, new object[] { faction }), Is.SameAs(sprite));
             }
             finally
             {
                 Object.DestroyImmediate(root);
             }
-        }
-
-        private static void SetField(object target, string fieldName, object value)
-        {
-            var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.That(field, Is.Not.Null, $"Missing field: {fieldName}");
-            field.SetValue(target, value);
         }
     }
 }

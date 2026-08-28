@@ -729,27 +729,6 @@ namespace ChaosDice
             return sprite;
         }
 
-        // GetBranchOfferIds()의 실제 배치: 0=A, 1=C, 2=D, 3=B, 4=E, 5=F.
-        private static readonly string[] BranchFactionSlugs = { "alley", "sniper", "witch" };
-        private static readonly string[] BranchOffsetLetters = { "a", "c", "d", "b", "e", "f" };
-
-        private static string TowerBranchIconKey(int branchId)
-        {
-            if (branchId < 0)
-            {
-                return null;
-            }
-
-            var faction = branchId / 6;
-            var offset = branchId % 6;
-            if (faction >= BranchFactionSlugs.Length)
-            {
-                return null;
-            }
-
-            return "twr_branch_" + BranchFactionSlugs[faction] + "_" + BranchOffsetLetters[offset];
-        }
-
         private static Color RuleTint(string tier)
         {
             return tier == "Platinum" ? new Color(0.98f, 0.86f, 1f, 1f) : tier == "Silver" ? new Color(0.96f, 0.92f, 0.84f, 1f) : new Color(1f, 0.88f, 0.50f, 1f);

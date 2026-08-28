@@ -20,7 +20,7 @@ namespace ChaosDice.Tests
 [Test]
         public void T1_ZeroUpgradeAxesUseDefinitionValues()
         {
-            var method = typeof(ChaosDiceRuntimeUI).GetMethod("AxisValues", PrivateStatic);
+            var method = typeof(TowerUpgradeScreen).GetMethod("AxisValues", PrivateStatic);
             Assert.That(method, Is.Not.Null);
             foreach (var data in Definitions())
             {
@@ -39,7 +39,7 @@ namespace ChaosDice.Tests
 [Test]
         public void T2_FactionAxisLabelsAreDistinct()
         {
-            var method = typeof(ChaosDiceRuntimeUI).GetMethod("AxisName", PrivateStatic);
+            var method = typeof(TowerUpgradeScreen).GetMethod("AxisName", PrivateStatic);
             Assert.That(method, Is.Not.Null);
             Assert.That(method.Invoke(null, new object[] { AxisKind.M, TowerFaction.Alley }), Is.EqualTo("치명타"));
             Assert.That(method.Invoke(null, new object[] { AxisKind.M, TowerFaction.Sniper }), Is.EqualTo("관통"));
@@ -181,7 +181,7 @@ namespace ChaosDice.Tests
             Invoke(runtime, "RetrofitTowerUpgradeOverlayForEditor");
             var track = Find(runtime.transform, "AxisTrack_0").GetComponent<RectTransform>();
             var fill = Find(track, "Fill").GetComponent<RectTransform>();
-            var method = typeof(ChaosDiceRuntimeUI).GetMethod("SetAxisFill", PrivateStatic);
+            var method = typeof(TowerUpgradeScreen).GetMethod("SetAxisFill", PrivateStatic);
             Assert.That(method, Is.Not.Null);
             method.Invoke(null, new object[] { fill, 1f });
             Assert.That(fill.sizeDelta.x, Is.EqualTo(286f).Within(0.01f));
@@ -225,7 +225,7 @@ namespace ChaosDice.Tests
 [Test]
         public void T8_CardCopyUsesOnlyFixedPercentVocabulary()
         {
-            var method = typeof(ChaosDiceRuntimeUI).GetMethod("FormatUpgradeOption", PrivateStatic);
+            var method = typeof(TowerUpgradeScreen).GetMethod("FormatUpgradeOption", PrivateStatic);
             Assert.That(method, Is.Not.Null);
             var tower = new TowerInstance { Faction = TowerFaction.Sniper, Upgrade = new UpgradeState() };
             var definition = Definitions().Single(item => item.Faction == TowerFaction.Sniper);
@@ -487,7 +487,7 @@ namespace ChaosDice.Tests
             state.AddCut(AxisKind.D);
             state.AddCut(AxisKind.D);
 
-            var rankMethod = typeof(ChaosDiceRuntimeUI).GetMethod("AxisChoiceRank", PrivateStatic);
+            var rankMethod = typeof(TowerUpgradeScreen).GetMethod("AxisChoiceRank", PrivateStatic);
             Assert.That(rankMethod, Is.Not.Null);
             Assert.That(rankMethod.Invoke(null, new object[] { state, AxisKind.D }), Is.EqualTo(3));
 
