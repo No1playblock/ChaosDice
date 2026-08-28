@@ -124,7 +124,7 @@ namespace ChaosDice
 
             var upgraded = GameLoopRequestBus.RequestCommanderBranchUpgrade(selectedCommanderIndex, "passive", 60);
             var message = upgraded ? "\uB7AD\uD06C\uC5C5 \uC644\uB8CC" : "\uD30C\uD3B8\uC774 \uBD80\uC871\uD558\uAC70\uB098 \uCD5C\uB300 \uB7AD\uD06C\uC785\uB2C8\uB2E4";
-            SetFirstLabelText("CommanderHero", message);
+            SetFirstLabelText(canvas, "CommanderHero", message);
             EnsureCommanderUpgradeRoster();
             BindButtonActions();
         }

@@ -531,6 +531,122 @@ namespace ChaosDice
             }
         }
 
+        internal static void ClearChildren(Transform parent)
+        {
+            for (var i = parent.childCount - 1; i >= 0; i--)
+            {
+                var child = parent.GetChild(i).gameObject;
+                if (Application.isPlaying)
+                {
+                    Object.Destroy(child);
+                }
+                else
+                {
+                    Object.DestroyImmediate(child);
+                }
+            }
+        }
+
+        internal static void SetFirstLabelText(Canvas canvas, string objectName, string text)
+        {
+            if (canvas == null)
+            {
+                return;
+            }
+
+            var target = FindChild(canvas.transform, objectName);
+            var label = FindFirstLabel(target);
+            if (label != null)
+            {
+                label.text = text;
+            }
+        }
+
+        internal static void SetInfoPillValue(Transform modal, string pillName, string value)
+        {
+            var pill = FindChild(modal, pillName);
+            if (pill != null)
+            {
+                SetChildLabelText(pill.transform, "Value", value);
+            }
+        }
+
+        internal static GameObject CreateDimOverlay(string name, Transform parent)
+        {
+            var overlay = CreatePanel(name, parent, new Color(0f, 0f, 0f, 0.68f));
+            Stretch(overlay.GetComponent<RectTransform>());
+            return overlay;
+        }
+
+        internal static GameObject CreateCreamCard(string name, Transform parent, Vector2 min, Vector2 max)
+        {
+            var card = CreatePanel(name, parent, new Color(1f, 0.94f, 0.78f, 0.98f));
+            Anchor(card.GetComponent<RectTransform>(), min, max);
+            return card;
+        }
+
+        internal static TextMeshProUGUI AddInkLabel(
+            Transform parent,
+            string text,
+            float size,
+            TextAlignmentOptions alignment)
+        {
+            var label = AddLabel(parent, text, size, alignment);
+            label.color = InkText();
+            return label;
+        }
+
+        internal static TextMeshProUGUI AddAnchoredLabel(
+            Transform parent,
+            string name,
+            string text,
+            Vector2 min,
+            Vector2 max,
+            float size,
+            TextAlignmentOptions alignment,
+            Color color)
+        {
+            var holder = new GameObject(name, typeof(RectTransform));
+            holder.transform.SetParent(parent, false);
+            Anchor(holder.GetComponent<RectTransform>(), min, max);
+            var label = AddLabel(holder.transform, text, size, alignment);
+            label.color = color;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = Mathf.Max(12, size * 0.58f);
+            label.fontSizeMax = size;
+            Stretch(label.GetComponent<RectTransform>());
+            return label;
+        }
+
+        internal static Button MakeMockupButton(
+            Transform parent,
+            string commandName,
+            string display,
+            Vector2 min,
+            Vector2 max,
+            Color color,
+            UiCommand command = UiCommand.None,
+            int param = 0)
+        {
+            var go = CreatePanel(commandName, parent, color);
+            Anchor(go.GetComponent<RectTransform>(), min, max);
+            var button = go.AddComponent<Button>();
+            button.targetGraphic = go.GetComponent<Image>();
+            SetUiCommand(go, command, param);
+            var label = AddLabel(go.transform, display, 28, TextAlignmentOptions.Center);
+            label.color = color == GreenButton() || color == OrangeButton() ? Color.white : InkText();
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 14;
+            label.fontSizeMax = 30;
+            Stretch(label.GetComponent<RectTransform>(), 8, 8, 4, 4);
+            return button;
+        }
+
+        internal static Color GreenButton()
+        {
+            return new Color(0.39f, 0.67f, 0.17f, 1f);
+        }
+
         internal static void ConfigureLayerCanvas(GameObject layer, int sortingOrder, bool requiresRaycaster)
                 {
                     if (layer == null)

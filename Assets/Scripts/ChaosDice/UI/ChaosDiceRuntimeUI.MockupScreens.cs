@@ -1,8 +1,6 @@
 ﻿using ChaosDice.UI;
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
@@ -114,46 +112,6 @@ namespace ChaosDice
             return manager != null && manager.Economy != null ? Mathf.Max(0, manager.Economy.Gold) : 100;
         }
 
-        private static void ClearChildren(Transform parent)
-        {
-            for (var i = parent.childCount - 1; i >= 0; i--)
-            {
-                var child = parent.GetChild(i).gameObject;
-                if (Application.isPlaying)
-                {
-                    Destroy(child);
-                }
-                else
-                {
-                    DestroyImmediate(child);
-                }
-            }
-        }
-
-        private void SetFirstLabelText(string objectName, string text)
-        {
-            if (canvas == null)
-            {
-                return;
-            }
-
-            var target = FindChild(canvas.transform, objectName);
-            var label = FindFirstLabel(target);
-            if (label != null)
-            {
-                label.text = text;
-            }
-        }
-
-        private void SetInfoPillValue(Transform modal, string pillName, string value)
-        {
-            var pill = FindChild(modal, pillName);
-            if (pill != null)
-            {
-                SetChildLabelText(pill.transform, "Value", value);
-            }
-        }
-
         private void SetInfoPillLabel(Transform modal, string pillName, string value)
         {
             var pill = FindChild(modal, pillName);
@@ -183,57 +141,6 @@ namespace ChaosDice
             return meta != null ? meta.SilverBell : 2341;
         }
 
-        private GameObject CreateDimOverlay(string name, Transform parent)
-        {
-            var overlay = CreatePanel(name, parent, new Color(0f, 0f, 0f, 0.68f));
-            Stretch(overlay.GetComponent<RectTransform>());
-            return overlay;
-        }
-
-        private GameObject CreateCreamCard(string name, Transform parent, Vector2 min, Vector2 max)
-        {
-            var card = CreatePanel(name, parent, new Color(1f, 0.94f, 0.78f, 0.98f));
-            Anchor(card.GetComponent<RectTransform>(), min, max);
-            return card;
-        }
-
-        private TextMeshProUGUI AddInkLabel(Transform parent, string text, float size, TextAlignmentOptions alignment)
-        {
-            var label = AddLabel(parent, text, size, alignment);
-            label.color = InkText();
-            return label;
-        }
-
-        private TextMeshProUGUI AddAnchoredLabel(Transform parent, string name, string text, Vector2 min, Vector2 max, float size, TextAlignmentOptions alignment, Color color)
-        {
-            var holder = new GameObject(name, typeof(RectTransform));
-            holder.transform.SetParent(parent, false);
-            Anchor(holder.GetComponent<RectTransform>(), min, max);
-            var label = AddLabel(holder.transform, text, size, alignment);
-            label.color = color;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = Mathf.Max(12, size * 0.58f);
-            label.fontSizeMax = size;
-            Stretch(label.GetComponent<RectTransform>());
-            return label;
-        }
-
-        private Button MakeMockupButton(Transform parent, string commandName, string display, Vector2 min, Vector2 max, Color color, UiCommand command = UiCommand.None, int param = 0)
-        {
-            var go = CreatePanel(commandName, parent, color);
-            Anchor(go.GetComponent<RectTransform>(), min, max);
-            var button = go.AddComponent<Button>();
-            button.targetGraphic = go.GetComponent<Image>();
-            SetUiCommand(go, command, param);
-            var label = AddLabel(go.transform, display, 28, TextAlignmentOptions.Center);
-            label.color = color == GreenButton() || color == OrangeButton() ? Color.white : InkText();
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 14;
-            label.fontSizeMax = 30;
-            Stretch(label.GetComponent<RectTransform>(), 8, 8, 4, 4);
-            return button;
-        }
-
         private static Color OnDarkText()
         {
             return new Color(0.988f, 0.941f, 0.894f);
@@ -242,11 +149,6 @@ namespace ChaosDice
         private static Color DisabledText()
         {
             return new Color(0.557f, 0.522f, 0.475f);
-        }
-
-        private static Color GreenButton()
-        {
-            return new Color(0.39f, 0.67f, 0.17f, 1f);
         }
 
     }

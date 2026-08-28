@@ -60,9 +60,9 @@ namespace ChaosDice
         {
             var gold = GetAvailableGold();
             selectedDiceStake = Mathf.Clamp(stake, 1, Mathf.Max(1, gold));
-            SetFirstLabelText("BetAmount", $"\uBCA0\uD305  {selectedDiceStake}");
-            SetFirstLabelText("Gold", $"\uBCF4\uC720 \uACE8\uB4DC: {gold:N0}");
-            SetFirstLabelText("Expected", $"\uC608\uC0C1 \uC815\uC0B0: {selectedDiceStake:N0} x 1.0 = {selectedDiceStake:N0} (+/-0)");
+            SetFirstLabelText(canvas, "BetAmount", $"\uBCA0\uD305  {selectedDiceStake}");
+            SetFirstLabelText(canvas, "Gold", $"\uBCF4\uC720 \uACE8\uB4DC: {gold:N0}");
+            SetFirstLabelText(canvas, "Expected", $"\uC608\uC0C1 \uC815\uC0B0: {selectedDiceStake:N0} x 1.0 = {selectedDiceStake:N0} (+/-0)");
         }
 
         private void RollDicePreview()
