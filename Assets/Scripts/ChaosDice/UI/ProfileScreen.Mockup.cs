@@ -7,7 +7,7 @@ using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed partial class ProfileScreen
     {
 
         private string GetCommanderPassiveTitle(CommanderProfile commander)
@@ -25,7 +25,7 @@ namespace ChaosDice
             return "\uC0AC\uC778 \uBCF4\uB108\uC2A4";
         }
 
-        private GameObject CreateProfileOverlayMockup(Transform parent)
+        internal GameObject CreateProfileOverlayMockup(Transform parent)
         {
             var overlay = CreateDimOverlay("ProfileOverlay", parent);
             var overlayButton = overlay.AddComponent<Button>();

@@ -55,6 +55,45 @@ namespace ChaosDice
         private ChuruScreen churuScreen;
         private CombatHud combatHud;
         private TowerUpgradeScreen towerUpgradeScreen;
+        private ProfileScreen profileScreen;
+
+        private ProfileScreen Profile =>
+            profileScreen ??= new ProfileScreen(
+                () => skin,
+                () => manager,
+                () => canvas,
+                () => profileOverlayPanel,
+                () => inGameProfileOverlayPanel,
+                value => inGameProfileOverlayPanel = value,
+                () => diceOverlayPanel,
+                () => rulePanel,
+                () => avatarPickerPanel,
+                () => settingsOverlayPanel,
+                () => selectedCommanderIndex,
+                () => combatHud,
+                AugmentFamilySprite,
+                BindButtonActions,
+                ConfigureDisabledSocialEntry,
+                CreateDimOverlay,
+                GetRuleTierName,
+                GetRuleSynergyTagDisplayName,
+                HideMockupOverlays,
+                InitializeCombatHud,
+                RefreshAvatarSurfaces);
+
+        private void RefreshProfileOverlay() => Profile.RefreshProfileOverlay();
+        private void UpdateProfileOverlayInput() => Profile.UpdateProfileOverlayInput();
+        private GameObject CreateProfileOverlayMockup(Transform parent) =>
+            Profile.CreateProfileOverlayMockup(parent);
+        private void RefreshInGameProfileOverlay() => Profile.RefreshInGameProfileOverlay();
+        private void ApplyInGameProfileTypography() => Profile.ApplyInGameProfileTypography();
+        private void ApplyRunInfoLayoutV2() => Profile.ApplyRunInfoLayoutV2();
+        private void OpenInGameProfileOverlay() => Profile.OpenInGameProfileOverlay();
+        private void CloseInGameProfileOverlay() => Profile.CloseInGameProfileOverlay();
+        private void SetInGameProfileTab(int tab) => Profile.SetInGameProfileTab(tab);
+        private GameObject CreateInGameProfileOverlay(Transform parent) =>
+            Profile.CreateInGameProfileOverlay(parent);
+        private RectTransform RetrofitRunInfoVisuals() => Profile.RetrofitRunInfoVisuals();
 
         private TowerUpgradeScreen TowerUpgrade =>
             towerUpgradeScreen ??= new TowerUpgradeScreen(
@@ -86,6 +125,7 @@ namespace ChaosDice
         private GameObject baseBoundaryPanel;
         private GameObject diceOverlayPanel;
         private GameObject rulePanel;
+        private GameObject inGameProfileOverlayPanel;
         private GameObject gameOverPanel;
         private GameObject debugStatePanel;
         private TextMeshProUGUI commanderName;
@@ -616,7 +656,7 @@ namespace ChaosDice
                 ultimateRingFill,
                 ultimateRingBackground,
                 ultimateReadyGlow,
-                inGameProfileReadyRect);
+                Profile.InGameProfileReadyRect);
             var screenVfx = new CombatScreenVfx(
                 skin,
                 manager,

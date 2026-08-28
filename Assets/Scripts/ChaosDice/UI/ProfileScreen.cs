@@ -8,9 +8,8 @@ using static ChaosDice.CommanderQueries;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed partial class ProfileScreen
     {
-        private GameObject inGameProfileOverlayPanel;
         private int inGameProfileTab;
         private const float HandRecordBarCenterX = 70f;
         private const float HandRecordBarMaxWidth = 430f;
@@ -54,7 +53,7 @@ namespace ChaosDice
             }
         }
 
-        private void ApplyInGameProfileTypography()
+        internal void ApplyInGameProfileTypography()
         {
             if (inGameProfileOverlayPanel == null)
             {
@@ -75,7 +74,7 @@ namespace ChaosDice
             }
         }
 
-        private GameObject CreateInGameProfileOverlay(Transform parent)
+        internal GameObject CreateInGameProfileOverlay(Transform parent)
         {
             var overlay = CreatePanel("InGameProfileOverlay", parent, new Color(0f, 0f, 0f, 0f));
             Stretch(overlay.GetComponent<RectTransform>());
@@ -235,7 +234,7 @@ namespace ChaosDice
         }
 
         /// <summary>씬 베이크본·런타임 생성본에 sizing 명세 좌표를 멱등 적용한다. 색은 만지지 않는다.</summary>
-        private void ApplyRunInfoLayoutV2()
+        internal void ApplyRunInfoLayoutV2()
         {
             if (inGameProfileOverlayPanel == null)
             {
@@ -605,7 +604,7 @@ namespace ChaosDice
                 : 0f;
         }
 
-        private void OpenInGameProfileOverlay()
+        internal void OpenInGameProfileOverlay()
         {
             if (manager == null || (manager.State != GameState.PrepPhase && manager.State != GameState.WaveCombat))
             {
@@ -624,12 +623,12 @@ namespace ChaosDice
             SetVisible(inGameProfileOverlayPanel, true);
         }
 
-        private void CloseInGameProfileOverlay()
+        internal void CloseInGameProfileOverlay()
         {
             SetVisible(inGameProfileOverlayPanel, false);
         }
 
-        private void SetInGameProfileTab(int tab)
+        internal void SetInGameProfileTab(int tab)
         {
             if (combatHud == null)
             {
@@ -735,7 +734,7 @@ namespace ChaosDice
             return selectedCheck;
         }
 
-        private void RefreshInGameProfileOverlay()
+        internal void RefreshInGameProfileOverlay()
         {
             if (inGameProfileOverlayPanel == null || manager == null) return;
             var allowed = manager.State == GameState.PrepPhase || manager.State == GameState.WaveCombat;
@@ -968,10 +967,11 @@ namespace ChaosDice
             HandRank.None
         };
 
+        internal RectTransform InGameProfileReadyRect => inGameProfileReadyRect;
         private RectTransform inGameProfileReadyRect;
 
         /// <summary>씬 베이크본과 런타임 생성본에 동일한 런 정보 비주얼을 멱등 적용한다.</summary>
-        private RectTransform RetrofitRunInfoVisuals()
+        internal RectTransform RetrofitRunInfoVisuals()
         {
             if (inGameProfileOverlayPanel == null)
             {
