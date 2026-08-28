@@ -58,6 +58,28 @@ namespace ChaosDice
             return ultimateButtonRect;
         }
 
+        /// <summary>
+        /// READY 외곽선을 지연 해석한다. 리트로핏에서만 채우면 CombatHud가
+        /// 재생성될 때(CacheGeneratedReferences) 사라져 발광이 켜지지 않는다.
+        /// </summary>
+        private Outline ResolveUltimateReadyOutline()
+        {
+            if (ultimateReadyOutline != null)
+            {
+                return ultimateReadyOutline;
+            }
+
+            if (ultimateRingBackground == null)
+            {
+                return null;
+            }
+
+            ultimateReadyOutline = GetOrAddComponent<Outline>(ultimateRingBackground.gameObject);
+            ConfigureOutline(ultimateReadyOutline, ChaosDiceUiPalette.UltReady, 8f);
+            ultimateReadyOutline.enabled = false;
+            return ultimateReadyOutline;
+        }
+
         internal void RetrofitUltimateRingVisuals()
         {
             var actionBar = FindChild(runPanel != null ? runPanel.transform : null, "Buttons");
@@ -124,9 +146,10 @@ namespace ChaosDice
                 ultimateRingBackground.color = ChaosDiceUiPalette.BgWallSlot;
             }
 
-            if (ultimateReadyOutline != null)
+            var readyOutline = ResolveUltimateReadyOutline();
+            if (readyOutline != null)
             {
-                ultimateReadyOutline.enabled = ready;
+                readyOutline.enabled = ready;
             }
 
             var buttonRect = ResolveUltimateButtonRect();
