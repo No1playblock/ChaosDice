@@ -10,11 +10,6 @@ namespace ChaosDice
         private const string LobbyScreenMain = "Lobby";
         private const string LobbyScreenCommanderUpgrade = "CommanderUpgrade";
         private const string LobbyScreenLeaderboard = "Leaderboard";
-        private const float LeaderboardRankRowGap = 8f;
-        
-        private const string LeaderboardRankRowPrefabResourcePath = "UI/Rows/LeaderboardRankRow";
-        private const string FriendRequestRowPrefabResourcePath = "UI/Rows/FriendRequestRow";
-        private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
         private GameObject commanderUpgradePanel;
         private GameObject commanderDetailUpgradeOverlayPanel;
         private GameObject leaderboardPanel;

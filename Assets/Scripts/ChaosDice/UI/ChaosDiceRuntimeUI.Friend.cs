@@ -9,6 +9,8 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
+        private const string FriendRequestRowPrefabResourcePath = "UI/Rows/FriendRequestRow";
+
 
         public void ReceiveFriendRequest(string nickname, string code, int portraitIndex = 2)
         {

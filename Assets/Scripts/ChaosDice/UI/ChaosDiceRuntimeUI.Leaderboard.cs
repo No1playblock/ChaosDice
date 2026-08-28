@@ -9,6 +9,10 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
+        private const float LeaderboardRankRowGap = 8f;
+        private const string LeaderboardRankRowPrefabResourcePath = "UI/Rows/LeaderboardRankRow";
+        private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
+
 
         private void ShowLeaderboardScreen()
         {
