@@ -40,15 +40,6 @@ namespace ChaosDice
 
         private const string CanvasVersionMarkerName = "_GameOverWaveSplit_v1";
 
-        // 12 authored spin frames at 48 fps form one 0.25-second loop.
-        private const int DICE_SPIN_FPS = 48;
-        // UX tuning knob: match the 0.60-second SFX_Dice_Roll clip (GDD F6).
-        private const float DICE_ROLL_DURATION = 0.60f;
-        private const float DICE_LAND_STAGGER = 0.07f;
-        private const float DICE_LAND_JITTER = 0.02f;
-        private const float DICE_SPIN_WIDTH = 181f;
-        private const float DICE_SPIN_HEIGHT = 183f;
-
         [SerializeField] private GameLoopManager manager;
         [SerializeField] private ChaosDiceUiSkin skin;
         private SettingsScreen settingsScreen;
@@ -280,7 +271,6 @@ namespace ChaosDice
         private GameObject placementAreaPanel;
         private Image placementAreaImage;
         private GameObject baseBoundaryPanel;
-        private GameObject diceOverlayPanel;
         private GameObject rulePanel;
         private GameObject inGameProfileOverlayPanel;
         private GameObject gameOverPanel;
@@ -313,31 +303,14 @@ namespace ChaosDice
         private TextMeshProUGUI emptyBoardText;
         private TextMeshProUGUI boardFullText;
         private TextMeshProUGUI actionHintText;
-        private TextMeshProUGUI gambleText;
         private TextMeshProUGUI payoutTableText;
-        private TextMeshProUGUI diceOverlayGoldText;
-        private TextMeshProUGUI diceOverlayStakeText;
-        private TextMeshProUGUI diceOverlayRankText;
-        private TextMeshProUGUI diceOverlayPayoutFormulaText;
-        private TextMeshProUGUI diceOverlayPayoutText;
-        private TextMeshProUGUI diceOverlayNetText;
-        private TMP_InputField diceStakeInput;
-        private TextMeshProUGUI diceOverlayRollText;
-        private TextMeshProUGUI diceOverlayHintText;
         private TextMeshProUGUI ruleText;
         private TextMeshProUGUI gameOverText;
         private TextMeshProUGUI gameOverWaveCountText;
         private TextMeshProUGUI debugStateText;
-        private readonly Image[] gambleDiceImages = new Image[5];
-        private readonly GameObject[] overlayDiceSpinObjects = new GameObject[5];
-        private readonly int[] overlayDiceHighlightGroups = new int[5];
-        private Slider diceStakeSlider;
-        private Image diceStakeSliderFill;
         private int selectedCommanderIndex;
-        private int overlayStake = 10;
         private int overlayPrepRerolls;
 
-        private Coroutine diceRollPresentationCoroutine;
         private bool restoredSavedCommanderSelection;
         private bool balanceUiInitialized;
         private bool loggedMissingManager;
@@ -677,7 +650,7 @@ namespace ChaosDice
             placementAreaPanel = FindChild(canvas.transform, "TowerPlacementArea");
             placementAreaImage = placementAreaPanel != null ? placementAreaPanel.GetComponent<Image>() : null;
             baseBoundaryPanel = FindChild(entityLayerPanel != null ? entityLayerPanel.transform : null, "BaseBoundaryLine");
-            diceOverlayPanel = FindChild(canvas.transform, "DiceOverlay");
+            CacheDiceOverlayReferences();
             rulePanel = FindChild(canvas.transform, "RuleDraft");
             gameOverPanel = FindChild(canvas.transform, "GameOver");
             CacheMockupScreens();
@@ -733,62 +706,13 @@ namespace ChaosDice
             emptyBoardText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "EmptyBoardPrompt"));
             boardFullText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "BoardFullBanner"));
             actionHintText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "ActionHint"));
-            gambleText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "GambleResult"));
             payoutTableText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "PayoutTable"));
-            diceOverlayGoldText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceOverlayGold"));
-            var stakeAmountObject = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceStakeAmount");
-            diceOverlayStakeText = FindFirstLabel(stakeAmountObject);
-            diceStakeInput = stakeAmountObject != null ? stakeAmountObject.GetComponent<TMP_InputField>() : null;
-            diceOverlayRankText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceRankLabel"));
-            diceOverlayPayoutFormulaText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DicePayoutFormula"));
-            diceOverlayPayoutText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DicePayoutResult"));
-            diceOverlayNetText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceNetResult"));
-            diceOverlayRollText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DICE_ROLL"));
-            diceOverlayHintText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceHoldHint"));
-            var sliderObject = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceStakeSlider");
-            diceStakeSlider = sliderObject != null ? sliderObject.GetComponent<Slider>() : null;
-            var sliderFillObject = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceStakeSliderFill");
-            diceStakeSliderFill = sliderFillObject != null ? sliderFillObject.GetComponent<Image>() : null;
-            CacheImageArray("DICE_PRESET_", overlayPresetImages);
-            for (var i = 0; i < overlayDiceImages.Length; i++)
-            {
-                var face = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_FACE_{i}");
-                overlayDiceImages[i] = face != null ? face.GetComponent<Image>() : null;
-                var border = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_HOLD_{i}");
-                overlayDiceBorders[i] = border != null ? border.GetComponent<Image>() : null;
-                var holdLabel = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_HOLD_LABEL_{i}");
-                overlayHoldLabels[i] = holdLabel;
-
-                var spin = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_SPIN_{i}");
-
-                overlayDiceSpinObjects[i] = spin;
-            }
-
-            CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
-            for (var i = 0; i < overlayPayoutTexts.Length; i++)
-            {
-                var row = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_PAYOUT_ROW_{i}");
-                var name = row != null ? FindChild(row.transform, "Name") : null;
-                var value = row != null ? FindChild(row.transform, "Value") : null;
-                overlayPayoutNameTexts[i] = name != null ? name.GetComponentInChildren<TextMeshProUGUI>(true) : null;
-                overlayPayoutTexts[i] = value != null ? value.GetComponentInChildren<TextMeshProUGUI>(true) : null;
-            }
             ruleText = FindFirstLabel(FindChild(rulePanel != null ? rulePanel.transform : null, "RuleSubtitle")) ?? FindLabel(rulePanel, 1);
             gameOverText = FindFirstLabel(FindChild(gameOverPanel != null ? gameOverPanel.transform : null, "WaveResult"));
             gameOverWaveCountText = FindFirstLabel(FindChild(gameOverPanel != null ? gameOverPanel.transform : null, "WaveCount"));
             if (gameOverText == null)
             {
                 gameOverText = FindLabel(gameOverPanel, 1);
-            }
-
-            var diceRow = FindChild(runPanel != null ? runPanel.transform : null, "DiceRow");
-            if (diceRow != null)
-            {
-                var images = diceRow.GetComponentsInChildren<Image>(true);
-                for (var i = 0; i < gambleDiceImages.Length && i < images.Length; i++)
-                {
-                    gambleDiceImages[i] = images[i];
-                }
             }
 
             InitializeCombatHud();
@@ -880,17 +804,7 @@ namespace ChaosDice
 
                     churuScreen?.BindChuruNapPopoverActions();
                     settingsScreen.BindSettingsOverlayActions();
-                    if (diceStakeSlider != null)
-                    {
-                        diceStakeSlider.onValueChanged.RemoveAllListeners();
-                        diceStakeSlider.onValueChanged.AddListener(value => SetDiceStake(Mathf.RoundToInt(value), -1));
-                    }
-
-                    if (diceStakeInput != null)
-                    {
-                        diceStakeInput.onEndEdit.RemoveAllListeners();
-                        diceStakeInput.onEndEdit.AddListener(CommitDiceStakeInput);
-                    }
+                    BindDiceOverlayInputs();
                 }
 
         private static void EnsureSelectableHitTarget(Selectable selectable)
@@ -2523,135 +2437,13 @@ namespace ChaosDice
                     }
                 }
 
-        private void ShowGamble(GambleResult result)
-        {
-            if (result == null)
-            {
-                if (gambleText != null)
-                {
-                    gambleText.text = "Not enough gold or wrong phase.";
-                }
-
-                return;
-            }
-
-            var dice = string.Join(" ", result.Dice.Select(value => value.ToString()));
-            if (gambleText != null)
-            {
-                gambleText.text = $"{dice}  {result.Pattern}  x{result.Multiplier:0.00}  Return {result.ReturnAmount}  Profit {result.Profit}";
-            }
-
-            for (var i = 0; i < gambleDiceImages.Length; i++)
-            {
-                if (gambleDiceImages[i] == null)
-                {
-                    continue;
-                }
-
-                var sprite = skin != null ? skin.GetDiceSprite(result.Dice[i]) : null;
-                gambleDiceImages[i].sprite = sprite;
-                gambleDiceImages[i].enabled = sprite != null;
-            }
-        }
 
 
 
-        private void SelectDiceStakePreset(int preset)
-        {
-            if (manager == null || manager.Economy == null || overlayRollStarted)
-            {
-                return;
-            }
 
-            var gold = Mathf.Max(0, manager.Economy.Gold);
-            var stake = 10;
-            if (preset == 1)
-            {
-                stake = Mathf.Max(10, gold / 2);
-            }
-            else if (preset == 2)
-            {
-                stake = gold;
-            }
 
-            SetDiceStake(stake, preset);
-        }
 
-        private void AdjustDiceStake(int delta)
-        {
-            SetDiceStake(overlayStake + delta, -1);
-        }
 
-        private void SetDiceStake(int stake, int preset)
-        {
-            if (manager == null || manager.Economy == null || overlayRollStarted)
-            {
-                return;
-            }
-
-            var availableGold = Mathf.Max(10, manager.Economy.Gold);
-            var max = availableGold;
-            var previousStake = overlayStake;
-            overlayStake = Mathf.Clamp(stake, 10, max);
-            if (overlayStake != previousStake)
-            {
-                GameCueBus.Emit(CueKind.BetTick, Vector2.zero);
-            }
-            overlaySelectedPreset = preset >= 0 ? preset : -1;
-
-            if (diceStakeSlider != null)
-            {
-                diceStakeSlider.minValue = 10;
-                diceStakeSlider.maxValue = max;
-                diceStakeSlider.SetValueWithoutNotify(overlayStake);
-            }
-
-            RefreshDiceOverlay();
-        }
-
-        private TMP_InputField EnsureDiceStakeInput(GameObject host)
-                {
-                    if (host == null)
-                    {
-                        return null;
-                    }
-
-                    var text = host.GetComponentInChildren<TextMeshProUGUI>(true);
-                    if (text == null)
-                    {
-                        return null;
-                    }
-
-                    text.raycastTarget = true;
-                    var input = CombatHud.GetOrAddComponent<TMP_InputField>(host);
-                    input.textComponent = text;
-                    input.textViewport = host.GetComponent<RectTransform>();
-                    input.targetGraphic = text;
-                    input.contentType = TMP_InputField.ContentType.IntegerNumber;
-                    input.characterValidation = TMP_InputField.CharacterValidation.Integer;
-                    input.lineType = TMP_InputField.LineType.SingleLine;
-                    input.richText = false;
-                    input.onFocusSelectAll = true;
-                    input.restoreOriginalTextOnEscape = true;
-                    input.SetTextWithoutNotify(text.text);
-                    return input;
-                }
-
-        private void CommitDiceStakeInput(string value)
-                {
-                    if (diceStakeInput == null)
-                    {
-                        return;
-                    }
-
-                    if (overlayRollStarted || !int.TryParse(value, out var stake))
-                    {
-                        diceStakeInput.SetTextWithoutNotify(overlayStake.ToString("N0"));
-                        return;
-                    }
-
-                    SetDiceStake(stake, -1);
-                }
 
 
 
@@ -2664,61 +2456,9 @@ namespace ChaosDice
 
 
 
-        private static int CollectRollingDiceSlots(bool[] heldMask, int[] rollingSlots)
-        {
-            var count = 0;
-            for (var slot = 0; slot < heldMask.Length; slot++)
-            {
-                if (!heldMask[slot])
-                {
-                    rollingSlots[count++] = slot;
-                }
-            }
 
-            return count;
-        }
 
-        private IEnumerator RunDiceRollPresentation(int[] rollingSlots, int rollingCount)
-        {
-            var previousLandTime = 0f;
-            for (var i = 0; i < rollingCount; i++)
-            {
-                var landTime = DICE_ROLL_DURATION
-                    + i * DICE_LAND_STAGGER
-                    + UnityEngine.Random.Range(-DICE_LAND_JITTER, DICE_LAND_JITTER);
-                var interval = landTime - previousLandTime;
-                if (interval > 0f)
-                {
-                    yield return new WaitForSecondsRealtime(interval);
-                }
-                previousLandTime = landTime;
 
-                var slot = rollingSlots[i];
-                SetDiceSpinObjectActive(slot, false);
-                GameCueBus.Emit(CueKind.DiceLand, Vector2.zero, variant: slot);
-            }
-
-            diceRollPresentationCoroutine = null;
-        }
-
-        private void CancelDiceRollPresentation()
-        {
-            if (diceRollPresentationCoroutine != null)
-            {
-                StopCoroutine(diceRollPresentationCoroutine);
-                diceRollPresentationCoroutine = null;
-            }
-
-            SetAllDiceSpinObjectsActive(false);
-        }
-
-        private void SetRollingDiceSpinObjectsActive(int[] rollingSlots, int rollingCount, bool active)
-        {
-            for (var i = 0; i < rollingCount; i++)
-            {
-                SetDiceSpinObjectActive(rollingSlots[i], active);
-            }
-        }
 
 
 
@@ -2735,103 +2475,16 @@ namespace ChaosDice
         }
 
 
-        private int[] GetOverlayDiceValues()
-        {
-            var values = new int[5];
-            for (var i = 0; i < values.Length; i++)
-            {
-                var value = overlayRollStarted && manager != null && manager.Gamble != null && manager.Gamble.Dice.Count > i ? manager.Gamble.Dice[i] : i + 1;
-                values[i] = Mathf.Clamp(value, 1, 6);
-            }
-
-            return values;
-        }
 
 
 
 
 
-        private GambleResult PreviewOverlaySettlement(YahtzeeRank rank, int[] diceValues = null)
-        {
-            if (manager != null && manager.CommanderAbility != null)
-            {
-                return manager.CommanderAbility.PreviewSettlement(overlayStake, rank, manager.Rules, diceValues);
-            }
-
-            var multiplier = YahtzeeGambleSystem.CalculateMultiplier(
-                overlayStake,
-                rank,
-                manager != null ? manager.SelectedCommander : null,
-                manager != null ? manager.Rules : null);
-            return new GambleResult
-            {
-                Rank = rank,
-                Stake = overlayStake,
-                Pattern = YahtzeeGambleSystem.GetPatternName(rank),
-                Multiplier = multiplier,
-                Payout = Mathf.RoundToInt(overlayStake * multiplier)
-            };
-        }
-
-        private Sprite GetOverlayDiceSprite(int face, int group)
-        {
-            if (skin == null)
-            {
-                return null;
-            }
-
-            face = Mathf.Clamp(face, 1, 6);
-            var index = face - 1;
-            if (group == 1 && skin.DiceYellow != null && skin.DiceYellow.Length > index)
-            {
-                return skin.DiceYellow[index];
-            }
-
-            if (group == 2 && skin.DiceBlue != null && skin.DiceBlue.Length > index)
-            {
-                return skin.DiceBlue[index];
-            }
-
-            return skin.DiceWhite != null && skin.DiceWhite.Length > index ? skin.DiceWhite[index] : null;
-        }
 
 
-        private void CopyOverlayDiceHighlightGroups(int[] groups)
-        {
-            for (var i = 0; i < overlayDiceHighlightGroups.Length; i++)
-            {
-                overlayDiceHighlightGroups[i] = groups != null && i < groups.Length ? groups[i] : 0;
-            }
-        }
 
-        private void ClearOverlayDiceHighlightGroups()
-        {
-            for (var i = 0; i < overlayDiceHighlightGroups.Length; i++)
-            {
-                overlayDiceHighlightGroups[i] = 0;
-            }
-        }
 
-        private static bool IsHighlightedFace(YahtzeeRank rank, int count)
-        {
-            switch (rank)
-            {
-                case YahtzeeRank.Yahtzee:
-                    return count == 5;
-                case YahtzeeRank.FourOfAKind:
-                    return count == 4;
-                case YahtzeeRank.FullHouse:
-                    return count == 3 || count == 2;
-                case YahtzeeRank.Triple:
-                    return count == 3;
-                case YahtzeeRank.TwoPair:
-                    return count == 2;
-                case YahtzeeRank.OnePair:
-                    return count == 2;
-                default:
-                    return false;
-            }
-        }
+
 
 
         private static string GetRankDisplayName(YahtzeeRank rank)
@@ -2945,17 +2598,6 @@ namespace ChaosDice
             return label;
         }
 
-        private Image CreateDiceImage(Transform parent)
-        {
-            var go = new GameObject("Dice", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var image = go.GetComponent<Image>();
-            image.preserveAspect = true;
-            image.enabled = false;
-            go.AddComponent<LayoutElement>().preferredWidth = 74;
-            go.GetComponent<LayoutElement>().preferredHeight = 74;
-            return image;
-        }
 
         private Button MakeIconButton(Transform parent, string name, Sprite sprite, Action action, Color color, float size, UiCommand command = UiCommand.None, int param = 0)
         {
