@@ -35,6 +35,7 @@ namespace ChaosDice.Tests
             ["LobbyNav"] = "ChaosDiceRuntimeUI.LobbyNav.cs",
             ["PauseOverlay"] = "ChaosDiceRuntimeUI.PauseOverlay.cs",
             ["RuleFeedback"] = "CombatRuleFeedback.cs",
+            ["RuleCard"] = "ChaosDiceRuntimeUI.RuleCard.cs",
             ["SizedScreens"] = "ChaosDiceRuntimeUI.SizedScreens.cs",
             ["SettingsScreen"] = "SettingsScreen.cs",
             ["ChuruScreen"] = "ChuruScreen.cs",

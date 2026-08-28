@@ -106,7 +106,7 @@ namespace ChaosDice.Tests
         [Test]
         public void BuildersAndOwnedSlots_NoLongerUseTierIconAsFamilyPlaceholder()
         {
-            var sizedScreens = TestSourceReader.Ui("SizedScreens");
+            var sizedScreens = TestSourceReader.Ui("RuleCard");
             var profileOverlay = TestSourceReader.Ui("InGameProfileOverlay");
 
             Assert.That(sizedScreens, Does.Contain(
