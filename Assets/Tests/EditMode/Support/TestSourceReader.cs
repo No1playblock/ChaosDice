@@ -20,7 +20,7 @@ namespace ChaosDice.Tests
         private static readonly Dictionary<string, string> UiFiles = new()
         {
             ["Root"] = "ChaosDiceRuntimeUI.cs",
-            ["AvatarPicker"] = "ChaosDiceRuntimeUI.AvatarPicker.cs",
+            ["AvatarPicker"] = "AvatarPickerScreen.cs",
             ["CommanderUpgradeOverlayV2"] = "ChaosDiceRuntimeUI.CommanderUpgradeOverlayV2.cs",
             ["InGameProfileOverlay"] = "ProfileScreen.cs",
             ["MockupScreens"] = "ChaosDiceRuntimeUI.MockupScreens.cs",

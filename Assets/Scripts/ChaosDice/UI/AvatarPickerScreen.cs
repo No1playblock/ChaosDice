@@ -7,11 +7,44 @@ using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed class AvatarPickerScreen
     {
+        private readonly System.Func<ChaosDiceUiSkin> skinAccessor;
+        private readonly System.Func<GameObject> profileOverlayPanelAccessor;
+        private readonly System.Func<GameObject> commanderPanelAccessor;
+        private readonly System.Func<GameObject> leaderboardPanelAccessor;
+        private readonly System.Func<GameObject> settingsOverlayPanelAccessor;
+
+        internal AvatarPickerScreen(
+            System.Func<ChaosDiceUiSkin> skinAccessor,
+            System.Func<GameObject> profileOverlayPanelAccessor,
+            System.Func<GameObject> commanderPanelAccessor,
+            System.Func<GameObject> leaderboardPanelAccessor,
+            System.Func<GameObject> settingsOverlayPanelAccessor)
+        {
+            this.skinAccessor = skinAccessor ?? throw new System.ArgumentNullException(nameof(skinAccessor));
+            this.profileOverlayPanelAccessor = profileOverlayPanelAccessor ?? throw new System.ArgumentNullException(nameof(profileOverlayPanelAccessor));
+            this.commanderPanelAccessor = commanderPanelAccessor ?? throw new System.ArgumentNullException(nameof(commanderPanelAccessor));
+            this.leaderboardPanelAccessor = leaderboardPanelAccessor ?? throw new System.ArgumentNullException(nameof(leaderboardPanelAccessor));
+            this.settingsOverlayPanelAccessor = settingsOverlayPanelAccessor ?? throw new System.ArgumentNullException(nameof(settingsOverlayPanelAccessor));
+        }
+
+        private ChaosDiceUiSkin skin => skinAccessor();
+        private GameObject profileOverlayPanel => profileOverlayPanelAccessor();
+        private GameObject commanderPanel => commanderPanelAccessor();
+        private GameObject leaderboardPanel => leaderboardPanelAccessor();
+        private GameObject settingsOverlayPanel => settingsOverlayPanelAccessor();
+
         // 씬에 이 이름으로 베이크되어 있으므로 이름을 바꾸지 않는다.
         private const string ProfileAvatarObjectName = "AvatarCatCaptain";
         private GameObject avatarPickerPanel;
+
+        internal GameObject AvatarPickerPanel
+        {
+            get => avatarPickerPanel;
+            set => avatarPickerPanel = value;
+        }
+
         private string avatarPickerPendingId;
 
         private GameObject CreateAvatarPickerSheet(Transform parent)
@@ -166,7 +199,7 @@ namespace ChaosDice
             SetUiCommand(avatarTap, UiCommand.OpenAvatarPicker);
         }
 
-        private void OpenAvatarPicker()
+        internal void OpenAvatarPicker()
         {
             avatarPickerPendingId = SaveManager.LoadAvatarId();
             if (avatarPickerPanel == null)
@@ -179,7 +212,7 @@ namespace ChaosDice
             SetVisible(avatarPickerPanel, true);
         }
 
-        private void SelectAvatarCell(int index)
+        internal void SelectAvatarCell(int index)
         {
             if (index < 0 || index >= AvatarCatalog.Entries.Count)
             {
@@ -232,7 +265,7 @@ namespace ChaosDice
             }
         }
 
-        private void ApplyAvatarSelection()
+        internal void ApplyAvatarSelection()
         {
             if (!AvatarCatalog.IsSelectable(avatarPickerPendingId))
             {
@@ -244,12 +277,12 @@ namespace ChaosDice
             SetVisible(avatarPickerPanel, false);
         }
 
-        private void CloseAvatarPicker()
+        internal void CloseAvatarPicker()
         {
             SetVisible(avatarPickerPanel, false);
         }
 
-        private void UpdateAvatarPickerInput()
+        internal void UpdateAvatarPickerInput()
         {
             if (avatarPickerPanel != null && avatarPickerPanel.activeInHierarchy
                 && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -258,7 +291,7 @@ namespace ChaosDice
             }
         }
 
-        private void RefreshAvatarSurfaces()
+        internal void RefreshAvatarSurfaces()
         {
             var sprite = skin != null ? skin.GetAvatarSprite(SaveManager.LoadAvatarId()) : null;
             if (sprite == null)

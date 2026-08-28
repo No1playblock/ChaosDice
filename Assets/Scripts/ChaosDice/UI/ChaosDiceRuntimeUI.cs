@@ -56,6 +56,7 @@ namespace ChaosDice
         private CombatHud combatHud;
         private TowerUpgradeScreen towerUpgradeScreen;
         private ProfileScreen profileScreen;
+        private AvatarPickerScreen avatarPickerScreen;
 
         private ProfileScreen Profile =>
             profileScreen ??= new ProfileScreen(
@@ -99,6 +100,27 @@ namespace ChaosDice
         private GameObject CreateInGameProfileOverlay(Transform parent) =>
             Profile.CreateInGameProfileOverlay(parent);
         private RectTransform RetrofitRunInfoVisuals() => Profile.RetrofitRunInfoVisuals();
+
+        private AvatarPickerScreen AvatarPicker =>
+            avatarPickerScreen ??= new AvatarPickerScreen(
+                () => skin,
+                () => profileOverlayPanel,
+                () => commanderPanel,
+                () => leaderboardPanel,
+                () => settingsOverlayPanel);
+
+        private GameObject avatarPickerPanel
+        {
+            get => AvatarPicker.AvatarPickerPanel;
+            set => AvatarPicker.AvatarPickerPanel = value;
+        }
+
+        private void RefreshAvatarSurfaces() => AvatarPicker.RefreshAvatarSurfaces();
+        private void OpenAvatarPicker() => AvatarPicker.OpenAvatarPicker();
+        private void CloseAvatarPicker() => AvatarPicker.CloseAvatarPicker();
+        private void SelectAvatarCell(int index) => AvatarPicker.SelectAvatarCell(index);
+        private void ApplyAvatarSelection() => AvatarPicker.ApplyAvatarSelection();
+        private void UpdateAvatarPickerInput() => AvatarPicker.UpdateAvatarPickerInput();
 
         private TowerUpgradeScreen TowerUpgrade =>
             towerUpgradeScreen ??= new TowerUpgradeScreen(
