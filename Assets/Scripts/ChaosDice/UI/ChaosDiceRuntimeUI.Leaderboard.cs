@@ -12,6 +12,8 @@ namespace ChaosDice
         private const float LeaderboardRankRowGap = 8f;
         private const string LeaderboardRankRowPrefabResourcePath = "UI/Rows/LeaderboardRankRow";
         private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
+        private GameObject leaderboardPanel;
+        private bool leaderboardShowingFriends;
 
 
         private void ShowLeaderboardScreen()

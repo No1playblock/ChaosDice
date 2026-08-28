@@ -11,6 +11,10 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
+        private GameObject commanderUpgradePanel;
+        private GameObject commanderDetailUpgradeOverlayPanel;
+        private int commanderDetailUpgradeIndex;
+
 
         private void ShowCommanderUpgradeScreen()
         {

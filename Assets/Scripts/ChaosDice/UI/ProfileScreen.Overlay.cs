@@ -12,7 +12,7 @@ namespace ChaosDice
         private readonly System.Func<ChaosDiceUiSkin> skinAccessor;
         private readonly System.Func<GameLoopManager> managerAccessor;
         private readonly System.Func<Canvas> canvasAccessor;
-        private readonly System.Func<GameObject> profileOverlayPanelAccessor;
+        private GameObject profileOverlayPanel;
         private readonly System.Func<GameObject> inGameProfileOverlayPanelAccessor;
         private readonly System.Action<GameObject> inGameProfileOverlayPanelSetter;
         private readonly System.Func<GameObject> diceOverlayPanelAccessor;
@@ -35,7 +35,6 @@ namespace ChaosDice
             System.Func<ChaosDiceUiSkin> skinAccessor,
             System.Func<GameLoopManager> managerAccessor,
             System.Func<Canvas> canvasAccessor,
-            System.Func<GameObject> profileOverlayPanelAccessor,
             System.Func<GameObject> inGameProfileOverlayPanelAccessor,
             System.Action<GameObject> inGameProfileOverlayPanelSetter,
             System.Func<GameObject> diceOverlayPanelAccessor,
@@ -57,7 +56,6 @@ namespace ChaosDice
             this.skinAccessor = skinAccessor ?? throw new System.ArgumentNullException(nameof(skinAccessor));
             this.managerAccessor = managerAccessor ?? throw new System.ArgumentNullException(nameof(managerAccessor));
             this.canvasAccessor = canvasAccessor ?? throw new System.ArgumentNullException(nameof(canvasAccessor));
-            this.profileOverlayPanelAccessor = profileOverlayPanelAccessor ?? throw new System.ArgumentNullException(nameof(profileOverlayPanelAccessor));
             this.inGameProfileOverlayPanelAccessor = inGameProfileOverlayPanelAccessor ?? throw new System.ArgumentNullException(nameof(inGameProfileOverlayPanelAccessor));
             this.inGameProfileOverlayPanelSetter = inGameProfileOverlayPanelSetter ?? throw new System.ArgumentNullException(nameof(inGameProfileOverlayPanelSetter));
             this.diceOverlayPanelAccessor = diceOverlayPanelAccessor ?? throw new System.ArgumentNullException(nameof(diceOverlayPanelAccessor));
@@ -80,7 +78,13 @@ namespace ChaosDice
         private ChaosDiceUiSkin skin => skinAccessor();
         private GameLoopManager manager => managerAccessor();
         private Canvas canvas => canvasAccessor();
-        private GameObject profileOverlayPanel => profileOverlayPanelAccessor();
+
+        internal GameObject ProfileOverlayPanel
+        {
+            get => profileOverlayPanel;
+            set => profileOverlayPanel = value;
+        }
+
         private GameObject inGameProfileOverlayPanel
         {
             get => inGameProfileOverlayPanelAccessor();

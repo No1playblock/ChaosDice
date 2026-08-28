@@ -1,5 +1,4 @@
 ﻿using ChaosDice.UI;
-using System.Collections.Generic;
 using UnityEngine;
 using static ChaosDice.ChaosDiceUGUIHelpers;
 
@@ -7,35 +6,7 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
-        private GameObject commanderUpgradePanel;
-        private GameObject commanderDetailUpgradeOverlayPanel;
-        private GameObject leaderboardPanel;
-        private GameObject profileOverlayPanel;
-        private GameObject friendAddPanel;
-        private GameObject friendRequestPanel;
-        private GameObject pauseOverlayPanel;
         private GameObject settingsOverlayPanel;
-        private GameObject mockupDiceOverlayPanel;
-        private int commanderDetailUpgradeIndex;
-        private int selectedDiceStake = 320;
-        private int socialRequestCount = 3;
-        private bool incomingFriendRequestsInitialized;
-        private bool leaderboardShowingFriends;
-        private readonly List<FriendRequestEntry> incomingFriendRequests = new List<FriendRequestEntry>();
-
-        private struct FriendRequestEntry
-        {
-            public readonly string Nickname;
-            public readonly string Code;
-            public readonly int PortraitIndex;
-
-            public FriendRequestEntry(string nickname, string code, int portraitIndex)
-            {
-                Nickname = nickname;
-                Code = code;
-                PortraitIndex = portraitIndex;
-            }
-        }
 
         private void BuildMockupScreens(Transform root)
         {

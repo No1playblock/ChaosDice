@@ -62,7 +62,6 @@ namespace ChaosDice
                 () => skin,
                 () => manager,
                 () => canvas,
-                () => profileOverlayPanel,
                 () => inGameProfileOverlayPanel,
                 value => inGameProfileOverlayPanel = value,
                 () => diceOverlayPanel,
@@ -80,6 +79,12 @@ namespace ChaosDice
                 HideMockupOverlays,
                 InitializeCombatHud,
                 RefreshAvatarSurfaces);
+
+        private GameObject profileOverlayPanel
+        {
+            get => Profile.ProfileOverlayPanel;
+            set => Profile.ProfileOverlayPanel = value;
+        }
 
         private void RefreshProfileOverlay() => Profile.RefreshProfileOverlay();
         private void UpdateProfileOverlayInput() => Profile.UpdateProfileOverlayInput();

@@ -10,6 +10,26 @@ namespace ChaosDice
     public sealed partial class ChaosDiceRuntimeUI
     {
         private const string FriendRequestRowPrefabResourcePath = "UI/Rows/FriendRequestRow";
+        private GameObject friendAddPanel;
+        private GameObject friendRequestPanel;
+        private int socialRequestCount = 3;
+        private bool incomingFriendRequestsInitialized;
+        private readonly List<FriendRequestEntry> incomingFriendRequests = new List<FriendRequestEntry>();
+
+        private struct FriendRequestEntry
+        {
+            public readonly string Nickname;
+            public readonly string Code;
+            public readonly int PortraitIndex;
+
+            public FriendRequestEntry(string nickname, string code, int portraitIndex)
+            {
+                Nickname = nickname;
+                Code = code;
+                PortraitIndex = portraitIndex;
+            }
+        }
+
 
 
         public void ReceiveFriendRequest(string nickname, string code, int portraitIndex = 2)

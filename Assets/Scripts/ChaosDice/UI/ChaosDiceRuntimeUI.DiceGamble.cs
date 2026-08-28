@@ -12,6 +12,9 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
+        private GameObject mockupDiceOverlayPanel;
+        private int selectedDiceStake = 320;
+
         private static readonly YahtzeeRank[] OverlayPayoutRankOrder =
         {
             YahtzeeRank.Yahtzee,

@@ -9,6 +9,8 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
+        private GameObject pauseOverlayPanel;
+
 
         private void OpenPauseOverlay()
         {
