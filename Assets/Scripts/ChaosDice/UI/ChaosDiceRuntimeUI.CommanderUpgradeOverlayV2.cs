@@ -3,22 +3,13 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using static ChaosDice.ChaosDiceUGUIHelpers;
+using static ChaosDice.CommanderQueries;
 
 namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
         // #19 v6 (2026-07-23): 값은 MetaConstants가 단일 소유한다 — 여기서 재정의하지 말 것.
-        private static readonly string[] CommanderUpgradeV2PassiveBranchIds =
-        {
-            "passive_a", "passive_b", "passive_c"
-        };
-        private static readonly string[] CommanderUpgradeV2UltimateBranchIds =
-        {
-            "ultimate_a", "ultimate_b", "ultimate_c"
-        };
-        private static readonly int CommanderUpgradeV2BranchCount = CommanderUpgradeV2PassiveBranchIds.Length;
-        private static readonly int CommanderUpgradeV2MasteryBranchCount = CommanderUpgradeV2PassiveBranchIds.Length + CommanderUpgradeV2UltimateBranchIds.Length;
         private const int CommanderUpgradeV2BranchMaxRank = MetaConstants.MAX_RANK;
         private static readonly int CommanderUpgradeV2TrackMaxRank = MetaConstants.MAX_RANK * CommanderUpgradeV2BranchCount;
         private static readonly int CommanderUpgradeV2MasteryMaxRank = MetaConstants.MAX_RANK * CommanderUpgradeV2MasteryBranchCount;
@@ -508,23 +499,6 @@ namespace ChaosDice
             RefreshLobbySilverBellAmountLabels();
         }
 
-        private int GetCommanderTrackRankV2(CommanderProfile commander, bool ultimate)
-        {
-            var total = 0;
-            for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
-            {
-                total += GetCommanderBranchRank(commander, CommanderBranchIdV2(ultimate, i));
-            }
-
-            return total;
-        }
-
-        private static string CommanderBranchIdV2(bool ultimate, int index)
-        {
-            var ids = ultimate ? CommanderUpgradeV2UltimateBranchIds : CommanderUpgradeV2PassiveBranchIds;
-            return ids[Mathf.Clamp(index, 0, ids.Length - 1)];
-        }
-
         private static string RankPipsV2(int rank)
         {
             var sb = new System.Text.StringBuilder();
@@ -583,26 +557,6 @@ namespace ChaosDice
             {
                 SetCommanderUpgradeV2RankPips(branch.transform, rank);
             }
-        }
-
-        private string GetCommanderAbilityNameV2(CommanderProfile commander, bool ultimate)
-        {
-            if (commander == null)
-            {
-                return string.Empty;
-            }
-
-            return ultimate ? commander.UltimateName : commander.PassiveName;
-        }
-
-        private string GetCommanderAbilityDescriptionV2(CommanderProfile commander, bool ultimate)
-        {
-            if (commander == null)
-            {
-                return string.Empty;
-            }
-
-            return ultimate ? commander.UltimateDescription : commander.PassiveDescription;
         }
 
         private CommanderBranchDisplay[] GetCommanderBranchesV2(CommanderProfile commander, bool ultimate)

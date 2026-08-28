@@ -25,17 +25,6 @@ namespace ChaosDice
             return "\uC0AC\uC778 \uBCF4\uB108\uC2A4";
         }
 
-        private int GetCommanderBranchRank(CommanderProfile commander, string branchId)
-        {
-            if (commander == null || manager == null)
-            {
-                return 0;
-            }
-
-            var meta = manager.GetComponent<MetaProgressionManager>();
-            return meta != null ? meta.GetCommanderBranchRank(commander.Id, branchId) : 0;
-        }
-
         private GameObject CreateProfileOverlayMockup(Transform parent)
         {
             var overlay = CreateDimOverlay("ProfileOverlay", parent);

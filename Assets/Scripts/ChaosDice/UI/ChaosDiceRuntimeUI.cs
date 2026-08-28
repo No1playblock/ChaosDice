@@ -9,6 +9,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using static ChaosDice.ChaosDiceUGUIHelpers;
+using static ChaosDice.CommanderQueries;
 
 #if UNITY_EDITOR
 using UnityEditor;
@@ -1538,21 +1539,16 @@ namespace ChaosDice
                     churuScreen?.RefreshLobbyChuruAmountLabels();
                 }
 
-        private CommanderProfile[] GetCommanderProfiles()
-        {
-            if (!Application.isPlaying)
-            {
-                return ChaosDiceDefaults.CreateCommanders();
-            }
+        private CommanderProfile[] GetCommanderProfiles() => CommanderQueries.GetCommanderProfiles(manager);
 
-            BalanceDatabaseBootstrap.EnsureLoaded();
-            if (manager != null && manager.IsBootReady)
-            {
-                return manager.Commanders;
-            }
+        private int GetCommanderBranchRank(CommanderProfile commander, string branchId)
+            => CommanderQueries.GetCommanderBranchRank(manager, commander, branchId);
 
-            return CommanderDatabaseCsv.LoadOrDefault(ChaosDiceDefaults.CreateCommanders());
-        }
+        private int GetCommanderTrackRankV2(CommanderProfile commander, bool ultimate)
+            => CommanderQueries.GetCommanderTrackRankV2(manager, commander, ultimate);
+
+        private int GetCommanderMasteryRankV2(CommanderProfile commander)
+            => CommanderQueries.GetCommanderMasteryRankV2(manager, commander);
 
         private int GetSilverBellCount()
         {
@@ -1575,30 +1571,6 @@ namespace ChaosDice
                 {
                     labels[i].text = value;
                 }
-            }
-        }
-
-        private static string GetCommanderStyle(CommanderProfile commander)
-        {
-            if (commander != null && !string.IsNullOrEmpty(commander.GamblingStyleLabel))
-            {
-                return commander.GamblingStyleLabel;
-            }
-
-            switch (commander.Archetype)
-            {
-                case CommanderArchetype.ExtraRoll:
-                    return "\uB9AC\uB864 \uBCF4\uC874";
-                case CommanderArchetype.Jackpot:
-                    return "\uC7AD\uD31F \uD655\uB960";
-                case CommanderArchetype.Downside:
-                    return "\uC704\uD5D8 \uC911\uAC1C";
-                case CommanderArchetype.DiceCraft:
-                    return "\uB0A9\uC8FC\uC0AC\uC704";
-                case CommanderArchetype.Combo:
-                    return "\uC5F0\uC1C4 \uCF64\uBCF4";
-                default:
-                    return "\uD55C\uBC29 \uBCA0\uD305";
             }
         }
 

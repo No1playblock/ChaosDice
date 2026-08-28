@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using static ChaosDice.ChaosDiceUGUIHelpers;
+using static ChaosDice.CommanderQueries;
 
 namespace ChaosDice
 {
@@ -318,11 +319,6 @@ namespace ChaosDice
 
             var commander = profiles[Mathf.Clamp(commanderDetailUpgradeIndex, 0, profiles.Length - 1)];
             return GetCommanderBranchRank(commander, CommanderBranchIdV2(commanderDetailUltimateTab, branchIndex));
-        }
-
-        private int GetCommanderMasteryRankV2(CommanderProfile commander)
-        {
-            return GetCommanderTrackRankV2(commander, false) + GetCommanderTrackRankV2(commander, true);
         }
 
         private bool EnsureCommanderUpgradeV2RankPipCount(Transform branch)
