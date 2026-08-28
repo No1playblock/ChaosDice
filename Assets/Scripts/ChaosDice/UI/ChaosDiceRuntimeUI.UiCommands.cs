@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using static ChaosDice.ChaosDiceUGUIHelpers;
+using static ChaosDice.RuntimeUiDomainQueries;
 
 namespace ChaosDice
 {
@@ -212,10 +213,10 @@ namespace ChaosDice
                     button.onClick.AddListener(() => SelectDiceStake(20));
                     break;
                 case UiCommand.StakeHalf:
-                    button.onClick.AddListener(() => SelectDiceStake(GetAvailableGold() / 2));
+                    button.onClick.AddListener(() => SelectDiceStake(GetAvailableGold(manager) / 2));
                     break;
                 case UiCommand.StakeAll:
-                    button.onClick.AddListener(() => SelectDiceStake(GetAvailableGold()));
+                    button.onClick.AddListener(() => SelectDiceStake(GetAvailableGold(manager)));
                     break;
                 case UiCommand.ReturnToLobby:
                     button.onClick.AddListener(ReturnToLobby);

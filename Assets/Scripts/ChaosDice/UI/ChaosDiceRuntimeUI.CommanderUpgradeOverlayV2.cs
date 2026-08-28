@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using static ChaosDice.ChaosDiceUGUIHelpers;
 using static ChaosDice.CommanderQueries;
+using static ChaosDice.RuntimeUiDomainQueries;
 
 namespace ChaosDice
 {
@@ -312,7 +313,7 @@ namespace ChaosDice
                 if (button != null)
                 {
                     var trackRank = commanderDetailUltimateTab ? ultimateRank : passiveRank;
-                    button.interactable = trackRank > 0 && GetMetaSilverBellCount() >= CommanderUpgradeV2ResetCost;
+                    button.interactable = trackRank > 0 && GetMetaSilverBellCount(manager) >= CommanderUpgradeV2ResetCost;
                 }
             }
         }
@@ -324,7 +325,7 @@ namespace ChaosDice
                 return false;
             }
 
-            var bells = GetMetaSilverBellCount();
+            var bells = GetMetaSilverBellCount(manager);
             for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
             {
                 var rank = GetCommanderBranchRank(commander, CommanderBranchIdV2(ultimate, i));
@@ -384,7 +385,7 @@ namespace ChaosDice
                 var button = upgrade.GetComponent<Button>();
                 if (button != null)
                 {
-                    button.interactable = rank < CommanderUpgradeV2BranchMaxRank && GetMetaSilverBellCount() >= cost;
+                    button.interactable = rank < CommanderUpgradeV2BranchMaxRank && GetMetaSilverBellCount(manager) >= cost;
                 }
             }
         }

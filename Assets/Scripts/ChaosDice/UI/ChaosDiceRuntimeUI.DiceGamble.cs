@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Random = UnityEngine.Random;
 using static ChaosDice.ChaosDiceUGUIHelpers;
+using static ChaosDice.RuntimeUiDomainQueries;
 
 namespace ChaosDice
 {
@@ -40,7 +41,7 @@ namespace ChaosDice
 
         private void OpenMockupDiceOverlay()
         {
-            var gold = GetAvailableGold();
+            var gold = GetAvailableGold(manager);
             SelectDiceStake(gold >= 320 ? 320 : Mathf.Min(gold, 20));
             RollDicePreview();
             SetVisible(mockupDiceOverlayPanel, true);
@@ -58,7 +59,7 @@ namespace ChaosDice
 
         private void SelectDiceStake(int stake)
         {
-            var gold = GetAvailableGold();
+            var gold = GetAvailableGold(manager);
             selectedDiceStake = Mathf.Clamp(stake, 1, Mathf.Max(1, gold));
             SetFirstLabelText(canvas, "BetAmount", $"\uBCA0\uD305  {selectedDiceStake}");
             SetFirstLabelText(canvas, "Gold", $"\uBCF4\uC720 \uACE8\uB4DC: {gold:N0}");

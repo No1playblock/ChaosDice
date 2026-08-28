@@ -15,17 +15,6 @@ namespace ChaosDice
         private const string LeaderboardRankRowPrefabResourcePath = "UI/Rows/LeaderboardRankRow";
         private const string FriendRequestRowPrefabResourcePath = "UI/Rows/FriendRequestRow";
         private const float LeaderboardRankRowStep = 180f + LeaderboardRankRowGap;
-        private const string CommanderUpgradeBranchId = "passive";
-        private const string CommanderUpgradeAbilityBranchId = "ultimate";
-        // #19 v6 (2026-07-23): 값은 MetaConstants가 단일 소유한다 — 여기서 재정의하지 말 것.
-        // ⚠️ 이 구 목업 화면들은 랭크별 비용 곡선을 모르고 정액 1종만 쓴다.
-        //    실제 강화 경로는 OverlayV2(MetaConstants.RankCost(n) 사용)이며, 여기 값은
-        //    목업 표시용 근사치다. RankCost(1)을 대표값으로 쓴다.
-        private static readonly int CommanderUpgradeSilverBellCost = MetaConstants.RankCost(1);          // 100
-        private static readonly int CommanderUpgradeAbilitySilverBellCost = MetaConstants.RankCost(1);   // 100
-        private static readonly int CommanderUpgradeResetSilverBellCost = MetaConstants.SHARD_RESET_COST; // 500
-        private const int CommanderUpgradeMaxRank = MetaConstants.MAX_RANK;                              // 5
-
         private GameObject commanderUpgradePanel;
         private GameObject commanderDetailUpgradeOverlayPanel;
         private GameObject leaderboardPanel;
@@ -107,11 +96,6 @@ namespace ChaosDice
             SetVisible(commanderDetailUpgradeOverlayPanel, false);
         }
 
-        private int GetAvailableGold()
-        {
-            return manager != null && manager.Economy != null ? Mathf.Max(0, manager.Economy.Gold) : 100;
-        }
-
         private void SetInfoPillLabel(Transform modal, string pillName, string value)
         {
             var pill = FindChild(modal, pillName);
@@ -128,17 +112,6 @@ namespace ChaosDice
             {
                 SetChildImageSprite(pill.transform, "Icon", sprite);
             }
-        }
-
-        private int GetMetaSilverBellCount()
-        {
-            if (manager == null)
-            {
-                return 2341;
-            }
-
-            var meta = manager.GetComponent<MetaProgressionManager>();
-            return meta != null ? meta.SilverBell : 2341;
         }
 
         private static Color OnDarkText()

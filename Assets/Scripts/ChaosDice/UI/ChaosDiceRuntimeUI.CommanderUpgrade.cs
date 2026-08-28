@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using static ChaosDice.ChaosDiceUGUIHelpers;
 using static ChaosDice.CommanderQueries;
+using static ChaosDice.RuntimeUiDomainQueries;
 
 namespace ChaosDice
 {
@@ -146,7 +147,7 @@ namespace ChaosDice
                 var button = rankButton.GetComponent<Button>();
                 if (button != null)
                 {
-                    button.interactable = rank < CommanderUpgradeMaxRank && GetMetaSilverBellCount() >= cost;
+                    button.interactable = rank < CommanderUpgradeMaxRank && GetMetaSilverBellCount(manager) >= cost;
                 }
             }
         }
