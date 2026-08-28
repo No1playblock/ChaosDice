@@ -161,7 +161,8 @@ namespace ChaosDice.Tests
         [Test]
         public void Source_HasNoSceneTemplateDependencyOrDeadMockupBuilders()
         {
-            var source = TestSourceReader.Ui("MockupScreens");
+            var leaderboardSource = TestSourceReader.Ui("Leaderboard");
+            var friendSource = TestSourceReader.Ui("Friend");
             StringAssert.DoesNotContain("SynchronizeLeaderboardRowsFromTemplate", TestSourceReader.AllUi());
             StringAssert.DoesNotContain("FindLeaderboardRankRowTemplate", TestSourceReader.AllUi());
             StringAssert.DoesNotContain("EnsureFriendRequestRowTemplate", TestSourceReader.AllUi());
@@ -169,8 +170,8 @@ namespace ChaosDice.Tests
             StringAssert.DoesNotContain("RemoveLegacyFriendRequestRows", TestSourceReader.AllUi());
             StringAssert.DoesNotContain("templateRect", TestSourceReader.AllUi());
             StringAssert.DoesNotContain("FindChild(card, \"\\uBC24\\uBE44\\uB0E5\")", TestSourceReader.AllUi());
-            StringAssert.Contains("LeaderboardRankRowPrefabResourcePath", source);
-            StringAssert.Contains("FriendRequestRowPrefabResourcePath", source);
+            StringAssert.Contains("LeaderboardRankRowPrefabResourcePath", leaderboardSource);
+            StringAssert.Contains("FriendRequestRowPrefabResourcePath", friendSource);
 
             var removedMethods = new[]
             {
