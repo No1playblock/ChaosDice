@@ -52,6 +52,7 @@ namespace ChaosDice
         private FriendScreen friendScreen;
         private CommanderScreen commanderScreen;
         private DiceGambleScreen diceGambleScreen;
+        private RuleCardScreen ruleCardScreen;
         private GameObject leaderboardPanel;
         private bool leaderboardShowingFriends;
 
@@ -115,6 +116,26 @@ namespace ChaosDice
         private GameObject CreateDiceOverlayPanel(Transform parent) =>
             DiceGamble.CreateDiceOverlayPanel(parent);
 
+        private RuleCardScreen RuleCard =>
+            ruleCardScreen ??= new RuleCardScreen(
+                () => skin, () => manager, () => canvas, () => rulePanel,
+                () => ruleText, value => ruleText = value,
+                AugmentFamilySprite, MakeButton, ApplyAspectSprite, SetButtonLabel, ApplySlicedSprite);
+
+        private GameObject CreateRuleSizedPanel(Transform parent) => RuleCard.CreateRuleSizedPanel(parent);
+        private void RefreshRule() => RuleCard.RefreshRule();
+        private GameObject FindRuleCard(int index) => RuleCard.FindRuleCard(index);
+        private void RefreshRuleChoice(int index) => RuleCard.RefreshRuleChoice(index);
+        private static void SetRuleRefreshButtonState(GameObject refresh, bool interactable) =>
+            RuleCardScreen.SetRuleRefreshButtonState(refresh, interactable);
+        private static string GetRuleRefreshButtonName(int index) =>
+            RuleCardScreen.GetRuleRefreshButtonName(index);
+        private static string GetRuleCardName(int index) => RuleCardScreen.GetRuleCardName(index);
+        private static string GetRuleTierName(RuleTier tier) => RuleCardScreen.GetRuleTierName(tier);
+        private static string GetRuleSynergyTagDisplayName(SynergyTag tag) =>
+            RuleCardScreen.GetRuleSynergyTagDisplayName(tag);
+        private void RefreshRuleCardSprites(int index, GameObject card, string tierName, RuleDefinition rule) =>
+            RuleCard.RefreshRuleCardSprites(index, card, tierName, rule);
         private ProfileScreen Profile =>
             profileScreen ??= new ProfileScreen(
                 () => skin,
@@ -1068,24 +1089,6 @@ namespace ChaosDice
             return panel;
         }
 
-        private GameObject CreateRulePanel(Transform parent)
-        {
-            var panel = CreatePanel("RuleDraft", parent, new Color(0.07f, 0.08f, 0.12f, 0.96f));
-            Stretch(panel.GetComponent<RectTransform>(), 72f, 72f, 72f, 72f);
-            var layout = panel.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(44, 44, 64, 64);
-            layout.spacing = 24;
-
-            AddLabel(panel.transform, "RULE DRAFT", 50, TextAlignmentOptions.Center);
-            ruleText = AddLabel(panel.transform, string.Empty, 28, TextAlignmentOptions.Center);
-            MakeButton(panel.transform, GetRuleCardName(0), () => GameLoopRequestBus.RequestRuleChoice(0), new Color(0.95f, 0.66f, 0.20f), UiCommand.RuleChoice, 0);
-            MakeButton(panel.transform, GetRuleRefreshButtonName(0), () => RefreshRuleChoice(0), new Color(0.72f, 0.50f, 0.16f), UiCommand.RuleRefresh, 0);
-            MakeButton(panel.transform, GetRuleCardName(1), () => GameLoopRequestBus.RequestRuleChoice(1), new Color(0.30f, 0.66f, 0.96f), UiCommand.RuleChoice, 1);
-            MakeButton(panel.transform, GetRuleRefreshButtonName(1), () => RefreshRuleChoice(1), new Color(0.46f, 0.48f, 0.52f), UiCommand.RuleRefresh, 1);
-            MakeButton(panel.transform, GetRuleCardName(2), () => GameLoopRequestBus.RequestRuleChoice(2), new Color(0.35f, 0.82f, 0.56f), UiCommand.RuleChoice, 2);
-            MakeButton(panel.transform, GetRuleRefreshButtonName(2), () => RefreshRuleChoice(2), new Color(0.45f, 0.22f, 0.70f), UiCommand.RuleRefresh, 2);
-            return panel;
-        }
 
         private GameObject CreateGameOverPanel(Transform parent)
         {
@@ -2068,142 +2071,13 @@ namespace ChaosDice
             }
         }
 
-        private void RefreshRule()
-        {
-            if (ruleText != null)
-            {
-                ruleText.text = "\uC774\uBC88 \uBE4C\uB4DC\uB97C \uC815\uD560 \uC99D\uAC15\uC744 \uD558\uB098 \uC120\uD0DD\uD558\uC138\uC694";
-            }
-
-            if (manager == null || manager.Rules == null || manager.State != GameState.PrepPhase || !manager.Rules.IsPanelOpen)
-            {
-                return;
-            }
-
-            RefreshRuleCard(0, manager.Rules.GetDraftChoice(0));
-            RefreshRuleCard(1, manager.Rules.GetDraftChoice(1));
-            RefreshRuleCard(2, manager.Rules.GetDraftChoice(2));
-        }
-
-        private void RefreshRuleCard(int index, RuleDefinition rule)
-        {
-            if (rulePanel == null || rule == null)
-            {
-                return;
-            }
-
-            var card = FindRuleCard(index);
-            if (card == null)
-            {
-                SetButtonLabel(GetRuleCardName(index), $"{rule.RuleName}\n{GetRuleTierName(rule.Tier)}\n{rule.Description}");
-                return;
-            }
-
-            var title = FindFirstLabel(FindChild(card.transform, "Title")) ?? FindLabel(card, 0);
-            var tierName = GetRuleTierName(rule.Tier);
-            RefreshRuleCardSprites(index, card, tierName, rule);
-            if (title != null)
-            {
-                title.text = rule.RuleName;
-                title.color = RuleTitleColor(tierName);
-            }
-
-            var description = FindFirstLabel(FindChild(card.transform, "Description")) ?? FindLabel(card, 1);
-            if (description != null)
-            {
-                description.text = rule.Description;
-                description.color = RuleDescriptionColor(tierName);
-            }
-
-            RefreshRuleCardBranches(card, rule, tierName);
-        }
-
-        private void RefreshRuleCardBranches(GameObject card, RuleDefinition rule, string tierName)
-                {
-                    if (card == null || rule == null)
-                    {
-                        return;
-                    }
-
-                    var branch = FindChild(card.transform, "Branch");
-                    if (branch == null)
-                    {
-                        return;
-                    }
-
-                    var values = GetRuleBranchNames(rule);
-                    var branchRoot = branch.transform;
-                    var panelIndex = 0;
-                    for (var i = 0; i < branchRoot.childCount; i++)
-                    {
-                        var panel = branchRoot.GetChild(i).gameObject;
-                        if (!panel.name.StartsWith("BranchPanel", StringComparison.Ordinal))
-                        {
-                            continue;
-                        }
-
-                        var visible = panelIndex < values.Length;
-                        panel.SetActive(visible);
-                        if (visible)
-                        {
-                            var label = FindFirstLabel(panel);
-                            if (label != null)
-                            {
-                                label.text = values[panelIndex];
-                            }
-                        }
-
-                        panelIndex++;
-                    }
-                }
-
-        private void ConfigureRuleBranchLayout(GameObject branch)
-        {
-            var layout = branch.GetComponent<HorizontalLayoutGroup>();
-            if (layout == null)
-            {
-                layout = branch.AddComponent<HorizontalLayoutGroup>();
-            }
-
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.spacing = 8f;
-            layout.childControlWidth = false;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = false;
-        }
-
-        private static void ClearRuleBranchPanels(Transform branchRoot)
-        {
-            for (var i = branchRoot.childCount - 1; i >= 0; i--)
-            {
-                var child = branchRoot.GetChild(i);
-                if (Application.isPlaying)
-                {
-                    Destroy(child.gameObject);
-                }
-                else
-                {
-                    DestroyImmediate(child.gameObject);
-                }
-            }
-        }
 
 
 
-        private static string[] GetRuleBranchNames(RuleDefinition rule)
-        {
-            if (rule == null)
-            {
-                return new[] { GetDefaultRuleBranchName(tierName: null), GetDefaultRuleBranchName(tierName: null) };
-            }
 
-            return new[]
-            {
-                GetRuleDomainDisplayName(rule.Domain),
-                GetRuleSynergyTagDisplayName(rule.SynergyTag)
-            };
-        }
+
+
+
 
         private void ConfigureMainHudRaycastPassThrough()
         {
@@ -2230,180 +2104,15 @@ namespace ChaosDice
             }
         }
 
-        private static string GetRuleDomainDisplayName(RuleDomain domain)
-        {
-            switch (domain)
-            {
-                case RuleDomain.Tower:
-                    return "타워";
-                case RuleDomain.Yacht:
-                    return "야추";
-                case RuleDomain.Gold:
-                    return "골드";
-                case RuleDomain.Defense:
-                    return "방어";
-                default:
-                    return domain.ToString();
-            }
-        }
 
-        private static string GetRuleSynergyTagDisplayName(SynergyTag tag)
-        {
-            switch (tag)
-            {
-                case SynergyTag.Rapid:
-                    return "속사";
-                case SynergyTag.Pierce:
-                    return "관통";
-                case SynergyTag.Area:
-                    return "광역";
-                case SynergyTag.Board:
-                    return "보드";
-                case SynergyTag.Dice:
-                    return "주사위";
-                case SynergyTag.Hand:
-                    return "족보";
-                case SynergyTag.Payout:
-                    return "정산";
-                case SynergyTag.Economy:
-                    return "경제";
-                case SynergyTag.Risk:
-                    return "위험";
-                case SynergyTag.Base:
-                    return "기지";
-                default:
-                    return tag.ToString();
-            }
-        }
 
-        private void RefreshRuleCardSprites(int index, GameObject card, string tierName, RuleDefinition rule)
-        {
-            if (skin == null || card == null)
-            {
-                return;
-            }
 
-            ApplySlicedSprite(card.GetComponent<Image>(), RuleCardSprite(tierName), Color.white);
-            var tierBadge = FindChild(card.transform, "TierBadge");
-            if (tierBadge != null)
-            {
-                ApplyAspectSprite(tierBadge.GetComponent<Image>(), RuleTierIconSprite(tierName), Color.white);
-            }
 
-            // TierIcon is the GDD augment-family medal slot. Its legacy scene-baked name must remain.
-            var tierIcon = FindChild(card.transform, "TierIcon");
-            if (tierIcon != null)
-            {
-                ApplyAspectSprite(tierIcon.GetComponent<Image>(),
-                    AugmentFamilySprite(rule != null ? rule.IconId : null), Color.white);
-            }
 
-            var tierPill = FindChild(card.transform, "TierPill");
-            if (tierPill != null)
-            {
-                ApplySprite(tierPill.GetComponent<Image>(), RuleBadgeSprite(tierName), RulePillColor(tierName));
-            }
 
-            var refresh = FindRuleRefreshButton(index);
-            if (refresh != null)
-            {
-                var refreshUsed = manager != null && manager.Rules != null && manager.Rules.IsRefreshUsed(index);
-                ApplySprite(refresh.GetComponent<Image>(), RuleRefreshSprite(tierName), Color.white);
-                SetRuleRefreshButtonState(refresh, !refreshUsed);
-            }
-        }
 
-        private void RefreshRuleChoice(int index)
-        {
-            if (manager != null)
-            {
-                GameLoopRequestBus.RequestRuleRefresh(index);
-            }
-        }
 
-        private GameObject FindRuleRefreshButton(int index)
-        {
-            var refreshName = GetRuleRefreshButtonName(index);
-            var refresh = FindChild(rulePanel != null ? rulePanel.transform : null, refreshName);
-            return refresh != null ? refresh : FindChild(canvas != null ? canvas.transform : null, refreshName);
-        }
 
-        private GameObject FindRuleCard(int index)
-        {
-            var cardName = GetRuleCardName(index);
-            var card = FindChild(rulePanel != null ? rulePanel.transform : null, cardName);
-            return card != null ? card : FindChild(canvas != null ? canvas.transform : null, cardName);
-        }
-
-        private static void SetRuleRefreshButtonState(GameObject refresh, bool interactable)
-        {
-            if (refresh == null)
-            {
-                return;
-            }
-
-            var image = refresh.GetComponent<Image>();
-            if (image != null)
-            {
-                image.color = interactable ? Color.white : RuleRefreshDisabledColor();
-            }
-
-            var button = refresh.GetComponent<Button>();
-            if (button != null)
-            {
-                var colors = button.colors;
-                colors.normalColor = Color.white;
-                colors.highlightedColor = new Color(1f, 1f, 1f, 0.94f);
-                colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
-                colors.selectedColor = Color.white;
-                colors.disabledColor = RuleRefreshDisabledColor();
-                button.colors = colors;
-                button.interactable = interactable;
-            }
-        }
-
-        private static string GetRuleRefreshButtonName(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return "RuleRefresh_0";
-                case 1:
-                    return "RuleRefresh_1";
-                case 2:
-                    return "RuleRefresh_2";
-                default:
-                    return string.Empty;
-            }
-        }
-
-        private static string GetRuleCardName(int index)
-        {
-            switch (index)
-            {
-                case 0:
-                    return "RuleCard_0";
-                case 1:
-                    return "RuleCard_1";
-                case 2:
-                    return "RuleCard_2";
-                default:
-                    return string.Empty;
-            }
-        }
-
-        private static string GetRuleTierName(RuleTier tier)
-        {
-            switch (tier)
-            {
-                case RuleTier.Platinum:
-                    return "Platinum";
-                case RuleTier.Gold:
-                    return "Gold";
-                default:
-                    return "Silver";
-            }
-        }
 
         private void RefreshGameOver()
         {
