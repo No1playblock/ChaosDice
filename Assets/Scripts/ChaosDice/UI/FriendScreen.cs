@@ -7,14 +7,70 @@ using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {
-    public sealed partial class ChaosDiceRuntimeUI
+    internal sealed class FriendScreen
     {
+        private readonly System.Func<ChaosDiceUiSkin> skinAccessor;
+        private readonly System.Func<GameObject> leaderboardPanelAccessor;
+        private readonly System.Func<int> selectedCommanderIndexAccessor;
+        private readonly System.Func<GameLoopManager> managerAccessor;
+        private readonly System.Func<Canvas> canvasAccessor;
+        private readonly System.Action bindButtonActions;
+        private readonly System.Action refreshMainLobbyNotificationBadgeVisualV2;
+        private readonly System.Action ensureCommanderUpgradeRoster;
+
+        internal FriendScreen(
+            System.Func<ChaosDiceUiSkin> skinAccessor,
+            System.Func<GameObject> leaderboardPanelAccessor,
+            System.Func<int> selectedCommanderIndexAccessor,
+            System.Func<GameLoopManager> managerAccessor,
+            System.Func<Canvas> canvasAccessor,
+            bool socialFriendFeaturesEnabled,
+            System.Action bindButtonActions,
+            System.Action refreshMainLobbyNotificationBadgeVisualV2,
+            System.Action ensureCommanderUpgradeRoster)
+        {
+            this.skinAccessor = skinAccessor ?? throw new System.ArgumentNullException(nameof(skinAccessor));
+            this.leaderboardPanelAccessor = leaderboardPanelAccessor ?? throw new System.ArgumentNullException(nameof(leaderboardPanelAccessor));
+            this.selectedCommanderIndexAccessor = selectedCommanderIndexAccessor ?? throw new System.ArgumentNullException(nameof(selectedCommanderIndexAccessor));
+            this.managerAccessor = managerAccessor ?? throw new System.ArgumentNullException(nameof(managerAccessor));
+            this.canvasAccessor = canvasAccessor ?? throw new System.ArgumentNullException(nameof(canvasAccessor));
+            SocialFriendFeaturesEnabled = socialFriendFeaturesEnabled;
+            this.bindButtonActions = bindButtonActions ?? throw new System.ArgumentNullException(nameof(bindButtonActions));
+            this.refreshMainLobbyNotificationBadgeVisualV2 = refreshMainLobbyNotificationBadgeVisualV2 ?? throw new System.ArgumentNullException(nameof(refreshMainLobbyNotificationBadgeVisualV2));
+            this.ensureCommanderUpgradeRoster = ensureCommanderUpgradeRoster ?? throw new System.ArgumentNullException(nameof(ensureCommanderUpgradeRoster));
+        }
+
+        private ChaosDiceUiSkin skin => skinAccessor();
+        private GameObject leaderboardPanel => leaderboardPanelAccessor();
+        private int selectedCommanderIndex => selectedCommanderIndexAccessor();
+        private GameLoopManager manager => managerAccessor();
+        private Canvas canvas => canvasAccessor();
+        private readonly bool SocialFriendFeaturesEnabled;
+
+        private void BindButtonActions() => bindButtonActions();
+        private void RefreshMainLobbyNotificationBadgeVisualV2() => refreshMainLobbyNotificationBadgeVisualV2();
+        private void EnsureCommanderUpgradeRoster() => ensureCommanderUpgradeRoster();
+
         private const string FriendRequestRowPrefabResourcePath = "UI/Rows/FriendRequestRow";
         private GameObject friendAddPanel;
         private GameObject friendRequestPanel;
         private int socialRequestCount = 3;
         private bool incomingFriendRequestsInitialized;
         private readonly List<FriendRequestEntry> incomingFriendRequests = new List<FriendRequestEntry>();
+
+        internal GameObject FriendAddPanel
+        {
+            get => friendAddPanel;
+            set => friendAddPanel = value;
+        }
+
+        internal GameObject FriendRequestPanel
+        {
+            get => friendRequestPanel;
+            set => friendRequestPanel = value;
+        }
+
+        internal int SocialRequestCount => socialRequestCount;
 
         private struct FriendRequestEntry
         {
@@ -73,7 +129,7 @@ namespace ChaosDice
             incomingFriendRequestsInitialized = true;
         }
 
-        private void RefreshFriendRequestInbox()
+        internal void RefreshFriendRequestInbox()
         {
             EnsureDefaultIncomingFriendRequests();
             socialRequestCount = incomingFriendRequests.Count;
@@ -137,7 +193,7 @@ namespace ChaosDice
             }
         }
 
-        private void UpgradeCurrentCommander()
+        internal void UpgradeCurrentCommander()
         {
             if (manager == null)
             {
@@ -151,7 +207,7 @@ namespace ChaosDice
             BindButtonActions();
         }
 
-        private void RespondFriendRequest(int requestIndex)
+        internal void RespondFriendRequest(int requestIndex)
         {
             EnsureDefaultIncomingFriendRequests();
             if (requestIndex < 0 || requestIndex >= incomingFriendRequests.Count)
@@ -164,7 +220,7 @@ namespace ChaosDice
             BindButtonActions();
         }
 
-        private GameObject CreateFriendAddMockup(Transform parent)
+        internal GameObject CreateFriendAddMockup(Transform parent)
         {
             var overlay = CreateDimOverlay("FriendAddSheet", parent);
             var card = AddPixelPanel(overlay.transform, "FriendAddCard", 0, -430, 1040, 980, new Color(1f, 0.94f, 0.80f, 0.98f), skin != null ? skin.FriendAddBasePanel : null);
@@ -217,7 +273,7 @@ namespace ChaosDice
             return button;
         }
 
-        private GameObject CreateFriendRequestInboxPanel(Transform parent)
+        internal GameObject CreateFriendRequestInboxPanel(Transform parent)
         {
             var overlay = CreateDimOverlay("FriendRequestInbox", parent);
             var card = AddPixelPanel(overlay.transform, "FriendRequestCard", 0, -270, 1048, 1010, new Color(1f, 0.94f, 0.80f, 0.98f), skin != null ? skin.RequestInboxPanel : null);
@@ -348,16 +404,16 @@ namespace ChaosDice
             return content.transform;
         }
 
-        private void AddFriendRequestInboxRow(Transform parent, string nickname, string code, int portraitIndex, int requestIndex, float y)
+        internal void AddFriendRequestInboxRow(Transform parent, string nickname, string code, int portraitIndex, int requestIndex, float y)
                 {
                     var prefab = Resources.Load<GameObject>(FriendRequestRowPrefabResourcePath);
                     if (prefab == null)
                     {
-                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + FriendRequestRowPrefabResourcePath + ".prefab", this);
+                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + FriendRequestRowPrefabResourcePath + ".prefab", friendRequestPanel);
                         return;
                     }
 
-                    var row = Instantiate(prefab, parent, false);
+                    var row = Object.Instantiate(prefab, parent, false);
                     row.name = "FriendRequestRow_" + requestIndex;
                     row.SetActive(true);
                     var rowRect = row.GetComponent<RectTransform>();

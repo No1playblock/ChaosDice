@@ -25,7 +25,7 @@ namespace ChaosDice.Tests
             ["InGameProfileOverlay"] = "ProfileScreen.cs",
             ["MockupScreens"] = "ChaosDiceRuntimeUI.MockupScreens.cs",
             ["Leaderboard"] = "LeaderboardScreen.cs",
-            ["Friend"] = "ChaosDiceRuntimeUI.Friend.cs",
+            ["Friend"] = "FriendScreen.cs",
             ["CommanderUpgrade"] = "ChaosDiceRuntimeUI.CommanderUpgrade.cs",
             ["ProfileMockup"] = "ProfileScreen.Mockup.cs",
             ["ProfileOverlay"] = "ProfileScreen.Overlay.cs",

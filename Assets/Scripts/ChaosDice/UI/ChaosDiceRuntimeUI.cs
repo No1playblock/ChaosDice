@@ -58,6 +58,7 @@ namespace ChaosDice
         private ProfileScreen profileScreen;
         private AvatarPickerScreen avatarPickerScreen;
         private LeaderboardScreen leaderboardScreen;
+        private FriendScreen friendScreen;
         private GameObject leaderboardPanel;
         private bool leaderboardShowingFriends;
 
@@ -149,6 +150,42 @@ namespace ChaosDice
         private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, int wave, string action, int portraitIndex, float y) =>
             Leaderboard.AddLeaderboardRankRow(parent, rank, nickname, wave, action, portraitIndex, y);
         private void RefreshLeaderboardScope() => Leaderboard.RefreshLeaderboardScope();
+
+        private FriendScreen Friend =>
+            friendScreen ??= new FriendScreen(
+                () => skin,
+                () => leaderboardPanel,
+                () => selectedCommanderIndex,
+                () => manager,
+                () => canvas,
+                SocialFriendFeaturesEnabled,
+                BindButtonActions,
+                RefreshMainLobbyNotificationBadgeVisualV2,
+                EnsureCommanderUpgradeRoster);
+
+        private GameObject friendAddPanel
+        {
+            get => Friend.FriendAddPanel;
+            set => Friend.FriendAddPanel = value;
+        }
+
+        private GameObject friendRequestPanel
+        {
+            get => Friend.FriendRequestPanel;
+            set => Friend.FriendRequestPanel = value;
+        }
+
+        private int socialRequestCount => Friend.SocialRequestCount;
+
+        private void RefreshFriendRequestInbox() => Friend.RefreshFriendRequestInbox();
+        private void UpgradeCurrentCommander() => Friend.UpgradeCurrentCommander();
+        private void RespondFriendRequest(int requestIndex) => Friend.RespondFriendRequest(requestIndex);
+        private GameObject CreateFriendAddMockup(Transform parent) =>
+            Friend.CreateFriendAddMockup(parent);
+        private GameObject CreateFriendRequestInboxPanel(Transform parent) =>
+            Friend.CreateFriendRequestInboxPanel(parent);
+        private void AddFriendRequestInboxRow(Transform parent, string nickname, string code, int portraitIndex, int requestIndex, float y) =>
+            Friend.AddFriendRequestInboxRow(parent, nickname, code, portraitIndex, requestIndex, y);
 
         private TowerUpgradeScreen TowerUpgrade =>
             towerUpgradeScreen ??= new TowerUpgradeScreen(
