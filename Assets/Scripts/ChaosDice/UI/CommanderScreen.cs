@@ -140,31 +140,7 @@ namespace ChaosDice
         }
 
 
-        private Sprite CommanderDetailOptionIcon(string key)
-        {
-            if (skin == null)
-            {
-                return null;
-            }
 
-            switch (key)
-            {
-                case "gold":
-                    return skin.IconCurrencyChip;
-                case "gem":
-                    return skin.RuleTierIconPlatinum;
-                case "time":
-                    return skin.GameOverStopwatchIcon;
-                case "dice":
-                    return skin.DiceWhite != null && skin.DiceWhite.Length >= 6 ? skin.DiceWhite[5] : skin.IconDiceStart;
-                case "reroll":
-                    return skin.PauseRestartIcon;
-                case "note":
-                    return skin.ProfileEditPencilButton;
-                default:
-                    return skin.LeaderboardPawTitleIcon;
-            }
-        }
 
 
         internal void UpgradeCommanderDetailBranch(string branchId, int silverBellCost)
