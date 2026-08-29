@@ -1938,52 +1938,6 @@ namespace ChaosDice
             }
         }
 
-        private Button MakeIconButton(Transform parent, string name, Sprite sprite, Action action, Color color, float size, UiCommand command = UiCommand.None, int param = 0)
-        {
-            var go = CreatePanel(name, parent, color);
-            ApplySprite(go.GetComponent<Image>(), sprite, color);
-            var button = go.AddComponent<Button>();
-            button.targetGraphic = go.GetComponent<Image>();
-            button.onClick.AddListener(() => action?.Invoke());
-            SetUiCommand(go, command, param);
-            var layout = go.AddComponent<LayoutElement>();
-            layout.preferredWidth = size;
-            layout.preferredHeight = size;
-            layout.minWidth = size;
-            return button;
-        }
-
-        private Button MakeLobbyNavButton(Transform parent, string label, Sprite icon, Color color, bool selected = false, UiCommand command = UiCommand.None, int param = 0)
-        {
-            var go = CreatePanel(label, parent, color);
-            ApplySprite(go.GetComponent<Image>(), selected && skin != null ? skin.BottomNavSelectedPanel : null, color);
-            var button = go.AddComponent<Button>();
-            button.targetGraphic = go.GetComponent<Image>();
-            button.interactable = true;
-            SetUiCommand(go, command, param);
-
-            var layout = go.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(10, 10, 8, 8);
-            layout.spacing = 8;
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childControlHeight = true;
-            layout.childControlWidth = true;
-            layout.childForceExpandWidth = false;
-            AddIcon(go.transform, $"{label}Icon", icon, 42);
-            var text = AddLabel(go.transform, GetButtonDisplayText(label), 18, TextAlignmentOptions.Center);
-            text.enableAutoSizing = true;
-            text.enableWordWrapping = false;
-            text.fontSizeMin = 12;
-            text.fontSizeMax = 20;
-            var textLayout = text.GetComponent<LayoutElement>();
-            if (textLayout != null)
-            {
-                textLayout.minWidth = 98f;
-                textLayout.preferredWidth = 150f;
-                textLayout.flexibleWidth = 1f;
-            }
-            return button;
-        }
 
         private Button MakeButton(Transform parent, string label, Action action, Color color, UiCommand command = UiCommand.None, int param = 0)
         {

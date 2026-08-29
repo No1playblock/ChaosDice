@@ -164,32 +164,6 @@ namespace ChaosDice
             marker.SetActive(false);
         }
 
-        private void SyncInGameHudUltimateRingSprites(Transform actionBar)
-        {
-            var ringSprite = skin != null ? skin.InGameHudCommanderPortraitRing : null;
-            if (ringSprite == null)
-            {
-                return;
-            }
-
-            var background = FindChild(actionBar, "UltimateRingBackground");
-            var fill = FindChild(actionBar, "UltimateRingFill");
-            var glow = FindChild(actionBar, "UltimateReadyGlow");
-            if (background != null)
-            {
-                background.GetComponent<Image>().sprite = ringSprite;
-            }
-
-            if (fill != null)
-            {
-                fill.GetComponent<Image>().sprite = ringSprite;
-            }
-
-            if (glow != null)
-            {
-                glow.GetComponent<Image>().sprite = ringSprite;
-            }
-        }
 
         private void BuildInGameHudActionBar(Transform actionBar)
         {

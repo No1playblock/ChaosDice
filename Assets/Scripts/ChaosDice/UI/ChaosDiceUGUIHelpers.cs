@@ -695,31 +695,6 @@ namespace ChaosDice
             eventSystem.AddComponent<InputSystemUIInputModule>();
         }
 
-        internal static GameObject CreateRow(Transform parent)
-        {
-            var row = CreatePanel("Row", parent, new Color(0f, 0f, 0f, 0f));
-            var layout = row.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 16;
-            layout.childControlHeight = true;
-            layout.childControlWidth = true;
-            layout.childForceExpandWidth = true;
-            row.AddComponent<LayoutElement>().preferredHeight = 90;
-            return row;
-        }
-
-        internal static TextMeshProUGUI AddStatCard(Transform parent, string name, string text)
-        {
-            var card = CreatePanel(name, parent, new Color(0.10f, 0.11f, 0.16f, 0.72f));
-            var layoutElement = card.AddComponent<LayoutElement>();
-            layoutElement.preferredHeight = 78;
-            layoutElement.flexibleWidth = 1f;
-            var label = AddLabel(card.transform, text, 22, TextAlignmentOptions.Center);
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 14;
-            label.fontSizeMax = 24;
-            Stretch(label.GetComponent<RectTransform>(), 8, 8, 6, 6);
-            return label;
-        }
 
         internal static void ApplySlicedSprite(Image image, Sprite sprite, Color fallbackColor)
         {

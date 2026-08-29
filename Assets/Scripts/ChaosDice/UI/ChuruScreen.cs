@@ -250,37 +250,5 @@ namespace ChaosDice
         }
 
 
-        private static void ConfigureLobbyChuruText(
-            GameObject holder,
-            float x,
-            float y,
-            float width,
-            float height,
-            float fontSize,
-            Color color)
-        {
-            if (holder == null)
-            {
-                return;
-            }
-
-            Place(holder.GetComponent<RectTransform>(), x, y, width, height);
-            var label = FindFirstLabel(holder);
-            if (label != null)
-            {
-                label.fontSize = fontSize;
-                label.fontSizeMax = fontSize;
-                label.color = color;
-                label.alignment = TextAlignmentOptions.Center;
-                label.raycastTarget = false;
-            }
-
-            var holderGraphic = holder.GetComponent<Graphic>();
-            if (holderGraphic != null)
-            {
-                holderGraphic.raycastTarget = false;
-            }
-        }
-
     }
 }

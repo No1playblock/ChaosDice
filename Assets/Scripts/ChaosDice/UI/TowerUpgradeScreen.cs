@@ -112,14 +112,6 @@ namespace ChaosDice
         }
 
 
-        private static void RemoveLegacyUiObject(GameObject target)
-        {
-            if (target == null) return;
-            if (Application.isPlaying) Object.Destroy(target);
-            else Object.DestroyImmediate(target);
-        }
-
-
         internal void AddBoardUpgradeUi(Transform mainHud, Transform field)
         {
 
@@ -400,17 +392,6 @@ namespace ChaosDice
             if (rect != null) Place(rect, x, y, width, height);
         }
 
-        private static void MoveTowerUpgradeQuotingChildren(Transform quoting, Transform section, params string[] childNames)
-        {
-            if (quoting == null || section == null || childNames == null) return;
-
-            for (var i = 0; i < childNames.Length; i++)
-            {
-                var childObject = FindChild(quoting, childNames[i]);
-                if (childObject == null || childObject.transform == section || childObject.transform.parent == section) continue;
-                childObject.transform.SetParent(section, false);
-            }
-        }
         private void BuildBranchRoot(Transform sheet)
         {
             towerUpgradeBranchRoot = AddPixelPanel(sheet, "BranchSelecting", 0f, 0f, 1080f, 1232f, Color.clear, null);

@@ -129,20 +129,6 @@ namespace ChaosDice
         }
 
 
-        private void RefreshCommanderDetailOptionParts(Transform section, string data, int optionIndex)
-        {
-            var option = FindChild(section, "Option" + (char)('A' + optionIndex));
-            if (option == null)
-            {
-                return;
-            }
-
-            var parts = data.Split('|');
-            SetChildLabelText(option.transform, "Title", parts.Length > 0 ? parts[0] : "Upgrade");
-            SetChildLabelText(option.transform, "Amount", parts.Length > 1 ? parts[1] : "+1%");
-            SetChildImageSprite(option.transform, "Icon", CommanderDetailOptionIcon(parts.Length > 2 ? parts[2] : "paw"));
-        }
-
         private void BuildCommanderDetailUpgradeOverlay(Transform parent, int commanderIndex)
         {
             BuildCommanderDetailUpgradeOverlayV2(parent, commanderIndex);
@@ -153,16 +139,6 @@ namespace ChaosDice
             SetVisible(commanderDetailUpgradeOverlayPanel, false);
         }
 
-
-        private void AddCommanderProgressStars(Transform parent, int filled, float x, float y, float spacing, float size, int total)
-        {
-            var startX = x - spacing * (total - 1) * 0.5f;
-            for (var i = 0; i < total; i++)
-            {
-                var color = i < filled ? new Color(1f, 0.66f, 0.08f, 1f) : new Color(0.88f, 0.75f, 0.52f, 0.55f);
-                AddPixelText(parent, "Star" + (i + 1), "*", startX + i * spacing, y, size + 10f, size + 10f, size, color, TextAlignmentOptions.Center);
-            }
-        }
 
         private Sprite CommanderDetailOptionIcon(string key)
         {
@@ -487,12 +463,6 @@ namespace ChaosDice
 
             var meta = manager.GetComponent<MetaProgressionManager>();
             return meta != null ? GetCommanderMasteryRankV2(commander) : 0;
-        }
-
-
-        private static bool CanAffordCommanderBranchV2(MetaProgressionManager meta, int rank)
-        {
-            return rank < CommanderUpgradeV2BranchMaxRank && meta.SilverBell >= MetaConstants.RankCost(rank + 1);
         }
 
 
