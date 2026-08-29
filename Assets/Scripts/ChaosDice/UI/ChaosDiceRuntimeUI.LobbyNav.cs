@@ -34,14 +34,6 @@ namespace ChaosDice
         }
 
 
-        private void ApplyMockupScreenEditPreview()
-        {
-            activeLobbyScreen = LobbyScreenMain;
-            SetVisible(commanderUpgradePanel, false);
-            SetVisible(leaderboardPanel, false);
-            HideMockupOverlays();
-        }
-
         private void ApplyMockupScreenRuntimeVisibility(GameState state)
         {
             if (state == GameState.CommanderSelect)

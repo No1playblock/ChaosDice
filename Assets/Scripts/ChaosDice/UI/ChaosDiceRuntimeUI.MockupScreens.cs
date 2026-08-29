@@ -8,23 +8,6 @@ namespace ChaosDice
     {
         private GameObject settingsOverlayPanel;
 
-        private void BuildMockupScreens(Transform root)
-        {
-            commanderUpgradePanel = CreateCommanderUpgradeMockup(root);
-            commanderDetailUpgradeOverlayPanel = CreateCommanderDetailUpgradeOverlay(commanderUpgradePanel.transform);
-            SetVisible(commanderDetailUpgradeOverlayPanel, false);
-            leaderboardPanel = CreateLeaderboardMockup(root);
-            profileOverlayPanel = CreateProfileOverlayMockup(root);
-            friendAddPanel = CreateFriendAddMockup(root);
-            friendRequestPanel = CreateFriendRequestInboxPanel(root);
-            pauseOverlayPanel = CreatePauseOverlayMockup(root);
-            settingsOverlayPanel = AddPixelPanel(root, "SettingsOverlay", 0, 0, 1080, 1920, ChaosDiceUiPalette.BgYard, skin != null ? skin.SettingsBodyPanel : null);
-            settingsScreen = new SettingsScreen(skin, manager, settingsOverlayPanel, UpdateHudSpeedLabel);
-            settingsOverlayPanel = settingsScreen.CreateSettingsOverlay(root);
-            mockupDiceOverlayPanel = CreateDiceOverlayMockup(root);
-            ApplyMockupScreenEditPreview();
-        }
-
         private void CacheMockupScreens()
         {
             commanderUpgradePanel = FindChild(canvas.transform, "CommanderUpgrade");

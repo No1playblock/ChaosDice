@@ -1868,27 +1868,6 @@ namespace ChaosDice
         }
 
 
-        private static bool ConfigureCurrencyCounterText(TextMeshProUGUI text)
-        {
-            if (text == null)
-            {
-                return false;
-            }
-
-            var changed = !text.enableAutoSizing
-                || !Mathf.Approximately(text.fontSizeMin, 24f)
-                || !Mathf.Approximately(text.fontSizeMax, 27f);
-            if (!changed)
-            {
-                return false;
-            }
-
-            text.enableAutoSizing = true;
-            text.fontSizeMin = 24f;
-            text.fontSizeMax = 27f;
-            return true;
-        }
-
 
 
     }
