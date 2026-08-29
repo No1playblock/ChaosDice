@@ -607,78 +607,9 @@ namespace ChaosDice
 
 
 
-        private void Build()
-        {
-            var existingRoot = transform.Find("ChaosDiceCanvas");
-            if (existingRoot != null)
-            {
-                canvas = existingRoot.GetComponent<Canvas>();
-                if (canvas == null)
-                {
-                    Debug.LogError("[ChaosDiceRuntimeUI] Existing ChaosDiceCanvas has no Canvas component. Fix the authored scene instead of repairing it at runtime.", existingRoot);
-                    return;
-                }
 
-                CacheGeneratedReferences();
-                BindEntityLayerRuntimeReferences();
-                return;
-            }
 
-            canvas = new GameObject("ChaosDiceCanvas").AddComponent<Canvas>();
-            canvas.transform.SetParent(transform, false);
-            ConfigureCanvasInfrastructure(canvas);
-            CreateCanvasVersionMarker(canvas.transform);
 
-            var root = CreatePanel("Root", canvas.transform, new Color(0.04f, 0.05f, 0.08f, 0.88f));
-            ApplySprite(root.GetComponent<Image>(), skin != null ? skin.MainBackground : null, Color.white);
-            Stretch(root.GetComponent<RectTransform>());
-
-            commanderPanel = CreateMainLobbySizedPanel(root.transform);
-            runPanel = CreateMainHudSizedPanel(root.transform);
-            ApplySprite(runPanel != null ? runPanel.GetComponent<Image>() : null, skin != null ? skin.InGameHudBackground : null, new Color(0f, 0f, 0f, 0f));
-            entityLayerPanel = CreateEntityLayerPanel(root.transform);
-            EnsureCurrencyVfxLayer();
-            InitializeCombatHud();
-            combatHud.EnsureScreenVfxLayers();
-            diceOverlayPanel = CreateDiceOverlayPanel(root.transform);
-            rulePanel = CreateRuleSizedPanel(root.transform);
-            gameOverPanel = CreateGameOverSizedPanel(root.transform);
-            BuildMockupScreens(root.transform);
-            inGameProfileOverlayPanel = CreateInGameProfileOverlay(root.transform);
-            SetVisible(inGameProfileOverlayPanel, false);
-            InitializeCombatHud();
-            combatHud.RetrofitIngameVisuals();
-            ApplyInGameProfileTypography();
-            RetrofitSocialVisuals();
-            CreateDebugStateOverlay(root.transform);
-            ApplyEntityLayerOrder();
-            BindEntityLayerRuntimeReferences();
-        }
-
-        private static void ConfigureCanvasInfrastructure(Canvas targetCanvas)
-        {
-            if (targetCanvas == null)
-            {
-                return;
-            }
-
-            ConfigureCanvasRenderMode(targetCanvas);
-            targetCanvas.sortingOrder = 0;
-
-            var scaler = targetCanvas.GetComponent<CanvasScaler>();
-            if (scaler == null)
-            {
-                scaler = targetCanvas.gameObject.AddComponent<CanvasScaler>();
-            }
-
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080, 1920);
-            scaler.matchWidthOrHeight = 0.55f;
-            if (targetCanvas.GetComponent<GraphicRaycaster>() == null)
-            {
-                targetCanvas.gameObject.AddComponent<GraphicRaycaster>();
-            }
-        }
 
         private static void ConfigureCanvasRenderMode(Canvas targetCanvas)
         {
@@ -704,12 +635,7 @@ namespace ChaosDice
         }
 
 
-        private static void CreateCanvasVersionMarker(Transform parent)
-        {
-            var marker = new GameObject(CanvasVersionMarkerName);
-            marker.transform.SetParent(parent, false);
-            marker.SetActive(false);
-        }
+
 
 
 
@@ -890,29 +816,9 @@ namespace ChaosDice
                 }
 
 
-        private GameObject CreateEntityLayerPanel(Transform parent)
-        {
-            var layer = new GameObject("EntityLayer", typeof(RectTransform), typeof(CanvasGroup));
-            layer.transform.SetParent(parent, false);
-            Stretch(layer.GetComponent<RectTransform>());
-            var group = layer.GetComponent<CanvasGroup>();
-            group.blocksRaycasts = true;
-            group.interactable = true;
-            CreatePlacementAreaPanel(layer.transform);
-            CreateBaseBoundaryLinePanel(layer.transform);
-            return layer;
-        }
 
-        private void CreatePlacementAreaPanel(Transform parent)
-        {
-            placementAreaPanel = new GameObject("TowerPlacementArea", typeof(RectTransform), typeof(Image));
-            placementAreaPanel.transform.SetParent(parent, false);
-            placementAreaImage = placementAreaPanel.GetComponent<Image>();
-            placementAreaImage.sprite = ChaosVisuals.SquareSprite;
-            placementAreaImage.color = new Color(0f, 0f, 0f, 0f);
-            placementAreaImage.raycastTarget = false;
-            placementAreaPanel.transform.SetAsFirstSibling();
-        }
+
+
 
         private void BindEntityLayerRuntimeReferences()
         {
@@ -932,48 +838,9 @@ namespace ChaosDice
             lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
         }
 
-        private void CreateBaseBoundaryLinePanel(Transform parent)
-        {
-            baseBoundaryPanel = new GameObject("BaseBoundaryLine", typeof(RectTransform));
-            baseBoundaryPanel.transform.SetParent(parent, false);
-            EnsureBaseBoundaryDashes();
-        }
 
-        private void EnsureBaseBoundaryDashes()
-        {
-            if (baseBoundaryPanel == null)
-            {
-                return;
-            }
 
-            for (var i = 0; i < 22; i++)
-            {
-                var dashName = $"BaseBoundaryDash_{i:D2}";
-                if (FindChild(baseBoundaryPanel.transform, dashName) != null)
-                {
-                    continue;
-                }
 
-                var dash = new GameObject(dashName, typeof(RectTransform), typeof(Image));
-                dash.transform.SetParent(baseBoundaryPanel.transform, false);
-                var image = dash.GetComponent<Image>();
-                image.sprite = ChaosVisuals.SquareSprite;
-                image.color = new Color(1f, 0.95f, 0.55f, 0.88f);
-                image.raycastTarget = false;
-            }
-
-            if (FindChild(baseBoundaryPanel.transform, "BaseBoundaryLabel") == null)
-            {
-                var labelObject = new GameObject("BaseBoundaryLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
-                labelObject.transform.SetParent(baseBoundaryPanel.transform, false);
-                var label = labelObject.GetComponent<TextMeshProUGUI>();
-                label.text = "기지 방어선";
-                label.alignment = TextAlignmentOptions.Center;
-                label.fontSize = 20f;
-                label.color = new Color(1f, 0.96f, 0.68f, 0.95f);
-                label.raycastTarget = false;
-            }
-        }
 
         private void ApplyEntityLayerOrder()
                 {
@@ -1002,38 +869,7 @@ namespace ChaosDice
 
 
 
-        private void CreateDebugStateOverlay(Transform parent)
-        {
-            if (parent == null)
-            {
-                return;
-            }
 
-            var existing = FindChild(parent, "DebugStateOverlay");
-            if (existing != null)
-            {
-                debugStatePanel = existing;
-                debugStateText = FindFirstLabel(existing);
-                return;
-            }
-
-            debugStatePanel = CreatePanel("DebugStateOverlay", parent, new Color(0f, 0f, 0f, 0.72f));
-            var image = debugStatePanel.GetComponent<Image>();
-            image.raycastTarget = false;
-
-            var rect = debugStatePanel.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = new Vector2(18f, -18f);
-            rect.sizeDelta = new Vector2(610f, 166f);
-
-            debugStateText = AddPixelText(debugStatePanel.transform, "DebugStateText", "STATE: -", 0, 0, 584, 140, 24, Color.white, TextAlignmentOptions.Left);
-            debugStateText.raycastTarget = false;
-            debugStateText.enableAutoSizing = false;
-            debugStateText.fontSize = 24f;
-            debugStateText.lineSpacing = -6f;
-        }
 
         private void RefreshDebugState()
         {
@@ -2054,37 +1890,6 @@ namespace ChaosDice
         }
 
 
-        private void EnsureCurrencyVfxLayer()
-        {
-            var root = runPanel != null ? runPanel.transform.parent : canvas != null ? canvas.transform : null;
-            if (root == null)
-            {
-                return;
-            }
 
-            if (currencyVfxLayerPanel == null)
-            {
-                currencyVfxLayerPanel = FindChild(root, "CurrencyVfxLayer");
-            }
-
-            if (currencyVfxLayerPanel == null)
-            {
-                currencyVfxLayerPanel = new GameObject("CurrencyVfxLayer", typeof(RectTransform), typeof(CanvasGroup));
-                currencyVfxLayerPanel.transform.SetParent(root, false);
-                Stretch(currencyVfxLayerPanel.GetComponent<RectTransform>());
-#if UNITY_EDITOR
-                if (!Application.isPlaying)
-                {
-                    EditorUtility.SetDirty(this);
-                    UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
-                }
-#endif
-            }
-
-            var canvasGroup = currencyVfxLayerPanel.GetComponent<CanvasGroup>();
-            canvasGroup.blocksRaycasts = false;
-            canvasGroup.interactable = false;
-            canvasGroup.ignoreParentGroups = false;
-        }
     }
 }
