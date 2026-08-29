@@ -13,47 +13,50 @@ namespace ChaosDice
     {
         private const string GameplayBackgroundName = "GameplayBackground";
 
-        private readonly ChaosDiceUiSkin skin;
-        private readonly GameLoopManager manager;
-        private readonly Canvas canvas;
-        private readonly GameObject runPanel;
-        private readonly GameObject entityLayerPanel;
-        private readonly Image baseHpFill;
+        private readonly Func<ChaosDiceUiSkin> skinAccessor;
+        private readonly Func<GameLoopManager> managerAccessor;
+        private readonly Func<Canvas> canvasAccessor;
+        private readonly Func<GameObject> runPanelAccessor;
+        private readonly Func<GameObject> entityLayerPanelAccessor;
+        private readonly Func<Image> baseHpFillAccessor;
+        private ChaosDiceUiSkin skin => skinAccessor();
+        private GameLoopManager manager => managerAccessor();
+        private Canvas canvas => canvasAccessor();
+        private GameObject runPanel => runPanelAccessor();
+        private GameObject entityLayerPanel => entityLayerPanelAccessor();
+        private Image baseHpFill => baseHpFillAccessor();
         private readonly UltimateRingWidget ultimateRingWidget;
         private readonly CombatScreenVfx screenVfx;
         private readonly CombatRuleFeedback ruleFeedback;
         private TextMeshProUGUI burstAmount;
         private bool dangerVisible;
-        private readonly ChaosDiceRuntimeUI.HudActionSlot[] inGameHudActionSlots;
         private readonly Func<RectTransform> retrofitRunInfoVisuals;
         private readonly Action retrofitDiceOverlayVisuals;
 
         private GameObject gameplayBackgroundPanel;
 
         internal CombatHud(
-            ChaosDiceUiSkin skin,
-            GameLoopManager manager,
-            Canvas canvas,
-            GameObject runPanel,
-            GameObject entityLayerPanel,
-            Image baseHpFill,
+            Func<ChaosDiceUiSkin> skinAccessor,
+            Func<GameLoopManager> managerAccessor,
+            Func<Canvas> canvasAccessor,
+            Func<GameObject> runPanelAccessor,
+            Func<GameObject> entityLayerPanelAccessor,
+            Func<Image> baseHpFillAccessor,
             UltimateRingWidget ultimateRingWidget,
             CombatScreenVfx screenVfx,
             CombatRuleFeedback ruleFeedback,
-            ChaosDiceRuntimeUI.HudActionSlot[] inGameHudActionSlots,
             Func<RectTransform> retrofitRunInfoVisuals,
             Action retrofitDiceOverlayVisuals)
         {
-            this.skin = skin;
-            this.manager = manager;
-            this.canvas = canvas;
-            this.runPanel = runPanel;
-            this.entityLayerPanel = entityLayerPanel;
-            this.baseHpFill = baseHpFill;
+            this.skinAccessor = skinAccessor ?? throw new ArgumentNullException(nameof(skinAccessor));
+            this.managerAccessor = managerAccessor ?? throw new ArgumentNullException(nameof(managerAccessor));
+            this.canvasAccessor = canvasAccessor ?? throw new ArgumentNullException(nameof(canvasAccessor));
+            this.runPanelAccessor = runPanelAccessor ?? throw new ArgumentNullException(nameof(runPanelAccessor));
+            this.entityLayerPanelAccessor = entityLayerPanelAccessor ?? throw new ArgumentNullException(nameof(entityLayerPanelAccessor));
+            this.baseHpFillAccessor = baseHpFillAccessor ?? throw new ArgumentNullException(nameof(baseHpFillAccessor));
             this.ultimateRingWidget = ultimateRingWidget;
             this.screenVfx = screenVfx;
             this.ruleFeedback = ruleFeedback;
-            this.inGameHudActionSlots = inGameHudActionSlots;
             this.retrofitRunInfoVisuals = retrofitRunInfoVisuals;
             this.retrofitDiceOverlayVisuals = retrofitDiceOverlayVisuals;
         }
@@ -233,9 +236,9 @@ namespace ChaosDice
                 return;
             }
 
-            for (var i = 0; i < inGameHudActionSlots.Length; i++)
+            for (var i = 0; i < ChaosDiceRuntimeUI.InGameHudActionSlots.Length; i++)
             {
-                var slot = inGameHudActionSlots[i];
+                var slot = ChaosDiceRuntimeUI.InGameHudActionSlots[i];
                 var target = FindChild(actionBar.transform, slot.Name);
                 if (target == null)
                 {
@@ -320,8 +323,6 @@ namespace ChaosDice
         {
             ruleFeedback.UnbindRuleFeedbackEvents();
         }
-
-        internal void ClearRuleFeedbackItemsForHandoff() => ruleFeedback.ClearRuleFeedbackItemsForHandoff();
 
         internal void HandleRuleFeedbackStateChanged(GameState state)
         {

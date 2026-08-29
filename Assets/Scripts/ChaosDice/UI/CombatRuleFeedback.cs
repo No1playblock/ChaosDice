@@ -11,32 +11,37 @@ namespace ChaosDice
     internal sealed class CombatRuleFeedback
     {
         private readonly Func<string, Sprite> augmentFamilySprite;
-        private readonly Canvas canvas;
+        private readonly Func<Canvas> canvasAccessor;
         private readonly Func<int, GameObject> findRuleCard;
-        private readonly GameLoopManager manager;
+        private readonly Func<GameLoopManager> managerAccessor;
         private readonly Action markOwnerDirty;
-        private readonly GameObject rulePanel;
-        private readonly ChaosDiceUiSkin skin;
-        private readonly Image commanderPortraitImage;
+        private readonly Func<GameObject> rulePanelAccessor;
+        private readonly Func<ChaosDiceUiSkin> skinAccessor;
+        private readonly Func<Image> commanderPortraitImageAccessor;
+        private Canvas canvas => canvasAccessor();
+        private GameLoopManager manager => managerAccessor();
+        private GameObject rulePanel => rulePanelAccessor();
+        private ChaosDiceUiSkin skin => skinAccessor();
+        private Image commanderPortraitImage => commanderPortraitImageAccessor();
 
         internal CombatRuleFeedback(
             Func<string, Sprite> augmentFamilySprite,
-            Canvas canvas,
+            Func<Canvas> canvasAccessor,
             Func<int, GameObject> findRuleCard,
-            GameLoopManager manager,
+            Func<GameLoopManager> managerAccessor,
             Action markOwnerDirty,
-            GameObject rulePanel,
-            ChaosDiceUiSkin skin,
-            Image commanderPortraitImage)
+            Func<GameObject> rulePanelAccessor,
+            Func<ChaosDiceUiSkin> skinAccessor,
+            Func<Image> commanderPortraitImageAccessor)
         {
             this.augmentFamilySprite = augmentFamilySprite;
-            this.canvas = canvas;
+            this.canvasAccessor = canvasAccessor ?? throw new ArgumentNullException(nameof(canvasAccessor));
             this.findRuleCard = findRuleCard;
-            this.manager = manager;
+            this.managerAccessor = managerAccessor ?? throw new ArgumentNullException(nameof(managerAccessor));
             this.markOwnerDirty = markOwnerDirty;
-            this.rulePanel = rulePanel;
-            this.skin = skin;
-            this.commanderPortraitImage = commanderPortraitImage;
+            this.rulePanelAccessor = rulePanelAccessor ?? throw new ArgumentNullException(nameof(rulePanelAccessor));
+            this.skinAccessor = skinAccessor ?? throw new ArgumentNullException(nameof(skinAccessor));
+            this.commanderPortraitImageAccessor = commanderPortraitImageAccessor ?? throw new ArgumentNullException(nameof(commanderPortraitImageAccessor));
         }
 
         private enum RuleFeedbackPoolKind
@@ -823,8 +828,6 @@ namespace ChaosDice
                 item.Graphic.color = color;
             }
         }
-
-        internal void ClearRuleFeedbackItemsForHandoff() => ClearRuleFeedbackItems();
 
         private void ClearRuleFeedbackItems()
         {

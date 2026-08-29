@@ -16,11 +16,16 @@ namespace ChaosDice
         private static readonly Color SettlementGray = new Color32(0x91, 0x91, 0x91, 0xFF);
         private static readonly Color SettlementGold = new Color32(0xFF, 0xC3, 0x34, 0xFF);
 
-        private readonly ChaosDiceUiSkin skin;
-        private readonly GameLoopManager manager;
-        private readonly Canvas canvas;
-        private readonly GameObject runPanel;
-        private readonly Image baseHpFill;
+        private readonly Func<ChaosDiceUiSkin> skinAccessor;
+        private readonly Func<GameLoopManager> managerAccessor;
+        private readonly Func<Canvas> canvasAccessor;
+        private readonly Func<GameObject> runPanelAccessor;
+        private readonly Func<Image> baseHpFillAccessor;
+        private ChaosDiceUiSkin skin => skinAccessor();
+        private GameLoopManager manager => managerAccessor();
+        private Canvas canvas => canvasAccessor();
+        private GameObject runPanel => runPanelAccessor();
+        private Image baseHpFill => baseHpFillAccessor();
         private readonly Func<IEnumerator, Coroutine> startCoroutine;
         private readonly Action<Coroutine> stopCoroutine;
 
@@ -41,19 +46,19 @@ namespace ChaosDice
         private int lastUltimateCommanderId = -1;
 
         internal CombatScreenVfx(
-            ChaosDiceUiSkin skin,
-            GameLoopManager manager,
-            Canvas canvas,
-            GameObject runPanel,
-            Image baseHpFill,
+            Func<ChaosDiceUiSkin> skinAccessor,
+            Func<GameLoopManager> managerAccessor,
+            Func<Canvas> canvasAccessor,
+            Func<GameObject> runPanelAccessor,
+            Func<Image> baseHpFillAccessor,
             Func<IEnumerator, Coroutine> startCoroutine,
             Action<Coroutine> stopCoroutine)
         {
-            this.skin = skin;
-            this.manager = manager;
-            this.canvas = canvas;
-            this.runPanel = runPanel;
-            this.baseHpFill = baseHpFill;
+            this.skinAccessor = skinAccessor ?? throw new ArgumentNullException(nameof(skinAccessor));
+            this.managerAccessor = managerAccessor ?? throw new ArgumentNullException(nameof(managerAccessor));
+            this.canvasAccessor = canvasAccessor ?? throw new ArgumentNullException(nameof(canvasAccessor));
+            this.runPanelAccessor = runPanelAccessor ?? throw new ArgumentNullException(nameof(runPanelAccessor));
+            this.baseHpFillAccessor = baseHpFillAccessor ?? throw new ArgumentNullException(nameof(baseHpFillAccessor));
             this.startCoroutine = startCoroutine;
             this.stopCoroutine = stopCoroutine;
         }

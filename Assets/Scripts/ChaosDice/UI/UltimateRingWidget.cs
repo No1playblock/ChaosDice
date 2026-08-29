@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using ChaosDice.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,7 +9,8 @@ namespace ChaosDice
 {
     internal sealed class UltimateRingWidget
     {
-        private readonly GameObject runPanel;
+        private readonly Func<GameObject> runPanelAccessor;
+        private GameObject runPanel => runPanelAccessor();
         private Image ultimateRingFill;
         private Image ultimateRingBackground;
         private Image ultimateReadyGlow;
@@ -20,16 +20,13 @@ namespace ChaosDice
         private bool ultimateReadyForVisuals;
 
         internal UltimateRingWidget(
-            GameLoopManager manager,
-            GameObject runPanel,
-            ChaosDiceUiSkin skin,
-            Func<IEnumerator, Coroutine> startCoroutine,
+            Func<GameObject> runPanelAccessor,
             Image ultimateRingFill,
             Image ultimateRingBackground,
             Image ultimateReadyGlow,
             RectTransform inGameProfileReadyRect)
         {
-            this.runPanel = runPanel;
+            this.runPanelAccessor = runPanelAccessor ?? throw new ArgumentNullException(nameof(runPanelAccessor));
             this.ultimateRingFill = ultimateRingFill;
             this.ultimateRingBackground = ultimateRingBackground;
             this.ultimateReadyGlow = ultimateReadyGlow;

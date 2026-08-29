@@ -45,7 +45,6 @@ namespace ChaosDice
         private SettingsScreen settingsScreen;
         private ChuruScreen churuScreen;
         private CombatHud combatHud;
-        private bool combatHudEventsBound;
         private TowerUpgradeScreen towerUpgradeScreen;
         private ProfileScreen profileScreen;
         private AvatarPickerScreen avatarPickerScreen;
@@ -428,7 +427,6 @@ namespace ChaosDice
             GameLoopManager.OnBootCompleted += HandleBootCompleted;
             combatHud?.BindRuleFeedbackEvents();
             combatHud?.BindScreenVfxEvents();
-            combatHudEventsBound = combatHud != null;
             if (BalanceDatabaseBootstrap.IsLoaded)
             {
                 HandleBalanceLoaded();
@@ -456,7 +454,6 @@ namespace ChaosDice
             GameLoopManager.OnBootCompleted -= HandleBootCompleted;
             combatHud?.UnbindRuleFeedbackEvents();
             combatHud?.UnbindScreenVfxEvents();
-            combatHudEventsBound = false;
             balanceUiInitialized = false;
             bootUiInitialized = false;
             pendingCommanderRunIndex = -1;
@@ -815,56 +812,44 @@ namespace ChaosDice
         {
             if (combatHud != null)
             {
-                combatHud.UnbindRuleFeedbackEvents();
-                combatHud.UnbindScreenVfxEvents();
-                combatHud.ClearRuleFeedbackItemsForHandoff();
+                return;
             }
 
             var ultimateRingWidget = new UltimateRingWidget(
-                manager,
-                runPanel,
-                skin,
-                StartCoroutine,
+                () => runPanel,
                 ultimateRingFill,
                 ultimateRingBackground,
                 ultimateReadyGlow,
                 Profile.InGameProfileReadyRect);
             var screenVfx = new CombatScreenVfx(
-                skin,
-                manager,
-                canvas,
-                runPanel,
-                baseHpFill,
+                () => skin,
+                () => manager,
+                () => canvas,
+                () => runPanel,
+                () => baseHpFill,
                 StartCoroutine,
                 StopCoroutine);
             var ruleFeedback = new CombatRuleFeedback(
                 AugmentFamilySprite,
-                canvas,
+                () => canvas,
                 FindRuleCard,
-                manager,
+                () => manager,
                 MarkRuleFeedbackOwnerDirty,
-                rulePanel,
-                skin,
-                commanderPortraitImage);
+                () => rulePanel,
+                () => skin,
+                () => commanderPortraitImage);
             combatHud = new CombatHud(
-                skin,
-                manager,
-                canvas,
-                runPanel,
-                entityLayerPanel,
-                baseHpFill,
+                () => skin,
+                () => manager,
+                () => canvas,
+                () => runPanel,
+                () => entityLayerPanel,
+                () => baseHpFill,
                 ultimateRingWidget,
                 screenVfx,
                 ruleFeedback,
-                InGameHudActionSlots,
                 RetrofitRunInfoVisuals,
                 RetrofitDiceOverlayVisuals);
-
-            if (combatHudEventsBound)
-            {
-                combatHud.BindRuleFeedbackEvents();
-                combatHud.BindScreenVfxEvents();
-            }
         }
         private void CacheBoardUpgradeUiReferences()
         {
