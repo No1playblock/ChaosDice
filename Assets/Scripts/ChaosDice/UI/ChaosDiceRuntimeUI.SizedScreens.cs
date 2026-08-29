@@ -123,99 +123,6 @@ namespace ChaosDice
             return panel;
         }
 
-        private void EnsureInGameHudActionBar()
-        {
-            var actionBar = FindChild(runPanel != null ? runPanel.transform : null, "Buttons");
-            if (actionBar == null)
-            {
-                return;
-            }
-
-            var rect = actionBar.GetComponent<RectTransform>();
-            if (rect != null)
-            {
-                PlaceAnchored(rect, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), 0, 108, 1080, 211);
-            }
-
-            var image = actionBar.GetComponent<Image>();
-            if (image != null)
-            {
-                ApplySprite(image, skin != null ? skin.InGameHudTopStatusPanel : null, new Color(0.045f, 0.05f, 0.06f, 0.96f));
-            }
-
-            SyncInGameHudUltimateRingSprites(actionBar.transform);
-
-            if (actionBar.transform.Find(InGameHudActionBarMarkerName) != null || Application.isPlaying)
-            {
-                return;
-            }
-
-            for (var i = actionBar.transform.childCount - 1; i >= 0; i--)
-            {
-                DestroyImmediate(actionBar.transform.GetChild(i).gameObject);
-            }
-
-            BuildInGameHudActionBar(actionBar.transform);
-        }
-
-        private void EnsureInGameHudZoneA()
-        {
-            var strip = FindChild(runPanel != null ? runPanel.transform : null, "TopResourceBar");
-            if (strip == null)
-            {
-                return;
-            }
-
-            var rect = strip.GetComponent<RectTransform>();
-            if (rect != null)
-            {
-                PlaceAnchored(rect, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, 0, 1080, 96);
-            }
-
-            var image = strip.GetComponent<Image>();
-            if (image != null)
-            {
-                ApplySprite(image, skin != null ? skin.InGameHudTopStatusPanel : null, new Color(0.04f, 0.045f, 0.055f, 0.96f));
-            }
-
-            if (strip.transform.Find(InGameHudZoneAMarkerName) != null || Application.isPlaying)
-            {
-                return;
-            }
-
-            var preservedTopText = FindChild(strip.transform, "HudTopText");
-            if (preservedTopText != null)
-            {
-                preservedTopText.transform.SetParent(strip.transform.parent, false);
-            }
-
-            for (var i = strip.transform.childCount - 1; i >= 0; i--)
-            {
-                DestroyImmediate(strip.transform.GetChild(i).gameObject);
-            }
-
-            BuildInGameHudZoneA(strip.transform);
-
-            if (preservedTopText != null)
-            {
-                preservedTopText.transform.SetParent(strip.transform, false);
-                Place(preservedTopText.GetComponent<RectTransform>(), 0, -34, 640, 24);
-                topText = FindFirstLabel(preservedTopText);
-            }
-            else
-            {
-                topText = AddPixelText(strip.transform, "HudTopText", "\uC900\uBE44  |  \uBCF4\uB4DC 0/25", 0, -34, 640, 24, 14,
-                    new Color(1f, 1f, 1f, 0f), TextAlignmentOptions.Center);
-            }
-
-#if UNITY_EDITOR
-            if (!Application.isPlaying)
-            {
-                UnityEditor.EditorUtility.SetDirty(this);
-                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
-            }
-#endif
-        }
 
         private void BuildInGameHudZoneA(Transform strip)
         {
@@ -510,21 +417,6 @@ namespace ChaosDice
             AddMainLobbyV4BottomNav(parent, selected, bottom);
         }
 
-        private void AddNavTab(Transform parent, string commandName, string display, Sprite icon, float x, UiCommand command)
-        {
-            var tab = AddPixelPanel(parent, commandName, x, 0, 360, 170, new Color(0f, 0f, 0f, 0f), null);
-            var button = tab.AddComponent<Button>();
-            button.targetGraphic = tab.GetComponent<Image>();
-            SetUiCommand(tab, command);
-            var iconY = commandName == "LOBBY" ? 68f : 50f;
-            var textY = commandName == "COMMANDERS" ? -28f : commandName == "LOBBY" ? -29f : -38f;
-            AddPixelImage(tab.transform, commandName + "Icon", icon, 0, iconY, 120, 120, Color.white, true);
-            var text = AddPixelText(tab.transform, "Text", display, 0, textY, 260, 56, 32, CreamText(), TextAlignmentOptions.Center);
-            text.enableAutoSizing = false;
-            text.fontSize = 32;
-            text.fontSizeMin = 16.5f;
-            text.fontSizeMax = 30;
-        }
 
         private static void ConfigureDiceActionButtonPressFeedback(Button button)
         {

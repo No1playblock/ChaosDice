@@ -111,11 +111,6 @@ namespace ChaosDice
             }
         }
 
-        private void RemoveLegacyRollControlsUi()
-        {
-            RemoveLegacyUiObject(FindChild(runPanel.transform, "Draw" + "Level" + "Stepper"));
-            RemoveLegacyUiObject(FindChild(runPanel.transform, "DRAW_STEPPER_TOGGLE"));
-        }
 
         private static void RemoveLegacyUiObject(GameObject target)
         {
@@ -161,52 +156,7 @@ namespace ChaosDice
             group.interactable = true;
         }
 
-        private void RebuildTowerUpgradeOverlayChildren()
-        {
-            if (towerUpgradeOverlay == null) return;
-            for (var i = towerUpgradeOverlay.transform.childCount - 1; i >= 0; i--)
-            {
-                DestroyUiObject(towerUpgradeOverlay.transform.GetChild(i).gameObject);
-            }
-            BuildTowerUpgradeOverlayChildren();
-        }
 
-        private void RebuildTowerUpgradeQuoting(Transform sheet)
-        {
-            if (towerUpgradeOverlay == null || sheet == null) return;
-
-            for (var i = towerUpgradeOverlay.transform.childCount - 1; i >= 0; i--)
-            {
-                var child = towerUpgradeOverlay.transform.GetChild(i);
-                if (child.name.StartsWith("TowerUpgradeUx_", System.StringComparison.Ordinal))
-                {
-                    DestroyUiObject(child.gameObject);
-                }
-            }
-
-            var marker = new GameObject(TowerUpgradeUxVersionMarker, typeof(RectTransform));
-            marker.transform.SetParent(towerUpgradeOverlay.transform, false);
-
-            var legacyHeaderNames = new[]
-            {
-                "DragHandle", "UPGRADE_CLOSE", "TowerPortraitFallback", "TowerPortrait",
-                "FactionName", "TowerStatus", "TierBadge", "PathChip"
-            };
-            for (var i = 0; i < legacyHeaderNames.Length; i++)
-            {
-                var legacy = FindChild(sheet, legacyHeaderNames[i]);
-                if (legacy != null && legacy.transform.parent == sheet)
-                {
-                    DestroyUiObject(legacy);
-                }
-            }
-
-            var existingQuote = FindChild(sheet, "Quoting");
-            if (existingQuote != null) DestroyUiObject(existingQuote);
-            BuildQuotingRoot(sheet);
-            ApplyTowerUpgradeAssetSkin(sheet);
-            CacheTowerUpgradeOverlayReferences();
-        }
         internal void RetrofitTowerUpgradeOverlayForEditor()
         {
             // The editor command can run before runtime lifecycle caching has populated runPanel.
@@ -392,51 +342,6 @@ namespace ChaosDice
             return section;
         }
 
-        private static void EnsureTowerUpgradeQuotingSectionHierarchy(Transform quoting)
-        {
-            if (quoting == null) return;
-
-            var chromeSection = EnsureTowerUpgradeQuotingSection(quoting, "ChromeSection");
-            var towerSummarySection = EnsureTowerUpgradeQuotingSection(quoting, "TowerSummarySection");
-            var axisSection = EnsureTowerUpgradeQuotingSection(quoting, "AxisSection");
-            var boardRailSection = EnsureTowerUpgradeQuotingSection(quoting, "BoardRailSection");
-            var actionSection = EnsureTowerUpgradeQuotingSection(quoting, "ActionSection");
-
-            MoveTowerUpgradeQuotingChildren(quoting, chromeSection, "DragHandle", "UPGRADE_CLOSE");
-            MoveTowerUpgradeQuotingChildren(quoting, towerSummarySection, "TowerPortrait", "FactionName", "TowerStatus", "TierBadge", "PathChip", "SellButton");
-
-            for (var i = 0; i < QuotingAxisOrder.Length; i++)
-            {
-                var axisRow = axisSection.Find("Axis_" + i);
-                if (axisRow == null)
-                {
-                    axisRow = new GameObject("Axis_" + i, typeof(RectTransform)).transform;
-                    axisRow.SetParent(axisSection, false);
-                }
-                MoveTowerUpgradeQuotingChildren(quoting, axisRow, "AxisIcon_" + i, "AxisLabel_" + i, "AxisTrack_" + i, "AxisValue_" + i);
-                axisRow.SetSiblingIndex(i + 1);
-            }
-            MoveTowerUpgradeQuotingChildren(quoting, axisSection, "AxisNote", "PriceBox");
-            MoveTowerUpgradeQuotingChildren(quoting, boardRailSection, "RailCaption");
-            for (var i = 0; i < SlotLayout.Count; i++)
-            {
-                MoveTowerUpgradeQuotingChildren(quoting, boardRailSection, "RailCell_" + i);
-            }
-            MoveTowerUpgradeQuotingChildren(quoting, actionSection, "UPGRADE_PAY");
-
-            var legacyPriceSection = quoting.Find("PriceSection");
-            if (legacyPriceSection != null && legacyPriceSection.childCount == 0)
-            {
-                DestroyUiObject(legacyPriceSection.gameObject);
-            }
-
-            chromeSection.SetSiblingIndex(0);
-            towerSummarySection.SetSiblingIndex(1);
-            axisSection.SetSiblingIndex(2);
-            boardRailSection.SetSiblingIndex(3);
-            actionSection.SetSiblingIndex(4);
-            ApplyCurrentTowerUpgradeQuotingLayout(quoting);
-        }
 
         private static void ApplyCurrentTowerUpgradeQuotingLayout(Transform quoting)
         {
@@ -1025,10 +930,6 @@ namespace ChaosDice
             }
         }
 
-        private static string FactionShortName(TowerFaction faction)
-        {
-            return faction == TowerFaction.Alley ? "길냥이" : faction == TowerFaction.Sniper ? "저격수" : "흑묘";
-        }
 
         private static string AttackTypeShort(TowerAttackType attackType)
         {

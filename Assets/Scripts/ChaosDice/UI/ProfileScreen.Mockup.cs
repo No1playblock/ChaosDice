@@ -10,20 +10,6 @@ namespace ChaosDice
     internal sealed partial class ProfileScreen
     {
 
-        private string GetCommanderPassiveTitle(CommanderProfile commander)
-        {
-            return commander != null && !string.IsNullOrEmpty(commander.GamblingStyleLabel) ? commander.GamblingStyleLabel + " \uAC15\uD654" : "\uBCA0\uD305\uBE44\uC728 \uAC15\uD654";
-        }
-
-        private string GetCommanderAbilityTitle(CommanderProfile commander)
-        {
-            if (commander == null || string.IsNullOrEmpty(commander.UltimateSummary))
-            {
-                return "\uC0AC\uC778 \uBCF4\uB108\uC2A4";
-            }
-
-            return "\uC0AC\uC778 \uBCF4\uB108\uC2A4";
-        }
 
         internal GameObject CreateProfileOverlayMockup(Transform parent)
         {

@@ -540,32 +540,6 @@ namespace ChaosDice
             }
         }
 
-        private void AddLeaderboardWave(Transform parent, int wave)
-        {
-            var waveGroup = AddPixelPanel(parent, "Wave", 270.01f, 0, 348.6f, 88, new Color(1f, 1f, 1f, 0f), null);
-            var image = waveGroup.GetComponent<Image>();
-            image.raycastTarget = false;
-            var layout = waveGroup.AddComponent<HorizontalLayoutGroup>();
-            layout.childAlignment = TextAnchor.MiddleRight;
-            layout.childControlWidth = true;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = false;
-            layout.spacing = 0f;
-            layout.padding = new RectOffset(0, 0, 0, 0);
-
-            var label = AddPixelText(waveGroup.transform, "WaveLabel", "웨이브", 0, 0, 183.15f, 88, 34, InkText(), TextAlignmentOptions.Right);
-            label.raycastTarget = false;
-            var labelLayout = label.gameObject.AddComponent<LayoutElement>();
-            labelLayout.preferredWidth = 183.15f;
-            labelLayout.preferredHeight = 88f;
-
-            var count = AddPixelText(waveGroup.transform, "WaveCount", wave.ToString(), 0, 0, 94.06f, 88, 54.11f, InkText(), TextAlignmentOptions.Left);
-            count.raycastTarget = false;
-            var countLayout = count.gameObject.AddComponent<LayoutElement>();
-            countLayout.minWidth = 94.06f;
-            countLayout.preferredHeight = 88f;
-        }
 
         private void AddLeaderboardMyRankRow(Transform parent)
         {

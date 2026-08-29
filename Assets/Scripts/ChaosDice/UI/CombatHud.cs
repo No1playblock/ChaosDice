@@ -65,43 +65,6 @@ namespace ChaosDice
         /// Keeps the opaque battlefield art below pooled enemy/tower views while
         /// leaving the interactive HUD above the entity layer.
         /// </summary>
-        private void EnsureGameplayEntityVisibilityLayer()
-        {
-            if (entityLayerPanel == null || runPanel == null)
-            {
-                return;
-            }
-
-            gameplayBackgroundPanel = FindChild(entityLayerPanel.transform, GameplayBackgroundName);
-            if (gameplayBackgroundPanel == null)
-            {
-                gameplayBackgroundPanel = new GameObject(
-                    GameplayBackgroundName,
-                    typeof(RectTransform),
-                    typeof(CanvasRenderer),
-                    typeof(Image));
-                gameplayBackgroundPanel.transform.SetParent(entityLayerPanel.transform, false);
-            }
-
-            var backgroundRect = gameplayBackgroundPanel.GetComponent<RectTransform>();
-            Stretch(backgroundRect);
-            gameplayBackgroundPanel.transform.SetAsFirstSibling();
-
-            var backgroundImage = gameplayBackgroundPanel.GetComponent<Image>();
-            ApplySprite(
-                backgroundImage,
-                skin != null ? skin.InGameHudBackground : null,
-                Color.clear);
-            backgroundImage.raycastTarget = false;
-
-            var hudRootImage = runPanel.GetComponent<Image>();
-            if (hudRootImage != null)
-            {
-                hudRootImage.sprite = null;
-                hudRootImage.color = Color.clear;
-                hudRootImage.raycastTarget = false;
-            }
-        }
 
         internal GameObject DangerVignetteLayerPanel => screenVfx.DangerVignetteLayerPanel;
         internal GameObject ScreenVfxLayerPanel => screenVfx.ScreenVfxLayerPanel;
@@ -328,20 +291,6 @@ namespace ChaosDice
         {
             ruleFeedback.HandleRuleFeedbackStateChanged(state);
         }
-
-        private void EnsureSummaryHeader(Transform summary, string name, string icon, float x)
-        {
-            var header = FindChild(summary, name);
-            if (header == null)
-            {
-                header = AddPixelPanel(summary, name, x, 48f, 250f, 42f,
-                    ChaosDiceUiPalette.PanelBrownDeep, null);
-                // TODO(color): 통산 카드 전용 픽토 에셋이 확정되면 텍스트 아이콘을 교체한다.
-                AddPixelText(header.transform, "Icon", icon, 0f, 0f, 220f, 34f, 22f,
-                    ChaosDiceUiPalette.TextOnDark, TextAlignmentOptions.Center);
-            }
-        }
-
 
 
         internal static T GetOrAddComponent<T>(GameObject target) where T : Component

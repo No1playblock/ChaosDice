@@ -128,33 +128,6 @@ namespace ChaosDice
             RefreshCommanderDetailUpgradeOverlayPartsV2(modal, commander);
         }
 
-        private void RefreshCommanderDetailSectionParts(Transform modal, string sectionName, string title, string progress, int rank, int cost, string commandName, string[] options)
-        {
-            var section = FindChild(modal, sectionName);
-            if (section == null)
-            {
-                return;
-            }
-
-            SetChildLabelText(section.transform, "Title", title);
-            SetChildLabelText(section.transform, "Progress", progress);
-            for (var i = 0; i < 3 && i < options.Length; i++)
-            {
-                RefreshCommanderDetailOptionParts(section.transform, options[i], i);
-            }
-
-            var rankButton = FindChild(section.transform, commandName);
-            if (rankButton != null)
-            {
-                SetChildImageSprite(rankButton.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null);
-                SetChildLabelText(rankButton.transform, "Cost", cost.ToString());
-                var button = rankButton.GetComponent<Button>();
-                if (button != null)
-                {
-                    button.interactable = rank < CommanderUpgradeMaxRank && GetMetaSilverBellCount(manager) >= cost;
-                }
-            }
-        }
 
         private void RefreshCommanderDetailOptionParts(Transform section, string data, int optionIndex)
         {
@@ -180,25 +153,6 @@ namespace ChaosDice
             SetVisible(commanderDetailUpgradeOverlayPanel, false);
         }
 
-        private void AddCommanderDetailOption(Transform parent, string data, int optionIndex, bool selected, float x, float y)
-        {
-            var parts = data.Split('|');
-            var title = parts.Length > 0 ? parts[0] : "\uAC15\uD654";
-            var amount = parts.Length > 1 ? parts[1] : "+1%";
-            var iconKey = parts.Length > 2 ? parts[2] : "paw";
-            var option = AddPixelPanel(parent, "Option" + (char)('A' + optionIndex), x, y, 255, 280, selected ? new Color(1f, 0.82f, 0.26f, 0.96f) : new Color(0.88f, 0.82f, 0.73f, 0.96f), skin != null ? skin.CommanderOverlayPassiveOption : null);
-            if (selected)
-            {
-                AddPixelImage(option.transform, "CheckedBorder", skin != null ? skin.CommanderOverlayOptionCheckedBorder : null, 0, 0, 268, 294, Color.white, false);
-            }
-
-            var badge = AddPixelPanel(option.transform, "RankBadge", -92, 102, 60, 52, new Color(0.52f, 0.50f, 0.48f, 1f), skin != null ? skin.CommanderOverlayRankLetterBadge : null);
-            AddPixelText(badge.transform, "Letter", ((char)('A' + optionIndex)).ToString(), 0, 0, 44, 42, 28, Color.white, TextAlignmentOptions.Center);
-            AddPixelImage(option.transform, "Icon", CommanderDetailOptionIcon(iconKey), 0, 50, 112, 112, Color.white, true);
-            AddPixelText(option.transform, "Title", title, 0, -54, 210, 54, 28, InkText(), TextAlignmentOptions.Center);
-            AddPixelText(option.transform, "Amount", amount, 0, -98, 170, 52, 34, InkText(), TextAlignmentOptions.Center);
-            AddCommanderProgressStars(option.transform, selected ? 2 : 1, 0, -132, 30, 28, 3);
-        }
 
         private void AddCommanderProgressStars(Transform parent, int filled, float x, float y, float spacing, float size, int total)
         {
@@ -236,43 +190,6 @@ namespace ChaosDice
             }
         }
 
-        private string[] CommanderDetailPassiveOptions(CommanderProfile commander)
-        {
-            switch (commander != null ? commander.Archetype : CommanderArchetype.BetSize)
-            {
-                case CommanderArchetype.ExtraRoll:
-                    return new[] { "\uAE30\uBCF8 \uB9AC\uB864|+1\uD68C|reroll", "\uBB34\uB8CC \uB9AC\uB864|+2\uD68C|dice", "\uC720\uC9C0 \uD655\uB960|+8%|paw" };
-                case CommanderArchetype.Jackpot:
-                    return new[] { "\uC57C\uCD94 \uBC30\uC728|+4%|dice", "\uC7AD\uD31F \uD655\uB960|+6%|gem", "\uD3EC\uCE74 \uBC30\uC728|+3%|gold" };
-                case CommanderArchetype.Downside:
-                    return new[] { "\uD658\uAE09 \uBE44\uC728|+3%|gold", "\uC190\uC2E4 \uBCF4\uD638|+6%|paw", "\uBCF4\uD638 \uD69F\uC218|+1\uD68C|time" };
-                case CommanderArchetype.DiceCraft:
-                    return new[] { "6 \uD655\uB960\u2191|24.5%|dice", "\uCDA9\uC804 \uAC00\uC18D|+1\uCE78|time", "\uBD88\uC6B4 \uC644\uD654|1\uD68C|reroll" };
-                case CommanderArchetype.Combo:
-                    return new[] { "\uCF64\uBCF4 \uAC15\uD654|+5%|gold", "\uCF64\uBCF4 \uCDA9\uC804|+1\uCE78|dice", "\uC0C1\uD55C \uB3CC\uD30C|+16%|gem" };
-                default:
-                    return new[] { "\uAE30\uBCF8 \uBCA0\uD305|+2%|dice", "\uACE8\uB4DC \uBCA0\uD305|+4%|gold", "\uBCF4\uC11D \uBCA0\uD305|+3%|gem" };
-            }
-        }
-
-        private string[] CommanderDetailAbilityOptions(CommanderProfile commander)
-        {
-            switch (commander != null ? commander.Archetype : CommanderArchetype.BetSize)
-            {
-                case CommanderArchetype.ExtraRoll:
-                    return new[] { "\uBCF5\uAD6C \uD655\uB960|+3%|reroll", "\uC0AC\uC778 \uD6A8\uACFC|+6%|paw", "\uC9C0\uC18D \uC2DC\uAC04|+2\uCD08|time" };
-                case CommanderArchetype.Jackpot:
-                    return new[] { "\uC0AC\uC778 \uB4F1\uC7A5|+3%|note", "\uC7AD\uD31F \uD6A8\uACFC|+6%|gem", "\uBCF4\uB108\uC2A4 \uC2DC\uAC04|+2\uCD08|time" };
-                case CommanderArchetype.Downside:
-                    return new[] { "\uAD6C\uC81C \uD655\uB960|+3%|paw", "\uC0AC\uC778 \uD6A8\uACFC|+6%|gold", "\uC9C0\uC18D \uC2DC\uAC04|+2\uCD08|time" };
-                case CommanderArchetype.DiceCraft:
-                    return new[] { "\uAD81\uADF9 6 \uD655\uB960\u2191|52%|dice", "\uD3ED\uBC1C \uD68C\uC804|2\uCE78|time", "6 \uC5EC\uC6B4|+3%|paw" };
-                case CommanderArchetype.Combo:
-                    return new[] { "\uD3ED\uC8FC \uAC15\uD654|+35%|gold", "\uD3ED\uC8FC \uD68C\uC804|2\uCE78|reroll", "\uD3ED\uC8FC \uC774\uC6D4|1\uD68C|time" };
-                default:
-                    return new[] { "\uC0AC\uC778 \uB4F1\uC7A5|+3%|note", "\uC0AC\uC778 \uD6A8\uACFC|+6%|paw", "\uC0AC\uC778 \uC9C0\uC18D \uC2DC\uAC04|+2\uCD08|time" };
-            }
-        }
 
         internal void UpgradeCommanderDetailBranch(string branchId, int silverBellCost)
         {
@@ -572,48 +489,12 @@ namespace ChaosDice
             return meta != null ? GetCommanderMasteryRankV2(commander) : 0;
         }
 
-        private bool CanUpgradeCommander(CommanderProfile commander)
-        {
-            if (commander == null || manager == null)
-            {
-                return false;
-            }
-
-            var meta = manager.GetComponent<MetaProgressionManager>();
-            if (meta == null)
-            {
-                return false;
-            }
-
-            for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
-            {
-                var passiveRank = meta.GetCommanderBranchRank(commander.Id, CommanderBranchIdV2(false, i));
-                var ultimateRank = meta.GetCommanderBranchRank(commander.Id, CommanderBranchIdV2(true, i));
-                if (CanAffordCommanderBranchV2(meta, passiveRank) || CanAffordCommanderBranchV2(meta, ultimateRank))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
 
         private static bool CanAffordCommanderBranchV2(MetaProgressionManager meta, int rank)
         {
             return rank < CommanderUpgradeV2BranchMaxRank && meta.SilverBell >= MetaConstants.RankCost(rank + 1);
         }
 
-        private int GetCommanderInvestedBranchCountV2(CommanderProfile commander)
-        {
-            var count = 0;
-            for (var i = 0; i < CommanderUpgradeV2BranchCount; i++)
-            {
-                if (GetCommanderBranchRank(commander, CommanderBranchIdV2(false, i)) > 0) count++;
-                if (GetCommanderBranchRank(commander, CommanderBranchIdV2(true, i)) > 0) count++;
-            }
-
-            return count;
-        }
 
         private static string CommanderUpgradeCardName(CommanderProfile commander, int index)
         {
@@ -621,11 +502,5 @@ namespace ChaosDice
             return "CommanderCard_" + id;
         }
 
-        private void AddIconBox(Transform parent, Vector2 min, Vector2 max)
-        {
-            var box = CreatePanel("PortraitBox", parent, new Color(0.18f, 0.13f, 0.25f, 1f));
-            Anchor(box.GetComponent<RectTransform>(), min, max);
-            AddIcon(box.transform, "PortraitIcon", skin != null ? skin.IconCommanderUpgrade : null, 90);
-        }
     }
 }

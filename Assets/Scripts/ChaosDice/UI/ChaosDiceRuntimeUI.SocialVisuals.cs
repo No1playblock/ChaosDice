@@ -152,28 +152,6 @@ namespace ChaosDice
             MakeSocialImagesOpaque(root, backdrop);
         }
 
-        private void EnsureLeaderboardHeaderIcon(GameObject parent, string name, Sprite sprite)
-        {
-            if (parent == null)
-            {
-                return;
-            }
-
-            var icon = FindChild(parent.transform, name);
-            if (icon == null)
-            {
-                icon = AddPixelImage(parent.transform, name, sprite, 0, 0, 64, 64, ChaosDiceUiPalette.TextDisabled, true).gameObject;
-            }
-
-            var image = icon.GetComponent<Image>();
-            if (image != null)
-            {
-                image.sprite = sprite;
-                image.preserveAspect = true;
-                image.raycastTarget = false;
-                image.color = ChaosDiceUiPalette.TextDisabled;
-            }
-        }
 
         private void RetrofitLeaderboardPlayerPortrait(Transform root)
         {

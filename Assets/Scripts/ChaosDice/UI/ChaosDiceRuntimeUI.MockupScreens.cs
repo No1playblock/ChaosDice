@@ -41,33 +41,6 @@ namespace ChaosDice
             mockupDiceOverlayPanel = FindChild(canvas.transform, "MockupDiceOverlay");
         }
 
-        private void SetInfoPillLabel(Transform modal, string pillName, string value)
-        {
-            var pill = FindChild(modal, pillName);
-            if (pill != null)
-            {
-                SetChildLabelText(pill.transform, "Label", value);
-            }
-        }
-
-        private void SetInfoPillIcon(Transform modal, string pillName, Sprite sprite)
-        {
-            var pill = FindChild(modal, pillName);
-            if (pill != null)
-            {
-                SetChildImageSprite(pill.transform, "Icon", sprite);
-            }
-        }
-
-        private static Color OnDarkText()
-        {
-            return new Color(0.988f, 0.941f, 0.894f);
-        }
-
-        private static Color DisabledText()
-        {
-            return new Color(0.557f, 0.522f, 0.475f);
-        }
 
     }
 }

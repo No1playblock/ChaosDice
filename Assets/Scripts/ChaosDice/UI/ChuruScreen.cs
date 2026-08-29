@@ -249,59 +249,6 @@ namespace ChaosDice
             }
         }
 
-        private GameObject FindLobbyTopBar(Transform screenRoot)
-        {
-            return FindChild(screenRoot, "TopResourceBar") ?? FindChild(screenRoot, "TopNavBar");
-        }
-
-        private void ConfigureLobbyChuruChip(GameObject slot)
-        {
-            if (slot == null)
-            {
-                return;
-            }
-
-            Place(slot.GetComponent<RectTransform>(), -120f, 0f, 240f, 92f);
-            var background = slot.GetComponent<Image>();
-            if (background != null)
-            {
-                background.sprite = null;
-                background.color = Color.clear;
-                background.raycastTarget = false;
-            }
-
-            var iconObject = FindChild(slot.transform, "ChuruIcon");
-            if (iconObject != null)
-            {
-                Place(iconObject.GetComponent<RectTransform>(), -78f, 14f, 48f, 48f);
-                var icon = iconObject.GetComponent<Image>();
-                if (icon != null)
-                {
-                    icon.sprite = skin != null ? skin.IconChuru : null;
-                    icon.color = Color.white;
-                    icon.preserveAspect = true;
-                    icon.raycastTarget = false;
-                    iconObject.SetActive(icon.sprite != null);
-                }
-            }
-
-            ConfigureLobbyChuruText(
-                FindChild(slot.transform, "LobbyChuruAmount"),
-                26f,
-                14f,
-                150f,
-                44f,
-                30f,
-                ChaosDiceUiPalette.TextBody);
-            ConfigureLobbyChuruText(
-                FindChild(slot.transform, "LobbyChuruTimer"),
-                0f,
-                -28f,
-                200f,
-                30f,
-                22f,
-                ChaosDiceUiPalette.TextSecondary);
-        }
 
         private static void ConfigureLobbyChuruText(
             GameObject holder,
@@ -335,30 +282,5 @@ namespace ChaosDice
             }
         }
 
-        private static bool SetProfileElementGeometry(
-            Transform profile,
-            string objectName,
-            float x,
-            float y,
-            float width,
-            float height)
-        {
-            var target = FindChild(profile, objectName);
-            var rect = target != null ? target.GetComponent<RectTransform>() : null;
-            if (rect == null)
-            {
-                return false;
-            }
-
-            var position = new Vector2(x, y);
-            var size = new Vector2(width, height);
-            if (rect.anchoredPosition == position && rect.sizeDelta == size)
-            {
-                return false;
-            }
-
-            Place(rect, x, y, width, height);
-            return true;
-        }
     }
 }

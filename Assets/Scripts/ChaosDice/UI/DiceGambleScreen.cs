@@ -224,13 +224,6 @@ namespace ChaosDice
             }
         }
 
-        private void OpenMockupDiceOverlay()
-        {
-            var gold = GetAvailableGold(manager);
-            SelectDiceStake(gold >= 320 ? 320 : Mathf.Min(gold, 20));
-            RollDicePreview();
-            SetVisible(mockupDiceOverlayPanel, true);
-        }
 
         internal void ConfirmMockupDiceOverlay()
         {
@@ -425,30 +418,6 @@ namespace ChaosDice
             diceOverlayPanel.SetActive(false);
         }
 
-        private GameObject CreateDiceSpinLayer(Transform parent, GameObject face, GameObject border, int slot)
-        {
-            if (parent == null)
-            {
-                return null;
-            }
-
-            var sprite = skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0
-                ? skin.DiceSpinFrames[0]
-                : null;
-            var image = AddPixelImage(parent, $"DICE_SPIN_{slot}", sprite, 0, 0, DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT, Color.white, true);
-            var spin = image.gameObject;
-            if (border != null)
-            {
-                spin.transform.SetSiblingIndex(border.transform.GetSiblingIndex());
-            }
-            else if (face != null)
-            {
-                spin.transform.SetSiblingIndex(face.transform.GetSiblingIndex() + 1);
-            }
-
-            spin.SetActive(false);
-            return spin;
-        }
 
         internal void ConfirmDiceOverlay()
                 {
@@ -537,39 +506,6 @@ namespace ChaosDice
             return true;
         }
 
-        private void SyncDiceHoldBordersWithReference()
-        {
-            if (overlayDiceBorders.Length <= 3 || overlayDiceBorders[3] == null)
-            {
-                return;
-            }
-
-            var referenceImage = overlayDiceBorders[3];
-            var referenceRect = referenceImage.GetComponent<RectTransform>();
-            for (var i = 0; i < overlayDiceBorders.Length; i++)
-            {
-                var border = overlayDiceBorders[i];
-                if (border == null || border == referenceImage)
-                {
-                    continue;
-                }
-
-                border.sprite = referenceImage.sprite;
-                border.type = referenceImage.type;
-                border.preserveAspect = referenceImage.preserveAspect;
-                var rect = border.GetComponent<RectTransform>();
-                if (referenceRect != null && rect != null)
-                {
-                    rect.anchorMin = referenceRect.anchorMin;
-                    rect.anchorMax = referenceRect.anchorMax;
-                    rect.pivot = referenceRect.pivot;
-                    rect.sizeDelta = referenceRect.sizeDelta;
-                    rect.anchoredPosition = referenceRect.anchoredPosition;
-                    rect.localScale = referenceRect.localScale;
-                    rect.localRotation = referenceRect.localRotation;
-                }
-            }
-        }
 
         internal void RollDiceOverlay()
         {
@@ -607,41 +543,6 @@ namespace ChaosDice
             StartDiceRollPresentation();
         }
 
-        private void ConfigureDiceSpinLayer(GameObject spin)
-        {
-            if (spin == null)
-            {
-                return;
-            }
-
-            var rect = spin.GetComponent<RectTransform>();
-            if (rect != null)
-            {
-                rect.sizeDelta = new Vector2(DICE_SPIN_WIDTH, DICE_SPIN_HEIGHT);
-            }
-
-            var image = spin.GetComponent<Image>();
-            if (image != null)
-            {
-                image.raycastTarget = false;
-                if (image.sprite == null && skin != null && skin.DiceSpinFrames != null && skin.DiceSpinFrames.Length > 0)
-                {
-                    image.sprite = skin.DiceSpinFrames[0];
-                    image.color = Color.white;
-                }
-            }
-
-            var animator = spin.GetComponent<Animator>();
-            if (animator == null)
-            {
-                animator = spin.AddComponent<Animator>();
-            }
-
-            if (animator.runtimeAnimatorController == null && skin != null)
-            {
-                animator.runtimeAnimatorController = skin.DiceSpinController;
-            }
-        }
 
         internal void OpenDiceOverlay()
         {

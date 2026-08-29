@@ -169,15 +169,6 @@ namespace ChaosDice
             return tier == "Platinum" ? skin.RuleTierIconPlatinum : tier == "Silver" ? skin.RuleTierIconSilver : skin.RuleTierIconGold;
         }
 
-        private static Color RuleTint(string tier)
-        {
-            return tier == "Platinum" ? new Color(0.98f, 0.86f, 1f, 1f) : tier == "Silver" ? new Color(0.96f, 0.92f, 0.84f, 1f) : new Color(1f, 0.88f, 0.50f, 1f);
-        }
-
-        private static Color RuleRefreshTint(string tier)
-        {
-            return tier == "Platinum" ? new Color(0.50f, 0.22f, 0.78f, 1f) : tier == "Silver" ? new Color(0.38f, 0.39f, 0.40f, 1f) : new Color(0.76f, 0.49f, 0.08f, 1f);
-        }
 
         private static Color RuleRefreshDisabledColor()
         {
@@ -219,24 +210,6 @@ namespace ChaosDice
             return tier == "Platinum" ? new Color(0.10f, 0.09f, 0.20f, 1f) : InkText();
         }
 
-        private GameObject CreateRulePanel(Transform parent)
-        {
-            var panel = CreatePanel("RuleDraft", parent, new Color(0.07f, 0.08f, 0.12f, 0.96f));
-            Stretch(panel.GetComponent<RectTransform>(), 72f, 72f, 72f, 72f);
-            var layout = panel.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(44, 44, 64, 64);
-            layout.spacing = 24;
-
-            AddLabel(panel.transform, "RULE DRAFT", 50, TextAlignmentOptions.Center);
-            ruleText = AddLabel(panel.transform, string.Empty, 28, TextAlignmentOptions.Center);
-            MakeButton(panel.transform, GetRuleCardName(0), () => GameLoopRequestBus.RequestRuleChoice(0), new Color(0.95f, 0.66f, 0.20f), UiCommand.RuleChoice, 0);
-            MakeButton(panel.transform, GetRuleRefreshButtonName(0), () => RefreshRuleChoice(0), new Color(0.72f, 0.50f, 0.16f), UiCommand.RuleRefresh, 0);
-            MakeButton(panel.transform, GetRuleCardName(1), () => GameLoopRequestBus.RequestRuleChoice(1), new Color(0.30f, 0.66f, 0.96f), UiCommand.RuleChoice, 1);
-            MakeButton(panel.transform, GetRuleRefreshButtonName(1), () => RefreshRuleChoice(1), new Color(0.46f, 0.48f, 0.52f), UiCommand.RuleRefresh, 1);
-            MakeButton(panel.transform, GetRuleCardName(2), () => GameLoopRequestBus.RequestRuleChoice(2), new Color(0.35f, 0.82f, 0.56f), UiCommand.RuleChoice, 2);
-            MakeButton(panel.transform, GetRuleRefreshButtonName(2), () => RefreshRuleChoice(2), new Color(0.45f, 0.22f, 0.70f), UiCommand.RuleRefresh, 2);
-            return panel;
-        }
 
         internal void RefreshRule()
         {
@@ -327,37 +300,6 @@ namespace ChaosDice
                     }
                 }
 
-        private void ConfigureRuleBranchLayout(GameObject branch)
-        {
-            var layout = branch.GetComponent<HorizontalLayoutGroup>();
-            if (layout == null)
-            {
-                layout = branch.AddComponent<HorizontalLayoutGroup>();
-            }
-
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.spacing = 8f;
-            layout.childControlWidth = false;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = false;
-        }
-
-        private static void ClearRuleBranchPanels(Transform branchRoot)
-        {
-            for (var i = branchRoot.childCount - 1; i >= 0; i--)
-            {
-                var child = branchRoot.GetChild(i);
-                if (Application.isPlaying)
-                {
-                    Object.Destroy(child.gameObject);
-                }
-                else
-                {
-                    Object.DestroyImmediate(child.gameObject);
-                }
-            }
-        }
 
         private static string[] GetRuleBranchNames(RuleDefinition rule)
         {

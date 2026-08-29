@@ -107,17 +107,5 @@ namespace ChaosDice
             return true;
         }
 
-        private void AddLeaderboardNavButton(Transform parent, string commandName, string display, Sprite icon, Sprite tabSprite, float x, bool selected)
-        {
-            var tab = AddPixelPanel(parent, commandName, x, 0, 340, 160, selected ? ChaosDiceUiPalette.HighlightSelect : ChaosDiceUiPalette.PanelSunken, tabSprite);
-            var button = tab.AddComponent<Button>();
-            button.targetGraphic = tab.GetComponent<Image>();
-            var command = commandName == "COMMANDERS" ? UiCommand.ShowCommanderUpgrade
-                : commandName == "RANK" ? UiCommand.ShowLeaderboard
-                : UiCommand.ReturnToLobby;
-            SetUiCommand(tab, command);
-            AddPixelImage(tab.transform, commandName + "Icon", icon, 0, 34, 70, 70, ChaosDiceUiPalette.Ink, true);
-            AddPixelText(tab.transform, "Text", display, 0, -42, 260, 54, 30, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-        }
     }
 }
