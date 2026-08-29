@@ -1101,88 +1101,11 @@ namespace ChaosDice
             lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
         }
 
-        private void EnsurePlacementAreaPanel()
-        {
-            if (entityLayerPanel == null)
-            {
-                return;
-            }
-
-            if (placementAreaPanel == null)
-            {
-                placementAreaPanel = FindChild(entityLayerPanel.transform, "TowerPlacementArea");
-                placementAreaImage = placementAreaPanel != null ? placementAreaPanel.GetComponent<Image>() : null;
-            }
-
-            if (placementAreaPanel == null)
-            {
-                CreatePlacementAreaPanel(entityLayerPanel.transform);
-            }
-        }
-
-        private void EnsureBaseBoundaryLinePanel()
-        {
-            if (entityLayerPanel == null)
-            {
-                return;
-            }
-
-            if (baseBoundaryPanel == null)
-            {
-                baseBoundaryPanel = FindChild(entityLayerPanel.transform, "BaseBoundaryLine");
-            }
-
-            if (baseBoundaryPanel == null)
-            {
-                CreateBaseBoundaryLinePanel(entityLayerPanel.transform);
-            }
-        }
-
         private void CreateBaseBoundaryLinePanel(Transform parent)
         {
             baseBoundaryPanel = new GameObject("BaseBoundaryLine", typeof(RectTransform));
             baseBoundaryPanel.transform.SetParent(parent, false);
             EnsureBaseBoundaryDashes();
-        }
-
-        private void RefreshPlacementAreaVisual()
-        {
-            if (manager == null || manager.Board == null || placementAreaPanel == null)
-            {
-                return;
-            }
-
-            var bounds = manager.Board.GetPlacementWorldBounds();
-            var rect = placementAreaPanel.GetComponent<RectTransform>();
-            rect.anchoredPosition = ObjectPoolManager.WorldToUiPosition(bounds.center);
-            rect.sizeDelta = ObjectPoolManager.WorldToUiPosition(bounds.size);
-            if (placementAreaImage != null)
-            {
-                placementAreaImage.color = new Color(0f, 0f, 0f, 0f);
-                placementAreaImage.raycastTarget = false;
-            }
-
-            if (manager.ObjectPool != null)
-            {
-                manager.ObjectPool.ConfigureRangeDismissArea(rect.anchoredPosition, rect.sizeDelta, manager.ObjectPool.HideTowerRange);
-            }
-
-            RefreshBaseBoundaryVisual(bounds);
-        }
-
-        private void RefreshBaseBoundaryVisual(Rect placementBounds)
-        {
-            EnsureBaseBoundaryLinePanel();
-            if (baseBoundaryPanel == null)
-            {
-                return;
-            }
-
-            var rect = baseBoundaryPanel.GetComponent<RectTransform>();
-            rect.anchoredPosition = ObjectPoolManager.WorldToUiPosition(new Vector2(placementBounds.center.x, placementBounds.yMax));
-            rect.sizeDelta = new Vector2(placementBounds.width * ObjectPoolManager.PixelsPerWorldUnit, 34f);
-            EnsureBaseBoundaryDashes();
-            RefreshBaseBoundaryDashes(rect.sizeDelta.x);
         }
 
         private void EnsureBaseBoundaryDashes()
@@ -1218,39 +1141,6 @@ namespace ChaosDice
                 label.fontSize = 20f;
                 label.color = new Color(1f, 0.96f, 0.68f, 0.95f);
                 label.raycastTarget = false;
-            }
-        }
-
-        private void RefreshBaseBoundaryDashes(float width)
-        {
-            var dashCount = 22;
-            var dashWidth = Mathf.Max(18f, width / (dashCount * 1.65f));
-            var step = width / dashCount;
-            for (var i = 0; i < dashCount; i++)
-            {
-                var dash = FindChild(baseBoundaryPanel.transform, $"BaseBoundaryDash_{i:D2}");
-                if (dash == null)
-                {
-                    continue;
-                }
-
-                var rect = dash.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(0.5f, 0.5f);
-                rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.anchoredPosition = new Vector2(-width * 0.5f + step * (i + 0.5f), 0f);
-                rect.sizeDelta = new Vector2(dashWidth, 8f);
-            }
-
-            var labelObject = FindChild(baseBoundaryPanel.transform, "BaseBoundaryLabel");
-            if (labelObject != null)
-            {
-                var rect = labelObject.GetComponent<RectTransform>();
-                rect.anchorMin = new Vector2(0.5f, 0.5f);
-                rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.anchoredPosition = new Vector2(0f, 18f);
-                rect.sizeDelta = new Vector2(180f, 28f);
             }
         }
 
