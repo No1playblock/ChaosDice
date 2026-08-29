@@ -25,7 +25,6 @@ namespace ChaosDice
         private readonly Action<UiCommand, bool> setButtonInteractable;
         private readonly Func<YahtzeeRank, string> getRankDisplayName;
         private readonly Action<string, Image[]> cacheImageArray;
-        private readonly Func<int, string> formatSigned;
         private readonly Action<Button> configureDiceActionButtonPressFeedback;
 
         internal DiceGambleScreen(
@@ -40,7 +39,6 @@ namespace ChaosDice
             Action<UiCommand, bool> setButtonInteractable,
             Func<YahtzeeRank, string> getRankDisplayName,
             Action<string, Image[]> cacheImageArray,
-            Func<int, string> formatSigned,
             Action<Button> configureDiceActionButtonPressFeedback)
         {
             this.skinAccessor = skinAccessor ?? throw new ArgumentNullException(nameof(skinAccessor));
@@ -54,7 +52,6 @@ namespace ChaosDice
             this.setButtonInteractable = setButtonInteractable ?? throw new ArgumentNullException(nameof(setButtonInteractable));
             this.getRankDisplayName = getRankDisplayName ?? throw new ArgumentNullException(nameof(getRankDisplayName));
             this.cacheImageArray = cacheImageArray ?? throw new ArgumentNullException(nameof(cacheImageArray));
-            this.formatSigned = formatSigned ?? throw new ArgumentNullException(nameof(formatSigned));
             this.configureDiceActionButtonPressFeedback = configureDiceActionButtonPressFeedback ?? throw new ArgumentNullException(nameof(configureDiceActionButtonPressFeedback));
         }
 
@@ -74,7 +71,6 @@ namespace ChaosDice
             setButtonInteractable(command, interactable);
         private string GetRankDisplayName(YahtzeeRank rank) => getRankDisplayName(rank);
         private void CacheImageArray(string prefix, Image[] target) => cacheImageArray(prefix, target);
-        private string FormatSigned(int value) => formatSigned(value);
         private void ConfigureDiceActionButtonPressFeedback(Button button) =>
             configureDiceActionButtonPressFeedback(button);
 

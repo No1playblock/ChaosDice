@@ -1,6 +1,8 @@
 ﻿using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace ChaosDice
@@ -669,5 +671,72 @@ namespace ChaosDice
                         layer.AddComponent<GraphicRaycaster>();
                     }
                 }
+
+        internal static string FormatSigned(int value)
+        {
+            return value >= 0 ? $"+{value:N0}" : value.ToString("N0");
+        }
+
+        internal static void EnsureEventSystem()
+        {
+            var existing = Object.FindFirstObjectByType<EventSystem>();
+            if (existing != null)
+            {
+                if (existing.GetComponent<InputSystemUIInputModule>() == null)
+                {
+                    existing.gameObject.AddComponent<InputSystemUIInputModule>();
+                }
+
+                return;
+            }
+
+            var eventSystem = new GameObject("EventSystem");
+            eventSystem.AddComponent<EventSystem>();
+            eventSystem.AddComponent<InputSystemUIInputModule>();
+        }
+
+        internal static GameObject CreateRow(Transform parent)
+        {
+            var row = CreatePanel("Row", parent, new Color(0f, 0f, 0f, 0f));
+            var layout = row.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 16;
+            layout.childControlHeight = true;
+            layout.childControlWidth = true;
+            layout.childForceExpandWidth = true;
+            row.AddComponent<LayoutElement>().preferredHeight = 90;
+            return row;
+        }
+
+        internal static TextMeshProUGUI AddStatCard(Transform parent, string name, string text)
+        {
+            var card = CreatePanel(name, parent, new Color(0.10f, 0.11f, 0.16f, 0.72f));
+            var layoutElement = card.AddComponent<LayoutElement>();
+            layoutElement.preferredHeight = 78;
+            layoutElement.flexibleWidth = 1f;
+            var label = AddLabel(card.transform, text, 22, TextAlignmentOptions.Center);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 14;
+            label.fontSizeMax = 24;
+            Stretch(label.GetComponent<RectTransform>(), 8, 8, 6, 6);
+            return label;
+        }
+
+        internal static void ApplySlicedSprite(Image image, Sprite sprite, Color fallbackColor)
+        {
+            ApplySprite(image, sprite, fallbackColor);
+            if (image != null && sprite != null)
+            {
+                image.type = Image.Type.Sliced;
+            }
+        }
+
+        internal static void ApplyAspectSprite(Image image, Sprite sprite, Color fallbackColor)
+        {
+            ApplySprite(image, sprite, fallbackColor);
+            if (image != null)
+            {
+                image.preserveAspect = true;
+            }
+        }
     }
 }

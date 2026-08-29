@@ -69,7 +69,6 @@ namespace ChaosDice
                 SetButtonInteractable,
                 GetRankDisplayName,
                 CacheImageArray,
-                FormatSigned,
                 ConfigureDiceActionButtonPressFeedback);
 
         private GameObject diceOverlayPanel
@@ -120,7 +119,7 @@ namespace ChaosDice
             ruleCardScreen ??= new RuleCardScreen(
                 () => skin, () => manager, () => canvas, () => rulePanel,
                 () => ruleText, value => ruleText = value,
-                AugmentFamilySprite, MakeButton, ApplyAspectSprite, SetButtonLabel, ApplySlicedSprite);
+                AugmentFamilySprite, MakeButton, SetButtonLabel);
 
         private GameObject CreateRuleSizedPanel(Transform parent) => RuleCard.CreateRuleSizedPanel(parent);
         private void RefreshRule() => RuleCard.RefreshRule();
@@ -889,52 +888,6 @@ namespace ChaosDice
                     BindDiceOverlayInputs();
                 }
 
-        private static void EnsureSelectableHitTarget(Selectable selectable)
-        {
-            if (selectable == null)
-            {
-                return;
-            }
-
-            var ownGraphic = selectable.GetComponent<Graphic>();
-            var hitTarget = selectable.targetGraphic != null ? selectable.targetGraphic : ownGraphic;
-            if (hitTarget == null)
-            {
-                var image = selectable.gameObject.AddComponent<Image>();
-                image.color = Color.clear;
-                hitTarget = image;
-            }
-
-            hitTarget.raycastTarget = true;
-            selectable.targetGraphic = hitTarget;
-            if (ownGraphic != null)
-            {
-                ownGraphic.raycastTarget = true;
-            }
-        }
-
-        private static void EnsureBottomNavHitTarget(UiCommandTag tag, Button button)
-        {
-            if (tag == null ||
-                button == null ||
-                button.targetGraphic != null ||
-                button.transform.parent == null ||
-                button.transform.parent.name != "NavBottomBar")
-            {
-                return;
-            }
-
-            var command = tag.Command;
-            if (command != UiCommand.ReturnToLobby &&
-                command != UiCommand.ShowCommanderUpgrade &&
-                command != UiCommand.ShowLeaderboard)
-            {
-                return;
-            }
-
-            EnsureSelectableHitTarget(button);
-        }
-
 
         private GameObject CreateMainLobbyPanel(Transform parent)
         {
@@ -1327,27 +1280,6 @@ namespace ChaosDice
 
 
 
-
-        private void EnsureDebugStateOverlay()
-        {
-            if (canvas == null)
-            {
-                return;
-            }
-
-            debugStatePanel = FindChild(canvas.transform, "DebugStateOverlay");
-            if (debugStatePanel == null)
-            {
-                var root = FindChild(canvas.transform, "Root");
-                if (root != null)
-                {
-                    CreateDebugStateOverlay(root.transform);
-                }
-            }
-
-            debugStatePanel = FindChild(canvas.transform, "DebugStateOverlay");
-            debugStateText = FindFirstLabel(debugStatePanel);
-        }
 
         private void CreateDebugStateOverlay(Transform parent)
         {
@@ -2279,28 +2211,6 @@ namespace ChaosDice
             }
         }
 
-        private static string FormatSigned(int value)
-        {
-            return value >= 0 ? $"+{value:N0}" : value.ToString("N0");
-        }
-
-        private static void EnsureEventSystem()
-        {
-            var existing = FindFirstObjectByType<EventSystem>();
-            if (existing != null)
-            {
-                if (existing.GetComponent<InputSystemUIInputModule>() == null)
-                {
-                    existing.gameObject.AddComponent<InputSystemUIInputModule>();
-                }
-
-                return;
-            }
-
-            var eventSystem = new GameObject("EventSystem");
-            eventSystem.AddComponent<EventSystem>();
-            eventSystem.AddComponent<InputSystemUIInputModule>();
-        }
 
         private void SetButtonLabel(string buttonName, string label)
         {
@@ -2340,33 +2250,6 @@ namespace ChaosDice
                 target[i] = child != null ? child.GetComponent<Image>() : null;
             }
         }
-
-        private static GameObject CreateRow(Transform parent)
-        {
-            var row = CreatePanel("Row", parent, new Color(0f, 0f, 0f, 0f));
-            var layout = row.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 16;
-            layout.childControlHeight = true;
-            layout.childControlWidth = true;
-            layout.childForceExpandWidth = true;
-            row.AddComponent<LayoutElement>().preferredHeight = 90;
-            return row;
-        }
-
-        private static TextMeshProUGUI AddStatCard(Transform parent, string name, string text)
-        {
-            var card = CreatePanel(name, parent, new Color(0.10f, 0.11f, 0.16f, 0.72f));
-            var layoutElement = card.AddComponent<LayoutElement>();
-            layoutElement.preferredHeight = 78;
-            layoutElement.flexibleWidth = 1f;
-            var label = AddLabel(card.transform, text, 22, TextAlignmentOptions.Center);
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 14;
-            label.fontSizeMax = 24;
-            Stretch(label.GetComponent<RectTransform>(), 8, 8, 6, 6);
-            return label;
-        }
-
 
         private Button MakeIconButton(Transform parent, string name, Sprite sprite, Action action, Color color, float size, UiCommand command = UiCommand.None, int param = 0)
         {
@@ -2463,24 +2346,6 @@ namespace ChaosDice
         }
 
 
-
-        private static void ApplySlicedSprite(Image image, Sprite sprite, Color fallbackColor)
-        {
-            ApplySprite(image, sprite, fallbackColor);
-            if (image != null && sprite != null)
-            {
-                image.type = Image.Type.Sliced;
-            }
-        }
-
-        private static void ApplyAspectSprite(Image image, Sprite sprite, Color fallbackColor)
-        {
-            ApplySprite(image, sprite, fallbackColor);
-            if (image != null)
-            {
-                image.preserveAspect = true;
-            }
-        }
 
         private void RefreshCurrencyHudAnchors(bool force)
         {

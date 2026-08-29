@@ -17,9 +17,7 @@ namespace ChaosDice
         private readonly System.Action<TextMeshProUGUI> ruleTextSetter;
         private readonly System.Func<string, Sprite> augmentFamilySprite;
         private readonly System.Func<Transform, string, System.Action, Color, UiCommand, int, Button> makeButton;
-        private readonly System.Action<Image, Sprite, Color> applyAspectSprite;
         private readonly System.Action<string, string> setButtonLabel;
-        private readonly System.Action<Image, Sprite, Color> applySlicedSprite;
 
         internal RuleCardScreen(
             System.Func<ChaosDiceUiSkin> skinAccessor,
@@ -30,9 +28,7 @@ namespace ChaosDice
             System.Action<TextMeshProUGUI> ruleTextSetter,
             System.Func<string, Sprite> augmentFamilySprite,
             System.Func<Transform, string, System.Action, Color, UiCommand, int, Button> makeButton,
-            System.Action<Image, Sprite, Color> applyAspectSprite,
-            System.Action<string, string> setButtonLabel,
-            System.Action<Image, Sprite, Color> applySlicedSprite)
+            System.Action<string, string> setButtonLabel)
         {
             this.skinAccessor = skinAccessor ?? throw new System.ArgumentNullException(nameof(skinAccessor));
             this.managerAccessor = managerAccessor ?? throw new System.ArgumentNullException(nameof(managerAccessor));
@@ -42,9 +38,7 @@ namespace ChaosDice
             this.ruleTextSetter = ruleTextSetter ?? throw new System.ArgumentNullException(nameof(ruleTextSetter));
             this.augmentFamilySprite = augmentFamilySprite ?? throw new System.ArgumentNullException(nameof(augmentFamilySprite));
             this.makeButton = makeButton ?? throw new System.ArgumentNullException(nameof(makeButton));
-            this.applyAspectSprite = applyAspectSprite ?? throw new System.ArgumentNullException(nameof(applyAspectSprite));
             this.setButtonLabel = setButtonLabel ?? throw new System.ArgumentNullException(nameof(setButtonLabel));
-            this.applySlicedSprite = applySlicedSprite ?? throw new System.ArgumentNullException(nameof(applySlicedSprite));
         }
 
         private ChaosDiceUiSkin skin => skinAccessor();
@@ -61,11 +55,7 @@ namespace ChaosDice
         private Button MakeButton(Transform parent, string label, System.Action action, Color color,
             UiCommand command = UiCommand.None, int param = 0) =>
             makeButton(parent, label, action, color, command, param);
-        private void ApplyAspectSprite(Image image, Sprite sprite, Color fallbackColor) =>
-            applyAspectSprite(image, sprite, fallbackColor);
         private void SetButtonLabel(string buttonName, string label) => setButtonLabel(buttonName, label);
-        private void ApplySlicedSprite(Image image, Sprite sprite, Color fallbackColor) =>
-            applySlicedSprite(image, sprite, fallbackColor);
         internal GameObject CreateRuleSizedPanel(Transform parent)
         {
             var panel = CreatePanel("RuleDraft", parent, new Color(0f, 0f, 0f, 0.72f));
