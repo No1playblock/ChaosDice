@@ -824,6 +824,8 @@ namespace ChaosDice
             }
         }
 
+        internal void ClearRuleFeedbackItemsForHandoff() => ClearRuleFeedbackItems();
+
         private void ClearRuleFeedbackItems()
         {
             for (var i = ruleFeedbackItems.Count - 1; i >= 0; i--)

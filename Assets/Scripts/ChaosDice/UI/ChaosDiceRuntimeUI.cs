@@ -45,6 +45,7 @@ namespace ChaosDice
         private SettingsScreen settingsScreen;
         private ChuruScreen churuScreen;
         private CombatHud combatHud;
+        private bool combatHudEventsBound;
         private TowerUpgradeScreen towerUpgradeScreen;
         private ProfileScreen profileScreen;
         private AvatarPickerScreen avatarPickerScreen;
@@ -427,6 +428,7 @@ namespace ChaosDice
             GameLoopManager.OnBootCompleted += HandleBootCompleted;
             combatHud?.BindRuleFeedbackEvents();
             combatHud?.BindScreenVfxEvents();
+            combatHudEventsBound = combatHud != null;
             if (BalanceDatabaseBootstrap.IsLoaded)
             {
                 HandleBalanceLoaded();
@@ -454,6 +456,7 @@ namespace ChaosDice
             GameLoopManager.OnBootCompleted -= HandleBootCompleted;
             combatHud?.UnbindRuleFeedbackEvents();
             combatHud?.UnbindScreenVfxEvents();
+            combatHudEventsBound = false;
             balanceUiInitialized = false;
             bootUiInitialized = false;
             pendingCommanderRunIndex = -1;
@@ -810,6 +813,13 @@ namespace ChaosDice
 
         private void InitializeCombatHud()
         {
+            if (combatHud != null)
+            {
+                combatHud.UnbindRuleFeedbackEvents();
+                combatHud.UnbindScreenVfxEvents();
+                combatHud.ClearRuleFeedbackItemsForHandoff();
+            }
+
             var ultimateRingWidget = new UltimateRingWidget(
                 manager,
                 runPanel,
@@ -849,6 +859,12 @@ namespace ChaosDice
                 InGameHudActionSlots,
                 RetrofitRunInfoVisuals,
                 RetrofitDiceOverlayVisuals);
+
+            if (combatHudEventsBound)
+            {
+                combatHud.BindRuleFeedbackEvents();
+                combatHud.BindScreenVfxEvents();
+            }
         }
         private void CacheBoardUpgradeUiReferences()
         {

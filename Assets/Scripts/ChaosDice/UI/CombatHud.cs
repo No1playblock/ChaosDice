@@ -321,6 +321,8 @@ namespace ChaosDice
             ruleFeedback.UnbindRuleFeedbackEvents();
         }
 
+        internal void ClearRuleFeedbackItemsForHandoff() => ruleFeedback.ClearRuleFeedbackItemsForHandoff();
+
         internal void HandleRuleFeedbackStateChanged(GameState state)
         {
             ruleFeedback.HandleRuleFeedbackStateChanged(state);
