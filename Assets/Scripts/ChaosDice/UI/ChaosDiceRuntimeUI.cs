@@ -864,6 +864,7 @@ namespace ChaosDice
                     ConfigureLayerCanvas(mockupDiceOverlayPanel, 52, true);
                     ConfigureLayerCanvas(pauseOverlayPanel, 53, true);
                     ConfigureLayerCanvas(combatHud?.ScreenVfxLayerPanel, 54, false);
+                    ConfigureLayerCanvas(settingsOverlayPanel, 55, true);
                 }
 
 
