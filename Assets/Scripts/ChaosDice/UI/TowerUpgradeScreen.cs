@@ -112,41 +112,11 @@ namespace ChaosDice
         }
 
 
-        internal void AddBoardUpgradeUi(Transform mainHud, Transform field)
-        {
 
-            boardFullIndicator = AddPixelPanel(field, "BoardFullIndicator", 0, 105, 560, 70, new Color(0.72f, 0.18f, 0.12f, 0.94f), null);
-            AddPixelText(boardFullIndicator.transform, "Text", "보드 가득 참 · 타워를 눌러 팔 수 있어요", 0, 0, 520, 56, 29, Color.white, TextAlignmentOptions.Center);
-            BuildTowerUpgradeOverlay(mainHud);
-        }
 
-        private void BuildTowerUpgradeOverlay(Transform mainHud)
-        {
-            towerUpgradeOverlay = new GameObject(
-                "TowerUpgradeOverlay",
-                typeof(RectTransform),
-                typeof(CanvasRenderer),
-                typeof(Image),
-                typeof(CanvasGroup));
-            towerUpgradeOverlay.transform.SetParent(mainHud, false);
-            Stretch(towerUpgradeOverlay.GetComponent<RectTransform>());
-            ConfigureTowerUpgradeOverlayBlocker();
-            BuildTowerUpgradeOverlayChildren();
-            towerUpgradeOverlay.SetActive(false);
-        }
 
-        private void ConfigureTowerUpgradeOverlayBlocker()
-        {
-            if (towerUpgradeOverlay == null) return;
-            var rootImage = towerUpgradeOverlay.GetComponent<Image>() ?? towerUpgradeOverlay.AddComponent<Image>();
-            rootImage.color = Color.clear;
-            rootImage.raycastTarget = true;
-            var group = towerUpgradeOverlay.GetComponent<CanvasGroup>();
-            if (group == null) group = towerUpgradeOverlay.AddComponent<CanvasGroup>();
-            group.alpha = 1f;
-            group.blocksRaycasts = true;
-            group.interactable = true;
-        }
+
+
 
 
         internal void RetrofitTowerUpgradeOverlayForEditor()
@@ -175,27 +145,7 @@ namespace ChaosDice
             CacheTowerUpgradeOverlayReferences();
         }
 
-        private void BuildTowerUpgradeOverlayChildren()
-                {
-                    var marker = new GameObject(TowerUpgradeUxVersionMarker, typeof(RectTransform));
-                    marker.transform.SetParent(towerUpgradeOverlay.transform, false);
-                    var sheet = AddPixelPanel(
-                        towerUpgradeOverlay.transform,
-                        "TowerUpgradeSheet",
-                        0f,
-                        UpgradeSheetCenterY,
-                        1080f,
-                        1232f,
-                        ChaosDiceUiPalette.PanelCream,
-                        null);
-                    EnsureTowerUpgradeSellBackdrop();
-                    BuildQuotingRoot(sheet.transform);
-                    BuildBranchRoot(sheet.transform);
-                    BuildChoiceRoot(sheet.transform);
-                    BuildSellRoot(sheet.transform);
-                    CacheTowerUpgradeOverlayReferences();
-                    ApplyTowerUpgradeAssetSkin(sheet.transform);
-                }
+
 
         private void BuildQuotingRoot(Transform sheet)
                 {
@@ -392,76 +342,9 @@ namespace ChaosDice
             if (rect != null) Place(rect, x, y, width, height);
         }
 
-        private void BuildBranchRoot(Transform sheet)
-        {
-            towerUpgradeBranchRoot = AddPixelPanel(sheet, "BranchSelecting", 0f, 0f, 1080f, 1232f, Color.clear, null);
-            towerUpgradeBranchRoot.GetComponent<Image>().raycastTarget = false;
-            for (var i = 0; i < 2; i++)
-            {
-                var x = i == 0 ? -257f : 257f;
-                var card = AddPixelPanel(towerUpgradeBranchRoot.transform, "BranchCard_" + i, x, 6f, 486f, 736f, ChaosDiceUiPalette.PanelSunken, null);
-                AddBorder(card, ChaosDiceUiPalette.Ink, 6f);
-                var button = card.AddComponent<Button>();
-                button.targetGraphic = card.GetComponent<Image>();
-                SetUiCommand(card, UiCommand.UpgradeCard, i);
-                towerUpgradeBranchCards[i] = card;
-            }
 
-            towerUpgradeWarning = AddPixelText(
-                towerUpgradeBranchRoot.transform,
-                "Warning",
-                "고르지 않은 쪽은 이 판이 끝날 때까지 잠깁니다",
-                0f, -426f, 840f, 56f, 44,
-                ChaosDiceUiPalette.Red,
-                TextAlignmentOptions.Center);
-            towerUpgradePaidCaption = AddPixelText(
-                towerUpgradeBranchRoot.transform,
-                "PaidCaption",
-                string.Empty,
-                0f, -503f, 1000f, 34f, 28,
-                ChaosDiceUiPalette.TextSecondary,
-                TextAlignmentOptions.Center);
-        }
 
-        private void BuildChoiceRoot(Transform sheet)
-        {
-            towerUpgradeChoiceRoot = AddPixelPanel(sheet, "Presenting", 0f, 0f, 1080f, 1232f, Color.clear, null);
-            towerUpgradeChoiceRoot.GetComponent<Image>().raycastTarget = false;
-            var cardX = new[] { -342f, 0f, 342f };
-            for (var i = 0; i < 3; i++)
-            {
-                var card = AddPixelPanel(towerUpgradeChoiceRoot.transform, "ChoiceCard_" + i, cardX[i], -44f, 316f, 836f, ChaosDiceUiPalette.PanelSunken, null);
-                AddBorder(card, ChaosDiceUiPalette.Ink, 6f);
-                var button = card.AddComponent<Button>();
-                button.targetGraphic = card.GetComponent<Image>();
-                SetUiCommand(card, UiCommand.UpgradeCard, i);
-                towerUpgradeCards[i] = card;
 
-                var illustrationsGroup = new GameObject("IllustrationsGroup", typeof(RectTransform));
-                illustrationsGroup.transform.SetParent(card.transform, false);
-                Place(illustrationsGroup.GetComponent<RectTransform>(), 0f, 0f, 316f, 836f);
-
-                var statsGroup = new GameObject("StatsGroup", typeof(RectTransform));
-                statsGroup.transform.SetParent(card.transform, false);
-                Place(statsGroup.GetComponent<RectTransform>(), 0f, 0f, 316f, 836f);
-
-                var gainRow = new GameObject("GainRow", typeof(RectTransform));
-                gainRow.transform.SetParent(statsGroup.transform, false);
-                Place(gainRow.GetComponent<RectTransform>(), 0f, -302f, 264f, 40f);
-
-                var lossRow = new GameObject("LossRow", typeof(RectTransform));
-                lossRow.transform.SetParent(statsGroup.transform, false);
-                Place(lossRow.GetComponent<RectTransform>(), 0f, -358f, 264f, 40f);
-            }
-
-            towerUpgradeChoicePaidCaption = AddPixelText(
-                towerUpgradeChoiceRoot.transform,
-                "PaidCaption",
-                string.Empty,
-                0f, -503f, 1000f, 34f, 28,
-                ChaosDiceUiPalette.TextSecondary,
-                TextAlignmentOptions.Center);
-        }
 
         private void CacheTowerUpgradeOverlayReferences()
         {

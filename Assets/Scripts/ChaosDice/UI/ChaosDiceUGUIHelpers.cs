@@ -131,13 +131,7 @@ namespace ChaosDice
             rect.offsetMax = new Vector2(-right, -top);
         }
 
-        internal static void Anchor(RectTransform rect, Vector2 min, Vector2 max)
-        {
-            rect.anchorMin = min;
-            rect.anchorMax = max;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
+
 
         internal static void ApplySprite(Image image, Sprite sprite, Color fallbackColor)
         {
@@ -261,20 +255,7 @@ namespace ChaosDice
             return label;
         }
 
-        internal static Image AddIcon(Transform parent, string name, Sprite sprite, float size)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var image = go.GetComponent<Image>();
-            image.sprite = sprite;
-            image.color = sprite != null ? Color.white : new Color(1f, 1f, 1f, 0.12f);
-            image.preserveAspect = true;
-            var layout = go.AddComponent<LayoutElement>();
-            layout.preferredWidth = size;
-            layout.preferredHeight = size;
-            layout.minWidth = size;
-            return image;
-        }
+
 
         internal static void AddBorder(GameObject target, Color color, float width)
         {
@@ -580,69 +561,13 @@ namespace ChaosDice
             return overlay;
         }
 
-        internal static GameObject CreateCreamCard(string name, Transform parent, Vector2 min, Vector2 max)
-        {
-            var card = CreatePanel(name, parent, new Color(1f, 0.94f, 0.78f, 0.98f));
-            Anchor(card.GetComponent<RectTransform>(), min, max);
-            return card;
-        }
 
-        internal static TextMeshProUGUI AddInkLabel(
-            Transform parent,
-            string text,
-            float size,
-            TextAlignmentOptions alignment)
-        {
-            var label = AddLabel(parent, text, size, alignment);
-            label.color = InkText();
-            return label;
-        }
 
-        internal static TextMeshProUGUI AddAnchoredLabel(
-            Transform parent,
-            string name,
-            string text,
-            Vector2 min,
-            Vector2 max,
-            float size,
-            TextAlignmentOptions alignment,
-            Color color)
-        {
-            var holder = new GameObject(name, typeof(RectTransform));
-            holder.transform.SetParent(parent, false);
-            Anchor(holder.GetComponent<RectTransform>(), min, max);
-            var label = AddLabel(holder.transform, text, size, alignment);
-            label.color = color;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = Mathf.Max(12, size * 0.58f);
-            label.fontSizeMax = size;
-            Stretch(label.GetComponent<RectTransform>());
-            return label;
-        }
 
-        internal static Button MakeMockupButton(
-            Transform parent,
-            string commandName,
-            string display,
-            Vector2 min,
-            Vector2 max,
-            Color color,
-            UiCommand command = UiCommand.None,
-            int param = 0)
-        {
-            var go = CreatePanel(commandName, parent, color);
-            Anchor(go.GetComponent<RectTransform>(), min, max);
-            var button = go.AddComponent<Button>();
-            button.targetGraphic = go.GetComponent<Image>();
-            SetUiCommand(go, command, param);
-            var label = AddLabel(go.transform, display, 28, TextAlignmentOptions.Center);
-            label.color = color == GreenButton() || color == OrangeButton() ? Color.white : InkText();
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 14;
-            label.fontSizeMax = 30;
-            Stretch(label.GetComponent<RectTransform>(), 8, 8, 4, 4);
-            return button;
-        }
+
+
+
+
 
         internal static Color GreenButton()
         {

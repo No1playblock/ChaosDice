@@ -105,15 +105,13 @@ namespace ChaosDice
         private void SelectDiceStake(int stake) => DiceGamble.SelectDiceStake(stake);
         private void SelectDiceStakePreset(int preset) => DiceGamble.SelectDiceStakePreset(preset);
         private void AdjustDiceStake(int delta) => DiceGamble.AdjustDiceStake(delta);
-        private GameObject CreateDiceOverlayMockup(Transform parent) =>
-            DiceGamble.CreateDiceOverlayMockup(parent);
+
         private void RetrofitDiceOverlayVisuals() => DiceGamble.RetrofitDiceOverlayVisuals();
         private void CancelDiceRollPresentation() => DiceGamble.CancelDiceRollPresentation();
-        private Image CreateDiceImage(Transform parent) => DiceGamble.CreateDiceImage(parent);
+
         private void CacheDiceOverlayReferences() => DiceGamble.CacheDiceOverlayReferences();
         private void BindDiceOverlayInputs() => DiceGamble.BindDiceOverlayInputs();
-        private GameObject CreateDiceOverlayPanel(Transform parent) =>
-            DiceGamble.CreateDiceOverlayPanel(parent);
+
 
         private RuleCardScreen RuleCard =>
             ruleCardScreen ??= new RuleCardScreen(
@@ -121,7 +119,7 @@ namespace ChaosDice
                 () => ruleText, value => ruleText = value,
                 AugmentFamilySprite, MakeButton, SetButtonLabel);
 
-        private GameObject CreateRuleSizedPanel(Transform parent) => RuleCard.CreateRuleSizedPanel(parent);
+
         private void RefreshRule() => RuleCard.RefreshRule();
         private GameObject FindRuleCard(int index) => RuleCard.FindRuleCard(index);
         private void RefreshRuleChoice(int index) => RuleCard.RefreshRuleChoice(index);
@@ -166,16 +164,14 @@ namespace ChaosDice
 
         private void RefreshProfileOverlay() => Profile.RefreshProfileOverlay();
         private void UpdateProfileOverlayInput() => Profile.UpdateProfileOverlayInput();
-        private GameObject CreateProfileOverlayMockup(Transform parent) =>
-            Profile.CreateProfileOverlayMockup(parent);
+
         private void RefreshInGameProfileOverlay() => Profile.RefreshInGameProfileOverlay();
         private void ApplyInGameProfileTypography() => Profile.ApplyInGameProfileTypography();
         private void ApplyRunInfoLayoutV2() => Profile.ApplyRunInfoLayoutV2();
         private void OpenInGameProfileOverlay() => Profile.OpenInGameProfileOverlay();
         private void CloseInGameProfileOverlay() => Profile.CloseInGameProfileOverlay();
         private void SetInGameProfileTab(int tab) => Profile.SetInGameProfileTab(tab);
-        private GameObject CreateInGameProfileOverlay(Transform parent) =>
-            Profile.CreateInGameProfileOverlay(parent);
+
         private RectTransform RetrofitRunInfoVisuals() => Profile.RetrofitRunInfoVisuals();
 
         private AvatarPickerScreen AvatarPicker =>
@@ -217,8 +213,7 @@ namespace ChaosDice
         private void ShowLeaderboardScreen() => Leaderboard.ShowLeaderboardScreen();
         private void ShowGlobalLeaderboard() => Leaderboard.ShowGlobalLeaderboard();
         private void ShowFriendsLeaderboard() => Leaderboard.ShowFriendsLeaderboard();
-        private GameObject CreateLeaderboardMockup(Transform parent) =>
-            Leaderboard.CreateLeaderboardMockup(parent);
+
         private void EnsureLeaderboardRowsVisible() => Leaderboard.EnsureLeaderboardRowsVisible();
         private void AddLeaderboardRankRow(Transform parent, int rank, string nickname, int wave, string action, int portraitIndex, float y) =>
             Leaderboard.AddLeaderboardRankRow(parent, rank, nickname, wave, action, portraitIndex, y);
@@ -253,10 +248,8 @@ namespace ChaosDice
         private void RefreshFriendRequestInbox() => Friend.RefreshFriendRequestInbox();
         private void UpgradeCurrentCommander() => Friend.UpgradeCurrentCommander();
         private void RespondFriendRequest(int requestIndex) => Friend.RespondFriendRequest(requestIndex);
-        private GameObject CreateFriendAddMockup(Transform parent) =>
-            Friend.CreateFriendAddMockup(parent);
-        private GameObject CreateFriendRequestInboxPanel(Transform parent) =>
-            Friend.CreateFriendRequestInboxPanel(parent);
+
+
         private void AddFriendRequestInboxRow(Transform parent, string nickname, string code, int portraitIndex, int requestIndex, float y) =>
             Friend.AddFriendRequestInboxRow(parent, nickname, code, portraitIndex, requestIndex, y);
 
@@ -291,10 +284,8 @@ namespace ChaosDice
         }
 
         private void ShowCommanderUpgradeScreen() => Commander.ShowCommanderUpgradeScreen();
-        private GameObject CreateCommanderUpgradeMockup(Transform parent) =>
-            Commander.CreateCommanderUpgradeMockup(parent);
-        private GameObject CreateCommanderDetailUpgradeOverlay(Transform parent) =>
-            Commander.CreateCommanderDetailUpgradeOverlay(parent);
+
+
         private void OpenCommanderDetailUpgrade(int commanderIndex) => Commander.OpenCommanderDetailUpgrade(commanderIndex);
         private void UpgradeCommanderDetailBranch(string branchId, int silverBellCost) =>
             Commander.UpgradeCommanderDetailBranch(branchId, silverBellCost);
@@ -333,8 +324,7 @@ namespace ChaosDice
                 AbilityIconSprite);
 
         private void UpdateTowerUpgradeSellInput() => TowerUpgrade.UpdateTowerUpgradeSellInput();
-        private void AddBoardUpgradeUi(Transform mainHud, Transform field) =>
-            TowerUpgrade.AddBoardUpgradeUi(mainHud, field);
+
         private void CacheBoardUpgradeUiOnly() => TowerUpgrade.CacheBoardUpgradeUiOnly();
         private void RefreshBoardUpgradeUi() => TowerUpgrade.RefreshBoardUpgradeUi();
         internal void RetrofitTowerUpgradeOverlayForEditor() =>

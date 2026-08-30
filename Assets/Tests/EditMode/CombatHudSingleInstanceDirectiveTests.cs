@@ -42,7 +42,7 @@ namespace ChaosDice.Tests
         [Test]
         public void CombatHudConstructor_UsesAtLeastSixAccessors()
         {
-            var source = TestSourceReader.Ui("EntityVisibility");
+            var source = TestSourceReader.Ui("CombatHud");
             var constructorStart = source.IndexOf("internal CombatHud(", StringComparison.Ordinal);
             var constructorEnd = source.IndexOf("        {", constructorStart, StringComparison.Ordinal);
 

@@ -108,9 +108,8 @@ namespace ChaosDice.Tests
 
             Assert.That(allUi, Does.Not.Contain("avatarPickerPanel = CreateAvatarPickerSheet"));
             Assert.That(allUi, Does.Not.Contain("EnsureAvatarTapTarget();"));
-            // 파일 범위가 의도다. 정의는 AvatarPicker.cs의 EnsureAvatarTapTarget()에 죽은 채 남아 있고
-            // (호출부 0개), 이 단언은 "MockupScreens가 그 런타임 생성을 복제하지 않았다"를 검사한다.
-            // AllUi()로 넓히면 죽은 정의 자체를 위반으로 잡아 실패한다.
+            // 이 단언은 "MockupScreens가 아바타 시트의 런타임 생성을 복제하지 않았다"를 검사한다.
+            // 2026-08-31: 죽은 정의(CreateAvatarPickerSheet · EnsureAvatarTapTarget)는 삭제됐다.
             Assert.That(TestSourceReader.Ui("MockupScreens"), Does.Not.Contain("var avatarTap = AddPixelPanel"));
             Assert.That(scene, Does.Contain("m_Name: AvatarPickerOverlay"));
             Assert.That(scene, Does.Contain("m_Name: AVATAR TAP"));

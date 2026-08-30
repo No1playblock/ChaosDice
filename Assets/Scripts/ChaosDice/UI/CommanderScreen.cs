@@ -25,32 +25,7 @@ namespace ChaosDice
             ApplyMockupScreenRuntimeVisibility(GameState.CommanderSelect);
         }
 
-        internal GameObject CreateCommanderUpgradeMockup(Transform parent)
-        {
-            var panel = CreatePanel("CommanderUpgrade", parent, new Color(0f, 0f, 0f, 0f));
-            Stretch(panel.GetComponent<RectTransform>());
-            ApplySprite(panel.GetComponent<Image>(), skin != null ? skin.MainBackground : null, ChaosDiceUiPalette.BgYard);
 
-            if (!TryCloneMainLobbyTopResourceBar(panel.transform))
-            {
-                var lobbyTop = AddPixelPanel(panel.transform, "TopResourceBar", 0, 0, 1008, 152, ChaosDiceUiPalette.PanelCream, skin != null ? skin.TopResourceBar : null);
-                lobbyTop.GetComponent<Image>().color = ChaosDiceUiPalette.PanelCream;
-                PlaceAnchored(lobbyTop.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), 0, -28, 1008, 152);
-                var goldSlot = AddPixelPanel(lobbyTop.transform, "SilverBellResourceSlot", 0, 0, 452, 86, ChaosDiceUiPalette.PanelCream, null);
-                PlaceAnchored(goldSlot.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), -260, 0, 452, 86);
-                AddPixelImage(goldSlot.transform, "SilverBellIcon", skin != null ? skin.IconPermanentBell : null, -154, 0, 70, 72, Color.white, true);
-                AddPixelText(goldSlot.transform, "LobbySilverBellAmount", "125,680", 26, 0, 205, 62, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-            }
-
-            AddPixelImage(panel.transform, "CommanderUpgradeTitleArt", skin != null ? skin.CommanderUpgradeTitle : null, 0, 595, 620, 158, Color.white, true);
-            AddPixelImage(panel.transform, "TitlePawLeft", skin != null ? skin.LeaderboardPawTitleIcon : null, -360, 592, 62, 62, new Color(1f, 0.86f, 0.52f, 0.98f), true);
-            AddPixelImage(panel.transform, "TitlePawRight", skin != null ? skin.LeaderboardPawTitleIcon : null, 360, 592, 62, 62, new Color(1f, 0.86f, 0.52f, 0.98f), true);
-
-            AddCommanderUpgradeScroll(panel.transform);
-
-            AddSizedBottomNav(panel.transform, LobbyScreenCommanderUpgrade, 23);
-            return panel;
-        }
 
         private void EnsureCommanderDetailUpgradeOverlay()
         {
@@ -66,24 +41,7 @@ namespace ChaosDice
 
         }
 
-        internal GameObject CreateCommanderDetailUpgradeOverlay(Transform parent)
-        {
-            var overlay = AddPixelPanel(parent, "CommanderDetailUpgradeOverlay", 0, 0, 1080, 1780, ChaosDiceUiPalette.Scrim, null);
-            var overlayRect = overlay.GetComponent<RectTransform>();
-            overlayRect.anchorMin = new Vector2(0.5f, 0f);
-            overlayRect.anchorMax = new Vector2(0.5f, 0f);
-            overlayRect.pivot = new Vector2(0.5f, 0.5f);
-            overlayRect.anchoredPosition = new Vector2(0f, 890f);
-            overlayRect.sizeDelta = new Vector2(1080f, 1780f);
-            var overlayImage = overlay.GetComponent<Image>();
-            if (overlayImage != null)
-            {
-                overlayImage.raycastTarget = true;
-            }
 
-            BuildCommanderDetailUpgradeOverlay(overlay.transform, Mathf.Clamp(commanderDetailUpgradeIndex, 0, GetCommanderProfiles().Length - 1));
-            return overlay;
-        }
 
         internal void OpenCommanderDetailUpgrade(int commanderIndex)
         {
@@ -129,10 +87,7 @@ namespace ChaosDice
         }
 
 
-        private void BuildCommanderDetailUpgradeOverlay(Transform parent, int commanderIndex)
-        {
-            BuildCommanderDetailUpgradeOverlayV2(parent, commanderIndex);
-        }
+
 
         private void CloseCommanderDetailUpgradeOverlay()
         {

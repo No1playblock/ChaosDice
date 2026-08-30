@@ -31,60 +31,7 @@ namespace ChaosDice
         private readonly TextMeshProUGUI[] towerUpgradeBranchTitleTexts = new TextMeshProUGUI[2];
         private readonly TextMeshProUGUI[] towerUpgradeBranchEffectTexts = new TextMeshProUGUI[2];
         private readonly TextMeshProUGUI[] towerUpgradeBranchVisibleTexts = new TextMeshProUGUI[2];
-        private void ApplyTowerUpgradeAssetSkin(Transform sheet)
-                {
-                    if (sheet == null || skin == null)
-                    {
-                        return;
-                    }
 
-                    Place(sheet.GetComponent<RectTransform>(), 0f, UpgradeSheetCenterY, 1080f, 1232f);
-                    ApplyTowerUpgradeSprite(sheet.gameObject, skin.TowerUpgradeBottomSheet, true, 1.25f);
-
-                    var quoting = FindChild(sheet, "Quoting");
-                    if (quoting != null)
-                    {
-                        Place(quoting.GetComponent<RectTransform>(), 0f, 0f, 1080f, 1232f);
-                        ApplyTowerUpgradeSprite(FindChild(quoting.transform, "DragHandle"), skin.TowerUpgradeHandle, false);
-                        ApplyTowerUpgradeSprite(FindChild(quoting.transform, "TierBadge"), skin.TowerUpgradeGradeChip, true, 3f);
-                        ApplyTowerUpgradeSprite(FindChild(quoting.transform, "PathChip"), skin.TowerUpgradePathChipDisabled, true, 3f);
-                        ApplyTowerUpgradeSprite(FindChild(quoting.transform, "PriceBox"), skin.TowerUpgradePriceBox, true, 1.8f);
-                        ApplyTowerUpgradeSprite(FindChild(quoting.transform, "BranchChip"), skin.TowerUpgradeBranchPreviewChip, true, 3f);
-                        ApplyTowerUpgradeSprite(FindChild(quoting.transform, "BranchIcon"), skin.TowerUpgradeBranchIcon, false);
-                        ApplyTowerUpgradeSprite(FindChild(quoting.transform, "UPGRADE_PAY"), skin.TowerUpgradeUpgradeButton, true, 1.67f);
-                        ApplyTowerUpgradeSprite(FindChild(quoting.transform, "PortraitImage"), skin.TowerUpgradePortraitSniper, false);
-
-                        var priceValue = FindChild(quoting.transform, "PriceValue");
-                        ApplyTowerUpgradeSprite(FindChild(priceValue != null ? priceValue.transform : null, "PriceCoin"), skin.TowerUpgradeCoin, false);
-
-                        for (var i = 0; i < QuotingAxisOrder.Length; i++)
-                        {
-                            var track = FindChild(quoting.transform, "AxisTrack_" + i);
-                            ApplyTowerUpgradeSprite(track, skin.TowerUpgradeGaugeTrack, true, 2.67f);
-                            ApplyTowerUpgradeSprite(FindChild(track != null ? track.transform : null, "Fill"), skin.TowerUpgradeGaugeFill, true, 2.87f);
-                        }
-
-                        for (var i = 0; i < SlotLayout.Count; i++)
-                        {
-                            var cell = FindChild(quoting.transform, "RailCell_" + i);
-                            towerUpgradeRailCells[i] = cell;
-                            towerUpgradeRailPortraits[i] = FindChild(cell != null ? cell.transform : null, "Portrait")?.GetComponent<Image>();
-                            towerUpgradeRailSlotLabels[i] = FindFirstLabel(FindChild(cell != null ? cell.transform : null, "Tier"));
-                            towerUpgradeRailPriceLabels[i] = FindFirstLabel(FindChild(cell != null ? cell.transform : null, "Price"));
-                            towerUpgradeRailCoins[i] = FindChild(cell != null ? cell.transform : null, "PriceCoin")?.GetComponent<Image>();
-                            ApplyTowerUpgradeSprite(cell, skin.TowerUpgradeRailNormal, true, 2.25f);
-                            ApplyTowerUpgradeSprite(FindChild(cell != null ? cell.transform : null, "PriceCoin"), skin.TowerUpgradeCoin, false);
-                            SetRaycastsDisabled(cell != null ? cell.transform : null);
-                        }
-                    }
-
-                    var branch = FindChild(sheet, "BranchSelecting");
-                    if (branch != null) Place(branch.GetComponent<RectTransform>(), 0f, 0f, 1080f, 1232f);
-                    var choice = FindChild(sheet, "Presenting");
-                    if (choice != null) Place(choice.GetComponent<RectTransform>(), 0f, 0f, 1080f, 1232f);
-                    ConfigureTowerUpgradeBranchAssets(branch);
-                    ConfigureTowerUpgradeChoiceAssets(choice);
-                }
 
         private void ConfigureTowerUpgradeBranchAssets(GameObject root)
                 {

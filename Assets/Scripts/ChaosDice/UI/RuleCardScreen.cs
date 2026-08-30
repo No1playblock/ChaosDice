@@ -56,20 +56,9 @@ namespace ChaosDice
             UiCommand command = UiCommand.None, int param = 0) =>
             makeButton(parent, label, action, color, command, param);
         private void SetButtonLabel(string buttonName, string label) => setButtonLabel(buttonName, label);
-        internal GameObject CreateRuleSizedPanel(Transform parent)
-        {
-            var panel = CreatePanel("RuleDraft", parent, new Color(0f, 0f, 0f, 0.72f));
-            Stretch(panel.GetComponent<RectTransform>());
-            AddPixelImage(panel.transform, "RuleTitleImage", skin != null ? skin.RuleTitleAugmentSelect : null, 0, 365, 560, 118, Color.white, true);
-            ruleText = AddPixelText(panel.transform, "RuleSubtitle", "\uC774\uBC88 \uBE4C\uB4DC\uB97C \uC815\uD560 \uC99D\uAC15\uC744 \uD558\uB098 \uC120\uD0DD\uD558\uC138\uC694", 0, 282, 720, 58, 31, CreamText(), TextAlignmentOptions.Center);
-            AddPixelImage(panel.transform, "RulePawLeft", skin != null ? skin.LeaderboardPawTitleIcon : null, -268.6f, 282, 42, 42, Color.white, true);
-            AddPixelImage(panel.transform, "RulePawRight", skin != null ? skin.LeaderboardPawTitleIcon : null, 268.6f, 282, 42, 42, Color.white, true);
 
-            AddRuleCard(panel.transform, 0, "\uD751\uBB18 \uC7A5\uD310 \uAC15\uD654", "Gold", "\uD751\uBB18\uC758 \uC7A5\uD310 \uD06C\uAE30\uAC00\n20% \uC99D\uAC00\uD558\uACE0,\n\uC9C0\uC18D \uC2DC\uAC04\uC774 1\uCD08 \uC99D\uAC00\uD569\uB2C8\uB2E4.", -350, -95);
-            AddRuleCard(panel.transform, 1, "\uB9AC\uB864 \uBCF4\uC874", "Silver", "\uB9AC\uB864 \uC2DC \uBCF4\uC720 \uC8FC\uC0AC\uC704 \uC911\n1\uAC1C\uB97C \uC720\uC9C0\uD569\uB2C8\uB2E4.", 0, -95);
-            AddRuleCard(panel.transform, 2, "\uC7AD\uD31F \uD655\uB960 UP", "Platinum", "\uC57C\uCD94 \uB3C4\uBC15\uC5D0\uC11C\n\uC7AD\uD31F\uC774 \uB098\uC62C \uD655\uB960\uC774\n15% \uC99D\uAC00\uD569\uB2C8\uB2E4.", 350, -95);
-            return panel;
-        }
+
+
 
         private void AddRuleCard(Transform parent, int index, string title, string tier, string description, float x, float y)
         {
