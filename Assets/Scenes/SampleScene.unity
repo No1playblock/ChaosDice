@@ -40614,7 +40614,7 @@ GameObject:
   - component: {fileID: 507574842}
   - component: {fileID: 507574841}
   m_Layer: 0
-  m_Name: ChewResourceSlot
+  m_Name: ChuruResourceSlot
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

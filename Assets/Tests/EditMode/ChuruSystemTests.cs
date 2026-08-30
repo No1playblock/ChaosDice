@@ -221,9 +221,20 @@ namespace ChaosDice.Tests
                 .Where(item => item.name == "ChuruResourceSlot")
                 .Select(item => item.GetComponent<RectTransform>())
                 .ToArray();
-            Assert.That(chips.Length, Is.GreaterThanOrEqualTo(2));
-            Assert.That(chips.All(chip => chip.sizeDelta == new Vector2(240f, 92f)), Is.True);
-            Assert.That(chips.All(chip => chip.anchoredPosition == new Vector2(-120f, 0f)), Is.True);
+            // 2026-08-31: 츄르 칩은 씬 소유다. 로비(TopNavBar)와 커맨더 강화 화면에 하나씩 있고
+            // 이름이 Chew/Churu 로 갈려 있던 것을 ChuruResourceSlot 으로 통일했다.
+            // (240,92)/(-120,0) 은 삭제된 ConfigureLobbyChuruChip 이 강제하던 값이다.
+            // 두 칩은 부모가 달라 같은 anchoredPosition 을 가질 수 없으므로 위치 단언은 폐기한다.
+            Assert.That(chips.Length, Is.EqualTo(2));
+            foreach (var chip in chips)
+            {
+                var where = chip.parent != null ? chip.parent.name : chip.name;
+                Assert.That(chip.sizeDelta.x, Is.EqualTo(240f).Within(0.01f), where);
+                Assert.That(chip.sizeDelta.y, Is.EqualTo(77.733f).Within(0.01f), where);
+                Assert.That(FindOptional(chip.transform, "ChuruIcon"), Is.Not.Null, where);
+                Assert.That(FindOptional(chip.transform, "LobbyChuruAmount"), Is.Not.Null, where);
+                Assert.That(FindOptional(chip.transform, "LobbyChuruTimer"), Is.Not.Null, where);
+            }
         }
 
         [Test]
