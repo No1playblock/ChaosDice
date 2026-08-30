@@ -131,15 +131,23 @@ namespace ChaosDice.Tests
 
             var cells = Enumerable.Range(0, 6).Select(i => Find(quoting.transform, "RailCell_" + i)).ToArray();
             Assert.That(cells.Length, Is.EqualTo(6));
-            foreach (var cell in cells)
+            for (var i = 0; i < cells.Length; i++)
             {
+                var cell = cells[i];
                 Assert.That(cell.transform.parent.name, Is.EqualTo("BoardRailSection"));
                 Assert.That(FindOptional(cell.transform, "Portrait"), Is.Not.Null);
                 Assert.That(FindOptional(cell.transform, "Tier"), Is.Not.Null);
                 Assert.That(FindOptional(cell.transform, "Price"), Is.Not.Null);
                 Assert.That(FindOptional(cell.transform, "SlotLabel"), Is.Null);
-                Assert.That(cell.GetComponent<Button>(), Is.Null);
-                Assert.That(cell.GetComponentsInChildren<Graphic>(true).All(g => !g.raycastTarget), Is.True);
+
+                // 2026-08-30 개정: 레일 셀은 표시 전용이 아니라 보드 슬롯 선택 버튼이다.
+                // UiCommands.cs 가 UpgradeRailSlot 을 처리하고 TowerUpgradeScreen 이 셀에 심는다.
+                Assert.That(cell.GetComponent<Button>(), Is.Not.Null, "RailCell_" + i);
+                var slotTag = cell.GetComponent<UiCommandTag>();
+                Assert.That(slotTag, Is.Not.Null, "RailCell_" + i);
+                Assert.That(slotTag.Command, Is.EqualTo(UiCommand.UpgradeRailSlot), "RailCell_" + i);
+                Assert.That(slotTag.Param, Is.EqualTo(i), "RailCell_" + i);
+                Assert.That(cell.GetComponent<Image>().raycastTarget, Is.True, "RailCell_" + i);
             }
 
             var railY = cells[0].GetComponent<RectTransform>().anchoredPosition.y;
@@ -152,7 +160,9 @@ namespace ChaosDice.Tests
             AssertRect(Find(quoting.transform, "PriceBox"), 324f, 0.054f, 352f, 379.118f);
             AssertRect(Find(quoting.transform, "Axis_0"), -186f, 152.5f, 612f, 56.119f);
             AssertRect(cells[0], -420f, -31f, 160f, 209.52f);
-            AssertRect(Find(cells[0].transform, "Portrait"), -31.9668f, 27.1962f, 86.0664f, 113.1276f);
+            // 2026-08-31: Quoting 은 씬 소유다. 레일 셀 6개의 Portrait x 는 모두 -24.1 로 재배치됐고
+            // 코드의 -31.9668f 는 도달 불가 경로(AddBoardUpgradeUi 서브트리)에만 남아 있다.
+            AssertRect(Find(cells[0].transform, "Portrait"), -24.1f, 27.1962f, 86.0664f, 113.1276f);
 
             foreach (var stateName in new[] { "BranchSelecting", "Presenting" })
             {
