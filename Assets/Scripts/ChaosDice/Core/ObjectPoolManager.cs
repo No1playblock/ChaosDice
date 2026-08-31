@@ -3255,56 +3255,6 @@ namespace ChaosDice
         }
 
 
-        internal Vector2 EvaluateCurrencyPathForTest(bool bell, Vector2 start, Vector2 control, float t)
-        {
-            return QuadraticBezier(start, control, bell ? currencyBellHudAnchor : currencyGoldHudAnchor, t);
-        }
-
-
-        internal string GoldAmountTextForTest()
-        {
-            for (var i = 0; i < activeCombatVfx.Count; i++)
-            {
-                if (activeCombatVfx[i].CurrencyKind == CurrencyVfxKind.GoldText && activeCombatVfx[i].Text != null)
-                {
-                    return activeCombatVfx[i].Text.text;
-                }
-            }
-
-            return string.Empty;
-        }
-
-
-        internal int ActiveCurrencyVfxCountForTest()
-        {
-            var count = 0;
-            for (var i = 0; i < activeCombatVfx.Count; i++)
-            {
-                if (activeCombatVfx[i].CurrencyKind != CurrencyVfxKind.None)
-                {
-                    count++;
-                }
-            }
-
-            return count;
-        }
-
-
-        internal int CountCurrencyVfxForTest(CurrencyVfxKind kind)
-        {
-            var count = 0;
-            for (var i = 0; i < activeCombatVfx.Count; i++)
-            {
-                if (activeCombatVfx[i].CurrencyKind == kind)
-                {
-                    count++;
-                }
-            }
-
-            return count;
-        }
-
-
         internal void TickCombatVfxForTest(float deltaTime)
         {
             UpdateCombatVfx(deltaTime);

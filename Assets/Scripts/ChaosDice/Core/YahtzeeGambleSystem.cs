@@ -490,16 +490,6 @@ namespace ChaosDice
             RollUnheld();
         }
 
-        private int CountBestGroup()
-        {
-            var best = 0;
-            for (var face = MinFace; face <= MaxFace; face++)
-            {
-                best = Mathf.Max(best, CountFace(face));
-            }
-
-            return best;
-        }
 
         private int CountFace(int face)
         {
@@ -561,15 +551,6 @@ namespace ChaosDice
             if (index >= 0) dice[index] = CommanderAbilitySystem.JANGGO_LOAD_FACE;
         }
 
-        private int FindFirstUnheldDie()
-        {
-            for (var i = 0; i < DiceCount; i++)
-            {
-                if (!holdMask[i]) return i;
-            }
-
-            return -1;
-        }
 
         private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile commander, CommanderAbilitySystem abilities)
         {
@@ -589,17 +570,6 @@ namespace ChaosDice
             return Evaluate(stake);
         }
 
-        private void RerollFacesAtOrBelow(int threshold)
-        {
-            threshold = Mathf.Clamp(threshold, MinFace, MaxFace);
-            for (var i = 0; i < DiceCount; i++)
-            {
-                if (dice[i] <= threshold)
-                {
-                    dice[i] = RollDie();
-                }
-            }
-        }
 
         private GambleResult Evaluate(int stake)
         {
@@ -659,13 +629,6 @@ namespace ChaosDice
             }
         }
 
-        private void RollAll()
-        {
-            for (var i = 0; i < DiceCount; i++)
-            {
-                dice[i] = RollDie();
-            }
-        }
 
         private void ResetSessionFlags()
         {
