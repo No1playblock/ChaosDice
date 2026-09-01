@@ -902,7 +902,8 @@ namespace ChaosDice
                 {
                     GameCueBus.Emit(CueKind.PierceHit, hit.HitPosition, variant: hit.PierceVariant);
                     objectPool?.ShowTowerHitImpact(hit.HitPosition, TowerImpactVfxKind.Pierce,
-                        sourceFaction, hit.VisualDelay, hit.CritStacks);
+                        sourceFaction, hit.VisualDelay, hit.CritStacks,
+                        sourceTower != null ? sourceTower.View : null);
                 }
                 else
                 {
@@ -912,13 +913,14 @@ namespace ChaosDice
                     objectPool?.ShowTowerHitImpact(hit.HitPosition,
                         isSplash ? TowerImpactVfxKind.Splash : TowerImpactVfxKind.Shard,
                         sourceFaction,
-                        hit.VisualDelay, hit.CritStacks);
+                        hit.VisualDelay, hit.CritStacks,
+                        sourceTower != null ? sourceTower.View : null);
                 }
             }
             if (hit.EmitSpreadRipple)
             {
                 objectPool?.ShowSpreadRipple(hit.HitPosition, GetAreaBaselineRadius(), sourceFaction,
-                    hit.VisualDelay);
+                    hit.VisualDelay, sourceTower != null ? sourceTower.View : null);
             }
             if (hit.CritStacks > 0)
             {

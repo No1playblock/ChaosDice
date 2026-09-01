@@ -175,6 +175,7 @@ namespace ChaosDice
         {
             definitions = towerDefinitions;
             objectPool = poolManager;
+            objectPool?.ConfigureTowerDefinitions(definitions);
             rules = ruleSystem;
             economy = economySystem;
             EnsureSlotLayout();
@@ -210,7 +211,9 @@ namespace ChaosDice
         {
             if (!TryFindEmptySlot(out var slot)) return false;
             GameCueBus.Emit(CueKind.GachaRoll, GetPlacementWorldBounds().center, variant: 0);
-            var faction = (TowerFaction)UnityEngine.Random.Range(0, 3);
+            var faction = definitions != null && definitions.Length > 0
+                ? definitions[UnityEngine.Random.Range(0, definitions.Length)].Faction
+                : (TowerFaction)UnityEngine.Random.Range(0, Enum.GetValues(typeof(TowerFaction)).Length);
             AddTower(faction, slot, Mathf.Max(0, actualCost));
             return true;
         }
@@ -421,8 +424,8 @@ namespace ChaosDice
             slots[slot] = tower;
             towers.Add(tower);
             var worldPosition = SlotLayout.WorldOf(slot);
-            GameCueBus.Emit(CueKind.TowerSpawn, worldPosition, 1f, (int)faction);
             CreateTowerView(tower);
+            GameCueBus.Emit(CueKind.TowerSpawn, worldPosition, 1f, (int)faction);
             TowerSpawned?.Invoke(tower);
             Changed?.Invoke();
         }

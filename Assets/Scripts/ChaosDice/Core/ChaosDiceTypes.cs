@@ -124,6 +124,10 @@ namespace ChaosDice
         public float DotDuration;
         public float RedeployInterval;
         public float DotTickInterval;
+        public string PrefabId;
+        public string FireFlashVfxId;
+        public string ProjectileVfxId;
+        public string ImpactVfxId;
     }
 
     [Serializable]

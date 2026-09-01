@@ -137,6 +137,8 @@ namespace ChaosDice
         public RectTransform MuzzleAnchor;
         public TowerFaction TowerFaction;
         public Sprite TowerIdleSprite;
+        public float FireFlashRotation;
+        public Color VfxColor = Color.white;
         public RuntimeAnimatorController TowerAnimatorController;
         public TextMeshProUGUI UiLabel;
         public RectTransform RectTransform;
@@ -368,9 +370,6 @@ namespace ChaosDice
         private const string UpgradeBurstParticlesPrefabResourcePath = "Combat/UpgradeBurstParticles";
         private const string SpawnPopParticlesPrefabResourcePath = "Combat/SpawnPopParticles";
         private const string CurseMarkSpriteResourcePath = "VFX/Tower/vfx_curse_mark";
-        private static readonly Vector2 AlleyMuzzleUiOffset = new Vector2(0f, 24f);
-        private static readonly Vector2 SniperMuzzleUiOffset = new Vector2(0f, 28f);
-        private static readonly Vector2 WitchMuzzleUiOffset = new Vector2(0f, 24f);
 
         [SerializeField] private int initialTowerCapacity = 32;
         [SerializeField] private int initialEnemyCapacity = 48;
@@ -384,6 +383,9 @@ namespace ChaosDice
         [SerializeField] private RuntimeAnimatorController sniperAnimatorController;
         [SerializeField] private RuntimeAnimatorController witchAnimatorController;
 
+        private readonly Dictionary<string, GameObject> towerPrefabsById = new Dictionary<string, GameObject>(StringComparer.Ordinal);
+        private readonly Dictionary<string, ParticleSystem> combatParticleSystemsById = new Dictionary<string, ParticleSystem>(StringComparer.Ordinal);
+        private TowerDefinition[] towerDefinitions;
         private readonly Queue<GameObject> towerPool = new Queue<GameObject>();
         private readonly Queue<GameObject> enemyPool = new Queue<GameObject>();
         private readonly Queue<EnemyHealthBarWidget> enemyHealthBarPool = new Queue<EnemyHealthBarWidget>();
@@ -433,9 +435,6 @@ namespace ChaosDice
         private bool curseMarkSpriteLoadAttempted;
         private Sprite fieldSprite;
         private bool fieldSpriteLoadAttempted;
-        private GameObject alleyTowerPrefab;
-        private GameObject sniperTowerPrefab;
-        private GameObject witchTowerPrefab;
         private Sprite currencyGoldIcon;
         private Sprite currencyBellIcon;
         private Vector2 currencyGoldHudAnchor;
@@ -474,9 +473,6 @@ namespace ChaosDice
         private const float EnemyHealthBarHeight = 10f;
         private const float EnemyHealthBarHeadOffset = 12f;
         private static readonly int AttackTriggerHash = Animator.StringToHash("Attack");
-        private const string AlleyTowerPrefabResourcePath = "Towers/FactionPrefabs/AlleyTower";
-        private const string SniperTowerPrefabResourcePath = "Towers/FactionPrefabs/SniperTower";
-        private const string WitchTowerPrefabResourcePath = "Towers/FactionPrefabs/WitchTower";
         private static readonly Color TowerLevelLabelColor = Color.white;
 #if UNITY_EDITOR
         private const string TowerLevelFontMaterialPath = "Assets/Fonts/BMJUA_ttf Atlas Material_Outline.mat";
@@ -622,6 +618,31 @@ namespace ChaosDice
             UpdatePersistentFieldVfx(Time.deltaTime);
             UpdateTierBadgePulses(Time.deltaTime);
             UpdateTowerRangeTransition(Time.unscaledDeltaTime);
+        }
+
+        internal void ConfigureTowerDefinitions(TowerDefinition[] definitions)
+        {
+            towerDefinitions = definitions;
+            towerPrefabsById.Clear();
+        }
+
+        private TowerDefinition FindTowerDefinition(TowerFaction faction)
+        {
+            if (towerDefinitions == null)
+            {
+                return null;
+            }
+
+            for (var i = 0; i < towerDefinitions.Length; i++)
+            {
+                var definition = towerDefinitions[i];
+                if (definition != null && definition.Faction == faction)
+                {
+                    return definition;
+                }
+            }
+
+            return null;
         }
 
         public void SetUiRoot(RectTransform uiRoot)
@@ -1814,61 +1835,65 @@ namespace ChaosDice
         }
 
         private void PlayFactionProjectiles(
-                    TowerFaction faction,
-                    Vector2 fromWorld,
-                    IReadOnlyList<Vector2> targets,
-                    IReadOnlyList<bool> continuePastTargets,
-                    GameObject towerView)
-                {
-                    if (faction == TowerFaction.Witch || targets == null || targets.Count == 0 || !EnsureCombatParticleSystems()) return;
-                    var isSniper = faction == TowerFaction.Sniper;
-                    var particles = isSniper ? bulletParticles : pebbleParticles;
-                    var startOffset = GetMuzzleUiOffset(faction, towerView);
-                    var color = Color.white;
-                    var size = isSniper ? 0.38f : 0.20f;
-                    var reducedMotion = SaveManager.LoadReducedMotion();
-                    if (isSniper)
-                    {
-                        var trails = bulletParticles.trails;
-                        trails.enabled = !reducedMotion;
-                    }
-                    EmitMuzzle(fromWorld, faction, towerView);
-                    for (var i = 0; i < targets.Count; i++)
-                    {
-                        var startUi = WorldToUiPosition(fromWorld) + startOffset;
-                        var impactUi = WorldToUiPosition(targets[i]) + new Vector2(0f, 18f);
-                        var continueToEdge = isSniper
-                            && continuePastTargets != null
-                            && i < continuePastTargets.Count
-                            && continuePastTargets[i];
-                        var endUi = continueToEdge
-                            ? ExtendProjectileToUiEdge(activeUiRoot.rect, startUi, impactUi)
-                            : impactUi;
-                        var impactDistance = Vector2.Distance(startUi, impactUi);
-                        var totalDistance = Vector2.Distance(startUi, endUi);
-                        var duration = PROJECTILE_FLIGHT_TIME;
-                        if (continueToEdge && impactDistance > 0.001f)
-                        {
-                            duration *= Mathf.Max(1f, totalDistance / impactDistance);
-                        }
+            TowerFaction faction,
+            Vector2 fromWorld,
+            IReadOnlyList<Vector2> targets,
+            IReadOnlyList<bool> continuePastTargets,
+            GameObject towerView)
+        {
+            if (!EnsureCombatParticleSystems()) return;
+            EmitFireFlash(fromWorld, towerView);
+            if (faction == TowerFaction.Witch || targets == null || targets.Count == 0) return;
 
-                        var pending = new PendingProjectileVfx
-                        {
-                            ParticleSystem = particles,
-                            Start = UiToWorldPosition(startUi),
-                            End = UiToWorldPosition(endUi),
-                            Color = color,
-                            Size = size,
-                            Delay = i * MULTISHOT_STAGGER,
-                            Duration = duration,
-                            Rotate = !reducedMotion
-                        };
-                        if (pending.Delay <= 0f) EmitProjectile(pending);
-                        else pendingProjectiles.Add(pending);
-                    }
+            var particles = GetParticleSystemById(GetProjectileVfxId(faction));
+            if (particles == null) return;
+            var isSniper = faction == TowerFaction.Sniper;
+            var pooled = towerView != null ? towerView.GetComponent<PooledView>() : null;
+            var startUi = GetFireFlashUiPosition(fromWorld, pooled);
+            var color = Color.white;
+            var size = isSniper ? 0.38f : 0.20f;
+            var reducedMotion = SaveManager.LoadReducedMotion();
+            if (isSniper)
+            {
+                var trails = particles.trails;
+                trails.enabled = !reducedMotion;
+            }
+
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var impactUi = WorldToUiPosition(targets[i]) + new Vector2(0f, 18f);
+                var continueToEdge = isSniper
+                    && continuePastTargets != null
+                    && i < continuePastTargets.Count
+                    && continuePastTargets[i];
+                var endUi = continueToEdge
+                    ? ExtendProjectileToUiEdge(activeUiRoot.rect, startUi, impactUi)
+                    : impactUi;
+                var impactDistance = Vector2.Distance(startUi, impactUi);
+                var totalDistance = Vector2.Distance(startUi, endUi);
+                var duration = PROJECTILE_FLIGHT_TIME;
+                if (continueToEdge && impactDistance > 0.001f)
+                {
+                    duration *= Mathf.Max(1f, totalDistance / impactDistance);
                 }
 
-        internal void ShowTowerHitImpact(Vector2 worldPosition, TowerImpactVfxKind kind, TowerFaction faction, float delay = 0f, int critStacks = 0)
+                var pending = new PendingProjectileVfx
+                {
+                    ParticleSystem = particles,
+                    Start = UiToWorldPosition(startUi),
+                    End = UiToWorldPosition(endUi),
+                    Color = color,
+                    Size = size,
+                    Delay = i * MULTISHOT_STAGGER,
+                    Duration = duration,
+                    Rotate = !reducedMotion
+                };
+                if (pending.Delay <= 0f) EmitProjectile(pending);
+                else pendingProjectiles.Add(pending);
+            }
+        }
+
+        internal void ShowTowerHitImpact(Vector2 worldPosition, TowerImpactVfxKind kind, TowerFaction faction, float delay = 0f, int critStacks = 0, GameObject towerView = null)
         {
             if (activeUiRoot == null || !EnsureCombatParticleSystems()) return;
             var particles = GetImpactParticles(kind);
@@ -1877,21 +1902,21 @@ namespace ChaosDice
             {
                 ParticleSystem = particles,
                 Position = UiToWorldPosition(WorldToUiPosition(worldPosition)),
-                Color = GetFactionVfxColor(faction),
+                Color = GetTowerVfxColor(towerView),
                 Size = (kind == TowerImpactVfxKind.Splash ? 0.72f : 0.48f) * GetCritVisualScale(critStacks),
                 Lifetime = HIT_IMPACT_DURATION,
                 Delay = Mathf.Max(0f, delay)
             });
         }
 
-        public void ShowSpreadRipple(Vector2 worldPosition, float radius, TowerFaction faction, float delay = 0f)
+        public void ShowSpreadRipple(Vector2 worldPosition, float radius, TowerFaction faction, float delay = 0f, GameObject towerView = null)
         {
             if (activeUiRoot == null || radius <= 0f || !EnsureCombatParticleSystems()) return;
             ScheduleImpact(new PendingImpactVfx
             {
                 ParticleSystem = impactSplashParticles,
                 Position = UiToWorldPosition(WorldToUiPosition(worldPosition)),
-                Color = GetFactionVfxColor(faction),
+                Color = GetTowerVfxColor(towerView),
                 Size = radius * 2f,
                 Lifetime = HIT_IMPACT_DURATION,
                 Delay = Mathf.Max(0f, delay)
@@ -1903,24 +1928,26 @@ namespace ChaosDice
             if (activeUiRoot == null) return;
             switch (signal.Kind)
             {
-                case CueKind.TowerFire:
-                    var faction = (TowerFaction)signal.Variant;
-                    if (faction == TowerFaction.Witch) EmitMuzzle(signal.WorldPos, faction, null);
-                    break;
                 case CueKind.TowerUpgrade:
-                    EmitUpgradeBurst(signal.WorldPos, (TowerFaction)signal.Variant);
+                {
+                    var faction = (TowerFaction)signal.Variant;
+                    EmitUpgradeBurst(signal.WorldPos, FindActiveTowerView(faction, signal.WorldPos));
                     break;
+                }
                 case CueKind.TowerSpawn:
-                    EmitSpawnPop(signal.WorldPos, (TowerFaction)signal.Variant);
+                {
+                    var faction = (TowerFaction)signal.Variant;
+                    EmitSpawnPop(signal.WorldPos, faction, FindActiveTowerView(faction, signal.WorldPos));
                     break;
+                }
             }
         }
 
-        private void EmitUpgradeBurst(Vector2 worldPosition, TowerFaction faction)
+        private void EmitUpgradeBurst(Vector2 worldPosition, GameObject towerView)
         {
             if (!EnsureCombatParticleSystems() || upgradeBurstParticles == null) return;
             var position = UiToWorldPosition(WorldToUiPosition(worldPosition));
-            var color = GetFactionVfxColor(faction);
+            var color = GetTowerVfxColor(towerView);
             ScheduleImpact(new PendingImpactVfx
             {
                 ParticleSystem = upgradeBurstParticles,
@@ -1945,11 +1972,11 @@ namespace ChaosDice
             });
         }
 
-        private void EmitSpawnPop(Vector2 worldPosition, TowerFaction faction)
+        private void EmitSpawnPop(Vector2 worldPosition, TowerFaction faction, GameObject towerView)
         {
             if (!EnsureCombatParticleSystems() || spawnPopParticles == null) return;
             var position = UiToWorldPosition(WorldToUiPosition(worldPosition));
-            var color = GetFactionVfxColor(faction);
+            var color = GetTowerVfxColor(towerView);
             ScheduleImpact(new PendingImpactVfx
             {
                 ParticleSystem = spawnPopParticles,
@@ -1961,7 +1988,7 @@ namespace ChaosDice
             });
 
             if (SaveManager.LoadReducedMotion()) return;
-            var signatureParticles = GetFactionSignatureParticles(faction);
+            var signatureParticles = GetParticleSystemById(GetImpactVfxId(faction));
             if (signatureParticles == null) return;
             ScheduleImpact(new PendingImpactVfx
             {
@@ -1972,16 +1999,6 @@ namespace ChaosDice
                 Lifetime = SPAWN_ANIM_SEC * 0.7f,
                 Delay = UPGRADE_GLOW_DELAY
             });
-        }
-
-        private ParticleSystem GetFactionSignatureParticles(TowerFaction faction)
-        {
-            switch (faction)
-            {
-                case TowerFaction.Alley: return null;
-                case TowerFaction.Witch: return impactSplashParticles;
-                default: return bulletParticles;
-            }
         }
 
         public void PlayTierBadgePulse(GameObject towerView)
@@ -2051,18 +2068,20 @@ namespace ChaosDice
             return pooled.Label != null ? pooled.Label.transform : null;
         }
 
-        private void EmitMuzzle(Vector2 worldPosition, TowerFaction faction, GameObject towerView)
+        private void EmitFireFlash(Vector2 worldPosition, GameObject towerView)
         {
-            if (!EnsureCombatParticleSystems() || muzzleParticles == null) return;
+            if (!EnsureCombatParticleSystems()) return;
+            var pooled = towerView != null ? towerView.GetComponent<PooledView>() : null;
+            var particles = ResolveFlashParticles(pooled);
+            if (particles == null) return;
             var emit = new ParticleSystem.EmitParams
             {
-                position = UiToWorldPosition(WorldToUiPosition(worldPosition) + GetMuzzleUiOffset(faction, towerView)),
-                startColor = GetFactionVfxColor(faction),
+                position = UiToWorldPosition(GetFireFlashUiPosition(worldPosition, pooled)),
                 startLifetime = MuzzleDuration,
                 startSize = 0.42f,
-                rotation = faction == TowerFaction.Sniper ? -90f : 0f
+                rotation = pooled != null ? pooled.FireFlashRotation : 0f
             };
-            muzzleParticles.Emit(emit, 1);
+            particles.Emit(emit, 1);
         }
 
         private void ScheduleImpact(PendingImpactVfx pending)
@@ -2171,10 +2190,106 @@ namespace ChaosDice
             InstantiateRequiredParticleSystem(ref critParticles, ref critImpactParticlesPrefab, CritImpactParticlesPrefabResourcePath);
             InstantiateRequiredParticleSystem(ref upgradeBurstParticles, ref upgradeBurstParticlesPrefab, UpgradeBurstParticlesPrefabResourcePath);
             InstantiateRequiredParticleSystem(ref spawnPopParticles, ref spawnPopParticlesPrefab, SpawnPopParticlesPrefabResourcePath);
+
+            combatParticleSystemsById.Clear();
+            if (pebbleParticles != null) combatParticleSystemsById["pebble"] = pebbleParticles;
+            if (bulletParticles != null) combatParticleSystemsById["bullet"] = bulletParticles;
+            if (impactShardParticles != null) combatParticleSystemsById["shard"] = impactShardParticles;
+            if (impactSplashParticles != null) combatParticleSystemsById["splash"] = impactSplashParticles;
+            if (impactPierceParticles != null) combatParticleSystemsById["pierce"] = impactPierceParticles;
+            if (muzzleParticles != null) combatParticleSystemsById["muzzle"] = muzzleParticles;
+
             return pebbleParticles != null && bulletParticles != null && muzzleParticles != null
                 && impactShardParticles != null && impactPierceParticles != null
                 && impactSplashParticles != null && critParticles != null
                 && upgradeBurstParticles != null && spawnPopParticles != null;
+        }
+
+        private ParticleSystem GetParticleSystemById(string particleSystemId)
+        {
+            if (string.IsNullOrWhiteSpace(particleSystemId))
+            {
+                return null;
+            }
+
+            if (combatParticleSystemsById.TryGetValue(particleSystemId, out var particles))
+            {
+                return particles;
+            }
+
+            Debug.LogError("[ObjectPoolManager] Unknown tower particle VFX id '" + particleSystemId
+                + "'. Expected one of: pebble, bullet, shard, splash, pierce, muzzle, or empty.");
+            return null;
+        }
+
+        private ParticleSystem ResolveFlashParticles(PooledView pooled)
+        {
+            var particleSystemId = "muzzle";
+            if (pooled != null)
+            {
+                var definition = FindTowerDefinition(pooled.TowerFaction);
+                if (definition != null && !string.IsNullOrWhiteSpace(definition.FireFlashVfxId))
+                {
+                    particleSystemId = definition.FireFlashVfxId;
+                }
+            }
+
+            return GetParticleSystemById(particleSystemId);
+        }
+
+        private string GetProjectileVfxId(TowerFaction faction)
+        {
+            var definition = FindTowerDefinition(faction);
+            if (definition != null && !string.IsNullOrWhiteSpace(definition.ProjectileVfxId))
+            {
+                return definition.ProjectileVfxId;
+            }
+
+            if (faction == TowerFaction.Alley)
+            {
+                return "pebble";
+            }
+
+            return faction == TowerFaction.Sniper ? "bullet" : string.Empty;
+        }
+
+        private string GetImpactVfxId(TowerFaction faction)
+        {
+            var definition = FindTowerDefinition(faction);
+            if (definition != null && !string.IsNullOrWhiteSpace(definition.ImpactVfxId))
+            {
+                return definition.ImpactVfxId;
+            }
+
+            if (faction == TowerFaction.Sniper)
+            {
+                return "bullet";
+            }
+
+            return faction == TowerFaction.Witch ? "splash" : string.Empty;
+        }
+
+        private GameObject FindActiveTowerView(TowerFaction faction, Vector2 worldPosition)
+        {
+            var targetUiPosition = WorldToUiPosition(worldPosition);
+            for (var i = activeTowerViews.Count - 1; i >= 0; i--)
+            {
+                var pooled = activeTowerViews[i];
+                if (pooled == null)
+                {
+                    activeTowerViews.RemoveAt(i);
+                    continue;
+                }
+
+                if (pooled.TowerFaction == faction
+                    && pooled.RectTransform != null
+                    && (pooled.RectTransform.anchoredPosition - targetUiPosition).sqrMagnitude <= 1f)
+                {
+                    return pooled.gameObject;
+                }
+            }
+
+            return null;
         }
 
         private void EnsureCombatVfxRoot()
@@ -2235,37 +2350,23 @@ namespace ChaosDice
             return -Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
         }
 
-        private static Vector2 GetMuzzleUiOffset(TowerFaction faction, GameObject towerView)
+        private static Vector2 GetFireFlashUiPosition(Vector2 worldPosition, PooledView pooled)
         {
-            var pooled = towerView != null ? towerView.GetComponent<PooledView>() : null;
+            var uiPosition = WorldToUiPosition(worldPosition);
             var anchor = pooled != null ? pooled.MuzzleAnchor : null;
             var towerRect = pooled != null ? pooled.RectTransform : null;
             if (anchor != null && towerRect != null)
             {
-                return (Vector2)towerRect.InverseTransformPoint(anchor.position);
+                uiPosition += (Vector2)towerRect.InverseTransformPoint(anchor.position);
             }
 
-            return GetMuzzleUiOffsetFallback(faction);
+            return uiPosition;
         }
 
-        private static Vector2 GetMuzzleUiOffsetFallback(TowerFaction faction)
+        private static Color GetTowerVfxColor(GameObject towerView)
         {
-            switch (faction)
-            {
-                case TowerFaction.Sniper: return SniperMuzzleUiOffset;
-                case TowerFaction.Witch: return WitchMuzzleUiOffset;
-                default: return AlleyMuzzleUiOffset;
-            }
-        }
-
-        private static Color GetFactionVfxColor(TowerFaction faction)
-        {
-            switch (faction)
-            {
-                case TowerFaction.Alley: return new Color32(0xF0, 0x9C, 0x00, 0xFF);
-                case TowerFaction.Witch: return new Color32(0x3C, 0x18, 0x54, 0xFF);
-                default: return new Color32(0x48, 0x6C, 0x9C, 0xFF);
-            }
+            var pooled = towerView != null ? towerView.GetComponent<PooledView>() : null;
+            return pooled != null ? pooled.VfxColor : Color.white;
         }
 
         private void ClearCombatParticles()
@@ -2282,10 +2383,6 @@ namespace ChaosDice
             upgradeBurstParticles?.Clear(true);
             spawnPopParticles?.Clear(true);
         }
-
-
-
-
 
         private void AddCombatVfx(
             GameObject view,
@@ -2404,18 +2501,25 @@ namespace ChaosDice
 
         private GameObject GetTowerPrefab(TowerFaction faction)
         {
-            switch (faction)
+            var definition = FindTowerDefinition(faction);
+            var prefabId = definition != null && !string.IsNullOrWhiteSpace(definition.PrefabId)
+                ? definition.PrefabId
+                : faction + "Tower";
+            if (towerPrefabsById.TryGetValue(prefabId, out var cachedPrefab))
             {
-                case TowerFaction.Alley:
-                    if (alleyTowerPrefab == null) alleyTowerPrefab = Resources.Load<GameObject>(AlleyTowerPrefabResourcePath);
-                    return alleyTowerPrefab;
-                case TowerFaction.Witch:
-                    if (witchTowerPrefab == null) witchTowerPrefab = Resources.Load<GameObject>(WitchTowerPrefabResourcePath);
-                    return witchTowerPrefab;
-                default:
-                    if (sniperTowerPrefab == null) sniperTowerPrefab = Resources.Load<GameObject>(SniperTowerPrefabResourcePath);
-                    return sniperTowerPrefab;
+                return cachedPrefab;
             }
+
+            var resourcePath = "Towers/FactionPrefabs/" + prefabId;
+            var prefab = Resources.Load<GameObject>(resourcePath);
+            if (prefab == null)
+            {
+                Debug.LogError("[ObjectPoolManager] Tower prefab id '" + prefabId + "' was not found at Resources/" + resourcePath + ".prefab.");
+                return null;
+            }
+
+            towerPrefabsById[prefabId] = prefab;
+            return prefab;
         }
 
         private bool PlayTowerAnimatorAttack(GameObject towerView, TowerFaction faction, Action hitHandler)

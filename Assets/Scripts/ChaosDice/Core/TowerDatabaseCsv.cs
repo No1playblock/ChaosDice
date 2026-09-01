@@ -237,9 +237,43 @@ namespace ChaosDice
                 DotTickDamage = dotTickDamage,
                 DotDuration = dotDuration,
                 RedeployInterval = redeployInterval,
-                DotTickInterval = dotTickInterval
+                DotTickInterval = dotTickInterval,
+                PrefabId = ReadOptionalString(cells, header, "PrefabId", faction + "Tower"),
+                FireFlashVfxId = ReadOptionalString(cells, header, "FireFlashVfxId", "muzzle"),
+                ProjectileVfxId = ReadOptionalString(cells, header, "ProjectileVfxId", DefaultProjectileVfxId(faction)),
+                ImpactVfxId = ReadOptionalString(cells, header, "ImpactVfxId", DefaultImpactVfxId(faction))
             };
             return true;
+        }
+
+        private static string ReadOptionalString(
+            List<string> cells,
+            Dictionary<string, int> header,
+            string column,
+            string fallback)
+        {
+            var value = GetCell(cells, header, column);
+            return string.IsNullOrWhiteSpace(value) ? fallback : value;
+        }
+
+        private static string DefaultProjectileVfxId(TowerFaction faction)
+        {
+            if (faction == TowerFaction.Alley)
+            {
+                return "pebble";
+            }
+
+            return faction == TowerFaction.Sniper ? "bullet" : string.Empty;
+        }
+
+        private static string DefaultImpactVfxId(TowerFaction faction)
+        {
+            if (faction == TowerFaction.Sniper)
+            {
+                return "bullet";
+            }
+
+            return faction == TowerFaction.Witch ? "splash" : string.Empty;
         }
 
         private static void RemoveFaction(List<TowerDefinition> towers, TowerFaction faction)
