@@ -450,7 +450,7 @@ namespace ChaosDice
 
         private void RefreshUpgradeHeader(TowerInstance tower, TowerDefinition definition)
         {
-            towerUpgradeTitle.text = FactionName(tower.Faction);
+            towerUpgradeTitle.text = FactionName(tower.Faction, definition);
             towerUpgradeStatus.text = $"슬롯 {tower.Slot + 1} · {AttackTypeShort(definition.AttackType)}";
             towerUpgradeTier.text = tower.Tier <= 0 ? "◇ 기본" : $"◇ {tower.Tier}등급";
             var branchCount = (tower.Upgrade.Branch1 >= 0 ? 1 : 0) + (tower.Upgrade.Branch2 >= 0 ? 1 : 0);
@@ -784,8 +784,13 @@ namespace ChaosDice
             }
         }
 
-        private static string FactionName(TowerFaction faction)
+        private static string FactionName(TowerFaction faction, TowerDefinition definition)
         {
+            if (definition != null && !string.IsNullOrWhiteSpace(definition.DisplayName))
+            {
+                return definition.DisplayName;
+            }
+
             switch (faction)
             {
                 case TowerFaction.Alley: return "골목 길냥이";
