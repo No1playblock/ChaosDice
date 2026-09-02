@@ -20,6 +20,13 @@ namespace ChaosDice
         Witch
     }
 
+    public enum TowerUniqueAxis
+    {
+        Crit,
+        Pierce,
+        Duration
+    }
+
     public enum TowerAttackType
     {
         Single,
@@ -120,6 +127,10 @@ namespace ChaosDice
         public float CritChance;
         public float CritMult;
         public float BeamPathMult;
+        public TowerUniqueAxis UniqueAxis = TowerUniqueAxis.Duration;
+        public string UniqueAxisName;
+        public string UniqueAxisNote;
+        public string UniqueAxisUnit;
         public float DotTickDamage;
         public float DotDuration;
         public float RedeployInterval;

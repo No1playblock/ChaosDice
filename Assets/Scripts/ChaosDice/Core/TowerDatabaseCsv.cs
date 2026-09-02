@@ -172,6 +172,12 @@ namespace ChaosDice
             float redeployInterval;
             float dotTickInterval;
             int basePierceCount;
+            TowerUniqueAxis uniqueAxis;
+
+            if (!TryEnum(cells, header, "UniqueAxis", out uniqueAxis))
+            {
+                uniqueAxis = TowerUniqueAxis.Duration;
+            }
 
             if (!TryEnum(cells, header, "Faction", out faction)
                 || !TryEnum(cells, header, "AttackType", out attackType)
@@ -234,6 +240,10 @@ namespace ChaosDice
                 CritChance = critChance,
                 CritMult = critMult,
                 BeamPathMult = beamPathMult,
+                UniqueAxis = uniqueAxis,
+                UniqueAxisName = GetCell(cells, header, "UniqueAxisName"),
+                UniqueAxisNote = GetCell(cells, header, "UniqueAxisNote"),
+                UniqueAxisUnit = GetCell(cells, header, "UniqueAxisUnit"),
                 DotTickDamage = dotTickDamage,
                 DotDuration = dotDuration,
                 RedeployInterval = redeployInterval,

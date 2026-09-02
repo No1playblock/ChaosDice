@@ -41,9 +41,12 @@ namespace ChaosDice.Tests
         {
             var method = typeof(TowerUpgradeScreen).GetMethod("AxisName", PrivateStatic);
             Assert.That(method, Is.Not.Null);
-            Assert.That(method.Invoke(null, new object[] { AxisKind.M, TowerFaction.Alley }), Is.EqualTo("치명타"));
-            Assert.That(method.Invoke(null, new object[] { AxisKind.M, TowerFaction.Sniper }), Is.EqualTo("관통"));
-            Assert.That(method.Invoke(null, new object[] { AxisKind.M, TowerFaction.Witch }), Is.EqualTo("지속시간"));
+            var defs = Definitions();
+            foreach (var definition in defs)
+            {
+                Assert.That(method.Invoke(null, new object[] { AxisKind.M, definition }), Is.EqualTo(definition.UniqueAxisName));
+            }
+            Assert.That(defs.Select(definition => definition.UniqueAxisName).Distinct().Count(), Is.EqualTo(defs.Length));
         }
 
 [TestCase(0.10f, 10f, 1.90f, 0.05f)]
@@ -297,9 +300,9 @@ namespace ChaosDice.Tests
         {
             return new[]
             {
-                new TowerDefinition { Faction = TowerFaction.Alley, Damage = 6f, FireInterval = 1f, Range = 3f, AttackType = TowerAttackType.Single, CritChance = 0.10f, CritMult = 10f, BeamPathMult = 1f },
-                new TowerDefinition { Faction = TowerFaction.Sniper, Damage = 11f, FireInterval = 2.5f, Range = 3f, AttackType = TowerAttackType.PierceLine, BasePierceCount = 2, BeamPathMult = 1f },
-                new TowerDefinition { Faction = TowerFaction.Witch, DotTickDamage = 3f, DotDuration = 3f, RedeployInterval = 2.5f, Range = 3f, AttackType = TowerAttackType.AreaDoT, BeamPathMult = 1f }
+                new TowerDefinition { Faction = TowerFaction.Alley, Damage = 6f, FireInterval = 1f, Range = 3f, AttackType = TowerAttackType.Single, CritChance = 0.10f, CritMult = 10f, BeamPathMult = 1f, UniqueAxis = TowerUniqueAxis.Crit, UniqueAxisName = "치명타", UniqueAxisNote = "크리가 자주 터진다.", UniqueAxisUnit = "%" },
+                new TowerDefinition { Faction = TowerFaction.Sniper, Damage = 11f, FireInterval = 2.5f, Range = 3f, AttackType = TowerAttackType.PierceLine, BasePierceCount = 2, BeamPathMult = 1f, UniqueAxis = TowerUniqueAxis.Pierce, UniqueAxisName = "관통 수", UniqueAxisNote = "한 발로 더 많은 적을 꿰뚫는다.", UniqueAxisUnit = "명" },
+                new TowerDefinition { Faction = TowerFaction.Witch, DotTickDamage = 3f, DotDuration = 3f, RedeployInterval = 2.5f, Range = 3f, AttackType = TowerAttackType.AreaDoT, BeamPathMult = 1f, UniqueAxis = TowerUniqueAxis.Duration, UniqueAxisName = "지속시간", UniqueAxisNote = "장판이 오래 남는다.", UniqueAxisUnit = "초" }
             };
         }
 

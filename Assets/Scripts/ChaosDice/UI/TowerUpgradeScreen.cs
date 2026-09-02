@@ -481,8 +481,8 @@ namespace ChaosDice
                     for (var i = 0; i < QuotingAxisOrder.Length; i++)
                     {
                         var axis = QuotingAxisOrder[i];
-                        towerUpgradeAxisLabels[i].text = AxisName(axis, tower.Faction);
-                        towerUpgradeAxisValues[i].text = FormatAxisValue(axis, tower.Faction, values[(int)axis]);
+                        towerUpgradeAxisLabels[i].text = AxisName(axis, definition);
+                        towerUpgradeAxisValues[i].text = FormatAxisValue(axis, definition, values[(int)axis]);
                         SetAxisFill(towerUpgradeAxisFills[i], AxisMultiplier(tower.Upgrade, axis) / 10f);
                         var iconSprite = TowerUpgradeAxisIcon(axis, tower.Faction);
                         if (towerUpgradeAxisIcons[i] != null)
@@ -492,7 +492,7 @@ namespace ChaosDice
                             towerUpgradeAxisIcons[i].gameObject.SetActive(iconSprite != null);
                         }
                     }
-                    towerUpgradeAxisNote.text = AxisNote(tower.Faction);
+                    towerUpgradeAxisNote.text = AxisNote(definition);
 
                     var cost = upgrades.GetQuotedCost();
                     var nextTier = tower.Tier + 1;
@@ -678,8 +678,8 @@ namespace ChaosDice
             var fixedEffect = option.HasLoss
                 ? $"+{tradeoffPercent}% / -{cutPercent}%"
                 : $"+{purePercent}%";
-            var loss = option.HasLoss ? $"\n손실 {AxisName(option.LossAxis, tower.Faction)}" : string.Empty;
-            return $"{AxisName(option.GainAxis, tower.Faction)}\n{fixedEffect}{loss}\n\n실제 값\n{FormatAxisValue(option.GainAxis, tower.Faction, before)} -> {FormatAxisValue(option.GainAxis, tower.Faction, after)}\n\n카드 전체를 눌러 선택";
+            var loss = option.HasLoss ? $"\n손실 {AxisName(option.LossAxis, definition)}" : string.Empty;
+            return $"{AxisName(option.GainAxis, definition)}\n{fixedEffect}{loss}\n\n실제 값\n{FormatAxisValue(option.GainAxis, definition, before)} -> {FormatAxisValue(option.GainAxis, definition, after)}\n\n카드 전체를 눌러 선택";
         }
 
         private static UpgradeState CopyUpgradeState(UpgradeState value)
@@ -714,9 +714,15 @@ namespace ChaosDice
                     var interval = definition.AttackType == TowerAttackType.AreaDoT ? definition.RedeployInterval : definition.FireInterval;
                     return 1f / UpgradeTuning.AttackInterval(interval, state);
                 case AxisKind.M:
-                    if (tower.Faction == TowerFaction.Alley) return UpgradeTuning.CritChance(definition.CritChance, state);
-                    if (tower.Faction == TowerFaction.Sniper) return UpgradeTuning.SniperPierceCount(definition.BasePierceCount, state);
-                    return UpgradeTuning.WitchDuration(definition.DotDuration, state);
+                    switch (definition.UniqueAxis)
+                    {
+                        case TowerUniqueAxis.Crit:
+                            return UpgradeTuning.CritChance(definition.CritChance, state);
+                        case TowerUniqueAxis.Pierce:
+                            return UpgradeTuning.SniperPierceCount(definition.BasePierceCount, state);
+                        default:
+                            return UpgradeTuning.WitchDuration(definition.DotDuration, state);
+                    }
                 case AxisKind.R:
                     return UpgradeTuning.TowerRange(definition.Range, state);
                 default:
@@ -736,50 +742,47 @@ namespace ChaosDice
             }
         }
 
-        private static string AxisNote(TowerFaction faction)
-        {
-            if (faction == TowerFaction.Alley) return "크리가 자주 터진다.";
-            if (faction == TowerFaction.Sniper) return "한 발로 더 많은 적을 꿰뚫는다.";
-            return "장판이 오래 남는다.";
-        }
+        private static string AxisNote(TowerDefinition definition) => definition?.UniqueAxisNote ?? string.Empty;
         private static void SetAxisFill(RectTransform fill, float normalized)
         {
             if (fill == null) return;
             fill.sizeDelta = new Vector2(286f * Mathf.Clamp01(normalized), 0f);
         }
 
-        private static string FormatAxisValue(AxisKind axis, TowerFaction faction, float value)
+        private static string FormatAxisValue(AxisKind axis, TowerDefinition definition, float value)
         {
             if (axis == AxisKind.D) return Mathf.RoundToInt(value).ToString();
             if (axis == AxisKind.S) return $"{value:0.00}";
             if (axis == AxisKind.R) return $"{value:0.0}";
-            if (axis == AxisKind.M && faction == TowerFaction.Alley) return $"{value * 100f:0.0}%";
-            if (axis == AxisKind.M && faction == TowerFaction.Sniper) return $"{Mathf.RoundToInt(value)}명";
-            if (axis == AxisKind.M && faction == TowerFaction.Witch) return $"{value:0.0}초";
-            return $"{value:0.0}";
+            return FormatUniqueAxisValue(definition, value) + (definition?.UniqueAxisUnit ?? string.Empty);
         }
 
-        private static string FormatTowerUpgradeCardAxisValue(AxisKind axis, TowerFaction faction, float value)
+        private static string FormatTowerUpgradeCardAxisValue(AxisKind axis, TowerDefinition definition, float value)
         {
             if (axis == AxisKind.D) return Mathf.RoundToInt(value).ToString();
             if (axis == AxisKind.S) return $"{value:0.00}";
             if (axis == AxisKind.R) return $"{value:0.0}";
-            if (axis == AxisKind.M && faction == TowerFaction.Alley) return $"{value * 100f:0.0}";
-            if (axis == AxisKind.M && faction == TowerFaction.Sniper) return $"{Mathf.RoundToInt(value)}명";
-            return $"{value:0.0}";
+            return FormatUniqueAxisValue(definition, value);
         }
 
-        private static string AxisName(AxisKind axis, TowerFaction faction)
+        private static string FormatUniqueAxisValue(TowerDefinition definition, float value)
+        {
+            switch (definition?.UniqueAxis ?? TowerUniqueAxis.Duration)
+            {
+                case TowerUniqueAxis.Crit: return $"{value * 100f:0.0}";
+                case TowerUniqueAxis.Pierce: return Mathf.RoundToInt(value).ToString();
+                default: return $"{value:0.0}";
+            }
+        }
+
+        private static string AxisName(AxisKind axis, TowerDefinition definition)
         {
             switch (axis)
             {
                 case AxisKind.D: return "공격력";
                 case AxisKind.S: return "공격속도";
                 case AxisKind.R: return "사거리";
-                case AxisKind.M:
-                    if (faction == TowerFaction.Alley) return "치명타";
-                    if (faction == TowerFaction.Sniper) return "관통";
-                    return "지속시간";
+                case AxisKind.M: return string.IsNullOrWhiteSpace(definition?.UniqueAxisName) ? "-" : definition.UniqueAxisName;
                 default: return "-";
             }
         }

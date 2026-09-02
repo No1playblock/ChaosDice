@@ -396,8 +396,8 @@ namespace ChaosDice
                         if (towerUpgradeChoiceDescriptionTexts[i] != null)
                         {
                             towerUpgradeChoiceDescriptionTexts[i].text = hasLoss
-                                ? $"{AxisName(option.GainAxis, tower.Faction)} <b>+92%</b>\n<color=#{lossHex}>{AxisName(option.LossAxis, tower.Faction)} <b>-15%</b></color>"
-                                : $"{AxisName(option.GainAxis, tower.Faction)} <b>+69%</b>";
+                                ? $"{AxisName(option.GainAxis, definition)} <b>+92%</b>\n<color=#{lossHex}>{AxisName(option.LossAxis, definition)} <b>-15%</b></color>"
+                                : $"{AxisName(option.GainAxis, definition)} <b>+69%</b>";
                         }
 
                         var gainBefore = AxisValue(tower, definition, tower.Upgrade, option.GainAxis);
@@ -407,9 +407,9 @@ namespace ChaosDice
                         var gainAfter = AxisValue(tower, definition, preview, option.GainAxis);
 
                         if (towerUpgradeChoiceGainValueBeforeTexts[i] != null)
-                            towerUpgradeChoiceGainValueBeforeTexts[i].text = FormatTowerUpgradeCardAxisValue(option.GainAxis, tower.Faction, gainBefore);
+                            towerUpgradeChoiceGainValueBeforeTexts[i].text = FormatTowerUpgradeCardAxisValue(option.GainAxis, definition, gainBefore);
                         if (towerUpgradeChoiceGainValueAfterTexts[i] != null)
-                            towerUpgradeChoiceGainValueAfterTexts[i].text = FormatTowerUpgradeCardAxisValue(option.GainAxis, tower.Faction, gainAfter);
+                            towerUpgradeChoiceGainValueAfterTexts[i].text = FormatTowerUpgradeCardAxisValue(option.GainAxis, definition, gainAfter);
                         if (towerUpgradeChoiceGainValueIcons[i] != null)
                         {
                             towerUpgradeChoiceGainValueIcons[i].sprite = TowerUpgradeAxisIcon(option.GainAxis, tower.Faction);
@@ -421,9 +421,9 @@ namespace ChaosDice
                             var lossBefore = AxisValue(tower, definition, tower.Upgrade, option.LossAxis);
                             var lossAfter = AxisValue(tower, definition, preview, option.LossAxis);
                             if (towerUpgradeChoiceLossValueBeforeTexts[i] != null)
-                                towerUpgradeChoiceLossValueBeforeTexts[i].text = FormatTowerUpgradeCardAxisValue(option.LossAxis, tower.Faction, lossBefore);
+                                towerUpgradeChoiceLossValueBeforeTexts[i].text = FormatTowerUpgradeCardAxisValue(option.LossAxis, definition, lossBefore);
                             if (towerUpgradeChoiceLossValueAfterTexts[i] != null)
-                                towerUpgradeChoiceLossValueAfterTexts[i].text = FormatTowerUpgradeCardAxisValue(option.LossAxis, tower.Faction, lossAfter);
+                                towerUpgradeChoiceLossValueAfterTexts[i].text = FormatTowerUpgradeCardAxisValue(option.LossAxis, definition, lossAfter);
                         }
                         if (towerUpgradeChoiceLossValueIcons[i] != null)
                         {
