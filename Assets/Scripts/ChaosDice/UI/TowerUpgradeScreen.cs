@@ -714,7 +714,7 @@ namespace ChaosDice
                     var interval = definition.AttackType == TowerAttackType.AreaDoT ? definition.RedeployInterval : definition.FireInterval;
                     return 1f / UpgradeTuning.AttackInterval(interval, state);
                 case AxisKind.M:
-                    if (tower.Faction == TowerFaction.Alley) return UpgradeTuning.AlleyCritChance(definition.CritChance, state);
+                    if (tower.Faction == TowerFaction.Alley) return UpgradeTuning.CritChance(definition.CritChance, state);
                     if (tower.Faction == TowerFaction.Sniper) return UpgradeTuning.SniperPierceCount(definition.BasePierceCount, state);
                     return UpgradeTuning.WitchDuration(definition.DotDuration, state);
                 case AxisKind.R:

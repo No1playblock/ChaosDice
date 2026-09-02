@@ -160,7 +160,12 @@ namespace ChaosDice
         public const float SnareEscalation = 1.6f;
         public const float VortexPull = 0f;
         public const float AlleyTripleShotDamageScale = 1.34f;
-        public const float SniperExplosionRadiusScale = 0.55f;
+        // 범위 효과 반경 — 2026-09-02 흑묘 행 차용을 해체하며 명시화.
+        // 값은 전부 해체 이전의 유효값과 동일하다(흑묘 SplashRadius 1.2 기준).
+        public const float SniperExplosionRadius = 0.66f;
+        public const float SpreadHitRadius = 1.2f;
+        public const float RuleAreaBaseRadius = 1.2f;
+        public const float RuleDotTickInterval = 1f;
         public const float SniperWideExplosionDamageScale = 0.5f;
         public const float DerivedFieldDamageScale = 0.5f;
 
@@ -257,7 +262,7 @@ namespace ChaosDice
         }
 
 
-        public static float AlleyCritChance(float baseCritChance, UpgradeState state)
+        public static float CritChance(float baseCritChance, UpgradeState state)
         {
             return Mathf.Max(0f, baseCritChance) * ExpectedMultiOutput(state);
         }

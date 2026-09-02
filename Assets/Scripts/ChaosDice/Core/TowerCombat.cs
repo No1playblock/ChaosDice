@@ -511,9 +511,7 @@ namespace ChaosDice
                 rules.ContributeTowerRuntimeMods(tower.Id, Time.time, ref runtimeMods);
             }
 
-            var critChance = tower.Faction == TowerFaction.Alley
-                ? UpgradeTuning.AlleyCritChance(definition.CritChance, tower.Upgrade)
-                : 0f;
+            var critChance = UpgradeTuning.CritChance(definition.CritChance, tower.Upgrade);
             critChance += rules != null ? rules.TowerCritChanceAdd + runtimeMods.TowerCritChanceAdd : 0f;
             var critMultiplier = definition.CritMult > 0f ? definition.CritMult : 2f;
             if (rules != null)
@@ -917,7 +915,7 @@ namespace ChaosDice
             }
             if (hit.EmitSpreadRipple)
             {
-                objectPool?.ShowSpreadRipple(hit.HitPosition, GetAreaBaselineRadius(),
+                objectPool?.ShowSpreadRipple(hit.HitPosition, UpgradeTuning.SpreadHitRadius,
                     hit.VisualDelay, sourceTower != null ? sourceTower.View : null);
             }
             if (hit.CritStacks > 0)
@@ -929,7 +927,7 @@ namespace ChaosDice
 
             if (!killed && hit.EmberDamageRatio > 0f && hit.EmberDuration > 0f && rules != null)
             {
-                var tickInterval = GetRuleDotTickInterval();
+                var tickInterval = UpgradeTuning.RuleDotTickInterval;
                 rules.ApplyOrRefreshRuleDot(new RuleDotState
                 {
                     RuleId = hit.EmberRuleId,
@@ -1014,7 +1012,7 @@ namespace ChaosDice
             }
 
             var endpoint = hits[hits.Count - 1];
-            var radius = GetAreaBaselineRadius() * UpgradeTuning.SniperExplosionRadiusScale * (tower.Upgrade.HasBranch(11) ? 2f : 1f);
+            var radius = UpgradeTuning.SniperExplosionRadius * (tower.Upgrade.HasBranch(11) ? 2f : 1f);
             var radiusSq = radius * radius;
             var enemies = wave.Enemies;
             for (var i = 0; i < enemies.Count && hits.Count < 20; i++)
@@ -1055,7 +1053,7 @@ namespace ChaosDice
                 return;
             }
 
-            var radius = GetAreaBaselineRadius() * UpgradeTuning.SniperExplosionRadiusScale * (tower.Upgrade.HasBranch(11) ? 2f : 1f);
+            var radius = UpgradeTuning.SniperExplosionRadius * (tower.Upgrade.HasBranch(11) ? 2f : 1f);
             var radiusSq = radius * radius;
             var targets = new List<EnemyRuntime>();
             var enemies = wave.Enemies;
@@ -1119,7 +1117,7 @@ namespace ChaosDice
                 return;
             }
 
-            var radius = GetAreaBaselineRadius();
+            var radius = UpgradeTuning.SpreadHitRadius;
             var radiusSq = radius * radius;
             var enemies = wave.Enemies;
             var originalCount = Mathf.Min(primaryCount, hits.Count);
@@ -1161,7 +1159,7 @@ namespace ChaosDice
                 return;
             }
 
-            var radius = GetAreaBaselineRadius() * rules.TowerAreaMultiplier;
+            var radius = UpgradeTuning.RuleAreaBaseRadius * rules.TowerAreaMultiplier;
             var radiusSq = radius * radius;
             EnemyRuntime nearest = null;
             var nearestSq = float.PositiveInfinity;
@@ -1182,7 +1180,7 @@ namespace ChaosDice
                 return;
             }
 
-            var tickInterval = source.DotTickInterval > 0f ? source.DotTickInterval : GetRuleDotTickInterval();
+            var tickInterval = source.DotTickInterval > 0f ? source.DotTickInterval : UpgradeTuning.RuleDotTickInterval;
             var duration = Mathf.Max(tickInterval, source.DotRemainingDuration);
             rules.ApplyOrRefreshRuleDot(new RuleDotState
             {
@@ -1279,18 +1277,6 @@ namespace ChaosDice
             }
 
             return null;
-        }
-
-        public float GetAreaBaselineRadius()
-        {
-            var areaDefinition = board != null ? board.GetDefinition(TowerFaction.Witch) : null;
-            return areaDefinition != null ? Mathf.Max(0f, areaDefinition.SplashRadius) : 0f;
-        }
-
-        private float GetRuleDotTickInterval()
-        {
-            var areaDefinition = board != null ? board.GetDefinition(TowerFaction.Witch) : null;
-            return areaDefinition != null ? Mathf.Max(0.01f, areaDefinition.DotTickInterval) : 0.01f;
         }
 
         private static bool ContainsEnemy(List<AttackHit> hits, EnemyRuntime enemy)

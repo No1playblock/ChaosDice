@@ -306,7 +306,8 @@ namespace ChaosDice.Tests
             StringAssert.Contains("projectileTargets.Add(candidates[hitsThisLine - 1].Position)", combat);
             StringAssert.Contains("projectileTargets.Add(shotTarget.Position)", combat);
             StringAssert.Contains("IsSpreadSecondary = true", combat);
-            StringAssert.Contains("ShowSpreadRipple(hit.HitPosition, GetAreaBaselineRadius()", combat);
+            StringAssert.Contains("ShowSpreadRipple(hit.HitPosition, UpgradeTuning.SpreadHitRadius", combat);
+            StringAssert.Contains("var radius = UpgradeTuning.SpreadHitRadius;", combat);
         }
 
         private static object InvokePrivate(ObjectPoolManager manager, string methodName, params object[] args)
