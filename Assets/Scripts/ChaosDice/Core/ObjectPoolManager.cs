@@ -1893,7 +1893,7 @@ namespace ChaosDice
             }
         }
 
-        internal void ShowTowerHitImpact(Vector2 worldPosition, TowerImpactVfxKind kind, TowerFaction faction, float delay = 0f, int critStacks = 0, GameObject towerView = null)
+        internal void ShowTowerHitImpact(Vector2 worldPosition, TowerImpactVfxKind kind, float delay = 0f, int critStacks = 0, GameObject towerView = null)
         {
             if (activeUiRoot == null || !EnsureCombatParticleSystems()) return;
             var particles = GetImpactParticles(kind);
@@ -1909,7 +1909,7 @@ namespace ChaosDice
             });
         }
 
-        public void ShowSpreadRipple(Vector2 worldPosition, float radius, TowerFaction faction, float delay = 0f, GameObject towerView = null)
+        public void ShowSpreadRipple(Vector2 worldPosition, float radius, float delay = 0f, GameObject towerView = null)
         {
             if (activeUiRoot == null || radius <= 0f || !EnsureCombatParticleSystems()) return;
             ScheduleImpact(new PendingImpactVfx

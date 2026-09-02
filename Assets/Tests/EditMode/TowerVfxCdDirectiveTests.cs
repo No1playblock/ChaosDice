@@ -115,7 +115,7 @@ namespace ChaosDice.Tests
                 uiRoot.SetParent(owner.transform, false);
                 InvokePrivate(manager, "SetUiRootForTest", uiRoot);
                 var hitPosition = new Vector2(1.25f, 2.5f);
-                manager.ShowSpreadRipple(hitPosition, 0.75f, TowerFaction.Alley, 1f);
+                manager.ShowSpreadRipple(hitPosition, 0.75f, 1f);
 
                 var pending = (IList)typeof(ObjectPoolManager).GetField("pendingImpacts", PrivateInstance).GetValue(manager);
                 Assert.That(pending.Count, Is.EqualTo(1));

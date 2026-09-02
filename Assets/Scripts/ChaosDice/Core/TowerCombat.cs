@@ -634,7 +634,7 @@ namespace ChaosDice
                 NextTickAt = Mathf.Max(0.01f, definition.DotTickInterval),
                 ChainDepth = Mathf.Max(0, chainDepth)
             });
-            GameCueBus.Emit(CueKind.FieldDeploy, position, variant: (int)TowerFaction.Witch);
+            GameCueBus.Emit(CueKind.FieldDeploy, position, variant: (int)sourceTower.Faction);
             GameCueBus.Emit(CueKind.FieldLoopState, position, variant: activeAreaDotFields.Count);
         }
 
@@ -895,31 +895,29 @@ namespace ChaosDice
             }
 
             var sourceTower = FindTower(hit.SourceTowerId);
-            var sourceFaction = sourceTower != null ? sourceTower.Faction : TowerFaction.Witch;
             if (!hit.IsSpreadSecondary)
             {
                 if (hit.IsPierceImpact)
                 {
                     GameCueBus.Emit(CueKind.PierceHit, hit.HitPosition, variant: hit.PierceVariant);
                     objectPool?.ShowTowerHitImpact(hit.HitPosition, TowerImpactVfxKind.Pierce,
-                        sourceFaction, hit.VisualDelay, hit.CritStacks,
+                        hit.VisualDelay, hit.CritStacks,
                         sourceTower != null ? sourceTower.View : null);
                 }
                 else
                 {
-                    var sourceDefinition = sourceTower != null && board != null ? board.GetDefinition(sourceTower) : null;
-                    var isSplash = hit.IsDot || sourceFaction == TowerFaction.Witch
-                        || (sourceDefinition != null && sourceDefinition.AttackType == TowerAttackType.AreaDoT);
+                    var definition = sourceTower != null && board != null ? board.GetDefinition(sourceTower) : null;
+                    var isSplash = hit.IsDot
+                        || (definition != null && definition.AttackType == TowerAttackType.AreaDoT);
                     objectPool?.ShowTowerHitImpact(hit.HitPosition,
                         isSplash ? TowerImpactVfxKind.Splash : TowerImpactVfxKind.Shard,
-                        sourceFaction,
                         hit.VisualDelay, hit.CritStacks,
                         sourceTower != null ? sourceTower.View : null);
                 }
             }
             if (hit.EmitSpreadRipple)
             {
-                objectPool?.ShowSpreadRipple(hit.HitPosition, GetAreaBaselineRadius(), sourceFaction,
+                objectPool?.ShowSpreadRipple(hit.HitPosition, GetAreaBaselineRadius(),
                     hit.VisualDelay, sourceTower != null ? sourceTower.View : null);
             }
             if (hit.CritStacks > 0)
@@ -1010,7 +1008,7 @@ namespace ChaosDice
 
         private void AppendSniperExplosionHits(List<AttackHit> hits, TowerInstance tower)
         {
-            if (hits == null || hits.Count == 0 || tower == null || tower.Faction != TowerFaction.Sniper || !tower.Upgrade.HasBranch(9) || wave == null)
+            if (hits == null || hits.Count == 0 || tower == null || !tower.Upgrade.HasBranch(9) || wave == null)
             {
                 return;
             }
@@ -1093,7 +1091,7 @@ namespace ChaosDice
             }
 
             var tower = FindTower(source.SourceTowerId);
-            if (tower == null || tower.Faction != TowerFaction.Witch || !tower.Upgrade.HasBranch(15))
+            if (tower == null || !tower.Upgrade.HasBranch(15))
             {
                 return;
             }
