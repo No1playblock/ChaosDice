@@ -153,13 +153,15 @@ namespace ChaosDice.Tests
             var combat = TestSourceReader.CombatSources();
             var save = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/SaveManager.cs"));
 
-            StringAssert.Contains("PROJECTILE_FLIGHT_TIME = 0.15f", pool);
+            StringAssert.Contains("PROJECTILE_FLIGHT_TIME = 0.18f", pool);
+            StringAssert.Contains("BULLET_FLIGHT_TIME = 0.14f", pool);
             StringAssert.Contains("var color = Color.white", pool);
             StringAssert.Contains("? 360f : 0f", pool);
             StringAssert.Contains("return pooled != null ? pooled.VfxColor : Color.white", pool);
             StringAssert.Contains("pooled != null ? pooled.FireFlashRotation : 0f", pool);
             StringAssert.Contains("ShowDamageNumber(hit.HitPosition, hit.Damage, hit.VisualDelay, hit.CritStacks)", combat);
-            StringAssert.Contains("PROJECTILE_FLIGHT_TIME * distanceRatio", combat);
+            StringAssert.Contains("BULLET_FLIGHT_TIME * distanceRatio", combat);
+            StringAssert.Contains("PROJECTILE_FLIGHT_TIME + shot", combat);
             StringAssert.Contains("VisualDelay = primary.VisualDelay", combat);
             StringAssert.Contains("if (hasCachedReducedMotion)", save);
             StringAssert.Contains("cachedReducedMotion = value", save);

@@ -346,7 +346,10 @@ namespace ChaosDice
         private static readonly Color CurseMarkColor = new Color32(0x6B, 0x3F, 0xA0, 0xEB);
 
         private const string FieldSpriteResourcePath = "VFX/Tower/vfx_field";
-        internal const float PROJECTILE_FLIGHT_TIME = 0.15f;
+        internal const float PROJECTILE_FLIGHT_TIME = 0.18f;
+        internal const float BULLET_FLIGHT_TIME = 0.14f;
+        internal const float MUZZLE_FLASH_DURATION = 0.08f;
+        internal const float DAMAGE_NUM_DURATION = 0.80f;
         internal const float SNIPER_SCREEN_EXIT_PADDING = 48f;
         internal const float MULTISHOT_STAGGER = 0.03f;
         internal const float HIT_IMPACT_DURATION = 0.12f;
@@ -358,7 +361,6 @@ namespace ChaosDice
         
         
         private static readonly Color BulletTrailColor = new Color32(0x48, 0x6C, 0x9C, 0x80);
-        private const float MuzzleDuration = 0.09f;
         private const string CombatVfxRootName = "TowerCombatVfxRoot";
         private const string AlleyPebbleParticlesPrefabResourcePath = "Combat/AlleyPebbleParticles";
         private const string SniperBulletParticlesPrefabResourcePath = "Combat/SniperBulletParticles";
@@ -1495,7 +1497,7 @@ namespace ChaosDice
                     rect.anchoredPosition = start;
                     rect.sizeDelta = DAMAGE_NUM_BASE_BOX_SIZE * (fontSize / DAMAGE_NUM_LAYOUT_REFERENCE_SIZE);
                     if (critStacks > 0) ShowCriticalImpact(start, critStacks, delay);
-                    AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color, 0.82f, true, false, true, delay);
+                    AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color, DAMAGE_NUM_DURATION, true, false, true, delay);
                 }
 
         private GameObject CheckoutEnemyView(Transform parent, string viewName)
@@ -1871,7 +1873,7 @@ namespace ChaosDice
                     : impactUi;
                 var impactDistance = Vector2.Distance(startUi, impactUi);
                 var totalDistance = Vector2.Distance(startUi, endUi);
-                var duration = PROJECTILE_FLIGHT_TIME;
+                var duration = isSniper ? BULLET_FLIGHT_TIME : PROJECTILE_FLIGHT_TIME;
                 if (continueToEdge && impactDistance > 0.001f)
                 {
                     duration *= Mathf.Max(1f, totalDistance / impactDistance);
@@ -2077,7 +2079,7 @@ namespace ChaosDice
             var emit = new ParticleSystem.EmitParams
             {
                 position = UiToWorldPosition(GetFireFlashUiPosition(worldPosition, pooled)),
-                startLifetime = MuzzleDuration,
+                startLifetime = MUZZLE_FLASH_DURATION,
                 startSize = 0.42f,
                 rotation = pooled != null ? pooled.FireFlashRotation : 0f
             };

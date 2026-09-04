@@ -303,7 +303,7 @@ namespace ChaosDice
                             : 1f;
                         AddAttackHit(hits, tower.Id, enemy, damage, emberRatio, emberDuration, attackFrame.EmberRuleId,
                             nativePierce, i, line,
-                            ObjectPoolManager.PROJECTILE_FLIGHT_TIME * distanceRatio + line * ObjectPoolManager.MULTISHOT_STAGGER, critStacks);
+                            ObjectPoolManager.BULLET_FLIGHT_TIME * distanceRatio + line * ObjectPoolManager.MULTISHOT_STAGGER, critStacks);
                     }
                 }
 
