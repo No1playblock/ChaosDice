@@ -3,6 +3,7 @@ using System.Reflection;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ChaosDice.Tests
 {
@@ -50,7 +51,7 @@ namespace ChaosDice.Tests
             Assert.That(ObjectPoolManager.FormatBaseHitDamage(leakDamage), Is.EqualTo(expected));
         }
 
-[Test]
+        [Test]
         public void BaseHitNumber_UsesDedicatedRedNegativeLabel()
         {
             var owner = new GameObject("BaseHitNumberTest");
@@ -80,6 +81,60 @@ namespace ChaosDice.Tests
         }
 
         [Test]
+        public void BaseHpPunch_TargetsGaugeAndLeavesFillScaleUntouched()
+        {
+            var previousReducedMotion = SaveManager.LoadReducedMotion();
+            var root = new GameObject("BaseHpPunchTest", typeof(RectTransform));
+            try
+            {
+                SaveManager.SaveReducedMotion(false);
+                var gauge = new GameObject("BaseHpGauge", typeof(RectTransform)).GetComponent<RectTransform>();
+                gauge.SetParent(root.transform, false);
+                var fill = new GameObject("BaseHpFill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                fill.rectTransform.SetParent(gauge, false);
+
+                var screenVfx = CreateScreenVfx(fill);
+                var signal = new GameCueSignal(CueKind.LeakDamage, Vector2.zero, 0.01f, 1);
+                screenVfx.ForwardScreenVfxCue(in signal);
+
+                Assert.That(gauge.localScale, Is.EqualTo(Vector3.one * 1.12f));
+                Assert.That(fill.rectTransform.localScale, Is.EqualTo(Vector3.one));
+            }
+            finally
+            {
+                SaveManager.SaveReducedMotion(previousReducedMotion);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void BaseHpPunch_ReducedMotionLeavesGaugeAtOne()
+        {
+            var previousReducedMotion = SaveManager.LoadReducedMotion();
+            var root = new GameObject("ReducedMotionBaseHpPunchTest", typeof(RectTransform));
+            try
+            {
+                SaveManager.SaveReducedMotion(true);
+                var gauge = new GameObject("BaseHpGauge", typeof(RectTransform)).GetComponent<RectTransform>();
+                gauge.SetParent(root.transform, false);
+                var fill = new GameObject("BaseHpFill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                fill.rectTransform.SetParent(gauge, false);
+
+                var screenVfx = CreateScreenVfx(fill);
+                var signal = new GameCueSignal(CueKind.LeakDamage, Vector2.zero, 0.01f, 1);
+                screenVfx.ForwardScreenVfxCue(in signal);
+
+                Assert.That(gauge.localScale, Is.EqualTo(Vector3.one));
+                Assert.That(fill.rectTransform.localScale, Is.EqualTo(Vector3.one));
+            }
+            finally
+            {
+                SaveManager.SaveReducedMotion(previousReducedMotion);
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void Source_WiresVariantAndUsesCorrectReadabilityFloors()
         {
             var root = Directory.GetCurrentDirectory();
@@ -87,6 +142,8 @@ namespace ChaosDice.Tests
                 "Assets/Scripts/ChaosDice/Core/WaveSystem.cs"));
             var pool = File.ReadAllText(Path.Combine(root,
                 "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
+            var screen = File.ReadAllText(Path.Combine(root,
+                "Assets/Scripts/ChaosDice/UI/CombatScreenVfx.cs"));
 
             StringAssert.Contains("new Vector2(enemy.Position.x, GetBaseBoundaryY())", wave);
             StringAssert.Contains("variant: leakDamage", wave);
@@ -96,6 +153,28 @@ namespace ChaosDice.Tests
             StringAssert.Contains("ReadableDuration(HIT_IMPACT_DURATION, MIN_READABLE_FLASH", pool);
             StringAssert.Contains("ReadableDuration(DAMAGE_NUM_DURATION, MIN_READABLE_TEXT", pool);
             StringAssert.Contains("Count = reducedMotion ? 1 : 2", pool);
+
+            StringAssert.Contains("case CueKind.LeakDamage:", screen);
+            StringAssert.Contains("baseHpFill.rectTransform.parent as RectTransform", screen);
+            StringAssert.Contains("HP_BAR_PUNCH_SCALE = 1.12f", screen);
+            StringAssert.Contains("HP_BAR_PUNCH_DURATION = 0.18f", screen);
+            StringAssert.Contains("HP_BAR_PUNCH_DURATION, ObjectPoolManager.MIN_READABLE_FLASH", screen);
+            StringAssert.Contains("gauge.localScale = Vector3.one * HP_BAR_PUNCH_SCALE", screen);
+            StringAssert.Contains("StopBaseHpPunch();", screen);
+            StringAssert.Contains("SaveManager.LoadReducedMotion()", screen);
+            StringAssert.DoesNotContain("baseHpFill.rectTransform.localScale", screen);
+        }
+
+        private static CombatScreenVfx CreateScreenVfx(Image fill)
+        {
+            return new CombatScreenVfx(
+                () => null,
+                () => null,
+                () => null,
+                () => null,
+                () => fill,
+                _ => null,
+                _ => { });
         }
     }
 }

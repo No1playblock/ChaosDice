@@ -15,6 +15,8 @@ namespace ChaosDice
         private const string YahtzeeConfettiResourcePath = "Combat/YahtzeeConfettiParticles";
         private static readonly Color SettlementGray = new Color32(0x91, 0x91, 0x91, 0xFF);
         private static readonly Color SettlementGold = new Color32(0xFF, 0xC3, 0x34, 0xFF);
+        private const float HP_BAR_PUNCH_SCALE = 1.12f;
+        private const float HP_BAR_PUNCH_DURATION = 0.18f;
 
         private readonly Func<ChaosDiceUiSkin> skinAccessor;
         private readonly Func<GameLoopManager> managerAccessor;
@@ -26,6 +28,8 @@ namespace ChaosDice
         private Canvas canvas => canvasAccessor();
         private GameObject runPanel => runPanelAccessor();
         private Image baseHpFill => baseHpFillAccessor();
+        private RectTransform baseHpGauge =>
+            baseHpFill != null ? baseHpFill.rectTransform.parent as RectTransform : null;
         private readonly Func<IEnumerator, Coroutine> startCoroutine;
         private readonly Action<Coroutine> stopCoroutine;
 
@@ -40,6 +44,8 @@ namespace ChaosDice
         private ParticleSystem yahtzeeConfettiParticles;
         private Coroutine settlementBurstCoroutine;
         private Coroutine ultimateCutInCoroutine;
+        private Coroutine baseHpPunchCoroutine;
+        private RectTransform baseHpPunchTarget;
         private float dangerPulseTime;
         private float dangerRecoveryTime;
         private bool dangerVisible;
@@ -476,7 +482,68 @@ namespace ChaosDice
 
         private void HandleScreenVfxCue(in GameCueSignal signal)
         {
-            if (signal.Kind == CueKind.UltimateActivate) StartUltimateCutIn(signal.Variant);
+            switch (signal.Kind)
+            {
+                case CueKind.UltimateActivate:
+                    StartUltimateCutIn(signal.Variant);
+                    break;
+                case CueKind.LeakDamage:
+                    StartBaseHpPunch();
+                    break;
+            }
+        }
+
+        private void StartBaseHpPunch()
+        {
+            StopBaseHpPunch();
+
+            var gauge = baseHpGauge;
+            if (gauge == null || SaveManager.LoadReducedMotion()) return;
+
+            baseHpPunchTarget = gauge;
+            gauge.localScale = Vector3.one * HP_BAR_PUNCH_SCALE;
+            baseHpPunchCoroutine = startCoroutine(RunBaseHpPunch(gauge));
+        }
+
+        private IEnumerator RunBaseHpPunch(RectTransform gauge)
+        {
+            var gameSpeed = manager != null ? manager.GameSpeed : 1;
+            var duration = ObjectPoolManager.ReadableDuration(
+                HP_BAR_PUNCH_DURATION, ObjectPoolManager.MIN_READABLE_FLASH, gameSpeed);
+            var elapsed = 0f;
+            while (elapsed < duration)
+            {
+                if (gauge == null)
+                {
+                    baseHpPunchCoroutine = null;
+                    baseHpPunchTarget = null;
+                    yield break;
+                }
+
+                elapsed += Time.deltaTime;
+                var t = Mathf.Clamp01(elapsed / duration);
+                gauge.localScale = Vector3.one * Mathf.Lerp(HP_BAR_PUNCH_SCALE, 1f, t);
+                yield return null;
+            }
+
+            if (gauge != null) gauge.localScale = Vector3.one;
+            baseHpPunchCoroutine = null;
+            baseHpPunchTarget = null;
+        }
+
+        private void StopBaseHpPunch()
+        {
+            if (baseHpPunchCoroutine != null)
+            {
+                stopCoroutine(baseHpPunchCoroutine);
+                baseHpPunchCoroutine = null;
+            }
+
+            if (baseHpPunchTarget != null)
+            {
+                baseHpPunchTarget.localScale = Vector3.one;
+                baseHpPunchTarget = null;
+            }
         }
 
         private void StartUltimateCutIn(int commanderId)
@@ -586,6 +653,7 @@ namespace ChaosDice
         internal void CancelScreenVfx()
         {
             StopTransientScreenVfx();
+            StopBaseHpPunch();
             HideDangerVfx();
         }
 
