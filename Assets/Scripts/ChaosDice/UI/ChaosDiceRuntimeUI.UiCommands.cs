@@ -9,6 +9,9 @@ namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
     {
+        /// <summary>비활성 버튼 서브트리의 불투명도. 배경만 흐려지고 글자·아이콘이 남는 것을 막는다.</summary>
+        private const float DISABLED_BUTTON_ALPHA = 0.5f;
+
         private readonly List<Button>[] buttonsByCommand = new List<Button>[Enum.GetValues(typeof(UiCommand)).Length];
 
         internal static int GetUiTapVariant(UiCommand command)
@@ -112,11 +115,27 @@ namespace ChaosDice
             for (var i = 0; i < list.Count; i++)
             {
                 var button = list[i];
-                if (button != null)
+                if (button == null)
                 {
-                    button.interactable = interactable;
+                    continue;
                 }
+
+                button.interactable = interactable;
+                ApplyDisabledFade(button, interactable);
             }
+        }
+
+        /// <summary>버튼 서브트리 전체를 흐린다.
+        /// Unity의 ColorTint는 targetGraphic 하나만 틴트하므로 자식 아이콘·라벨이 선명하게 남는다.</summary>
+        private static void ApplyDisabledFade(Button button, bool interactable)
+        {
+            var group = button.GetComponent<CanvasGroup>();
+            if (group == null)
+            {
+                group = button.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            group.alpha = interactable ? 1f : DISABLED_BUTTON_ALPHA;
         }
 
         private void BindCommand(Button button, UiCommand command, int param)
