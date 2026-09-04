@@ -405,10 +405,13 @@ private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
             var currentGold = manager != null && manager.Economy != null ? manager.Economy.Gold : 0;
             var intensity = GetSettlementIntensity(stake, payout, currentGold);
             var particleCount = GetSettlementParticleCount(profile.ParticleCount, intensity, reducedMotion);
+            var net = payout - stake;
             var isLoss = IsLosingSettlement(stake, payout);
             ConfigureSettlementLabels(rank, stake, payout);
             ApplySettlementAmountScale(intensity);
             EmitYahtzeeConfetti(particleCount);
+            if (net > 0 && manager != null && manager.ObjectPool != null)
+                manager.ObjectPool.PlaySettlementGoldFlight(net, intensity);
 
             var payoutTickCount = !isLoss ? GetPayoutTickCount(payout) : 0;
             var payoutTickInterval = GetPayoutTickInterval(payout, duration);

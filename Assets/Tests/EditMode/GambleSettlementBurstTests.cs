@@ -1,3 +1,5 @@
+
+using System.IO;
 using NUnit.Framework;
 
 namespace ChaosDice.Tests
@@ -98,6 +100,33 @@ namespace ChaosDice.Tests
             Assert.That(CombatScreenVfx.GetSettlementAmountScale(0.715f),
                 Is.EqualTo(1.25025f).Within(Tolerance));
         }
+
+[TestCase(0f, 0)]
+        [TestCase(0.01f, 1)]
+        [TestCase(0.26f, 7)]
+        [TestCase(0.715f, 18)]
+        [TestCase(1f, ObjectPoolManager.CURRENCY_DROP_MAX_ACTIVE)]
+        public void SettlementGoldCoinCount_ScalesToSharedActiveCap(float intensity, int expected)
+        {
+            Assert.That(ObjectPoolManager.SettlementGoldCoinCount(intensity), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void SettlementGoldFlight_ReusesOnlyTheFlightLegAndNeverPaysGold()
+        {
+            var root = Directory.GetCurrentDirectory();
+            var pool = File.ReadAllText(Path.Combine(root,
+                "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
+            var start = pool.IndexOf("public void PlaySettlementGoldFlight", System.StringComparison.Ordinal);
+            var end = pool.IndexOf("private void FlushPendingGold", start, System.StringComparison.Ordinal);
+            var method = pool.Substring(start, end - start);
+
+            StringAssert.Contains("AddCurrencyImage(", method);
+            StringAssert.DoesNotContain("twoLeg: true", method);
+            StringAssert.DoesNotContain("AddGold(", method);
+            StringAssert.Contains("CURRENCY_DROP_MAX_ACTIVE", pool);
+        }
+
 
     }
 }

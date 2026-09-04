@@ -3326,6 +3326,16 @@ namespace ChaosDice
             return Mathf.Clamp(2 + steps, COIN_COUNT_MIN, COIN_COUNT_MAX);
         }
 
+internal static int SettlementGoldCoinCount(float intensity)
+        {
+            if (intensity <= 0f) return 0;
+            return Mathf.Clamp(
+                Mathf.CeilToInt(Mathf.Clamp01(intensity) * CURRENCY_DROP_MAX_ACTIVE),
+                1,
+                CURRENCY_DROP_MAX_ACTIVE);
+        }
+
+
         private void PlayGoldDrop(Vector2 worldPosition, int amount)
         {
             var origin = WorldToUiPosition(worldPosition);
@@ -3363,6 +3373,41 @@ namespace ChaosDice
                 legBreakControl: textStart + new Vector2(0f, 13f),
                 legBreakDuration: COIN_HOP_DURATION);
         }
+
+public void PlaySettlementGoldFlight(int amount, float intensity)
+        {
+            if (activeUiRoot == null || !currencyHudAnchorsSet || amount <= 0 || intensity <= 0f)
+            {
+                return;
+            }
+
+            var origin = Vector2.zero;
+            GameCueBus.Emit(CueKind.GoldBurst, origin);
+            if (SaveManager.LoadReducedMotion())
+            {
+                AddCurrencyTextStatic("SettlementGoldAmount", $"+{amount:N0}", origin);
+                return;
+            }
+
+            var count = SettlementGoldCoinCount(intensity);
+            for (var i = 0; i < count; i++)
+            {
+                var centeredIndex = i - (count - 1) * 0.5f;
+                var start = origin + new Vector2(centeredIndex * 4f, Mathf.Abs(centeredIndex) * 1.5f);
+                var control = CurrencyControlPoint(start, currencyGoldHudAnchor, CURRENCY_ARC_HEIGHT);
+                AddCurrencyImage(
+                    "SettlementGoldIcon",
+                    currencyGoldIcon,
+                    start,
+                    control,
+                    currencyGoldHudAnchor,
+                    COIN_ICON_SIZE,
+                    CURRENCY_FLIGHT_DURATION,
+                    CurrencyVfxKind.GoldIcon,
+                    delay: i * COIN_STAGGER);
+            }
+        }
+
 
 
 
