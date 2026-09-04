@@ -97,6 +97,13 @@ namespace ChaosDice
 
             return best >= 0 ? best : (int?)null;
         }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            origin = new Vector2(0f, -3.2f);
+        }
     }
 
     public sealed class BoardSystem : MonoBehaviour
@@ -108,7 +115,8 @@ namespace ChaosDice
         };
 
         [SerializeField] private Vector2 origin = new Vector2(0f, -3.2f);
-        [SerializeField] private Vector2[] slotOffsets =
+        [SerializeField]
+        private Vector2[] slotOffsets =
         {
             new Vector2(-2.531f, 0f), new Vector2(-1.519f, 0f), new Vector2(-0.506f, 0f),
             new Vector2(0.506f, 0f), new Vector2(1.519f, 0f), new Vector2(2.531f, 0f)
@@ -167,6 +175,7 @@ namespace ChaosDice
         {
             definitions = towerDefinitions;
             objectPool = poolManager;
+            objectPool?.ConfigureTowerDefinitions(definitions);
             rules = ruleSystem;
             economy = economySystem;
             EnsureSlotLayout();
@@ -202,7 +211,9 @@ namespace ChaosDice
         {
             if (!TryFindEmptySlot(out var slot)) return false;
             GameCueBus.Emit(CueKind.GachaRoll, GetPlacementWorldBounds().center, variant: 0);
-            var faction = (TowerFaction)UnityEngine.Random.Range(0, 3);
+            var faction = definitions != null && definitions.Length > 0
+                ? definitions[UnityEngine.Random.Range(0, definitions.Length)].Faction
+                : (TowerFaction)UnityEngine.Random.Range(0, Enum.GetValues(typeof(TowerFaction)).Length);
             AddTower(faction, slot, Mathf.Max(0, actualCost));
             return true;
         }
@@ -413,8 +424,8 @@ namespace ChaosDice
             slots[slot] = tower;
             towers.Add(tower);
             var worldPosition = SlotLayout.WorldOf(slot);
-            GameCueBus.Emit(CueKind.TowerSpawn, worldPosition, 1f, (int)faction);
             CreateTowerView(tower);
+            GameCueBus.Emit(CueKind.TowerSpawn, worldPosition, 1f, (int)faction);
             TowerSpawned?.Invoke(tower);
             Changed?.Invoke();
         }
@@ -597,6 +608,16 @@ namespace ChaosDice
             var spriteHeight = renderer.sprite != null ? renderer.sprite.bounds.size.y : 1f;
             var scale = spriteHeight > 0.001f ? desiredHeight / spriteHeight : desiredHeight;
             target.localScale = Vector3.one * scale;
+        }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            Changed = null;
+            TowerSpawned = null;
+            TowerRemoved = null;
+            TowerUpgraded = null;
         }
     }
 }

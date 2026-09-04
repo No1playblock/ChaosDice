@@ -94,11 +94,12 @@ namespace ChaosDice.Tests
         {
             var owner = new GameObject("DangerEdgeAudioTest");
             var ui = owner.AddComponent<ChaosDiceRuntimeUI>();
+            var combatHud = GetCombatHud(ui);
             try
             {
-                SetField(ui, "dangerVisible", true);
-                Invoke(ui, "HideDangerVfx");
-                Invoke(ui, "HideDangerVfx");
+                SetField(combatHud, "dangerVisible", true);
+                Invoke(combatHud, "HideDangerVfx");
+                Invoke(combatHud, "HideDangerVfx");
                 Assert.That(dangerExitCount, Is.EqualTo(1));
             }
             finally
@@ -110,8 +111,7 @@ namespace ChaosDice.Tests
         [Test]
         public void DangerEntry_SourceGuardsFalseToTrueEdge()
         {
-            var source = File.ReadAllText(
-                Path.Combine(Application.dataPath, "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI_ScreenVfx.cs"));
+            var source = TestSourceReader.Ui("ScreenVfx");
             var guard = source.IndexOf("if (!dangerVisible)", StringComparison.Ordinal);
             var emit = source.IndexOf("GameCueBus.Emit(CueKind.DangerState, Vector2.zero, variant: 1)", StringComparison.Ordinal);
             Assert.That(guard, Is.GreaterThanOrEqualTo(0));
@@ -161,8 +161,7 @@ namespace ChaosDice.Tests
         [Test]
         public void BellGain_IsNotWiredIntoCommanderRefund()
         {
-            var source = File.ReadAllText(
-                Path.Combine(Application.dataPath, "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.CommanderUpgradeOverlayV2.cs"));
+            var source = TestSourceReader.Ui("CommanderUpgradeOverlayV2");
             Assert.That(source, Does.Contain("meta.AddSilverBell(refund)"));
             Assert.That(source, Does.Not.Contain("CueKind.BellGain"));
         }
@@ -211,6 +210,16 @@ namespace ChaosDice.Tests
                 BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null, methodName);
             return (float)method.Invoke(null, new[] { argument });
+        }
+
+        private static object GetCombatHud(ChaosDiceRuntimeUI ui)
+        {
+            Invoke(ui, "InitializeCombatHud");
+            var field = typeof(ChaosDiceRuntimeUI).GetField("combatHud", PrivateInstance);
+            Assert.That(field, Is.Not.Null, "combatHud");
+            var combatHud = field.GetValue(ui);
+            Assert.That(combatHud, Is.Not.Null, "combatHud");
+            return combatHud;
         }
 
         private static object Invoke(object target, string methodName, params object[] args)

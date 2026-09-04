@@ -1,0 +1,23 @@
+{
+  "name": "ChaosDice.Tests.Support",
+  "rootNamespace": "ChaosDice.Tests",
+  "references": [
+    "ChaosDice.Core",
+    "ChaosDice.UI",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "noEngineReferences": false
+}

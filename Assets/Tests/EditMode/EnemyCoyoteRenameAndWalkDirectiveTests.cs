@@ -21,7 +21,7 @@ namespace ChaosDice.Tests
         [Test]
         public void FinalEnemyWalkResources_UseSpeciesNativeFrameCounts()
         {
-            var source = File.ReadAllText("Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs");
+            var source = TestSourceReader.CombatSources();
             StringAssert.Contains("private Sprite[] coyoteWalkSprites", source);
             StringAssert.Contains("return coyoteWalkSprites;", source);
             StringAssert.Contains("LoadEnemyWalkSprites(ref coyoteWalkSprites, \"coyote\", CoyoteWalkFrameCount)", source);

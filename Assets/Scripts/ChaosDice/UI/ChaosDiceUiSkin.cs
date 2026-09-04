@@ -116,7 +116,7 @@ namespace ChaosDice
         public Sprite TowerUpgradePenetrationIllustration;
         public Sprite TowerUpgradeHighPenetrationIllustration;
         public Sprite TowerUpgradeBeamExplosionIllustration;
-public Sprite[] TowerUpgradeAxisIcons = new Sprite[4];
+        public Sprite[] TowerUpgradeAxisIcons = new Sprite[4];
         public Sprite InGameHudSilverBellIcon;
         public Sprite CurrencyDropBellIcon;
         public Sprite InGameHudPauseButton;

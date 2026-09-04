@@ -308,5 +308,13 @@ namespace ChaosDice
             public StatusKey Key;
             public StatusEntry Entry;
         }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            OnStatusApplied = null;
+            OnStatusExpired = null;
+        }
     }
 }

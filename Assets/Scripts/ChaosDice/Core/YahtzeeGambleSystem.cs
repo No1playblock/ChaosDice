@@ -109,7 +109,7 @@ namespace ChaosDice
         }
 
 
-public void BeginManualRoll(CommanderAbilitySystem abilities = null, int freeRerolls = 0)
+        public void BeginManualRoll(CommanderAbilitySystem abilities = null, int freeRerolls = 0)
         {
             BeginRoll(abilities);
             manualFreeRerollsRemaining = Mathf.Max(0, freeRerolls);
@@ -117,7 +117,7 @@ public void BeginManualRoll(CommanderAbilitySystem abilities = null, int freeRer
             State = GambleState.Holding;
         }
 
-public void RerollManual(IReadOnlyList<bool> heldDice)
+        public void RerollManual(IReadOnlyList<bool> heldDice)
         {
             if (manualFreeRerollsRemaining <= 0) return;
             State = GambleState.Rolling;
@@ -131,7 +131,7 @@ public void RerollManual(IReadOnlyList<bool> heldDice)
             State = GambleState.Holding;
         }
 
-public void SetManualHolds(IReadOnlyList<bool> heldDice)
+        public void SetManualHolds(IReadOnlyList<bool> heldDice)
         {
             for (var i = 0; i < DiceCount; i++)
             {
@@ -152,7 +152,7 @@ public void SetManualHolds(IReadOnlyList<bool> heldDice)
             return result;
         }
 
-public GambleResult Resolve(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, int waveIndex = 0, int towerRollCost = 0, int bossBounty = 0)
+        public GambleResult Resolve(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, int waveIndex = 0, int towerRollCost = 0, int bossBounty = 0)
         {
             if (State == GambleState.Rolling || State == GambleState.Resolving) return null;
 
@@ -186,7 +186,7 @@ public GambleResult Resolve(int stake, CommanderProfile commander, CommanderAbil
             deterministicRandom = null;
         }
 
-public bool RollChance(float probability)
+        public bool RollChance(float probability)
         {
             probability = Mathf.Clamp01(probability);
             if (probability <= 0f) return false;
@@ -490,16 +490,6 @@ public bool RollChance(float probability)
             RollUnheld();
         }
 
-        private int CountBestGroup()
-        {
-            var best = 0;
-            for (var face = MinFace; face <= MaxFace; face++)
-            {
-                best = Mathf.Max(best, CountFace(face));
-            }
-
-            return best;
-        }
 
         private int CountFace(int face)
         {
@@ -515,7 +505,7 @@ public bool RollChance(float probability)
             return count;
         }
 
-private GambleResult ResolveCurrent(int stake, CommanderProfile commander, CommanderAbilitySystem abilities, RuleDraftSystem rules, int waveIndex, int towerRollCost, int bossBounty)
+        private GambleResult ResolveCurrent(int stake, CommanderProfile commander, CommanderAbilitySystem abilities, RuleDraftSystem rules, int waveIndex, int towerRollCost, int bossBounty)
         {
             State = GambleState.Resolving;
             ApplyJanggoNoSixRelief(abilities);
@@ -539,7 +529,7 @@ private GambleResult ResolveCurrent(int stake, CommanderProfile commander, Comma
             return result;
         }
 
-private void ApplyJanggoNoSixRelief(CommanderAbilitySystem abilities)
+        private void ApplyJanggoNoSixRelief(CommanderAbilitySystem abilities)
         {
             if (abilities == null || CountFace(CommanderAbilitySystem.JANGGO_LOAD_FACE) > 0
                 || !RollChance(abilities.GetJanggoSwapProbability()))
@@ -561,17 +551,8 @@ private void ApplyJanggoNoSixRelief(CommanderAbilitySystem abilities)
             if (index >= 0) dice[index] = CommanderAbilitySystem.JANGGO_LOAD_FACE;
         }
 
-        private int FindFirstUnheldDie()
-        {
-            for (var i = 0; i < DiceCount; i++)
-            {
-                if (!holdMask[i]) return i;
-            }
 
-            return -1;
-        }
-
-private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile commander, CommanderAbilitySystem abilities)
+        private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile commander, CommanderAbilitySystem abilities)
         {
             var result = Evaluate(stake);
             if (commander == null || commander.Archetype != CommanderArchetype.ExtraRoll || abilities == null
@@ -589,17 +570,6 @@ private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile c
             return Evaluate(stake);
         }
 
-        private void RerollFacesAtOrBelow(int threshold)
-        {
-            threshold = Mathf.Clamp(threshold, MinFace, MaxFace);
-            for (var i = 0; i < DiceCount; i++)
-            {
-                if (dice[i] <= threshold)
-                {
-                    dice[i] = RollDie();
-                }
-            }
-        }
 
         private GambleResult Evaluate(int stake)
         {
@@ -659,13 +629,6 @@ private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile c
             }
         }
 
-        private void RollAll()
-        {
-            for (var i = 0; i < DiceCount; i++)
-            {
-                dice[i] = RollDie();
-            }
-        }
 
         private void ResetSessionFlags()
         {
@@ -721,5 +684,13 @@ private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile c
             openGambleEntryCommitted = true;
             return true;
         }
-}
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            OnGambleResolved = null;
+            GambleResolved = null;
+        }
+    }
 }

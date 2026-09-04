@@ -74,7 +74,7 @@ namespace ChaosDice.Tests
                 GameCueBus.Emit(CueKind.TowerFire, Vector2.zero, variant: (int)TowerFaction.Witch);
                 Assert.That(muzzle.particleCount, Is.EqualTo(3), "Witch still emits muzzle without a projectile.");
 
-                manager.ShowSpreadRipple(new Vector2(0.5f, 1.5f), 0.75f, TowerFaction.Alley);
+                manager.ShowSpreadRipple(new Vector2(0.5f, 1.5f), 0.75f);
                 var ripple = combatRoot.Find("ImpactSplashParticles").GetComponent<ParticleSystem>();
                 var buffer = new ParticleSystem.Particle[1];
                 Assert.That(ripple.GetParticles(buffer), Is.EqualTo(1));

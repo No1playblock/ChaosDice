@@ -106,14 +106,12 @@ namespace ChaosDice.Tests
         [Test]
         public void BuildersAndOwnedSlots_NoLongerUseTierIconAsFamilyPlaceholder()
         {
-            var sizedScreens = AssetDatabase.LoadAssetAtPath<MonoScript>(
-                "Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.SizedScreens.cs").text;
-            var profileOverlay = AssetDatabase.LoadAssetAtPath<MonoScript>(
-                "Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.InGameProfileOverlay.cs").text;
+            var sizedScreens = TestSourceReader.Ui("RuleCard");
+            var profileOverlay = TestSourceReader.Ui("InGameProfileOverlay");
 
             Assert.That(sizedScreens, Does.Contain(
                 "AddPixelImage(card.transform, \"TierIcon\", null"));
-            Assert.That(sizedScreens, Does.Not.Contain(
+            Assert.That(TestSourceReader.AllUi(), Does.Not.Contain(
                 "AddPixelImage(card.transform, \"TierIcon\", RuleTierIconSprite"));
             Assert.That(profileOverlay, Does.Contain(
                 "SetChildImageSprite(slot.transform, \"Icon\", AugmentFamilySprite(rule.IconId));"));

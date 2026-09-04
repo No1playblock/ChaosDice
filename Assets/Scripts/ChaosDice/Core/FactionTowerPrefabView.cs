@@ -15,6 +15,8 @@ namespace ChaosDice
         public TextMeshProUGUI TierLabel;
         public Sprite IdleSprite;
         public RuntimeAnimatorController AnimatorController;
+        public float FireFlashRotation;
+        public Color VfxColor = Color.white;
 
         public PooledView BindRuntime()
         {
@@ -33,6 +35,8 @@ namespace ChaosDice
             pooled.TowerFaction = Faction;
             pooled.TowerIdleSprite = IdleSprite;
             pooled.TowerAnimatorController = AnimatorController;
+            pooled.FireFlashRotation = FireFlashRotation;
+            pooled.VfxColor = VfxColor;
             return pooled;
         }
     }

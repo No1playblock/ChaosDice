@@ -161,16 +161,17 @@ namespace ChaosDice.Tests
         [Test]
         public void Source_HasNoSceneTemplateDependencyOrDeadMockupBuilders()
         {
-            var source = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.MockupScreens.cs");
-            StringAssert.DoesNotContain("SynchronizeLeaderboardRowsFromTemplate", source);
-            StringAssert.DoesNotContain("FindLeaderboardRankRowTemplate", source);
-            StringAssert.DoesNotContain("EnsureFriendRequestRowTemplate", source);
-            StringAssert.DoesNotContain("FindFriendRequestRowTemplate", source);
-            StringAssert.DoesNotContain("RemoveLegacyFriendRequestRows", source);
-            StringAssert.DoesNotContain("templateRect", source);
-            StringAssert.DoesNotContain("FindChild(card, \"\\uBC24\\uBE44\\uB0E5\")", source);
-            StringAssert.Contains("LeaderboardRankRowPrefabResourcePath", source);
-            StringAssert.Contains("FriendRequestRowPrefabResourcePath", source);
+            var leaderboardSource = TestSourceReader.Ui("Leaderboard");
+            var friendSource = TestSourceReader.Ui("Friend");
+            StringAssert.DoesNotContain("SynchronizeLeaderboardRowsFromTemplate", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("FindLeaderboardRankRowTemplate", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("EnsureFriendRequestRowTemplate", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("FindFriendRequestRowTemplate", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("RemoveLegacyFriendRequestRows", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("templateRect", TestSourceReader.AllUi());
+            StringAssert.DoesNotContain("FindChild(card, \"\\uBC24\\uBE44\\uB0E5\")", TestSourceReader.AllUi());
+            StringAssert.Contains("LeaderboardRankRowPrefabResourcePath", leaderboardSource);
+            StringAssert.Contains("FriendRequestRowPrefabResourcePath", friendSource);
 
             var removedMethods = new[]
             {
@@ -181,7 +182,7 @@ namespace ChaosDice.Tests
             };
             foreach (var method in removedMethods)
             {
-                StringAssert.DoesNotContain(method, source, method);
+                StringAssert.DoesNotContain(method, TestSourceReader.AllUi(), method);
             }
         }
     }

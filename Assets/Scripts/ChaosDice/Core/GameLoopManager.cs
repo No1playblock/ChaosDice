@@ -182,7 +182,39 @@ namespace ChaosDice
             GambleEntryRequested?.Invoke(request);
             return request.Succeeded;
         }
-}
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            EnterCommanderSelectRequested = null;
+            StartRunRequested = null;
+            RestartRunRequested = null;
+            PauseRequested = null;
+            ResumeRequested = null;
+            GameSpeedRequested = null;
+            CommanderBranchUpgradeRequested = null;
+            RollTowerRequested = null;
+            UpgradeRequested = null;
+            UpgradePaymentRequested = null;
+            UpgradeCardSelected = null;
+            UpgradeCloseRequested = null;
+            UpgradeSellRequested = null;
+            UpgradeSellCancelRequested = null;
+            UpgradeSellConfirmRequested = null;
+            StartWaveRequested = null;
+            GambleRequested = null;
+            GambleStakeSpendRequested = null;
+            GambleEntryRequested = null;
+            GambleChargeRequested = null;
+            OpenGambleResolveRequested = null;
+            ManualGambleStartRequested = null;
+            ManualGambleRerollRequested = null;
+            UltimateRequested = null;
+            RuleChoiceRequested = null;
+            RuleRefreshRequested = null;
+        }
+    }
 
     public sealed class GameLoopManager : MonoBehaviour
     {
@@ -245,6 +277,8 @@ namespace ChaosDice
         public YahtzeeGambleSystem Gamble => gamble;
         public CommanderAbilitySystem CommanderAbility => commanderAbility;
         public RuleDraftSystem Rules => rules;
+        public bool IsPrepActionAvailable =>
+            State == GameState.PrepPhase && (rules == null || !rules.IsPanelOpen);
         public ObjectPoolManager ObjectPool => objectPool;
         public PlayRecordSystem PlayRecord => playRecord;
         public bool IsBootReady => bootReady;
@@ -364,7 +398,7 @@ namespace ChaosDice
         {
             if (upgrades != null && upgrades.BeginSell()) NotifyBoardChanged();
         }
-private void HandleUpgradeSellCancelRequested()
+        private void HandleUpgradeSellCancelRequested()
         {
             if (upgrades == null || upgrades.Phase != UpgradePhase.Selling) return;
             upgrades.CancelSell();
@@ -375,7 +409,7 @@ private void HandleUpgradeSellCancelRequested()
         private void HandleGambleStakeSpendRequested(GambleStakeRequest request) => request.Succeeded = TrySpendGambleStake(request.Stake);
         private void HandleGambleChargeRequested(GambleChargeRequest request)
         {
-            request.Succeeded = State == GameState.PrepPhase
+            request.Succeeded = IsPrepActionAvailable
                                 && gamble != null
                                 && gamble.TryConsumeGambleCharge();
             if (request.Succeeded)
@@ -385,7 +419,7 @@ private void HandleUpgradeSellCancelRequested()
         }
 
         private void HandleOpenGambleResolveRequested(GambleResolutionRequest request) => request.Result = ResolveOpenGamble(request.Stake);
-private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
+        private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
         {
             request.FreeRerolls = 2
                                   + (commanderAbility != null ? commanderAbility.ConsumeFreeRerollsForGamble() : 0)
@@ -540,7 +574,7 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         public bool RollTower()
         {
-            if (State != GameState.PrepPhase && State != GameState.WaveCombat)
+            if (State != GameState.WaveCombat && !IsPrepActionAvailable)
             {
                 GameCueBus.Emit(CueKind.UiReject, Vector2.zero, variant: 0);
                 return false;
@@ -589,7 +623,7 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         public void StartWave()
         {
-            if (State != GameState.PrepPhase)
+            if (!IsPrepActionAvailable)
             {
                 return;
             }
@@ -602,7 +636,7 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         public GambleResult GambleGold(int stake)
         {
-            if (State != GameState.PrepPhase)
+            if (!IsPrepActionAvailable)
             {
                 return null;
             }
@@ -642,7 +676,7 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         public bool TrySpendGambleStake(int stake)
         {
-            if (State != GameState.PrepPhase)
+            if (!IsPrepActionAvailable)
             {
                 return false;
             }
@@ -670,7 +704,7 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         public GambleResult ResolveOpenGamble(int stake)
         {
-            if (State != GameState.PrepPhase || gamble == null || !gamble.HasOpenGambleEntry)
+            if (!IsPrepActionAvailable || gamble == null || !gamble.HasOpenGambleEntry)
             {
                 return null;
             }
@@ -816,7 +850,7 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         public void ApplyRuleChoice(int index)
         {
-            if (State != GameState.RuleDraft)
+            if (State != GameState.PrepPhase || rules == null || !rules.IsPanelOpen)
             {
                 return;
             }
@@ -831,7 +865,7 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         public bool RefreshRuleChoice(int index)
         {
-            if (State != GameState.RuleDraft)
+            if (State != GameState.PrepPhase || rules == null || !rules.IsPanelOpen)
             {
                 return false;
             }
@@ -942,14 +976,11 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
                 WaveSystem.EmitRoundBoundary(roundIndex);
             }
 
+            SetState(GameState.PrepPhase);
             if (rules != null && WaveSystem.IsRuleDraftWave(currentWave))
             {
                 rules.OpenDraft(currentWave);
-                SetState(GameState.RuleDraft);
-                return;
             }
-
-            SetState(GameState.PrepPhase);
         }
 
         private void HandleBaseDestroyed()
@@ -1028,6 +1059,8 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         private void EnsureReferences()
         {
+            // 씬에 컴포넌트가 이미 있으면 그것을 쓴다. AddComponent는 코드 생성 경로용 폴백이며,
+            // 씬 경로에서 여기 걸리면 씬 참조가 깨진 것이다(2026-08-23 미싱 스크립트 복구 참조).
             economy = economy != null ? economy : GetOrAdd<EconomySystem>();
             baseHp = baseHp != null ? baseHp : GetOrAdd<BaseHPSystem>();
             score = score != null ? score : GetOrAdd<ScoreSystem>();
@@ -1074,9 +1107,18 @@ private void HandleManualGambleStartRequested(ManualGambleStartRequest request)
 
         private void HandleGambleEntryRequested(GambleChargeRequest request)
         {
-            request.Succeeded = State == GameState.PrepPhase
+            request.Succeeded = IsPrepActionAvailable
                                 && gamble != null
                                 && gamble.TryOpenGambleEntry();
         }
-}
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            OnStateChanged = null;
+            OnSnapshotChanged = null;
+            OnBootCompleted = null;
+        }
+    }
 }

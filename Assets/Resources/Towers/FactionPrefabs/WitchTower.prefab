@@ -537,3 +537,5 @@ MonoBehaviour:
   TierLabel: {fileID: 8899267002961583285}
   IdleSprite: {fileID: 21300000, guid: dae3e0d78e8fbd9408cfe1126bccf2a1, type: 3}
   AnimatorController: {fileID: 9100000, guid: 6687d30de78dcd340b26a2a572e04e5c, type: 2}
+  FireFlashRotation: 0
+  VfxColor: {r: 0.23529412, g: 0.09411765, b: 0.32941177, a: 1}

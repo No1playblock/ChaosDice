@@ -1,3 +1,4 @@
+using UnityEngine;
 using System;
 
 namespace ChaosDice
@@ -8,8 +9,8 @@ namespace ChaosDice
         public const int RunCost = 5;
         public const int Max = 30;
         public const int RegenIntervalSeconds = 120;
-        public const int NewPlayerGrant = 30;
-        public const int NewPlayerBonus = 30;
+        public const int NewPlayerGrant = 25;
+        public const int NewPlayerBonus = 0;
         public const int RecoveryBalance = 30;
 
         /// <summary>잠정 평균 판 길이(초). AC15 안전 하한 검산에만 사용한다.</summary>
@@ -127,6 +128,13 @@ namespace ChaosDice
             SaveManager.SaveChuru(balance);
             SaveManager.SaveChuruNextRegenAt(nextRegenAt);
             SaveManager.SaveChuruLastSavedAt(lastSavedAt);
+        }
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            UtcNowProvider = null;
         }
     }
 }

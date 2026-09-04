@@ -12,52 +12,52 @@ namespace ChaosDice
 
         public bool HasPendingHit => pendingHits.Count > 0;
 
-public void QueueHit(Action hitHandler)
-        {
-            if (hitHandler == null)
-            {
-                return;
-            }
+        public void QueueHit(Action hitHandler)
+                {
+                    if (hitHandler == null)
+                    {
+                        return;
+                    }
 
-            var wasEmpty = pendingHits.Count == 0;
-            pendingHits.Enqueue(hitHandler);
-            if (wasEmpty)
-            {
-                fallbackDelayRemaining = FallbackHitDelay;
-            }
-        }
+                    var wasEmpty = pendingHits.Count == 0;
+                    pendingHits.Enqueue(hitHandler);
+                    if (wasEmpty)
+                    {
+                        fallbackDelayRemaining = FallbackHitDelay;
+                    }
+                }
 
         // Called by an Animation Event on the tower's Attack clip.
-public void NotifyAttackHit()
-        {
-            if (pendingHits.Count == 0)
-            {
-                return;
-            }
+        public void NotifyAttackHit()
+                {
+                    if (pendingHits.Count == 0)
+                    {
+                        return;
+                    }
 
-            pendingHits.Dequeue()?.Invoke();
-            fallbackDelayRemaining = pendingHits.Count > 0 ? FallbackHitDelay : 0f;
-        }
+                    pendingHits.Dequeue()?.Invoke();
+                    fallbackDelayRemaining = pendingHits.Count > 0 ? FallbackHitDelay : 0f;
+                }
 
-public void ClearPendingHits()
-        {
-            pendingHits.Clear();
-            fallbackDelayRemaining = 0f;
-        }
+        public void ClearPendingHits()
+                {
+                    pendingHits.Clear();
+                    fallbackDelayRemaining = 0f;
+                }
 
-private void Update()
-        {
-            if (pendingHits.Count == 0)
-            {
-                return;
-            }
+        private void Update()
+                {
+                    if (pendingHits.Count == 0)
+                    {
+                        return;
+                    }
 
-            fallbackDelayRemaining -= Time.deltaTime;
-            if (fallbackDelayRemaining <= 0f)
-            {
-                NotifyAttackHit();
-            }
-        }
+                    fallbackDelayRemaining -= Time.deltaTime;
+                    if (fallbackDelayRemaining <= 0f)
+                    {
+                        NotifyAttackHit();
+                    }
+                }
 
 
         private void OnDisable()

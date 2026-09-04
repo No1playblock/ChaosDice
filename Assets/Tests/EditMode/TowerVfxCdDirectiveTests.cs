@@ -115,7 +115,7 @@ namespace ChaosDice.Tests
                 uiRoot.SetParent(owner.transform, false);
                 InvokePrivate(manager, "SetUiRootForTest", uiRoot);
                 var hitPosition = new Vector2(1.25f, 2.5f);
-                manager.ShowSpreadRipple(hitPosition, 0.75f, TowerFaction.Alley, 1f);
+                manager.ShowSpreadRipple(hitPosition, 0.75f, 1f);
 
                 var pending = (IList)typeof(ObjectPoolManager).GetField("pendingImpacts", PrivateInstance).GetValue(manager);
                 Assert.That(pending.Count, Is.EqualTo(1));
@@ -150,14 +150,14 @@ namespace ChaosDice.Tests
         {
             var root = Directory.GetCurrentDirectory();
             var pool = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
-            var combat = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs"));
+            var combat = TestSourceReader.CombatSources();
             var save = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/SaveManager.cs"));
 
             StringAssert.Contains("PROJECTILE_FLIGHT_TIME = 0.15f", pool);
             StringAssert.Contains("var color = Color.white", pool);
             StringAssert.Contains("? 360f : 0f", pool);
-            StringAssert.Contains("new Color32(0x48, 0x6C, 0x9C, 0xFF)", pool);
-            StringAssert.Contains("faction == TowerFaction.Sniper ? -90f : 0f", pool);
+            StringAssert.Contains("return pooled != null ? pooled.VfxColor : Color.white", pool);
+            StringAssert.Contains("pooled != null ? pooled.FireFlashRotation : 0f", pool);
             StringAssert.Contains("ShowDamageNumber(hit.HitPosition, hit.Damage, hit.VisualDelay, hit.CritStacks)", combat);
             StringAssert.Contains("PROJECTILE_FLIGHT_TIME * distanceRatio", combat);
             StringAssert.Contains("VisualDelay = primary.VisualDelay", combat);
@@ -246,23 +246,27 @@ namespace ChaosDice.Tests
                 anchor.SetParent(cat, false);
                 anchor.localPosition = new Vector3(-7f, 46f, 0f);
 
-                var pooled = owner.AddComponent<PooledView>();
-                pooled.RectTransform = towerRect;
-                pooled.MuzzleAnchor = anchor;
                 var prefabView = owner.AddComponent<FactionTowerPrefabView>();
                 prefabView.MuzzleAnchor = anchor;
-                Assert.That(prefabView.BindRuntime().MuzzleAnchor, Is.SameAs(anchor));
+                prefabView.FireFlashRotation = -90f;
+                prefabView.VfxColor = new Color32(0x48, 0x6C, 0x9C, 0xFF);
+                var pooled = prefabView.BindRuntime();
+                Assert.That(pooled.MuzzleAnchor, Is.SameAs(anchor));
+                Assert.That(pooled.FireFlashRotation, Is.EqualTo(-90f));
+                Assert.That(pooled.VfxColor, Is.EqualTo(prefabView.VfxColor));
 
-                var method = typeof(ObjectPoolManager).GetMethod("GetMuzzleUiOffset",
+                var method = typeof(ObjectPoolManager).GetMethod("GetFireFlashUiPosition",
                     BindingFlags.Static | BindingFlags.NonPublic);
                 Assert.That(method, Is.Not.Null);
-                var expected = (Vector2)towerRect.InverseTransformPoint(anchor.position);
-                var actual = (Vector2)method.Invoke(null, new object[] { TowerFaction.Sniper, owner });
+                var worldPosition = new Vector2(1.5f, -0.5f);
+                var expected = ObjectPoolManager.WorldToUiPosition(worldPosition)
+                    + (Vector2)towerRect.InverseTransformPoint(anchor.position);
+                var actual = (Vector2)method.Invoke(null, new object[] { worldPosition, pooled });
                 Assert.That(actual.x, Is.EqualTo(expected.x).Within(0.0001f));
                 Assert.That(actual.y, Is.EqualTo(expected.y).Within(0.0001f));
 
-                var fallback = (Vector2)method.Invoke(null, new object[] { TowerFaction.Sniper, null });
-                Assert.That(fallback, Is.EqualTo(new Vector2(0f, 28f)));
+                var fallback = (Vector2)method.Invoke(null, new object[] { worldPosition, null });
+                Assert.That(fallback, Is.EqualTo(ObjectPoolManager.WorldToUiPosition(worldPosition)));
             }
             finally
             {
@@ -275,14 +279,15 @@ namespace ChaosDice.Tests
         {
             var root = Directory.GetCurrentDirectory();
             var pool = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
-            var combat = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs"));
+            var combat = TestSourceReader.CombatSources();
 
             Assert.That(System.Text.RegularExpressions.Regex.Matches(pool,
                 @"PlayFactionProjectiles\(faction, fromWorld, projectileTargets, continuePastTargets, towerView\)").Count,
                 Is.EqualTo(2));
-            StringAssert.Contains("EmitMuzzle(signal.WorldPos, faction, null)", pool);
+            StringAssert.DoesNotContain("case CueKind.TowerFire:", pool);
+            StringAssert.Contains("EmitFireFlash(fromWorld, towerView)", pool);
             StringAssert.Contains("towerRect.InverseTransformPoint(anchor.position)", pool);
-            StringAssert.Contains("var startOffset = GetMuzzleUiOffset(faction, towerView)", pool);
+            StringAssert.Contains("var startUi = GetFireFlashUiPosition(fromWorld, pooled)", pool);
             StringAssert.Contains("hit.VisualDelay = 0f", combat);
             StringAssert.Contains("UpdatePendingHits(Time.deltaTime)", combat);
             StringAssert.Contains("pendingHits.Clear()", combat);
@@ -293,7 +298,7 @@ namespace ChaosDice.Tests
         {
             var root = Directory.GetCurrentDirectory();
             var pool = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
-            var combat = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs"));
+            var combat = TestSourceReader.CombatSources();
 
             StringAssert.DoesNotContain("private void PlayBeam", pool);
             StringAssert.DoesNotContain("private void PlayProjectile", pool);
@@ -301,7 +306,8 @@ namespace ChaosDice.Tests
             StringAssert.Contains("projectileTargets.Add(candidates[hitsThisLine - 1].Position)", combat);
             StringAssert.Contains("projectileTargets.Add(shotTarget.Position)", combat);
             StringAssert.Contains("IsSpreadSecondary = true", combat);
-            StringAssert.Contains("ShowSpreadRipple(hit.HitPosition, GetAreaBaselineRadius()", combat);
+            StringAssert.Contains("ShowSpreadRipple(hit.HitPosition, UpgradeTuning.SpreadHitRadius", combat);
+            StringAssert.Contains("var radius = UpgradeTuning.SpreadHitRadius;", combat);
         }
 
         private static object InvokePrivate(ObjectPoolManager manager, string methodName, params object[] args)

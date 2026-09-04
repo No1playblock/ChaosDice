@@ -172,6 +172,12 @@ namespace ChaosDice
             float redeployInterval;
             float dotTickInterval;
             int basePierceCount;
+            TowerUniqueAxis uniqueAxis;
+
+            if (!TryEnum(cells, header, "UniqueAxis", out uniqueAxis))
+            {
+                uniqueAxis = TowerUniqueAxis.Duration;
+            }
 
             if (!TryEnum(cells, header, "Faction", out faction)
                 || !TryEnum(cells, header, "AttackType", out attackType)
@@ -234,12 +240,50 @@ namespace ChaosDice
                 CritChance = critChance,
                 CritMult = critMult,
                 BeamPathMult = beamPathMult,
+                UniqueAxis = uniqueAxis,
+                UniqueAxisName = GetCell(cells, header, "UniqueAxisName"),
+                UniqueAxisNote = GetCell(cells, header, "UniqueAxisNote"),
+                UniqueAxisUnit = GetCell(cells, header, "UniqueAxisUnit"),
                 DotTickDamage = dotTickDamage,
                 DotDuration = dotDuration,
                 RedeployInterval = redeployInterval,
-                DotTickInterval = dotTickInterval
+                DotTickInterval = dotTickInterval,
+                PrefabId = ReadOptionalString(cells, header, "PrefabId", faction + "Tower"),
+                FireFlashVfxId = ReadOptionalString(cells, header, "FireFlashVfxId", "muzzle"),
+                ProjectileVfxId = ReadOptionalString(cells, header, "ProjectileVfxId", DefaultProjectileVfxId(faction)),
+                ImpactVfxId = ReadOptionalString(cells, header, "ImpactVfxId", DefaultImpactVfxId(faction))
             };
             return true;
+        }
+
+        private static string ReadOptionalString(
+            List<string> cells,
+            Dictionary<string, int> header,
+            string column,
+            string fallback)
+        {
+            var value = GetCell(cells, header, column);
+            return string.IsNullOrWhiteSpace(value) ? fallback : value;
+        }
+
+        private static string DefaultProjectileVfxId(TowerFaction faction)
+        {
+            if (faction == TowerFaction.Alley)
+            {
+                return "pebble";
+            }
+
+            return faction == TowerFaction.Sniper ? "bullet" : string.Empty;
+        }
+
+        private static string DefaultImpactVfxId(TowerFaction faction)
+        {
+            if (faction == TowerFaction.Sniper)
+            {
+                return "bullet";
+            }
+
+            return faction == TowerFaction.Witch ? "splash" : string.Empty;
         }
 
         private static void RemoveFaction(List<TowerDefinition> towers, TowerFaction faction)

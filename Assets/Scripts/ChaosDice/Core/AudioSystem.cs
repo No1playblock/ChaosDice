@@ -97,59 +97,59 @@ namespace ChaosDice
             Initialize();
         }
 
-private void Initialize()
-        {
-            if (bgmSourceA != null &&
-                bgmSourceB != null &&
-                bossLayerSource != null &&
-                fieldLoopSource != null &&
-                dangerLoopSource != null &&
-                pitchedSourcePool != null)
-            {
-                return;
-            }
+        private void Initialize()
+                {
+                    if (bgmSourceA != null &&
+                        bgmSourceB != null &&
+                        bossLayerSource != null &&
+                        fieldLoopSource != null &&
+                        dangerLoopSource != null &&
+                        pitchedSourcePool != null)
+                    {
+                        return;
+                    }
 
-            for (var i = 0; i < lastPlayTimes.Length; i++)
-            {
-                lastPlayTimes[i] = float.NegativeInfinity;
-            }
+                    for (var i = 0; i < lastPlayTimes.Length; i++)
+                    {
+                        lastPlayTimes[i] = float.NegativeInfinity;
+                    }
 
-            if (bgmSourceA == null)
-            {
-                bgmSourceA = CreateSource("BGM_A", true, settings != null ? settings.BgmOutput : null, 0);
-            }
+                    if (bgmSourceA == null)
+                    {
+                        bgmSourceA = CreateSource("BGM_A", true, settings != null ? settings.BgmOutput : null, 0);
+                    }
 
-            if (bgmSourceB == null)
-            {
-                bgmSourceB = CreateSource("BGM_B", true, settings != null ? settings.BgmOutput : null, 0);
-            }
+                    if (bgmSourceB == null)
+                    {
+                        bgmSourceB = CreateSource("BGM_B", true, settings != null ? settings.BgmOutput : null, 0);
+                    }
 
-            if (bossLayerSource == null)
-            {
-                bossLayerSource = CreateSource("BGM_BossLayer", true, settings != null ? settings.BgmOutput : null, 0);
-            }
-            if (fieldLoopSource == null)
-            {
-                fieldLoopSource = CreateSource("SFX_FieldLoop", true, settings != null ? settings.SfxOutput : null, 128);
-            }
+                    if (bossLayerSource == null)
+                    {
+                        bossLayerSource = CreateSource("BGM_BossLayer", true, settings != null ? settings.BgmOutput : null, 0);
+                    }
+                    if (fieldLoopSource == null)
+                    {
+                        fieldLoopSource = CreateSource("SFX_FieldLoop", true, settings != null ? settings.SfxOutput : null, 128);
+                    }
 
-            if (dangerLoopSource == null)
-            {
-                dangerLoopSource = CreateSource("SFX_DangerLoop", true, settings != null ? settings.SfxOutput : null, 0);
-            }
+                    if (dangerLoopSource == null)
+                    {
+                        dangerLoopSource = CreateSource("SFX_DangerLoop", true, settings != null ? settings.SfxOutput : null, 0);
+                    }
 
-            if (pitchedSourcePool == null)
-            {
-                pitchedSourcePool = new ObjectPool<AudioSource>(
-                    CreatePitchedSource,
-                    source => source.gameObject.SetActive(true),
-                    ReleasePitchedSource,
-                    source => Destroy(source.gameObject),
-                    false,
-                    PitchPoolSize,
-                    PitchPoolSize);
-            }
-        }
+                    if (pitchedSourcePool == null)
+                    {
+                        pitchedSourcePool = new ObjectPool<AudioSource>(
+                            CreatePitchedSource,
+                            source => source.gameObject.SetActive(true),
+                            ReleasePitchedSource,
+                            source => Destroy(source.gameObject),
+                            false,
+                            PitchPoolSize,
+                            PitchPoolSize);
+                    }
+                }
 
         private void ApplySavedMixerVolumes()
         {

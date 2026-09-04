@@ -20,6 +20,13 @@ namespace ChaosDice
         Witch
     }
 
+    public enum TowerUniqueAxis
+    {
+        Crit,
+        Pierce,
+        Duration
+    }
+
     public enum TowerAttackType
     {
         Single,
@@ -120,10 +127,18 @@ namespace ChaosDice
         public float CritChance;
         public float CritMult;
         public float BeamPathMult;
+        public TowerUniqueAxis UniqueAxis = TowerUniqueAxis.Duration;
+        public string UniqueAxisName;
+        public string UniqueAxisNote;
+        public string UniqueAxisUnit;
         public float DotTickDamage;
         public float DotDuration;
         public float RedeployInterval;
         public float DotTickInterval;
+        public string PrefabId;
+        public string FireFlashVfxId;
+        public string ProjectileVfxId;
+        public string ImpactVfxId;
     }
 
     [Serializable]
@@ -380,7 +395,7 @@ namespace ChaosDice
             return profile;
         }
 
-private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
+        private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
         {
             switch (profile.Archetype)
             {
@@ -850,9 +865,9 @@ private static void ApplyCommanderFallbackBranches(CommanderProfile profile)
                 UnityEngine.Object.DestroyImmediate(view);
             }
         }
-    
 
-public static Sprite DangerVignetteSprite
+
+        public static Sprite DangerVignetteSprite
         {
             get
             {
@@ -890,5 +905,15 @@ public static Sprite DangerVignetteSprite
                 return dangerVignetteSprite;
             }
         }
-}
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticEvents()
+        {
+            squareSprite = null;
+            enemySprite = null;
+            circleSprite = null;
+            dangerVignetteSprite = null;
+        }
+    }
 }

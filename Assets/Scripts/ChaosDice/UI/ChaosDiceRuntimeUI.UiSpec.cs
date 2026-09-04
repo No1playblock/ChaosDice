@@ -1,3 +1,5 @@
+using static ChaosDice.ChaosDiceUGUIHelpers;
+
 namespace ChaosDice
 {
     public sealed partial class ChaosDiceRuntimeUI
@@ -22,7 +24,8 @@ namespace ChaosDice
             leaderboardPanel = FindChild(canvas.transform, "Leaderboard");
             profileOverlayPanel = FindChild(canvas.transform, "ProfileOverlay");
 
-            RetrofitIngameVisuals();
+            InitializeCombatHud();
+            combatHud.RetrofitIngameVisuals();
             RetrofitSocialVisuals();
             ApplyRunInfoLayoutV2();
             ApplyInGameProfileTypography();
@@ -30,7 +33,7 @@ namespace ChaosDice
             EnsureCommanderRosterVisualV2();
             EnsureCommanderDetailVisualV2();
             RetrofitTowerUpgradeOverlayForEditor();
-            InvalidateChuruUiReferenceCache();
+            churuScreen?.InvalidateChuruUiReferenceCache();
         }
     }
 }

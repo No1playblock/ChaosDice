@@ -92,10 +92,9 @@ namespace ChaosDice.Tests
         [Test]
         public void test_leaderboard_self_portrait_does_not_use_commander_index_magic_number()
         {
-            var sourcePath = Path.Combine(Application.dataPath, "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.MockupScreens.cs");
-            var source = File.ReadAllText(sourcePath);
+            var source = TestSourceReader.Ui("Leaderboard");
 
-            Assert.That(source, Does.Not.Contain("commanderIndex == 5"));
+            Assert.That(TestSourceReader.AllUi(), Does.Not.Contain("commanderIndex == 5"));
             Assert.That(source, Does.Contain("bool isSelf = false"));
         }
     
@@ -103,17 +102,15 @@ namespace ChaosDice.Tests
 [Test]
         public void test_avatar_picker_is_authored_in_scene_without_runtime_creation_calls()
         {
-            var pickerSourcePath = Path.Combine(Application.dataPath, "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.AvatarPicker.cs");
-            var screensSourcePath = Path.Combine(Application.dataPath, "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.MockupScreens.cs");
+            var allUi = TestSourceReader.AllUi();
             var scenePath = Path.Combine(Application.dataPath, "Scenes/SampleScene.unity");
-            var pickerSource = File.ReadAllText(pickerSourcePath);
-            var screensSource = File.ReadAllText(screensSourcePath);
             var scene = File.ReadAllText(scenePath);
 
-            Assert.That(pickerSource, Does.Not.Contain("avatarPickerPanel = CreateAvatarPickerSheet"));
-            Assert.That(screensSource, Does.Not.Contain("avatarPickerPanel = CreateAvatarPickerSheet"));
-            Assert.That(screensSource, Does.Not.Contain("EnsureAvatarTapTarget();"));
-            Assert.That(screensSource, Does.Not.Contain("var avatarTap = AddPixelPanel"));
+            Assert.That(allUi, Does.Not.Contain("avatarPickerPanel = CreateAvatarPickerSheet"));
+            Assert.That(allUi, Does.Not.Contain("EnsureAvatarTapTarget();"));
+            // 이 단언은 "MockupScreens가 아바타 시트의 런타임 생성을 복제하지 않았다"를 검사한다.
+            // 2026-08-31: 죽은 정의(CreateAvatarPickerSheet · EnsureAvatarTapTarget)는 삭제됐다.
+            Assert.That(TestSourceReader.Ui("MockupScreens"), Does.Not.Contain("var avatarTap = AddPixelPanel"));
             Assert.That(scene, Does.Contain("m_Name: AvatarPickerOverlay"));
             Assert.That(scene, Does.Contain("m_Name: AVATAR TAP"));
             Assert.That(scene, Does.Contain("m_Name: AvatarCell_1"));
@@ -136,9 +133,8 @@ namespace ChaosDice.Tests
                 Assert.That(File.Exists(Path.Combine(artRoot, assetName)), Is.True, assetName);
             }
 
-            var pickerSourcePath = Path.Combine(Application.dataPath, "Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.AvatarPicker.cs");
+            var pickerSource = TestSourceReader.Ui("AvatarPicker");
             var scenePath = Path.Combine(Application.dataPath, "Scenes/SampleScene.unity");
-            var pickerSource = File.ReadAllText(pickerSourcePath);
             var scene = File.ReadAllText(scenePath);
 
             Assert.That(pickerSource, Does.Contain("SetVisible(FindChild(cell.transform, \"SelectedFrame\"), selected);"));

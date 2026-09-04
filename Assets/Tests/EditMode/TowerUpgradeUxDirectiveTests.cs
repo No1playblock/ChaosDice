@@ -20,7 +20,7 @@ namespace ChaosDice.Tests
 [Test]
         public void T1_ZeroUpgradeAxesUseDefinitionValues()
         {
-            var method = typeof(ChaosDiceRuntimeUI).GetMethod("AxisValues", PrivateStatic);
+            var method = typeof(TowerUpgradeScreen).GetMethod("AxisValues", PrivateStatic);
             Assert.That(method, Is.Not.Null);
             foreach (var data in Definitions())
             {
@@ -39,11 +39,14 @@ namespace ChaosDice.Tests
 [Test]
         public void T2_FactionAxisLabelsAreDistinct()
         {
-            var method = typeof(ChaosDiceRuntimeUI).GetMethod("AxisName", PrivateStatic);
+            var method = typeof(TowerUpgradeScreen).GetMethod("AxisName", PrivateStatic);
             Assert.That(method, Is.Not.Null);
-            Assert.That(method.Invoke(null, new object[] { AxisKind.M, TowerFaction.Alley }), Is.EqualTo("치명타"));
-            Assert.That(method.Invoke(null, new object[] { AxisKind.M, TowerFaction.Sniper }), Is.EqualTo("관통"));
-            Assert.That(method.Invoke(null, new object[] { AxisKind.M, TowerFaction.Witch }), Is.EqualTo("지속시간"));
+            var defs = Definitions();
+            foreach (var definition in defs)
+            {
+                Assert.That(method.Invoke(null, new object[] { AxisKind.M, definition }), Is.EqualTo(definition.UniqueAxisName));
+            }
+            Assert.That(defs.Select(definition => definition.UniqueAxisName).Distinct().Count(), Is.EqualTo(defs.Length));
         }
 
 [TestCase(0.10f, 10f, 1.90f, 0.05f)]
@@ -131,15 +134,23 @@ namespace ChaosDice.Tests
 
             var cells = Enumerable.Range(0, 6).Select(i => Find(quoting.transform, "RailCell_" + i)).ToArray();
             Assert.That(cells.Length, Is.EqualTo(6));
-            foreach (var cell in cells)
+            for (var i = 0; i < cells.Length; i++)
             {
+                var cell = cells[i];
                 Assert.That(cell.transform.parent.name, Is.EqualTo("BoardRailSection"));
                 Assert.That(FindOptional(cell.transform, "Portrait"), Is.Not.Null);
                 Assert.That(FindOptional(cell.transform, "Tier"), Is.Not.Null);
                 Assert.That(FindOptional(cell.transform, "Price"), Is.Not.Null);
                 Assert.That(FindOptional(cell.transform, "SlotLabel"), Is.Null);
-                Assert.That(cell.GetComponent<Button>(), Is.Null);
-                Assert.That(cell.GetComponentsInChildren<Graphic>(true).All(g => !g.raycastTarget), Is.True);
+
+                // 2026-08-30 개정: 레일 셀은 표시 전용이 아니라 보드 슬롯 선택 버튼이다.
+                // UiCommands.cs 가 UpgradeRailSlot 을 처리하고 TowerUpgradeScreen 이 셀에 심는다.
+                Assert.That(cell.GetComponent<Button>(), Is.Not.Null, "RailCell_" + i);
+                var slotTag = cell.GetComponent<UiCommandTag>();
+                Assert.That(slotTag, Is.Not.Null, "RailCell_" + i);
+                Assert.That(slotTag.Command, Is.EqualTo(UiCommand.UpgradeRailSlot), "RailCell_" + i);
+                Assert.That(slotTag.Param, Is.EqualTo(i), "RailCell_" + i);
+                Assert.That(cell.GetComponent<Image>().raycastTarget, Is.True, "RailCell_" + i);
             }
 
             var railY = cells[0].GetComponent<RectTransform>().anchoredPosition.y;
@@ -152,7 +163,9 @@ namespace ChaosDice.Tests
             AssertRect(Find(quoting.transform, "PriceBox"), 324f, 0.054f, 352f, 379.118f);
             AssertRect(Find(quoting.transform, "Axis_0"), -186f, 152.5f, 612f, 56.119f);
             AssertRect(cells[0], -420f, -31f, 160f, 209.52f);
-            AssertRect(Find(cells[0].transform, "Portrait"), -31.9668f, 27.1962f, 86.0664f, 113.1276f);
+            // 2026-08-31: Quoting 은 씬 소유다. 레일 셀 6개의 Portrait x 는 모두 -24.1 로 재배치됐고
+            // 코드의 -31.9668f 는 도달 불가 경로(AddBoardUpgradeUi 서브트리)에만 남아 있다.
+            AssertRect(Find(cells[0].transform, "Portrait"), -24.1f, 27.1962f, 86.0664f, 113.1276f);
 
             foreach (var stateName in new[] { "BranchSelecting", "Presenting" })
             {
@@ -181,7 +194,7 @@ namespace ChaosDice.Tests
             Invoke(runtime, "RetrofitTowerUpgradeOverlayForEditor");
             var track = Find(runtime.transform, "AxisTrack_0").GetComponent<RectTransform>();
             var fill = Find(track, "Fill").GetComponent<RectTransform>();
-            var method = typeof(ChaosDiceRuntimeUI).GetMethod("SetAxisFill", PrivateStatic);
+            var method = typeof(TowerUpgradeScreen).GetMethod("SetAxisFill", PrivateStatic);
             Assert.That(method, Is.Not.Null);
             method.Invoke(null, new object[] { fill, 1f });
             Assert.That(fill.sizeDelta.x, Is.EqualTo(286f).Within(0.01f));
@@ -204,7 +217,7 @@ namespace ChaosDice.Tests
         [Test]
         public void T18_RailTierGlyphIsHollowDiamond()
         {
-            var source = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs");
+            var source = TestSourceReader.Ui("TowerUpgradeOverlay");
             StringAssert.Contains("tierLabel.text = $\"◇ {occupant.Tier}\";", source);
             StringAssert.DoesNotContain("tierLabel.text = $\"◈", source);
         }
@@ -216,7 +229,7 @@ namespace ChaosDice.Tests
             CollectionAssert.AreEqual(
                 new[] { 55, 93, 157, 266, 450, 762 },
                 Enumerable.Range(1, 6).Select(UpgradeTuning.UpgradeCost).ToArray());
-            var source = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs");
+            var source = TestSourceReader.Ui("TowerUpgradeOverlay");
             StringAssert.Contains("nextPrice >= 10000", source);
             StringAssert.Contains("hideCoinForOverflow", source);
             StringAssert.Contains("FormatRailPrice", source);
@@ -225,7 +238,7 @@ namespace ChaosDice.Tests
 [Test]
         public void T8_CardCopyUsesOnlyFixedPercentVocabulary()
         {
-            var method = typeof(ChaosDiceRuntimeUI).GetMethod("FormatUpgradeOption", PrivateStatic);
+            var method = typeof(TowerUpgradeScreen).GetMethod("FormatUpgradeOption", PrivateStatic);
             Assert.That(method, Is.Not.Null);
             var tower = new TowerInstance { Faction = TowerFaction.Sniper, Upgrade = new UpgradeState() };
             var definition = Definitions().Single(item => item.Faction == TowerFaction.Sniper);
@@ -247,7 +260,7 @@ namespace ChaosDice.Tests
         [Test]
         public void T19_QuoteRefreshPreservesSceneOwnedUpgradeButtonImage()
         {
-            var source = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerUpgradeAssets.cs");
+            var source = TestSourceReader.Ui("TowerUpgradeAssets");
             var methodStart = source.IndexOf("private void RefreshTowerUpgradeAssetQuote", StringComparison.Ordinal);
             var methodEnd = source.IndexOf("private void RefreshTowerUpgradeAssetBranches", methodStart, StringComparison.Ordinal);
 
@@ -269,17 +282,17 @@ namespace ChaosDice.Tests
             Assert.That(UnityEditor.AssetDatabase.GetAssetPath(sceneSkin.TowerUpgradeRailSelected),
                 Is.EqualTo("Assets/Art/UIAssets/towerUpgrade/9-sliced/cell_price_selected_9slice_160x210.png"));
 
-            var assetSource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUITowerUpgradeAssets.cs");
+            var assetSource = TestSourceReader.Ui("TowerUpgradeAssets");
             StringAssert.Contains("var cellSprite = selected ? skin.TowerUpgradeRailSelected : skin.TowerUpgradeRailNormal;", assetSource);
             StringAssert.Contains("cellImage.sprite = cellSprite;", assetSource);
             StringAssert.Contains("towerUpgradeRailCells[i].transform.localScale = selected ? Vector3.one * 1.06f : Vector3.one;", assetSource);
 
             StringAssert.DoesNotContain("towerUpgradeRailOutlines", assetSource);
 
-            var overlaySource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.TowerUpgradeOverlay.cs");
+            var overlaySource = TestSourceReader.Ui("TowerUpgradeOverlay");
             StringAssert.DoesNotContain("cell.AddComponent<Outline>()", overlaySource);
 
-            var skinSource = File.ReadAllText("Assets/Scripts/ChaosDice/UI/ChaosDiceUiSkin.cs");
+            var skinSource = TestSourceReader.Ui("Skin");
             StringAssert.Contains("towerUpgrade/9-sliced/cell_price_selected_9slice_160x210.png", skinSource);
         }
 
@@ -287,9 +300,9 @@ namespace ChaosDice.Tests
         {
             return new[]
             {
-                new TowerDefinition { Faction = TowerFaction.Alley, Damage = 6f, FireInterval = 1f, Range = 3f, AttackType = TowerAttackType.Single, CritChance = 0.10f, CritMult = 10f, BeamPathMult = 1f },
-                new TowerDefinition { Faction = TowerFaction.Sniper, Damage = 11f, FireInterval = 2.5f, Range = 3f, AttackType = TowerAttackType.PierceLine, BasePierceCount = 2, BeamPathMult = 1f },
-                new TowerDefinition { Faction = TowerFaction.Witch, DotTickDamage = 3f, DotDuration = 3f, RedeployInterval = 2.5f, Range = 3f, AttackType = TowerAttackType.AreaDoT, BeamPathMult = 1f }
+                new TowerDefinition { Faction = TowerFaction.Alley, Damage = 6f, FireInterval = 1f, Range = 3f, AttackType = TowerAttackType.Single, CritChance = 0.10f, CritMult = 10f, BeamPathMult = 1f, UniqueAxis = TowerUniqueAxis.Crit, UniqueAxisName = "치명타", UniqueAxisNote = "크리가 자주 터진다.", UniqueAxisUnit = "%" },
+                new TowerDefinition { Faction = TowerFaction.Sniper, Damage = 11f, FireInterval = 2.5f, Range = 3f, AttackType = TowerAttackType.PierceLine, BasePierceCount = 2, BeamPathMult = 1f, UniqueAxis = TowerUniqueAxis.Pierce, UniqueAxisName = "관통 수", UniqueAxisNote = "한 발로 더 많은 적을 꿰뚫는다.", UniqueAxisUnit = "명" },
+                new TowerDefinition { Faction = TowerFaction.Witch, DotTickDamage = 3f, DotDuration = 3f, RedeployInterval = 2.5f, Range = 3f, AttackType = TowerAttackType.AreaDoT, BeamPathMult = 1f, UniqueAxis = TowerUniqueAxis.Duration, UniqueAxisName = "지속시간", UniqueAxisNote = "장판이 오래 남는다.", UniqueAxisUnit = "초" }
             };
         }
 
@@ -487,7 +500,7 @@ namespace ChaosDice.Tests
             state.AddCut(AxisKind.D);
             state.AddCut(AxisKind.D);
 
-            var rankMethod = typeof(ChaosDiceRuntimeUI).GetMethod("AxisChoiceRank", PrivateStatic);
+            var rankMethod = typeof(TowerUpgradeScreen).GetMethod("AxisChoiceRank", PrivateStatic);
             Assert.That(rankMethod, Is.Not.Null);
             Assert.That(rankMethod.Invoke(null, new object[] { state, AxisKind.D }), Is.EqualTo(3));
 

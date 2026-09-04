@@ -150,7 +150,7 @@ namespace ChaosDice.Tests
         public void Source_WiresCritStacksWithoutPollutingDotOrSpreadAndDecaysFlash()
         {
             var root = Directory.GetCurrentDirectory();
-            var combat = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs"));
+            var combat = TestSourceReader.CombatSources();
             var pool = File.ReadAllText(Path.Combine(root, "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
 
             StringAssert.Contains("out int critStacks", combat);

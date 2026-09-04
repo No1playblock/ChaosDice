@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.Linq;
 using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUGUIHelpers;
 
 namespace ChaosDice
 {
@@ -81,7 +82,7 @@ namespace ChaosDice
             SetSocialText(FindChild(root, "MotionDescription"), ChaosDiceUiPalette.TextSecondary);
 
             var motionTrack = FindChild(root, "SETTINGS_MOTION_TOGGLE");
-            SetSocialImage(motionTrack, settingsReducedMotion ? ChaosDiceUiPalette.BtnPositive : ChaosDiceUiPalette.BgWallSlot);
+            SetSocialImage(motionTrack, SaveManager.LoadReducedMotion() ? ChaosDiceUiPalette.BtnPositive : ChaosDiceUiPalette.BgWallSlot);
             var motionKnob = FindChild(root, "SettingsMotionKnob");
             SetSocialImage(motionKnob, ChaosDiceUiPalette.PanelCream);
 
@@ -151,28 +152,6 @@ namespace ChaosDice
             MakeSocialImagesOpaque(root, backdrop);
         }
 
-        private void EnsureLeaderboardHeaderIcon(GameObject parent, string name, Sprite sprite)
-        {
-            if (parent == null)
-            {
-                return;
-            }
-
-            var icon = FindChild(parent.transform, name);
-            if (icon == null)
-            {
-                icon = AddPixelImage(parent.transform, name, sprite, 0, 0, 64, 64, ChaosDiceUiPalette.TextDisabled, true).gameObject;
-            }
-
-            var image = icon.GetComponent<Image>();
-            if (image != null)
-            {
-                image.sprite = sprite;
-                image.preserveAspect = true;
-                image.raycastTarget = false;
-                image.color = ChaosDiceUiPalette.TextDisabled;
-            }
-        }
 
         private void RetrofitLeaderboardPlayerPortrait(Transform root)
         {
@@ -367,19 +346,6 @@ namespace ChaosDice
                 label.text = "친구 기능은 다음 업데이트에 열려요";
                 label.color = ChaosDiceUiPalette.TextSecondary;
             }
-        }
-
-        private static string SettingsVersionLabel()
-        {
-            var version = string.IsNullOrWhiteSpace(Application.version) ? "0.0.0" : Application.version;
-#if UNITY_EDITOR
-            var build = UnityEditor.PlayerSettings.Android.bundleVersionCode.ToString();
-#else
-            var build = string.IsNullOrWhiteSpace(Application.buildGUID)
-                ? "0"
-                : Application.buildGUID.Substring(0, Mathf.Min(8, Application.buildGUID.Length));
-#endif
-            return "v" + version + " (build " + build + ")";
         }
 
         private static GameObject FindDirectChild(Transform parent, string name)

@@ -8,10 +8,15 @@ namespace ChaosDice.Tests
 {
     public sealed class BranchAxisRedesignDirectiveTests
     {
+        // 구분자는 하이픈이다. 2026-08-09 branch-axis-redesign 지시서는 중점(·)을 썼으나,
+        // 2026-08-11 "TowerUpgrade 장식 문자 제거" 결정이 이를 뒤집었다(중점·유니코드 화살표 등을
+        // 일반 문장부호로 대체). 같은 결정으로 만들어진
+        // TowerUpgradeValueArrowIconTests.TowerUpgradeStateText_DoesNotUseDecorativeUnicodeCharacters가
+        // "연발 ·" 을 명시적으로 금지하므로, 중점으로 되돌리면 두 테스트가 충돌한다.
         private static readonly string[] CanonBranchNames =
         {
-            "연발 · 2회 공격", "삼연발 · 3회 공격", "분산 사격 · 두 번째 탄이 다른 적",
-            "집착 · 연속 명중 누적", "끈질김 · 중첩 유지", "생채기 · 출혈",
+            "연발 - 2회 공격", "삼연발 - 3회 공격", "분산 사격 - 두 번째 탄이 다른 적",
+            "집착 - 연속 명중 누적", "끈질김 - 중첩 유지", "생채기 - 출혈",
             "정렬 사격", "이중 관통선", "가중 관통",
             "관통 폭발", "연쇄 폭발", "광역 폭발",
             "점착 장판", "속박", "소용돌이",
@@ -242,7 +247,7 @@ namespace ChaosDice.Tests
         public void NoDeadPierceFalloffReferences()
         {
             var tuning = File.ReadAllText("Assets/Scripts/ChaosDice/Core/TowerUpgradeSystem.cs");
-            var combat = File.ReadAllText("Assets/Scripts/ChaosDice/Core/WaveAndCombat.cs");
+            var combat = TestSourceReader.CombatSources();
             var runtimeSource = tuning + combat;
             StringAssert.DoesNotContain("PierceFalloff", runtimeSource);
             StringAssert.DoesNotContain("PierceSeries", runtimeSource);
@@ -252,7 +257,7 @@ namespace ChaosDice.Tests
         [Test]
         public void BranchNamesMatchCanon()
         {
-            var field = typeof(ChaosDiceRuntimeUI).GetField(
+            var field = typeof(TowerUpgradeScreen).GetField(
                 "BranchNames",
                 BindingFlags.NonPublic | BindingFlags.Static);
             Assert.That(field, Is.Not.Null);

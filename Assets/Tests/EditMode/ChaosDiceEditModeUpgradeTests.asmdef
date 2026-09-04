@@ -2,6 +2,7 @@
   "name": "ChaosDice.EditMode.UpgradeTests",
   "rootNamespace": "ChaosDice.Tests",
   "references": [
+    "ChaosDice.Tests.Support",
     "ChaosDice.Core",
     "ChaosDice.UI",
     "Unity.TextMeshPro"

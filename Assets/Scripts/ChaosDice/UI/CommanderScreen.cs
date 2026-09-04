@@ -1,0 +1,407 @@
+using ChaosDice.UI;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using static ChaosDice.ChaosDiceUGUIHelpers;
+using static ChaosDice.CommanderQueries;
+using static ChaosDice.RuntimeUiDomainQueries;
+
+namespace ChaosDice
+{
+    internal sealed partial class CommanderScreen
+    {
+        private GameObject commanderUpgradePanel;
+        private GameObject commanderDetailUpgradeOverlayPanel;
+        private int commanderDetailUpgradeIndex;
+
+
+        internal void ShowCommanderUpgradeScreen()
+        {
+            churuScreen?.HideChuruNapPopover();
+            activeLobbyScreen = LobbyScreenCommanderUpgrade;
+            EnsureCommanderUpgradeRoster();
+            BindButtonActions();
+            ApplyMockupScreenRuntimeVisibility(GameState.CommanderSelect);
+        }
+
+
+
+        private void EnsureCommanderDetailUpgradeOverlay()
+        {
+            if (commanderUpgradePanel == null)
+            {
+                return;
+            }
+
+            if (commanderDetailUpgradeOverlayPanel == null)
+            {
+                commanderDetailUpgradeOverlayPanel = FindChild(commanderUpgradePanel.transform, "CommanderDetailUpgradeOverlay");
+            }
+
+        }
+
+
+
+        internal void OpenCommanderDetailUpgrade(int commanderIndex)
+        {
+            var profiles = GetCommanderProfiles();
+            if (profiles == null || profiles.Length == 0)
+            {
+                return;
+            }
+
+            commanderDetailUpgradeIndex = Mathf.Clamp(commanderIndex, 0, profiles.Length - 1);
+            commanderDetailUltimateTab = false;
+            EnsureCommanderDetailUpgradeOverlay();
+            RefreshCommanderDetailUpgradeOverlay();
+            SetVisible(commanderDetailUpgradeOverlayPanel, true);
+        }
+
+        private void RefreshCommanderDetailUpgradeOverlay()
+        {
+            if (commanderDetailUpgradeOverlayPanel == null)
+            {
+                return;
+            }
+
+            var profiles = GetCommanderProfiles();
+            if (profiles == null || profiles.Length == 0)
+            {
+                return;
+            }
+
+            commanderDetailUpgradeIndex = Mathf.Clamp(commanderDetailUpgradeIndex, 0, profiles.Length - 1);
+            var modal = FindChild(commanderDetailUpgradeOverlayPanel.transform, "DetailUpgradeModal");
+            if (modal == null)
+            {
+                return;
+            }
+
+            RefreshCommanderDetailUpgradeOverlayParts(modal.transform, profiles[commanderDetailUpgradeIndex]);
+        }
+
+        private void RefreshCommanderDetailUpgradeOverlayParts(Transform modal, CommanderProfile commander)
+        {
+            RefreshCommanderDetailUpgradeOverlayPartsV2(modal, commander);
+        }
+
+
+
+
+        private void CloseCommanderDetailUpgradeOverlay()
+        {
+            SetVisible(commanderDetailUpgradeOverlayPanel, false);
+        }
+
+
+
+
+
+        internal void UpgradeCommanderDetailBranch(string branchId, int silverBellCost)
+        {
+            if (manager == null)
+            {
+                return;
+            }
+
+            if (GameLoopRequestBus.RequestCommanderBranchUpgrade(commanderDetailUpgradeIndex, branchId, silverBellCost, CommanderUpgradeMaxRank))
+            {
+                EnsureCommanderUpgradeRoster();
+                BindButtonActions();
+                RefreshCommanderDetailUpgradeOverlay();
+                RefreshLobbySilverBellAmountLabels();
+            }
+        }
+
+        internal void ResetCommanderDetailUpgrade()
+        {
+            if (manager == null)
+            {
+                return;
+            }
+
+            var profiles = GetCommanderProfiles();
+            if (profiles == null || profiles.Length == 0)
+            {
+                return;
+            }
+
+            var commander = profiles[Mathf.Clamp(commanderDetailUpgradeIndex, 0, profiles.Length - 1)];
+            var meta = manager.GetComponent<MetaProgressionManager>();
+            if (commander == null || meta == null)
+            {
+                return;
+            }
+
+            var passiveRank = meta.GetCommanderBranchRank(commander.Id, CommanderUpgradeBranchId);
+            var abilityRank = meta.GetCommanderBranchRank(commander.Id, CommanderUpgradeAbilityBranchId);
+            if (passiveRank <= 0 && abilityRank <= 0)
+            {
+                return;
+            }
+
+            if (!meta.TrySpendSilverBell(CommanderUpgradeResetSilverBellCost))
+            {
+                return;
+            }
+
+            meta.SetCommanderBranchRank(commander.Id, CommanderUpgradeBranchId, 0);
+            meta.SetCommanderBranchRank(commander.Id, CommanderUpgradeAbilityBranchId, 0);
+            EnsureCommanderUpgradeRoster();
+            BindButtonActions();
+            RefreshCommanderDetailUpgradeOverlay();
+            RefreshLobbySilverBellAmountLabels();
+        }
+
+        private void AddCommanderUpgradeScroll(Transform parent)
+        {
+            var commanders = GetCommanderProfiles();
+            var scrollRoot = AddPixelPanel(parent, "CommanderUpgradeScroll", 0, -120, 1000, 1010, new Color(1f, 1f, 1f, 0f), null);
+            var scrollRect = scrollRoot.AddComponent<ScrollRect>();
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.movementType = ScrollRect.MovementType.Elastic;
+            scrollRect.inertia = true;
+            scrollRect.scrollSensitivity = 42f;
+
+            var viewport = AddPixelPanel(scrollRoot.transform, "Viewport", 0, 0, 1000, 1010, new Color(1f, 1f, 1f, 0f), null);
+            viewport.AddComponent<RectMask2D>();
+            scrollRect.viewport = viewport.GetComponent<RectTransform>();
+
+            var rowCount = Mathf.Max(1, Mathf.CeilToInt(commanders.Length / 3f));
+            var contentHeight = Mathf.Max(1010f, 36f + rowCount * 540f + (rowCount - 1) * 38f + 36f);
+            var content = AddPixelPanel(viewport.transform, "Content", 0, 0, 1000, contentHeight, new Color(1f, 1f, 1f, 0f), null);
+            scrollRect.content = content.GetComponent<RectTransform>();
+            var contentRect = content.GetComponent<RectTransform>();
+            contentRect.anchorMin = new Vector2(0.5f, 1f);
+            contentRect.anchorMax = new Vector2(0.5f, 1f);
+            contentRect.pivot = new Vector2(0.5f, 1f);
+            contentRect.anchoredPosition = Vector2.zero;
+            scrollRect.verticalNormalizedPosition = 1f;
+
+            var grid = content.AddComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(310f, 540f);
+            grid.spacing = new Vector2(0f, 38f);
+            grid.padding = new RectOffset(0, 0, 36, 36);
+            grid.childAlignment = TextAnchor.UpperCenter;
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 3;
+            FitCommanderUpgradeGridToContent(grid, contentRect, grid.constraintCount);
+
+            PopulateCommanderUpgradeContent(content.transform);
+        }
+
+        private static void FitCommanderUpgradeGridToContent(GridLayoutGroup grid, RectTransform contentRect, int columnCount)
+        {
+            if (grid == null || contentRect == null || columnCount <= 0)
+            {
+                return;
+            }
+
+            var contentWidth = contentRect.rect.width;
+            if (contentWidth <= 0.01f)
+            {
+                contentWidth = Mathf.Abs(contentRect.sizeDelta.x);
+            }
+
+            var cardWidth = grid.cellSize.x;
+            if (contentWidth <= 0.01f || cardWidth <= 0.01f)
+            {
+                return;
+            }
+
+            var remainingWidth = Mathf.Max(0f, contentWidth - (cardWidth * columnCount));
+            var spacingX = Mathf.Max(0, Mathf.FloorToInt(remainingWidth / (columnCount + 1f)));
+            var horizontalPadding = Mathf.Max(0f, remainingWidth - (spacingX * (columnCount - 1)));
+            var leftPadding = Mathf.RoundToInt(horizontalPadding * 0.5f);
+            var rightPadding = Mathf.RoundToInt(horizontalPadding - leftPadding);
+
+            grid.spacing = new Vector2(spacingX, grid.spacing.y);
+            grid.padding = new RectOffset(leftPadding, rightPadding, grid.padding.top, grid.padding.bottom);
+            grid.childAlignment = TextAnchor.UpperCenter;
+        }
+
+        internal void EnsureCommanderUpgradeRoster()
+        {
+            if (commanderUpgradePanel == null)
+            {
+                return;
+            }
+
+            var existingScroll = FindChild(commanderUpgradePanel.transform, "CommanderUpgradeScroll");
+            if (existingScroll == null)
+            {
+                RemoveLegacyCommanderUpgradeCards();
+                AddCommanderUpgradeScroll(commanderUpgradePanel.transform);
+                return;
+            }
+
+            var content = FindCommanderUpgradeContent(existingScroll.transform);
+            if (content == null)
+            {
+                return;
+            }
+
+            SyncCommanderUpgradeCards(content, GetCommanderProfiles().Length);
+        }
+
+        private Transform FindCommanderUpgradeContent(Transform scrollRoot)
+        {
+            var content = FindChild(scrollRoot, "Content");
+            return content != null ? content.transform : null;
+        }
+
+        private void PopulateCommanderUpgradeContent(Transform content)
+        {
+            if (content == null)
+            {
+                return;
+            }
+
+            ClearChildren(content);
+            var commanders = GetCommanderProfiles();
+            for (var i = 0; i < commanders.Length; i++)
+            {
+                AddCommanderRosterCard(content, commanders[i], i);
+            }
+        }
+
+        private int CountCommanderUpgradeCards(Transform root)
+        {
+            if (root == null)
+            {
+                return 0;
+            }
+
+            var tags = root.GetComponentsInChildren<UiCommandTag>(true);
+            var count = 0;
+            for (var i = 0; i < tags.Length; i++)
+            {
+                if (tags[i].Command == UiCommand.CommanderCard)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private void SyncCommanderUpgradeCards(Transform content, int expected)
+        {
+            var actual = CountCommanderUpgradeCards(content);
+            for (var i = content.childCount - 1; i >= 0 && actual > expected; i--)
+            {
+                var child = content.GetChild(i);
+                var tag = child.GetComponent<UiCommandTag>();
+                if (tag == null || tag.Command != UiCommand.CommanderCard)
+                {
+                    continue;
+                }
+
+                DestroyUiObject(child.gameObject);
+                actual--;
+            }
+
+            var commanders = GetCommanderProfiles();
+            for (var i = 0; i < content.childCount; i++)
+            {
+                var card = content.GetChild(i);
+                var tag = card.GetComponent<UiCommandTag>();
+                if (tag == null
+                    || tag.Command != UiCommand.CommanderCard
+                    || tag.Param < 0
+                    || tag.Param >= commanders.Length)
+                {
+                    continue;
+                }
+
+                var commander = commanders[tag.Param];
+                SetChildImageSprite(
+                    card,
+                    "CharacterFullBody",
+                    CommanderUpgradeFullBody(commander));
+                SetChildLabelText(
+                    card,
+                    "ProgressText",
+                    GetCommanderUpgradeRank(commander) + "/" + CommanderUpgradeV2MasteryMaxRank);
+            }
+
+            if (actual >= expected)
+            {
+                return;
+            }
+
+            for (var i = actual; i < expected && i < commanders.Length; i++)
+            {
+                AddCommanderRosterCard(content, commanders[i], i);
+            }
+        }
+
+        private void RemoveLegacyCommanderUpgradeCards()
+        {
+            for (var i = commanderUpgradePanel.transform.childCount - 1; i >= 0; i--)
+            {
+                var child = commanderUpgradePanel.transform.GetChild(i).gameObject;
+                var tag = child.GetComponent<UiCommandTag>();
+                var isLegacyCard = child.name == "DaebakCard"
+                    || child.name == "RerollCard"
+                    || child.name == "JackpotCard"
+                    || child.name == "RefundCard"
+                    || child.name == "CraftCard"
+                    || child.name == "DiscountCard";
+                if (isLegacyCard || tag != null && tag.Command == UiCommand.CommanderCard)
+                {
+                    DestroyUiObject(child);
+                }
+            }
+        }
+
+        private void AddCommanderRosterCard(Transform parent, CommanderProfile commander, int commanderIndex)
+        {
+            var masteryRank = GetCommanderUpgradeRank(commander);
+            var card = AddPixelPanel(parent, CommanderUpgradeCardName(commander, commanderIndex), 0, 0, 310, 540, ChaosDiceUiPalette.PanelCream, skin != null ? skin.CommanderUpgradeCardPanel : null);
+            card.GetComponent<Image>().color = ChaosDiceUiPalette.PanelCream;
+            var cardButton = card.AddComponent<Button>();
+            cardButton.targetGraphic = card.GetComponent<Image>();
+            SetUiCommand(card, UiCommand.CommanderCard, commanderIndex);
+
+            AddPixelImage(card.transform, "CharacterFullBody", CommanderUpgradeFullBody(commander), 0, 81, 246, 300, Color.white, true);
+            AddPixelText(card.transform, "Name", commander.DisplayName, 0, -121, 230, 68, 68, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+
+            var tagPanel = AddPixelPanel(card.transform, "FeatureTag", 0, -176, 136, 42, Color.clear, null);
+            AddPixelText(tagPanel.transform, "Text", GetCommanderStyle(commander), 0, 0, 120, 34, 22, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+
+            AddPixelText(card.transform, "ProgressText", masteryRank + "/" + CommanderUpgradeV2MasteryMaxRank, 5, -225.3f, 146, 48, 34, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+        }
+
+        private Sprite CommanderUpgradeFullBody(CommanderProfile commander)
+        {
+            if (skin == null || commander == null)
+            {
+                return null;
+            }
+
+            return skin.GetCommanderFullBodySprite(commander);
+        }
+
+        private int GetCommanderUpgradeRank(CommanderProfile commander)
+        {
+            if (commander == null || manager == null)
+            {
+                return 0;
+            }
+
+            var meta = manager.GetComponent<MetaProgressionManager>();
+            return meta != null ? GetCommanderMasteryRankV2(commander) : 0;
+        }
+
+
+        private static string CommanderUpgradeCardName(CommanderProfile commander, int index)
+        {
+            var id = commander != null && !string.IsNullOrEmpty(commander.Id) ? commander.Id : "commander_" + index;
+            return "CommanderCard_" + id;
+        }
+
+    }
+}

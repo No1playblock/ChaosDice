@@ -64,7 +64,7 @@ namespace ChaosDice.Tests
 
             try
             {
-                var method = typeof(ChaosDiceRuntimeUI).GetMethod("ConfigureLayerCanvas", PrivateStatic);
+                var method = typeof(ChaosDiceUGUIHelpers).GetMethod("ConfigureLayerCanvas", PrivateStatic);
                 Assert.That(method, Is.Not.Null);
                 method.Invoke(null, new object[] { target, 20, true });
 
