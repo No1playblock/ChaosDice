@@ -111,6 +111,26 @@ namespace ChaosDice.Tests
             StringAssert.DoesNotContain("AddGold", methodSource);
         }
 
+        [Test]
+        public void BossAndSpikeAnnouncements_UseExistingCuesAndReadableTiming()
+        {
+            Assert.That(CombatScreenVfx.BOSS_WARN_DURATION, Is.EqualTo(1.0f));
+            Assert.That(CombatScreenVfx.BOSS_INTRO_DURATION,
+                Is.LessThan(WaveSystem.BOSS_LEAD_DELAY));
+            Assert.That(CombatScreenVfx.BOSS_DISPLAY_NAME, Is.EqualTo("코요테 두목"));
+            Assert.That(ChaosDiceDefaults.IsSpikeWave(5), Is.True);
+            Assert.That(ChaosDiceDefaults.IsSpikeWave(10), Is.False);
+
+            var source = File.ReadAllText(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "Assets/Scripts/ChaosDice/UI/CombatScreenVfx.cs"));
+            StringAssert.Contains("case CueKind.SpikeWarn:", source);
+            StringAssert.Contains("case CueKind.BossSpawn:", source);
+            StringAssert.Contains("위험! 대형 적 출현", source);
+            StringAssert.Contains("signal.WorldPos", source);
+            StringAssert.Contains("ObjectPoolManager.MIN_READABLE_TEXT", source);
+            StringAssert.DoesNotContain("Camera", source);
+        }
 
         private static EnemyDefinition[] CreateLegacyMobQueue(
             int waveNumber, EnemyDefinition[] baseEnemies)

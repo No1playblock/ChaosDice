@@ -21,6 +21,9 @@ namespace ChaosDice
         internal const float SETTLEMENT_INTENSITY_GAIN = 1.0f;
         internal const float SETTLEMENT_SIZE_GAIN = 0.35f;
         internal const float WAVE_BANNER_DURATION = 0.65f;
+        internal const float BOSS_WARN_DURATION = 1.0f;
+        internal const float BOSS_INTRO_DURATION = 1.2f;
+        internal const string BOSS_DISPLAY_NAME = "코요테 두목";
 private const float HP_BAR_PUNCH_DURATION = 0.18f;
 
         private readonly Func<ChaosDiceUiSkin> skinAccessor;
@@ -54,6 +57,8 @@ private readonly Action<Coroutine> stopCoroutine;
 private TextMeshProUGUI burstDetail;
 private TextMeshProUGUI burstAmount;
         private TextMeshProUGUI waveBanner;
+        private Image waveWarningIcon;
+        private Image bossSpawnImpact;
         private Image ultimateIdentityImage;
         private ParticleSystem yahtzeeConfettiParticles;
         private Coroutine settlementBurstCoroutine;
@@ -90,6 +95,8 @@ private TextMeshProUGUI burstAmount;
         internal GameObject ScreenVfxLayerPanel => screenVfxLayerPanel;
         internal TextMeshProUGUI BurstAmount => burstAmount;
         internal TextMeshProUGUI WaveBanner => waveBanner;
+        internal Image WaveWarningIcon => waveWarningIcon;
+        internal Image BossSpawnImpact => bossSpawnImpact;
         internal bool DangerVisible => dangerVisible;
 
         internal void SetDangerVisibleForRelay(bool value)
@@ -369,15 +376,63 @@ private void EnsureRuntimeBurstDetail()
 
         private void EnsureRuntimeWaveBanner()
         {
-            if (!Application.isPlaying || screenVfxLayerPanel == null || waveBanner != null)
+            if (!Application.isPlaying || screenVfxLayerPanel == null)
             {
                 return;
             }
 
-            var existing = FindChild(screenVfxLayerPanel.transform, "WaveBanner");
-            waveBanner = existing != null
-                ? existing.GetComponent<TextMeshProUGUI>()
-                : CreateScreenText("WaveBanner", screenVfxLayerPanel.transform, 56f, 260f);
+            if (waveBanner == null)
+            {
+                var existingBanner = FindChild(screenVfxLayerPanel.transform, "WaveBanner");
+                waveBanner = existingBanner != null
+                    ? existingBanner.GetComponent<TextMeshProUGUI>()
+                    : CreateScreenText("WaveBanner", screenVfxLayerPanel.transform, 56f, 260f);
+            }
+
+            if (waveWarningIcon == null)
+            {
+                var existingWarning = FindChild(screenVfxLayerPanel.transform, "WaveAnnouncementIcon");
+                if (existingWarning != null)
+                {
+                    waveWarningIcon = existingWarning.GetComponent<Image>();
+                }
+                else
+                {
+                    waveWarningIcon = CreateScreenImage(
+                        "WaveAnnouncementIcon",
+                        screenVfxLayerPanel.transform,
+                        skin != null ? skin.TowerUpgradeWarningIcon : null,
+                        Color.clear,
+                        false);
+                    var warningRect = waveWarningIcon.rectTransform;
+                    warningRect.anchorMin = warningRect.anchorMax = warningRect.pivot =
+                        new Vector2(0.5f, 0.5f);
+                    warningRect.anchoredPosition = new Vector2(-330f, 215f);
+                    warningRect.sizeDelta = new Vector2(52f, 52f);
+                }
+            }
+
+            if (bossSpawnImpact == null)
+            {
+                var existingImpact = FindChild(screenVfxLayerPanel.transform, "BossSpawnImpact");
+                if (existingImpact != null)
+                {
+                    bossSpawnImpact = existingImpact.GetComponent<Image>();
+                }
+                else
+                {
+                    bossSpawnImpact = CreateScreenImage(
+                        "BossSpawnImpact",
+                        screenVfxLayerPanel.transform,
+                        ChaosVisuals.CircleSprite,
+                        Color.clear,
+                        false);
+                    var impactRect = bossSpawnImpact.rectTransform;
+                    impactRect.anchorMin = impactRect.anchorMax = impactRect.pivot =
+                        new Vector2(0.5f, 0.5f);
+                    impactRect.sizeDelta = new Vector2(170f, 170f);
+                }
+            }
         }
 
 
@@ -645,6 +700,23 @@ internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
                     var clearedWave = manager != null ? manager.CurrentWave : 1;
                     StartWaveBanner($"웨이브 {clearedWave} 방어 성공", SettlementGold);
                     break;
+                case CueKind.SpikeWarn:
+                    var spikeWave = manager != null ? manager.CurrentWave : 1;
+                    StartWaveBanner(
+                        $"WAVE {spikeWave}\n위험! 대형 적 출현",
+                        DangerRed,
+                        BOSS_WARN_DURATION,
+                        true);
+                    break;
+                case CueKind.BossSpawn:
+                    var bossWave = manager != null ? manager.CurrentWave : 1;
+                    StartWaveBanner(
+                        $"WAVE {bossWave}\n{BOSS_DISPLAY_NAME}",
+                        SettlementGold,
+                        BOSS_INTRO_DURATION,
+                        false,
+                        signal.WorldPos);
+                    break;
                 case CueKind.UltimateActivate:
                     StartUltimateCutIn(signal.Variant);
                     break;
@@ -654,37 +726,89 @@ internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
             }
         }
 
-        private void StartWaveBanner(string text, Color color)
+        private void StartWaveBanner(
+            string text,
+            Color color,
+            float nominalDuration = WAVE_BANNER_DURATION,
+            bool showWarningIcon = false,
+            Vector2? bossWorldPosition = null)
         {
             EnsureScreenVfxLayersIfMissing();
             StopWaveBanner();
             if (waveBanner == null || startCoroutine == null) return;
 
-            waveBannerCoroutine = startCoroutine(RunWaveBanner(text, color));
+            waveBannerCoroutine = startCoroutine(RunWaveBanner(
+                text,
+                color,
+                nominalDuration,
+                showWarningIcon,
+                bossWorldPosition));
         }
 
-        private IEnumerator RunWaveBanner(string text, Color color)
+        private IEnumerator RunWaveBanner(
+            string text,
+            Color color,
+            float nominalDuration,
+            bool showWarningIcon,
+            Vector2? bossWorldPosition)
         {
             waveBanner.text = text;
             waveBanner.gameObject.SetActive(true);
 
+            if (waveWarningIcon != null)
+            {
+                waveWarningIcon.color = showWarningIcon ? color : Color.clear;
+                waveWarningIcon.rectTransform.localScale = Vector3.one;
+                waveWarningIcon.gameObject.SetActive(showWarningIcon);
+            }
+
+            var showBossImpact = bossWorldPosition.HasValue && bossSpawnImpact != null;
+            if (showBossImpact)
+            {
+                bossSpawnImpact.rectTransform.anchoredPosition =
+                    ObjectPoolManager.WorldToUiPosition(bossWorldPosition.Value);
+                bossSpawnImpact.rectTransform.localScale = Vector3.one * 0.35f;
+                bossSpawnImpact.color = new Color(color.r, color.g, color.b, 0.6f);
+                bossSpawnImpact.gameObject.SetActive(true);
+            }
+
             var gameSpeed = manager != null ? manager.GameSpeed : 1;
             var duration = ObjectPoolManager.ReadableDuration(
-                WAVE_BANNER_DURATION, ObjectPoolManager.MIN_READABLE_TEXT, gameSpeed);
+                nominalDuration, ObjectPoolManager.MIN_READABLE_TEXT, gameSpeed);
             var elapsed = 0f;
             while (elapsed < duration)
             {
                 elapsed += Time.deltaTime;
+                var progress = Mathf.Clamp01(elapsed / duration);
                 var fadeIn = Mathf.Clamp01(elapsed / 0.1f);
                 var fadeOut = 1f - Mathf.Clamp01((elapsed - duration + 0.2f) / 0.2f);
+                var alpha = Mathf.Min(fadeIn, fadeOut);
                 var visibleColor = color;
-                visibleColor.a = Mathf.Min(fadeIn, fadeOut);
+                visibleColor.a = alpha;
                 waveBanner.color = visibleColor;
+
+                if (showWarningIcon && waveWarningIcon != null)
+                {
+                    var iconColor = color;
+                    iconColor.a = alpha;
+                    waveWarningIcon.color = iconColor;
+                    waveWarningIcon.rectTransform.localScale =
+                        Vector3.one * (1f + 0.08f * Mathf.Sin(progress * Mathf.PI * 4f));
+                }
+
+                if (showBossImpact)
+                {
+                    bossSpawnImpact.rectTransform.localScale =
+                        Vector3.one * Mathf.Lerp(0.35f, 1.45f, progress);
+                    var impactColor = bossSpawnImpact.color;
+                    impactColor.a = 0.6f * (1f - progress);
+                    bossSpawnImpact.color = impactColor;
+                }
+
                 yield return null;
             }
 
-            waveBanner.color = Color.clear;
-            waveBanner.gameObject.SetActive(false);
+            HideWaveBannerVisuals();
             waveBannerCoroutine = null;
         }
 
@@ -696,12 +820,32 @@ internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
                 waveBannerCoroutine = null;
             }
 
+            HideWaveBannerVisuals();
+        }
+
+        private void HideWaveBannerVisuals()
+        {
             if (waveBanner != null)
             {
                 waveBanner.color = Color.clear;
                 waveBanner.gameObject.SetActive(false);
             }
+
+            if (waveWarningIcon != null)
+            {
+                waveWarningIcon.color = Color.clear;
+                waveWarningIcon.rectTransform.localScale = Vector3.one;
+                waveWarningIcon.gameObject.SetActive(false);
+            }
+
+            if (bossSpawnImpact != null)
+            {
+                bossSpawnImpact.color = Color.clear;
+                bossSpawnImpact.rectTransform.localScale = Vector3.one;
+                bossSpawnImpact.gameObject.SetActive(false);
+            }
         }
+
 
 
         private void StartBaseHpPunch()
