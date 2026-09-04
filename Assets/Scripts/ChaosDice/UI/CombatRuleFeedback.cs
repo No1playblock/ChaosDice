@@ -81,6 +81,8 @@ namespace ChaosDice
         private const float RULE_GLOW_DURATION = 0.50f;
         private const float RULE_CLAIM_FLY_DURATION = 0.40f;
         private const float RULE_TRIGGER_TOAST_DURATION = 1.20f;
+        internal const float RULE_ICON_GLOW_DURATION = 0.50f;
+
         private const float PROFILE_PULSE_DURATION = 0.32f;
         private const int BASE_RULE_PARTICLES = 20;
         private const int RULE_TEL_KIND_COUNT = 10;
@@ -321,6 +323,12 @@ namespace ChaosDice
             }
 
             EnsureRuleFeedbackLayer();
+            if (active)
+            {
+                GameCueBus.Emit(CueKind.RuleTrigger, Vector2.zero, variant: rule.RuleId);
+                GlowTriggeredRuleIcon(rule);
+            }
+
             var view = AcquireToastVfx();
             if (view == null)
             {
@@ -332,10 +340,6 @@ namespace ChaosDice
             var color = active ? RuleFeedbackTierColor(rule.Tier) : new Color(0.52f, 0.54f, 0.60f, 0.92f);
             var message = rule.RuleName + (active ? " \uBC1C\uB3D9" : " \uD574\uC81C");
             view.Configure(color, augmentFamilySprite(rule.IconId), message);
-            if (active)
-            {
-                GameCueBus.Emit(CueKind.RuleTrigger, Vector2.zero);
-            }
             AddRuleFeedback(view.gameObject, start, end, new Vector2(430f, 112f), new Vector2(430f, 112f), RULE_TRIGGER_TOAST_DURATION, true, false, RuleFeedbackPoolKind.ToastVfx, 0, view, view.Rect, view.CanvasGroup, true, 0.92f, 1f);
         }
 
@@ -705,6 +709,81 @@ namespace ChaosDice
             var center = GetProfileAnchorCenter();
             var pulse = CreateRuleFeedbackImage("ProfilePulse", ChaosVisuals.CircleSprite, new Color(1f, 0.86f, 0.24f, 0.30f));
             AddRuleFeedback(pulse, center, center, new Vector2(100f, 100f), new Vector2(178f, 178f), PROFILE_PULSE_DURATION, false, true, RuleFeedbackPoolKind.Image, 0, null, null, null, false, 1f, 1f, delay);
+        }
+
+        private void GlowTriggeredRuleIcon(RuleDefinition rule)
+        {
+            var icon = FindActiveRuleIcon(rule);
+            if (icon == null)
+            {
+                PulseProfile(0f);
+                return;
+            }
+
+            var center = GetCanvasLocalCenter(icon);
+            var color = RuleFeedbackTierColor(rule.Tier);
+            var glow = CreateRuleFeedbackImage(
+                "RuleIconGlow",
+                ChaosVisuals.CircleSprite,
+                new Color(color.r, color.g, color.b, 0.38f));
+            var duration = RuleIconGlowDuration(manager != null ? manager.GameSpeed : 1);
+            AddRuleFeedback(
+                glow,
+                center,
+                center,
+                new Vector2(104f, 104f),
+                new Vector2(176f, 176f),
+                duration,
+                false,
+                true,
+                RuleFeedbackPoolKind.Image,
+                scale: true,
+                startScale: 0.92f,
+                endScale: 1f);
+        }
+
+        private RectTransform FindActiveRuleIcon(RuleDefinition rule)
+        {
+            if (rule == null || canvas == null || manager == null || manager.Rules == null)
+            {
+                return null;
+            }
+
+            var augmentContent = FindChild(canvas.transform, "AugmentContent");
+            if (augmentContent == null || !augmentContent.activeInHierarchy)
+            {
+                return null;
+            }
+
+            var rules = manager.Rules.ActiveRules;
+            if (rules == null)
+            {
+                return null;
+            }
+
+            for (var i = 0; i < rules.Count; i++)
+            {
+                if (rules[i] == null || rules[i].RuleId != rule.RuleId)
+                {
+                    continue;
+                }
+
+                var slot = FindChild(augmentContent.transform, "AugmentSlot" + i);
+                var icon = FindChild(slot != null ? slot.transform : null, "Icon");
+                return slot != null && slot.activeInHierarchy && icon != null && icon.activeInHierarchy
+                    ? icon.GetComponent<RectTransform>()
+                    : null;
+            }
+
+            return null;
+        }
+
+        internal static float RuleIconGlowDuration(int gameSpeed)
+        {
+            return ObjectPoolManager.ReadableDuration(
+                RULE_ICON_GLOW_DURATION,
+                ObjectPoolManager.MIN_READABLE_FLASH,
+                gameSpeed);
         }
 
         private GameObject CreateRuleFeedbackImage(string name, Sprite sprite, Color color)

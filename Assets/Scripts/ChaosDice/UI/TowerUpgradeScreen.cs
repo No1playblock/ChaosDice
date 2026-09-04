@@ -667,11 +667,111 @@ namespace ChaosDice
                 var option = upgrades.Options[i];
                 if (towerUpgradeCards[i] != null) towerUpgradeCards[i].SetActive(option != null);
             }
+            BindUpgradeRangePreviewEvents();
             manager.Board.ShowUpgradeRangePreview(
                 FindPreviewUpgradeOption(upgrades),
                 ChaosDiceUiPalette.BtnPositive,
                 ChaosDiceUiPalette.Red);
             RefreshTowerUpgradeAssetChoices(tower, definition, upgrades);
+            ApplyTowerUpgradeChoiceSemanticColors(upgrades, definition);
+
+        }
+
+        private void BindUpgradeRangePreviewEvents()
+        {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
+            for (var i = 0; i < towerUpgradeCards.Length; i++)
+            {
+                var card = towerUpgradeCards[i];
+                if (card == null)
+                {
+                    continue;
+                }
+
+                var relay = card.GetComponent<TowerUpgradeRangePreviewRelay>();
+                if (relay == null)
+                {
+                    relay = card.AddComponent<TowerUpgradeRangePreviewRelay>();
+                }
+
+                relay.Configure(i, HandleUpgradeRangePreviewFocusChanged);
+            }
+        }
+
+        private void HandleUpgradeRangePreviewFocusChanged(int optionIndex, bool focused)
+        {
+            var upgrades = manager != null ? manager.Upgrades : null;
+            if (upgrades == null || upgrades.Phase != UpgradePhase.Presenting || manager.Board == null)
+            {
+                return;
+            }
+
+            var option = focused && optionIndex >= 0 && optionIndex < upgrades.Options.Length
+                ? upgrades.Options[optionIndex]
+                : null;
+            manager.Board.ShowUpgradeRangePreview(
+                option,
+                ChaosDiceUiPalette.BtnPositive,
+                ChaosDiceUiPalette.Red);
+        }
+
+        private void ApplyTowerUpgradeChoiceSemanticColors(
+            TowerUpgradeSystem upgrades,
+            TowerDefinition definition)
+        {
+            if (upgrades == null || definition == null)
+            {
+                return;
+            }
+
+            var bodyHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.TextBody);
+            var secondaryHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.TextSecondary);
+            var redHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.Red);
+            var purePercent = Mathf.RoundToInt((UpgradeTuning.TierScale - 1f) * 100f);
+            var tradeoffPercent = Mathf.RoundToInt((UpgradeTuning.TradeoffGain - 1f) * 100f);
+            var cutPercent = Mathf.RoundToInt((1f - UpgradeTuning.TradeoffCut) * 100f);
+            for (var i = 0; i < towerUpgradeCards.Length; i++)
+            {
+                var option = upgrades.Options[i];
+                if (option == null)
+                {
+                    continue;
+                }
+
+                if (towerUpgradeChoiceDescriptionTexts[i] != null)
+                {
+                    var gainPercent = option.HasLoss ? tradeoffPercent : purePercent;
+                    var lossLine = option.HasLoss
+                        ? $"\n<color=#{redHex}>{AxisName(option.LossAxis, definition)} <b>-{cutPercent}%</b></color>"
+                        : string.Empty;
+                    towerUpgradeChoiceDescriptionTexts[i].text =
+                        $"<color=#{bodyHex}>{AxisName(option.GainAxis, definition)}</color> " +
+                        $"<color=#{secondaryHex}><b>+{gainPercent}%</b></color>{lossLine}";
+                }
+
+                if (towerUpgradeChoiceGainValueBeforeTexts[i] != null)
+                    towerUpgradeChoiceGainValueBeforeTexts[i].color = ChaosDiceUiPalette.TextSecondary;
+                if (towerUpgradeChoiceGainValueAfterTexts[i] != null)
+                    towerUpgradeChoiceGainValueAfterTexts[i].color = ChaosDiceUiPalette.BtnPositive;
+                if (towerUpgradeChoiceGainValueArrows[i] != null)
+                    towerUpgradeChoiceGainValueArrows[i].color = ChaosDiceUiPalette.TextSecondary;
+
+                if (!option.HasLoss)
+                {
+                    continue;
+                }
+
+                if (towerUpgradeChoiceLossValueBeforeTexts[i] != null)
+                    towerUpgradeChoiceLossValueBeforeTexts[i].color = ChaosDiceUiPalette.TextSecondary;
+                if (towerUpgradeChoiceLossValueAfterTexts[i] != null)
+                    towerUpgradeChoiceLossValueAfterTexts[i].color = ChaosDiceUiPalette.Red;
+                if (towerUpgradeChoiceLossValueArrows[i] != null)
+                    towerUpgradeChoiceLossValueArrows[i].color = ChaosDiceUiPalette.TextSecondary;
+            }
         }
 
         private UpgradeOption FindPreviewUpgradeOption(TowerUpgradeSystem upgrades)

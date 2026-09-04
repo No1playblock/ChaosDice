@@ -74,6 +74,25 @@ namespace ChaosDice.Tests
         }
 
         [Test]
+        public void StructuredUpgradeCard_UsesPaletteColorsForLiveValues()
+        {
+            var source = TestSourceReader.Ui("TowerUpgradeOverlay");
+
+            StringAssert.Contains(
+                "towerUpgradeChoiceGainValueBeforeTexts[i].color = ChaosDiceUiPalette.TextSecondary",
+                source);
+            StringAssert.Contains(
+                "towerUpgradeChoiceGainValueAfterTexts[i].color = ChaosDiceUiPalette.BtnPositive",
+                source);
+            StringAssert.Contains(
+                "towerUpgradeChoiceLossValueAfterTexts[i].color = ChaosDiceUiPalette.Red",
+                source);
+            StringAssert.Contains(
+                "towerUpgradeChoiceLossValueArrows[i].color = ChaosDiceUiPalette.TextSecondary",
+                source);
+        }
+
+        [Test]
         public void RangePreview_ShowsTwoCirclesOnlyForRangeAxis_AndCloseClearsIt()
         {
             WithBoard((board, pool, root) =>
@@ -148,6 +167,63 @@ namespace ChaosDice.Tests
                 System.IO.Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/BoardSystem.cs"));
             StringAssert.Contains("private bool showTowerRangePreview;", source);
             StringAssert.DoesNotContain("showTowerRangePreview = true", source);
+        }
+
+        [Test]
+        public void RangePreviewRelay_UpdatesImmediatelyForPointerAndSelection()
+        {
+            var card = new GameObject("ChoiceCard", typeof(RectTransform));
+            try
+            {
+                var relay = card.AddComponent<TowerUpgradeRangePreviewRelay>();
+                var states = new System.Collections.Generic.List<string>();
+                relay.Configure(2, (index, focused) => states.Add(index + ":" + focused));
+
+                relay.OnPointerEnter(null);
+                relay.OnPointerExit(null);
+                relay.OnSelect(null);
+                relay.OnDeselect(null);
+
+                CollectionAssert.AreEqual(
+                    new[] { "2:True", "2:False", "2:True", "2:False" },
+                    states);
+            }
+            finally
+            {
+                Object.DestroyImmediate(card);
+            }
+        }
+
+        [Test]
+        public void RuleIconGlowDuration_UsesReadableFlashFloor()
+        {
+            Assert.That(CombatRuleFeedback.RULE_ICON_GLOW_DURATION, Is.EqualTo(0.5f));
+            Assert.That(
+                CombatRuleFeedback.RuleIconGlowDuration(1),
+                Is.EqualTo(ObjectPoolManager.ReadableDuration(
+                    CombatRuleFeedback.RULE_ICON_GLOW_DURATION,
+                    ObjectPoolManager.MIN_READABLE_FLASH,
+                    1)));
+            Assert.That(
+                CombatRuleFeedback.RuleIconGlowDuration(4),
+                Is.EqualTo(ObjectPoolManager.ReadableDuration(
+                    CombatRuleFeedback.RULE_ICON_GLOW_DURATION,
+                    ObjectPoolManager.MIN_READABLE_FLASH,
+                    4)));
+        }
+
+        [Test]
+        public void RuleTrigger_GlowsMatchingIcon_AndFallsBackWithoutOpeningRoster()
+        {
+            var source = System.IO.File.ReadAllText(
+                System.IO.Path.Combine(Application.dataPath, "Scripts/ChaosDice/UI/CombatRuleFeedback.cs"));
+
+            StringAssert.Contains("GameCueBus.Emit(CueKind.RuleTrigger, Vector2.zero, variant: rule.RuleId)", source);
+            StringAssert.Contains("GlowTriggeredRuleIcon(rule)", source);
+            StringAssert.Contains("FindActiveRuleIcon(rule)", source);
+            StringAssert.Contains("PulseProfile(0f)", source);
+            StringAssert.Contains("RULE_TRIGGER_TOAST_DURATION", source);
+            StringAssert.DoesNotContain("OpenInGameProfile", source);
         }
 
         private static int CountActiveRangeMasks(RectTransform root)

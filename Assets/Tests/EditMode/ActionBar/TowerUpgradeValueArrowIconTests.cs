@@ -106,8 +106,8 @@ namespace ChaosDice.Tests
 
 
 
-[Test]
-        public void TowerUpgradeStateText_DoesNotUseDecorativeUnicodeCharacters()
+        [Test]
+        public void TowerUpgradeStateText_UsesOnlyApprovedSemanticUnicode()
         {
             var sellSource = TestSourceReader.Ui("TowerSell");
             var assetsSource = TestSourceReader.Ui("TowerUpgradeAssets");
@@ -121,7 +121,8 @@ namespace ChaosDice.Tests
             StringAssert.DoesNotContain("연발 ·", overlaySource);
             StringAssert.DoesNotContain("집착 ·", overlaySource);
             StringAssert.DoesNotContain("이미 지불됐어요 ·", overlaySource);
-            StringAssert.DoesNotContain(" → ", overlaySource);
+            StringAssert.Contains(">→</color>", overlaySource);
+            StringAssert.DoesNotContain("->", overlaySource);
         }
 }
 }
