@@ -16,7 +16,11 @@ namespace ChaosDice
         private static readonly Color SettlementGray = new Color32(0x91, 0x91, 0x91, 0xFF);
         private static readonly Color SettlementGold = new Color32(0xFF, 0xC3, 0x34, 0xFF);
         private const float HP_BAR_PUNCH_SCALE = 1.12f;
-        private const float HP_BAR_PUNCH_DURATION = 0.18f;
+        
+        internal const float SETTLEMENT_INTENSITY_CAP = 1.0f;
+        internal const float SETTLEMENT_INTENSITY_GAIN = 1.0f;
+        internal const float SETTLEMENT_SIZE_GAIN = 0.35f;
+private const float HP_BAR_PUNCH_DURATION = 0.18f;
 
         private readonly Func<ChaosDiceUiSkin> skinAccessor;
         private readonly Func<GameLoopManager> managerAccessor;
@@ -40,7 +44,10 @@ namespace ChaosDice
         private Image screenFlashImage;
         private TextMeshProUGUI burstLabel;
         
-        private TextMeshProUGUI burstDetail;
+        
+        private Vector3 burstAmountRestScale;
+        private bool hasBurstAmountRestScale;
+private TextMeshProUGUI burstDetail;
 private TextMeshProUGUI burstAmount;
         private Image ultimateIdentityImage;
         private ParticleSystem yahtzeeConfettiParticles;
@@ -395,10 +402,12 @@ private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
             var reducedMotion = SaveManager.LoadReducedMotion();
             var duration = profile.Duration * (reducedMotion ? 0.7f : 1f);
             var flashAlpha = reducedMotion ? 0f : profile.FlashAlpha;
-            var particleCount = reducedMotion ? Mathf.CeilToInt(profile.ParticleCount * 0.25f) : profile.ParticleCount;
-            var net = payout - stake;
+            var currentGold = manager != null && manager.Economy != null ? manager.Economy.Gold : 0;
+            var intensity = GetSettlementIntensity(stake, payout, currentGold);
+            var particleCount = GetSettlementParticleCount(profile.ParticleCount, intensity, reducedMotion);
             var isLoss = IsLosingSettlement(stake, payout);
             ConfigureSettlementLabels(rank, stake, payout);
+            ApplySettlementAmountScale(intensity);
             EmitYahtzeeConfetti(particleCount);
 
             var payoutTickCount = !isLoss ? GetPayoutTickCount(payout) : 0;
@@ -480,6 +489,48 @@ internal static string GetSettlementDetailText(int stake, int payout)
         {
             return $"정산 {Mathf.Max(0, payout):N0} · 베팅 {Mathf.Max(0, stake):N0}";
         }
+
+internal static int GetSettlementGoldBefore(int stake, int currentGold)
+        {
+            return Mathf.Max(1, Mathf.Max(0, currentGold) + Mathf.Max(0, stake));
+        }
+
+        /// <summary>정산 직전 재산 대비 순이익 비율. 족보(배율)와 독립된 두 번째 강도 축이다.</summary>
+        internal static float GetSettlementIntensity(int stake, int payout, int currentGold)
+        {
+            var net = payout - stake;
+            if (net <= 0) return 0f;
+
+            var goldBefore = GetSettlementGoldBefore(stake, currentGold);
+            return Mathf.Clamp(net / (float)goldBefore, 0f, SETTLEMENT_INTENSITY_CAP);
+        }
+
+        internal static int GetSettlementParticleCount(int baseCount, float intensity, bool reducedMotion)
+        {
+            var scaled = Mathf.RoundToInt(Mathf.Max(0, baseCount)
+                * (1f + Mathf.Clamp(intensity, 0f, SETTLEMENT_INTENSITY_CAP) * SETTLEMENT_INTENSITY_GAIN));
+            scaled = Mathf.Min(scaled, YAHTZEE_MAX_PARTICLES);
+            return reducedMotion ? Mathf.CeilToInt(scaled * 0.25f) : scaled;
+        }
+
+        internal static float GetSettlementAmountScale(float intensity)
+        {
+            return 1f + Mathf.Clamp(intensity, 0f, SETTLEMENT_INTENSITY_CAP) * SETTLEMENT_SIZE_GAIN;
+        }
+
+        private void ApplySettlementAmountScale(float intensity)
+        {
+            if (burstAmount == null) return;
+            if (!hasBurstAmountRestScale)
+            {
+                burstAmountRestScale = burstAmount.rectTransform.localScale;
+                hasBurstAmountRestScale = true;
+            }
+
+            burstAmount.rectTransform.localScale =
+                burstAmountRestScale * GetSettlementAmountScale(intensity);
+        }
+
 
 
         private void EmitYahtzeeConfetti(int count)
@@ -659,7 +710,10 @@ private void HideTransientScreenVfx()
                 burstLabel.color = Color.clear;
                 burstLabel.gameObject.SetActive(false);
             }
-            if (burstAmount != null)
+            
+                if (hasBurstAmountRestScale)
+                    burstAmount.rectTransform.localScale = burstAmountRestScale;
+if (burstAmount != null)
             {
                 burstAmount.color = Color.clear;
                 burstAmount.gameObject.SetActive(false);
