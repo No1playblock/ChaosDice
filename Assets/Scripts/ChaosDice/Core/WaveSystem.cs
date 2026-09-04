@@ -540,6 +540,12 @@ namespace ChaosDice
 
         private static int CompareEnemyHealthBarPriority(EnemyRuntime left, EnemyRuntime right)
         {
+            var leftBoss = left.Definition != null
+                && left.Definition.Archetype == EnemyArchetype.Boss;
+            var rightBoss = right.Definition != null
+                && right.Definition.Archetype == EnemyArchetype.Boss;
+            if (leftBoss != rightBoss) return leftBoss ? -1 : 1;
+
             var depthComparison = left.Position.y.CompareTo(right.Position.y);
             return depthComparison != 0 ? depthComparison : left.Id.CompareTo(right.Id);
         }

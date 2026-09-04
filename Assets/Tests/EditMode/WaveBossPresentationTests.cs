@@ -132,6 +132,48 @@ namespace ChaosDice.Tests
             StringAssert.DoesNotContain("Camera", source);
         }
 
+        [Test]
+        public void EnemyHealthBarPriority_AlwaysKeepsBossFirst()
+        {
+            var baseEnemies = CreateBaseEnemies();
+            var boss = new EnemyRuntime
+            {
+                Id = 99,
+                Definition = baseEnemies.Single(enemy =>
+                    enemy.Archetype == EnemyArchetype.Boss),
+                Position = new UnityEngine.Vector2(0f, 4.55f)
+            };
+            var gruntDefinition = baseEnemies.Single(enemy =>
+                enemy.Archetype == EnemyArchetype.Grunt);
+            var candidates = new List<EnemyRuntime>
+            {
+                new EnemyRuntime { Id = 1, Definition = gruntDefinition, Position = new UnityEngine.Vector2(0f, -4f) },
+                new EnemyRuntime { Id = 2, Definition = gruntDefinition, Position = new UnityEngine.Vector2(0f, -3f) },
+                new EnemyRuntime { Id = 3, Definition = gruntDefinition, Position = new UnityEngine.Vector2(0f, -2f) },
+                new EnemyRuntime { Id = 4, Definition = gruntDefinition, Position = new UnityEngine.Vector2(0f, -1f) },
+                new EnemyRuntime { Id = 5, Definition = gruntDefinition, Position = new UnityEngine.Vector2(0f, 0f) },
+                boss
+            };
+
+            var method = typeof(WaveSystem).GetMethod(
+                "CompareEnemyHealthBarPriority",
+                System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.Static);
+            Assert.That(method, Is.Not.Null);
+            var comparison = (System.Comparison<EnemyRuntime>)System.Delegate.CreateDelegate(
+                typeof(System.Comparison<EnemyRuntime>),
+                method);
+            candidates.Sort(comparison);
+
+            Assert.That(candidates[0], Is.SameAs(boss));
+
+            var source = File.ReadAllText(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "Assets/Scripts/ChaosDice/Core/WaveSystem.cs"));
+            StringAssert.Contains("private const int EnemyHealthBarCapacity = 24;", source);
+            StringAssert.Contains("private static bool ShouldShowEnemyHealthBar", source);
+        }
+
         private static EnemyDefinition[] CreateLegacyMobQueue(
             int waveNumber, EnemyDefinition[] baseEnemies)
         {
