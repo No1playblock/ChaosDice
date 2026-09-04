@@ -81,6 +81,37 @@ namespace ChaosDice.Tests
             StringAssert.Contains("Application.isPlaying", source);
         }
 
+[Test]
+        public void WaveClearReward_FliesPaidAmountWithoutASecondEconomyWrite()
+        {
+            var managerSource = File.ReadAllText(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "Assets/Scripts/ChaosDice/Core/GameLoopManager.cs"));
+            var paidAt = managerSource.IndexOf("economy.AddGold(paidClearReward);",
+                System.StringComparison.Ordinal);
+            var flightAt = managerSource.IndexOf(
+                "PlaySettlementGoldFlight(paidClearReward, intensity);",
+                System.StringComparison.Ordinal);
+
+            Assert.That(paidAt, Is.GreaterThanOrEqualTo(0));
+            Assert.That(flightAt, Is.GreaterThan(paidAt));
+            StringAssert.Contains("if (paidClearReward > 0)", managerSource);
+
+            var poolSource = File.ReadAllText(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "Assets/Scripts/ChaosDice/Core/ObjectPoolManager.cs"));
+            var methodStart = poolSource.IndexOf(
+                "public void PlaySettlementGoldFlight",
+                System.StringComparison.Ordinal);
+            var methodEnd = poolSource.IndexOf(
+                "\n        public ",
+                methodStart + 1,
+                System.StringComparison.Ordinal);
+            var methodSource = poolSource.Substring(methodStart, methodEnd - methodStart);
+            StringAssert.DoesNotContain("AddGold", methodSource);
+        }
+
+
         private static EnemyDefinition[] CreateLegacyMobQueue(
             int waveNumber, EnemyDefinition[] baseEnemies)
         {

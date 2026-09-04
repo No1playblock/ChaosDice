@@ -939,7 +939,14 @@ namespace ChaosDice
             }
 
             var clearReward = Mathf.RoundToInt(waveDefinition.ClearReward * economyFrame.ClearRewardMultiplier);
-            economy.AddGold(rules != null ? rules.GetClearReward(clearReward) : clearReward);
+            var paidClearReward = rules != null ? rules.GetClearReward(clearReward) : clearReward;
+            economy.AddGold(paidClearReward);
+            if (paidClearReward > 0)
+            {
+                var goldBeforeReward = Mathf.Max(1, economy.Gold - paidClearReward);
+                var intensity = Mathf.Clamp01(paidClearReward / (float)goldBeforeReward);
+                objectPool?.PlaySettlementGoldFlight(paidClearReward, intensity);
+            }
             if (rules != null)
             {
                 var interest = rules.GetWaveClearInterest(economy.Gold);
