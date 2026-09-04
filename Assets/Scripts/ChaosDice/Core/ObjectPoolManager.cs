@@ -350,6 +350,12 @@ namespace ChaosDice
         internal const float BULLET_FLIGHT_TIME = 0.14f;
         internal const float MUZZLE_FLASH_DURATION = 0.08f;
         internal const float DAMAGE_NUM_DURATION = 0.80f;
+        // §10-공통 크기 규약: 값은 월드 유닛, 판단은 적 그런트 시각 높이(0.92) 대비 비율.
+        internal const float PROJECTILE_SIZE_PEBBLE = 0.28f;
+        internal const float PROJECTILE_SIZE_BULLET = 0.44f;
+        internal const float MUZZLE_FLASH_SIZE = 0.52f;
+        internal const float IMPACT_SIZE = 0.48f;
+        internal const float IMPACT_SIZE_SPLASH = 0.72f;
         internal const float SNIPER_SCREEN_EXIT_PADDING = 48f;
         internal const float MULTISHOT_STAGGER = 0.03f;
         internal const float HIT_IMPACT_DURATION = 0.12f;
@@ -1853,7 +1859,7 @@ namespace ChaosDice
             var pooled = towerView != null ? towerView.GetComponent<PooledView>() : null;
             var startUi = GetFireFlashUiPosition(fromWorld, pooled);
             var color = Color.white;
-            var size = isSniper ? 0.38f : 0.20f;
+            var size = isSniper ? PROJECTILE_SIZE_BULLET : PROJECTILE_SIZE_PEBBLE;
             var reducedMotion = SaveManager.LoadReducedMotion();
             if (isSniper)
             {
@@ -1905,7 +1911,7 @@ namespace ChaosDice
                 ParticleSystem = particles,
                 Position = UiToWorldPosition(WorldToUiPosition(worldPosition)),
                 Color = GetTowerVfxColor(towerView),
-                Size = (kind == TowerImpactVfxKind.Splash ? 0.72f : 0.48f) * GetCritVisualScale(critStacks),
+                Size = (kind == TowerImpactVfxKind.Splash ? IMPACT_SIZE_SPLASH : IMPACT_SIZE) * GetCritVisualScale(critStacks),
                 Lifetime = HIT_IMPACT_DURATION,
                 Delay = Mathf.Max(0f, delay)
             });
@@ -2080,7 +2086,7 @@ namespace ChaosDice
             {
                 position = UiToWorldPosition(GetFireFlashUiPosition(worldPosition, pooled)),
                 startLifetime = MUZZLE_FLASH_DURATION,
-                startSize = 0.42f,
+                startSize = MUZZLE_FLASH_SIZE,
                 rotation = pooled != null ? pooled.FireFlashRotation : 0f
             };
             particles.Emit(emit, 1);
