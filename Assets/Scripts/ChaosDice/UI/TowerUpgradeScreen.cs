@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using ChaosDice.UI;
@@ -675,11 +675,27 @@ namespace ChaosDice
             var purePercent = Mathf.RoundToInt((UpgradeTuning.TierScale - 1f) * 100f);
             var tradeoffPercent = Mathf.RoundToInt((UpgradeTuning.TradeoffGain - 1f) * 100f);
             var cutPercent = Mathf.RoundToInt((1f - UpgradeTuning.TradeoffCut) * 100f);
-            var fixedEffect = option.HasLoss
-                ? $"+{tradeoffPercent}% / -{cutPercent}%"
-                : $"+{purePercent}%";
-            var loss = option.HasLoss ? $"\n손실 {AxisName(option.LossAxis, definition)}" : string.Empty;
-            return $"{AxisName(option.GainAxis, definition)}\n{fixedEffect}{loss}\n\n실제 값\n{FormatAxisValue(option.GainAxis, definition, before)} -> {FormatAxisValue(option.GainAxis, definition, after)}\n\n카드 전체를 눌러 선택";
+            var bodyHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.TextBody);
+            var secondaryHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.TextSecondary);
+            var positiveHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.BtnPositive);
+            var redHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.Red);
+            var ratio = option.HasLoss ? $"+{tradeoffPercent}%" : $"+{purePercent}%";
+            var gainValues =
+                $"<size=125%><color=#{secondaryHex}>{FormatAxisValue(option.GainAxis, definition, before)}</color> " +
+                $"<color=#{secondaryHex}>→</color> <color=#{positiveHex}>{FormatAxisValue(option.GainAxis, definition, after)}</color></size>";
+            var loss = string.Empty;
+            if (option.HasLoss)
+            {
+                var lossBefore = AxisValue(tower, definition, tower.Upgrade, option.LossAxis);
+                var lossAfter = AxisValue(tower, definition, preview, option.LossAxis);
+                loss = $"\n<color=#{redHex}>손실 {AxisName(option.LossAxis, definition)}  " +
+                       $"{FormatAxisValue(option.LossAxis, definition, lossBefore)} → " +
+                       $"{FormatAxisValue(option.LossAxis, definition, lossAfter)}  -{cutPercent}%</color>";
+            }
+
+            return $"<color=#{bodyHex}>{AxisName(option.GainAxis, definition)}</color>\n" +
+                   $"{gainValues}\n<color=#{secondaryHex}>{ratio}</color>{loss}\n\n" +
+                   "카드 전체를 눌러 선택";
         }
 
         private static UpgradeState CopyUpgradeState(UpgradeState value)
