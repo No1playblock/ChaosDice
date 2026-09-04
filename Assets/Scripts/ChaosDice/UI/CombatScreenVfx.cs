@@ -27,6 +27,7 @@ private const float HP_BAR_PUNCH_DURATION = 0.18f;
         private readonly Func<Canvas> canvasAccessor;
         private readonly Func<GameObject> runPanelAccessor;
         private readonly Func<Image> baseHpFillAccessor;
+        private readonly Func<YahtzeeRank, string> rankDisplayName;
         private ChaosDiceUiSkin skin => skinAccessor();
         private GameLoopManager manager => managerAccessor();
         private Canvas canvas => canvasAccessor();
@@ -69,7 +70,8 @@ private TextMeshProUGUI burstAmount;
             Func<GameObject> runPanelAccessor,
             Func<Image> baseHpFillAccessor,
             Func<IEnumerator, Coroutine> startCoroutine,
-            Action<Coroutine> stopCoroutine)
+            Action<Coroutine> stopCoroutine,
+            Func<YahtzeeRank, string> rankDisplayName = null)
         {
             this.skinAccessor = skinAccessor ?? throw new ArgumentNullException(nameof(skinAccessor));
             this.managerAccessor = managerAccessor ?? throw new ArgumentNullException(nameof(managerAccessor));
@@ -78,6 +80,7 @@ private TextMeshProUGUI burstAmount;
             this.baseHpFillAccessor = baseHpFillAccessor ?? throw new ArgumentNullException(nameof(baseHpFillAccessor));
             this.startCoroutine = startCoroutine;
             this.stopCoroutine = stopCoroutine;
+            this.rankDisplayName = rankDisplayName;
         }
 
         internal GameObject DangerVignetteLayerPanel => dangerVignetteLayerPanel;
@@ -510,15 +513,19 @@ internal void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
             }
         }
 
-internal static string GetSettlementLabel(YahtzeeRank rank, int stake, int payout)
+        internal string GetSettlementLabel(YahtzeeRank rank, int stake, int payout)
         {
             if (rank == YahtzeeRank.None) return "꽝";
             if (rank == YahtzeeRank.Yahtzee) return "YAHTZEE!";
-            return YahtzeeGambleSystem.GetPatternName(rank)
+
+            var displayName = rankDisplayName != null
+                ? rankDisplayName(rank)
+                : YahtzeeGambleSystem.GetPatternName(rank);
+            return displayName
                    + "  ×" + GetEffectiveMultiplier(stake, payout).ToString("0.0#");
         }
 
-/// <summary>
+        /// <summary>
         /// 실제 반환액을 베팅액으로 나눈 실효 배율이다. 증강과 커맨더 보정을 포함한다.
         /// </summary>
         internal static float GetEffectiveMultiplier(int stake, int payout)

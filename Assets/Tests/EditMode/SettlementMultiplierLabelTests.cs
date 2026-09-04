@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 
 namespace ChaosDice.Tests
@@ -18,10 +19,36 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void SettlementLabel_UsesEffectiveMultiplierInsteadOfStaticTable()
+        public void SettlementLabel_UsesInjectedKoreanNameAndEffectiveMultiplier()
         {
+            var screenVfx = CreateScreenVfx(rank =>
+                rank == YahtzeeRank.Straight ? "스트레이트" : rank.ToString());
+
+            var label = screenVfx.GetSettlementLabel(YahtzeeRank.Straight, 50, 193);
+
+            Assert.That(label, Is.EqualTo("스트레이트  ×3.86"));
+            StringAssert.DoesNotContain("Straight", label);
+            StringAssert.DoesNotContain("×2.2", label);
+        }
+
+        [TestCase(YahtzeeRank.None, "꽝")]
+        [TestCase(YahtzeeRank.Yahtzee, "YAHTZEE!")]
+        public void SettlementLabel_PreservesSpecialLabelsWithoutMultiplier(
+            YahtzeeRank rank, string expected)
+        {
+            var screenVfx = CreateScreenVfx(_ =>
+                throw new InvalidOperationException("Special labels must not request a display name."));
+
+            Assert.That(screenVfx.GetSettlementLabel(rank, 50, 193), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void SettlementLabel_FallsBackToRecordedEnglishNameWhenProviderIsNull()
+        {
+            var screenVfx = CreateScreenVfx(null);
+
             Assert.That(
-                CombatScreenVfx.GetSettlementLabel(YahtzeeRank.Straight, 50, 193),
+                screenVfx.GetSettlementLabel(YahtzeeRank.Straight, 50, 193),
                 Is.EqualTo("Straight  ×3.86"));
         }
 
@@ -37,6 +64,20 @@ namespace ChaosDice.Tests
             Assert.That(payout - stake, Is.EqualTo(net));
             Assert.That(CombatScreenVfx.GetSettlementDetailText(stake, payout),
                 Is.EqualTo("정산 193 · 베팅 50"));
+        }
+
+        private static CombatScreenVfx CreateScreenVfx(
+            Func<YahtzeeRank, string> displayName)
+        {
+            return new CombatScreenVfx(
+                () => null,
+                () => null,
+                () => null,
+                () => null,
+                () => null,
+                null,
+                null,
+                displayName);
         }
     }
 }
