@@ -138,6 +138,8 @@ namespace ChaosDice
         public Sprite InGameHudGambleIcon;
         public Sprite InGameHudBattleStartButton;
         public Sprite InGameHudBattleStartIcon;
+        public Sprite InGameHudWaveBadgeBoss;
+        public Sprite InGameHudWaveBadgeSpike;
         public Sprite ButtonRoll;
         public Sprite ButtonConfirm;
         public Sprite ButtonAllIn;
@@ -548,6 +550,12 @@ InGameHudGoldIcon = Load("Assets/Art/UIAssets/InGameHUD/gold_icon.png", InGameHu
             InGameHudGambleIcon = Load("Assets/Art/UIAssets/InGameHUD/gamble_icon.png", InGameHudGambleIcon);
             InGameHudBattleStartButton = Load("Assets/Art/UIAssets/InGameHUD/battle_start_button_blank.png", InGameHudBattleStartButton);
             InGameHudBattleStartIcon = Load("Assets/Art/UIAssets/InGameHUD/battle_start_swords_icon.png", InGameHudBattleStartIcon);
+            // TODO(전용 아이콘): 보스=발바닥/해골, 스파이크=경고 삼각형 전용 아이콘으로 교체 예정.
+            //                   아래 두 경로는 기존 에셋 임시 재사용이다(2026-09-04 사용자 결정).
+            InGameHudWaveBadgeBoss = Load(
+                "Assets/Resources/EnemyWalk/coyote/enemy_coyote_walk_f01.png", InGameHudWaveBadgeBoss);
+            InGameHudWaveBadgeSpike = Load(
+                "Assets/Art/UIAssets/InGameHUD/battle_start_swords_icon.png", InGameHudWaveBadgeSpike);
 
             ButtonRoll = Load("Assets/Art/UIAssets/diceOverlay/button_roll_9slice.png", ButtonRoll);
             ButtonConfirm = Load("Assets/Art/UIAssets/diceOverlay/button_confirm_9slice.png", ButtonConfirm);

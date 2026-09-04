@@ -1300,17 +1300,26 @@ namespace ChaosDice
             {
                 nextWaveBadge.SetActive(badge != NextWaveBadgeKind.None);
                 var badgeImage = nextWaveBadge.GetComponent<Image>();
-                if (badgeImage != null)
+                if (badgeImage != null && badge != NextWaveBadgeKind.None)
                 {
-                    badgeImage.color = badge == NextWaveBadgeKind.Boss
-                        ? new Color(0.55f, 0.10f, 0.42f, 0.94f)
-                        : new Color(0.68f, 0.19f, 0.12f, 0.94f);
+                    var badgeSprite = skin == null
+                        ? null
+                        : badge == NextWaveBadgeKind.Boss
+                            ? skin.InGameHudWaveBadgeBoss
+                            : skin.InGameHudWaveBadgeSpike;
+                    badgeImage.sprite = badgeSprite;
+                    badgeImage.preserveAspect = true;
+                    badgeImage.color = badgeSprite != null
+                        ? Color.white
+                        : (badge == NextWaveBadgeKind.Boss
+                            ? new Color(0.55f, 0.10f, 0.42f, 0.94f)
+                            : new Color(0.68f, 0.19f, 0.12f, 0.94f));
                 }
             }
 
             if (nextWaveText != null)
             {
-                nextWaveText.text = GetNextWaveBadgeSymbol(badge);
+                nextWaveText.text = string.Empty;
                 nextWaveText.color = InkText();
             }
 
