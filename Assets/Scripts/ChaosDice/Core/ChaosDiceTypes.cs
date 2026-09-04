@@ -175,6 +175,7 @@ namespace ChaosDice
         public Vector2 Position;
         public float AnimPhase;
         public float HitFlashRemaining;
+        public float HitFlashDuration;
         public GameObject View;
     }
 

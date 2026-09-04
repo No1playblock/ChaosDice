@@ -359,6 +359,8 @@ namespace ChaosDice
         internal const float SNIPER_SCREEN_EXIT_PADDING = 48f;
         internal const float MULTISHOT_STAGGER = 0.03f;
         internal const float HIT_IMPACT_DURATION = 0.12f;
+        internal const float MIN_READABLE_FLASH = 0.15f;
+        internal const float MIN_READABLE_TEXT = 0.25f;
         internal const int PROJECTILE_MAX_ACTIVE = 40;
         
         
@@ -452,6 +454,7 @@ namespace ChaosDice
         private Vector2 pendingGoldWorldPosition;
         private float goldFlushAt = -1f;
         private Func<float> unscaledTimeProvider = () => Time.unscaledTime;
+        private Func<int> gameSpeedProvider = () => 1;
         private readonly List<GameObject> ruleMarkerViews = new List<GameObject>();
         private Transform inactiveRoot;
         private TowerCombat areaDotFieldSource;
@@ -1503,7 +1506,8 @@ namespace ChaosDice
                     rect.anchoredPosition = start;
                     rect.sizeDelta = DAMAGE_NUM_BASE_BOX_SIZE * (fontSize / DAMAGE_NUM_LAYOUT_REFERENCE_SIZE);
                     if (critStacks > 0) ShowCriticalImpact(start, critStacks, delay);
-                    AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color, DAMAGE_NUM_DURATION, true, false, true, delay);
+                    AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color,
+                        ReadableDuration(DAMAGE_NUM_DURATION, MIN_READABLE_TEXT, GetGameSpeed()), true, false, true, delay);
                 }
 
         private GameObject CheckoutEnemyView(Transform parent, string viewName)
@@ -1912,7 +1916,7 @@ namespace ChaosDice
                 Position = UiToWorldPosition(WorldToUiPosition(worldPosition)),
                 Color = GetTowerVfxColor(towerView),
                 Size = (kind == TowerImpactVfxKind.Splash ? IMPACT_SIZE_SPLASH : IMPACT_SIZE) * GetCritVisualScale(critStacks),
-                Lifetime = HIT_IMPACT_DURATION,
+                Lifetime = ReadableDuration(HIT_IMPACT_DURATION, MIN_READABLE_FLASH, GetGameSpeed()),
                 Delay = Mathf.Max(0f, delay)
             });
         }
@@ -1926,7 +1930,7 @@ namespace ChaosDice
                 Position = UiToWorldPosition(WorldToUiPosition(worldPosition)),
                 Color = GetTowerVfxColor(towerView),
                 Size = radius * 2f,
-                Lifetime = HIT_IMPACT_DURATION,
+                Lifetime = ReadableDuration(HIT_IMPACT_DURATION, MIN_READABLE_FLASH, GetGameSpeed()),
                 Delay = Mathf.Max(0f, delay)
             });
         }
@@ -2085,7 +2089,7 @@ namespace ChaosDice
             var emit = new ParticleSystem.EmitParams
             {
                 position = UiToWorldPosition(GetFireFlashUiPosition(worldPosition, pooled)),
-                startLifetime = MUZZLE_FLASH_DURATION,
+                startLifetime = ReadableDuration(MUZZLE_FLASH_DURATION, MIN_READABLE_FLASH, GetGameSpeed()),
                 startSize = MUZZLE_FLASH_SIZE,
                 rotation = pooled != null ? pooled.FireFlashRotation : 0f
             };
@@ -3158,7 +3162,8 @@ namespace ChaosDice
             rect.anchoredPosition = start;
             rect.sizeDelta = new Vector2(132f, 64f);
             rect.localRotation = Quaternion.identity;
-            AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color, duration, true, false, true,
+            AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, color,
+                ReadableDuration(duration, MIN_READABLE_TEXT, GetGameSpeed()), true, false, true,
                 delay: delay, control: control, arc: true, fade: false, currencyKind: CurrencyVfxKind.GoldText,
                 twoLeg: twoLeg, legBreak: legBreak, legBreakControl: legBreakControl, legBreakDuration: legBreakDuration);
         }
@@ -3184,7 +3189,7 @@ namespace ChaosDice
             rect.sizeDelta = new Vector2(132f, 64f);
             rect.localRotation = Quaternion.identity;
             AddCombatVfx(view, rect, text, text, position, position, rect.sizeDelta, rect.sizeDelta, color,
-                CURRENCY_FLIGHT_DURATION, false, false, true, fade: true, currencyKind: CurrencyVfxKind.GoldText);
+                ReadableDuration(CURRENCY_FLIGHT_DURATION, MIN_READABLE_TEXT, GetGameSpeed()), false, false, true, fade: true, currencyKind: CurrencyVfxKind.GoldText);
         }
 
 
@@ -3224,7 +3229,8 @@ namespace ChaosDice
             rect.anchoredPosition = start;
             rect.sizeDelta = size;
             rect.localRotation = Quaternion.identity;
-            AddCombatVfx(view, rect, image, null, start, end, size, size, Color.white, duration, true, false, false,
+            AddCombatVfx(view, rect, image, null, start, end, size, size, Color.white,
+                ReadableDuration(duration, MIN_READABLE_TEXT, GetGameSpeed()), true, false, false,
                 delay: delay, control: control, arc: true, fade: false, currencyKind: kind,
                 twoLeg: twoLeg, legBreak: legBreak, legBreakControl: legBreakControl, legBreakDuration: legBreakDuration);
         }
@@ -3313,6 +3319,18 @@ namespace ChaosDice
         }
 
 
+        private int GetGameSpeed()
+        {
+            return Mathf.Max(1, gameSpeedProvider != null ? gameSpeedProvider() : 1);
+        }
+
+        /// <summary>판독 연출(B 부류)의 실효 지속시간. scaled 타이머로 D를 세면 실시간은 D/S이므로,
+        /// 실시간 하한 M을 보장하려면 scaled 길이를 M×S로 잡아야 한다. (§배속 규약)</summary>
+        internal static float ReadableDuration(float nominal, float minRealtime, int gameSpeed)
+        {
+            return Mathf.Max(nominal, minRealtime * Mathf.Max(1, gameSpeed));
+        }
+
         private float GetUnscaledTime()
         {
             return unscaledTimeProvider != null ? unscaledTimeProvider() : Time.unscaledTime;
@@ -3378,6 +3396,11 @@ namespace ChaosDice
             unscaledTimeProvider = provider ?? (() => Time.unscaledTime);
         }
 
+        internal void SetGameSpeedProviderForTest(Func<int> provider)
+        {
+            gameSpeedProvider = provider ?? (() => 1);
+        }
+
 
         internal void SetUiRootForTest(RectTransform uiRoot)
         {
@@ -3410,7 +3433,7 @@ namespace ChaosDice
                 Position = UiToWorldPosition(uiPosition),
                 Color = CRIT_IMPACT_COLOR,
                 Size = CRIT_IMPACT_BASE_SIZE * GetCritVisualScale(critStacks),
-                Lifetime = HIT_IMPACT_DURATION,
+                Lifetime = ReadableDuration(HIT_IMPACT_DURATION, MIN_READABLE_FLASH, GetGameSpeed()),
                 Delay = Mathf.Max(0f, delay)
             });
         }

@@ -82,6 +82,7 @@ namespace ChaosDice
         private float cachedBaseBoundaryY;
         private bool hasCachedBaseBoundary;
         private EnemyStatusSystem status;
+        private Func<int> gameSpeedProvider = () => 1;
 
         public static event Action Changed;
         public static event Action<EnemyRuntime> EnemyKilled;
@@ -173,6 +174,16 @@ namespace ChaosDice
             Configure(poolManager, board, rules);
         }
 
+        private int GetGameSpeed()
+        {
+            return Mathf.Max(1, gameSpeedProvider != null ? gameSpeedProvider() : 1);
+        }
+
+        internal void SetGameSpeedProviderForTest(Func<int> provider)
+        {
+            gameSpeedProvider = provider ?? (() => 1);
+        }
+
         public void ResetRun()
         {
             for (var i = 0; i < enemies.Count; i++)
@@ -231,7 +242,13 @@ namespace ChaosDice
             }
             else
             {
-                if (appliedDamage > 0f) enemy.HitFlashRemaining = HIT_FLASH_DURATION;
+                if (appliedDamage > 0f)
+                {
+                    var hitFlashDuration = ObjectPoolManager.ReadableDuration(
+                        HIT_FLASH_DURATION, ObjectPoolManager.MIN_READABLE_FLASH, GetGameSpeed());
+                    enemy.HitFlashRemaining = hitFlashDuration;
+                    enemy.HitFlashDuration = hitFlashDuration;
+                }
                 RefreshEnemyViews();
             }
 
@@ -437,7 +454,8 @@ namespace ChaosDice
             var color = authoredSprite != null ? Color.white : enemy.Definition.Color;
             if (enemy.HitFlashRemaining > 0f)
             {
-                var t = Mathf.Clamp01(enemy.HitFlashRemaining / HIT_FLASH_DURATION);
+                var hitFlashDuration = enemy.HitFlashDuration > 0f ? enemy.HitFlashDuration : HIT_FLASH_DURATION;
+                var t = Mathf.Clamp01(enemy.HitFlashRemaining / hitFlashDuration);
                 var strength = HIT_FLASH_STRENGTH * (SaveManager.LoadReducedMotion() ? 0.5f : 1f);
                 color = Color.Lerp(color, HIT_FLASH_COLOR, strength * t);
             }

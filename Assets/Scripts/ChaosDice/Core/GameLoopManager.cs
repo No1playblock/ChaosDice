@@ -1080,6 +1080,8 @@ namespace ChaosDice
         {
             BalanceDatabaseBootstrap.EnsureLoaded();
             EnsureReferences();
+            objectPool.SetGameSpeedProviderForTest(() => GameSpeed);
+            wave.SetGameSpeedProviderForTest(() => GameSpeed);
 
             if (towers == null || towers.Length == 0)
             {

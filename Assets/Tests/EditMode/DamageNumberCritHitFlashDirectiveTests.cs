@@ -109,7 +109,8 @@ namespace ChaosDice.Tests
 
                 Assert.That(wave.DamageEnemy(enemy, 10f), Is.True);
                 Assert.That(enemy.Hp, Is.EqualTo(90f));
-                Assert.That(enemy.HitFlashRemaining, Is.EqualTo(0.12f).Within(0.0001f));
+                Assert.That(enemy.HitFlashRemaining, Is.EqualTo(0.15f).Within(0.0001f));
+                Assert.That(enemy.HitFlashDuration, Is.EqualTo(0.15f).Within(0.0001f));
 
                 var flashed = view.GetComponent<Image>().color;
                 var target = new Color32(0xD8, 0x20, 0x00, 0xFF);
