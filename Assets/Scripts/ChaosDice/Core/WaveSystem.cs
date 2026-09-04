@@ -316,7 +316,11 @@ namespace ChaosDice
                     var baseHp = GetComponent<BaseHPSystem>();
                     var maxHp = baseHp != null ? Mathf.Max(1, baseHp.MaxHp) : 1;
                     var leakDamage = enemy.Definition != null ? enemy.Definition.LeakDamage : 0;
-                    GameCueBus.Emit(CueKind.LeakDamage, transform.position, leakDamage / (float)maxHp);
+                    GameCueBus.Emit(
+                        CueKind.LeakDamage,
+                        new Vector2(enemy.Position.x, GetBaseBoundaryY()),
+                        leakDamage / (float)maxHp,
+                        variant: leakDamage);
                     Changed?.Invoke();
                 }
             }
