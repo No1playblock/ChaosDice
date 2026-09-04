@@ -127,6 +127,26 @@ namespace ChaosDice.Tests
             StringAssert.Contains("CURRENCY_DROP_MAX_ACTIVE", pool);
         }
 
+[TestCase(10, 40, 20, true)]
+        [TestCase(50, 40, 20, false)]
+        [TestCase(10, 5, 20, false)]
+        [TestCase(20, 40, 20, false)]
+        [TestCase(10, -5, 20, false)]
+        public void DrawReadyGlow_FiresOnlyWhenSettlementCrossesAffordability(
+            int goldBefore, int net, int rollCost, bool expected)
+        {
+            Assert.That(CombatScreenVfx.ShouldGlowDrawButton(goldBefore, net, rollCost),
+                Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void DrawReadyGlow_UsesRequiredDuration()
+        {
+            Assert.That(ChaosDiceRuntimeUI.DRAW_READY_GLOW_DURATION,
+                Is.EqualTo(0.6f).Within(Tolerance));
+        }
+
+
 
     }
 }

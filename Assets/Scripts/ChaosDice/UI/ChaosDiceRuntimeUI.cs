@@ -38,6 +38,8 @@ namespace ChaosDice
                   GameOver | Buttons | Profile | Debug
         }
 
+        
+        internal const float DRAW_READY_GLOW_DURATION = 0.6f;
         private const string CanvasVersionMarkerName = "_GameOverWaveSplit_v1";
 
         [SerializeField] private GameLoopManager manager;
@@ -388,7 +390,10 @@ namespace ChaosDice
         private bool bootUiInitialized;
         private int pendingCommanderRunIndex = -1;
         private UiRefreshArea pendingRefreshAreas;
-        private Vector2Int lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
+        
+        private Coroutine drawReadyGlowCoroutine;
+        private Image drawReadyGlowImage;
+private Vector2Int lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
 
         private void Awake()
         {
@@ -428,7 +433,7 @@ namespace ChaosDice
             }
         }
 
-        private void OnDisable()
+private void OnDisable()
         {
             loggedMissingManager = false;
             if (!Application.isPlaying)
@@ -437,6 +442,7 @@ namespace ChaosDice
             }
 
             CancelDiceRollPresentation();
+            StopDrawReadyGlow();
             combatHud?.CancelScreenVfx();
 
             GameLoopManager.OnStateChanged -= HandleStateChanged;
@@ -745,6 +751,7 @@ namespace ChaosDice
                 () => baseHpFill,
                 StartCoroutine,
                 StopCoroutine);
+            screenVfx.SetDrawReadyGlowRequester(RequestDrawReadyGlow);
             var ruleFeedback = new CombatRuleFeedback(
                 AugmentFamilySprite,
                 () => canvas,
@@ -767,6 +774,92 @@ namespace ChaosDice
                 RetrofitRunInfoVisuals,
                 RetrofitDiceOverlayVisuals);
         }
+
+private void RequestDrawReadyGlow()
+        {
+            if (!Application.isPlaying || runPanel == null) return;
+
+            var actionBar = FindChild(runPanel.transform, "Buttons");
+            var drawButton = FindChild(actionBar != null ? actionBar.transform : null, "ROLL TOWER");
+            if (drawButton == null) return;
+
+            var glowObject = FindChild(drawButton.transform, "DrawReadyGlow");
+            if (glowObject == null)
+            {
+                glowObject = new GameObject(
+                    "DrawReadyGlow",
+                    typeof(RectTransform),
+                    typeof(CanvasRenderer),
+                    typeof(Image));
+                glowObject.transform.SetParent(drawButton.transform, false);
+                glowObject.transform.SetAsFirstSibling();
+
+                var rect = glowObject.GetComponent<RectTransform>();
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = new Vector2(-6f, -6f);
+                rect.offsetMax = new Vector2(6f, 6f);
+
+                var source = drawButton.GetComponent<Image>();
+                var createdImage = glowObject.GetComponent<Image>();
+                createdImage.sprite = source != null ? source.sprite : ChaosVisuals.CircleSprite;
+                createdImage.type = source != null ? source.type : Image.Type.Simple;
+                createdImage.preserveAspect = false;
+                createdImage.raycastTarget = false;
+                createdImage.color = Color.clear;
+            }
+
+            var glow = glowObject.GetComponent<Image>();
+            if (glow == null) return;
+
+            StopDrawReadyGlow();
+            drawReadyGlowImage = glow;
+            drawReadyGlowImage.gameObject.SetActive(true);
+            drawReadyGlowImage.rectTransform.localScale = Vector3.one;
+            drawReadyGlowCoroutine = StartCoroutine(RunDrawReadyGlow());
+        }
+
+        private IEnumerator RunDrawReadyGlow()
+        {
+            var reducedMotion = SaveManager.LoadReducedMotion();
+            var elapsed = 0f;
+            while (elapsed < DRAW_READY_GLOW_DURATION)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                var t = Mathf.Clamp01(elapsed / DRAW_READY_GLOW_DURATION);
+                var pulse = Mathf.Sin(t * Mathf.PI);
+                var color = new Color(1f, 0.82f, 0.18f, Mathf.Lerp(0.18f, 0.72f, pulse));
+                drawReadyGlowImage.color = color;
+                if (!reducedMotion)
+                    drawReadyGlowImage.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 1.08f, pulse);
+                yield return null;
+            }
+
+            if (drawReadyGlowImage != null)
+            {
+                drawReadyGlowImage.color = Color.clear;
+                drawReadyGlowImage.rectTransform.localScale = Vector3.one;
+                drawReadyGlowImage.gameObject.SetActive(false);
+            }
+            drawReadyGlowCoroutine = null;
+        }
+
+        private void StopDrawReadyGlow()
+        {
+            if (drawReadyGlowCoroutine != null)
+            {
+                StopCoroutine(drawReadyGlowCoroutine);
+                drawReadyGlowCoroutine = null;
+            }
+
+            if (drawReadyGlowImage != null)
+            {
+                drawReadyGlowImage.color = Color.clear;
+                drawReadyGlowImage.rectTransform.localScale = Vector3.one;
+                drawReadyGlowImage.gameObject.SetActive(false);
+            }
+        }
+
         private void CacheBoardUpgradeUiReferences()
         {
             // Authored board UI is the source of truth; cache only, with no creation, deletion, or geometry mutation.
@@ -1089,6 +1182,8 @@ namespace ChaosDice
 
             if (manager.State == GameState.GameOver)
             {
+                
+            StopDrawReadyGlow();
                 combatHud?.CancelScreenVfx();
             }
 

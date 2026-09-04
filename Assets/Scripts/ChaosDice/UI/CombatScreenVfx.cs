@@ -35,7 +35,9 @@ private const float HP_BAR_PUNCH_DURATION = 0.18f;
         private RectTransform baseHpGauge =>
             baseHpFill != null ? baseHpFill.rectTransform.parent as RectTransform : null;
         private readonly Func<IEnumerator, Coroutine> startCoroutine;
-        private readonly Action<Coroutine> stopCoroutine;
+        
+        private Action requestDrawReadyGlow;
+private readonly Action<Coroutine> stopCoroutine;
 
         private GameObject screenVfxLayerPanel;
         private GameObject dangerVignetteLayerPanel;
@@ -102,6 +104,12 @@ private TextMeshProUGUI burstAmount;
         {
             HandleScreenVfxCue(in signal);
         }
+
+internal void SetDrawReadyGlowRequester(Action requester)
+        {
+            requestDrawReadyGlow = requester;
+        }
+
 
         internal readonly struct SettlementVfxProfile
         {
@@ -403,6 +411,7 @@ private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
             var duration = profile.Duration * (reducedMotion ? 0.7f : 1f);
             var flashAlpha = reducedMotion ? 0f : profile.FlashAlpha;
             var currentGold = manager != null && manager.Economy != null ? manager.Economy.Gold : 0;
+            var goldBefore = GetSettlementGoldBefore(stake, currentGold);
             var intensity = GetSettlementIntensity(stake, payout, currentGold);
             var particleCount = GetSettlementParticleCount(profile.ParticleCount, intensity, reducedMotion);
             var net = payout - stake;
@@ -410,8 +419,13 @@ private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
             ConfigureSettlementLabels(rank, stake, payout);
             ApplySettlementAmountScale(intensity);
             EmitYahtzeeConfetti(particleCount);
-            if (net > 0 && manager != null && manager.ObjectPool != null)
-                manager.ObjectPool.PlaySettlementGoldFlight(net, intensity);
+            if (net > 0 && manager != null)
+            {
+                if (manager.ObjectPool != null)
+                    manager.ObjectPool.PlaySettlementGoldFlight(net, intensity);
+                if (ShouldGlowDrawButton(goldBefore, net, manager.GetTowerRollCost()))
+                    requestDrawReadyGlow?.Invoke();
+            }
 
             var payoutTickCount = !isLoss ? GetPayoutTickCount(payout) : 0;
             var payoutTickInterval = GetPayoutTickInterval(payout, duration);
@@ -497,6 +511,15 @@ internal static int GetSettlementGoldBefore(int stake, int currentGold)
         {
             return Mathf.Max(1, Mathf.Max(0, currentGold) + Mathf.Max(0, stake));
         }
+
+internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
+        {
+            return rollCost > 0
+                && net > 0
+                && goldBefore < rollCost
+                && goldBefore + net >= rollCost;
+        }
+
 
         /// <summary>정산 직전 재산 대비 순이익 비율. 족보(배율)와 독립된 두 번째 강도 축이다.</summary>
         internal static float GetSettlementIntensity(int stake, int payout, int currentGold)
