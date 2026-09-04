@@ -73,6 +73,137 @@ namespace ChaosDice.Tests
             StringAssert.DoesNotContain("#D82000", source);
         }
 
+        [Test]
+        public void RangePreview_ShowsTwoCirclesOnlyForRangeAxis_AndCloseClearsIt()
+        {
+            WithBoard((board, pool, root) =>
+            {
+                var range = new UpgradeOption
+                {
+                    GainAxis = AxisKind.R,
+                    LossAxis = AxisKind.None,
+                    GainAmount = UpgradeTuning.TierScale
+                };
+                board.ShowUpgradeRangePreview(
+                    range,
+                    ChaosDiceUiPalette.BtnPositive,
+                    ChaosDiceUiPalette.Red);
+
+                Assert.That(CountActiveRangeMasks(root), Is.EqualTo(2));
+
+                var attack = new UpgradeOption
+                {
+                    GainAxis = AxisKind.D,
+                    LossAxis = AxisKind.None,
+                    GainAmount = UpgradeTuning.TierScale
+                };
+                board.ShowUpgradeRangePreview(
+                    attack,
+                    ChaosDiceUiPalette.BtnPositive,
+                    ChaosDiceUiPalette.Red);
+
+                Assert.That(CountActiveRangeMasks(root), Is.EqualTo(1));
+
+                board.HideUpgradeRangePreview();
+                Assert.That(CountActiveRangeMasks(root), Is.Zero);
+            });
+        }
+
+        [Test]
+        public void RangeLossPreview_IsSmallerRedAndUsesConfiguredAlpha()
+        {
+            WithBoard((board, pool, root) =>
+            {
+                var option = new UpgradeOption
+                {
+                    GainAxis = AxisKind.D,
+                    LossAxis = AxisKind.R,
+                    GainAmount = UpgradeTuning.TradeoffGain
+                };
+                board.ShowUpgradeRangePreview(
+                    option,
+                    ChaosDiceUiPalette.BtnPositive,
+                    ChaosDiceUiPalette.Red);
+
+                var currentDisc = root.Find("TowerRangeMask/TowerRangeDisc") as RectTransform;
+                var previewDisc = root.Find("TowerUpgradeRangePreviewMask/TowerUpgradeRangePreviewDisc") as RectTransform;
+                var firstDot = previewDisc != null && previewDisc.childCount > 0
+                    ? previewDisc.GetChild(0).GetComponent<UnityEngine.UI.Image>()
+                    : null;
+                Assert.That(currentDisc, Is.Not.Null);
+                Assert.That(previewDisc, Is.Not.Null);
+                Assert.That(previewDisc.sizeDelta.x, Is.LessThan(currentDisc.sizeDelta.x));
+                Assert.That(firstDot, Is.Not.Null);
+                Assert.That(firstDot.color.r, Is.EqualTo(ChaosDiceUiPalette.Red.r).Within(0.001f));
+                Assert.That(firstDot.color.g, Is.EqualTo(ChaosDiceUiPalette.Red.g).Within(0.001f));
+                Assert.That(firstDot.color.b, Is.EqualTo(ChaosDiceUiPalette.Red.b).Within(0.001f));
+                Assert.That(firstDot.color.a, Is.EqualTo(ObjectPoolManager.RANGE_PREVIEW_ALPHA).Within(0.001f));
+            });
+        }
+
+        [Test]
+        public void RangePreview_DoesNotRewriteSceneOwnedDragPreviewFlag()
+        {
+            var source = System.IO.File.ReadAllText(
+                System.IO.Path.Combine(Application.dataPath, "Scripts/ChaosDice/Core/BoardSystem.cs"));
+            StringAssert.Contains("private bool showTowerRangePreview;", source);
+            StringAssert.DoesNotContain("showTowerRangePreview = true", source);
+        }
+
+        private static int CountActiveRangeMasks(RectTransform root)
+        {
+            var count = 0;
+            for (var i = 0; i < root.childCount; i++)
+            {
+                var child = root.GetChild(i);
+                if (child.gameObject.activeSelf
+                    && (child.name == "TowerRangeMask"
+                        || child.name == "TowerUpgradeRangePreviewMask"))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private static void WithBoard(System.Action<BoardSystem, ObjectPoolManager, RectTransform> assertion)
+        {
+            var rootObject = new GameObject("UiRoot", typeof(RectTransform));
+            var poolObject = new GameObject("Pool");
+            var boardObject = new GameObject("Board");
+            try
+            {
+                var root = rootObject.GetComponent<RectTransform>();
+                root.sizeDelta = new Vector2(1080f, 1920f);
+                var pool = poolObject.AddComponent<ObjectPoolManager>();
+                var setRoot = typeof(ObjectPoolManager).GetMethod(
+                    "SetUiRootForTest",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(setRoot, Is.Not.Null);
+                setRoot.Invoke(pool, new object[] { root });
+
+                var board = boardObject.AddComponent<BoardSystem>();
+                board.Configure(new[]
+                {
+                    new TowerDefinition { Faction = TowerFaction.Alley, Range = 3.42f, Damage = 3f, FireInterval = 1f },
+                    new TowerDefinition { Faction = TowerFaction.Sniper, Range = 3.42f, Damage = 3f, FireInterval = 1f },
+                    new TowerDefinition { Faction = TowerFaction.Witch, Range = 3.42f, Damage = 3f, FireInterval = 1f }
+                }, pool);
+                Assert.That(board.RollRandomTower(), Is.True);
+                Assert.That(board.TryBeginUpgrade(board.Towers[0].Slot), Is.True);
+
+                assertion(board, pool, root);
+            }
+            finally
+            {
+                Object.DestroyImmediate(boardObject);
+                Object.DestroyImmediate(poolObject);
+                Object.DestroyImmediate(rootObject);
+            }
+        }
+
+
         private static string FormatOption(UpgradeOption option)
         {
             var method = typeof(TowerUpgradeScreen).GetMethod("FormatUpgradeOption", PrivateStatic);

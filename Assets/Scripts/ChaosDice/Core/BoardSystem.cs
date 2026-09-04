@@ -397,6 +397,7 @@ namespace ChaosDice
                 }
             }
 
+            objectPool?.HideTowerRangeUpgradePreview();
             upgradeStartRange = 0f;
         }
 
@@ -529,6 +530,71 @@ namespace ChaosDice
             return ResolveDrop(tower.Id, ObjectPoolManager.UiToWorldPosition(localPosition)) != DropResult.Cancelled;
         }
 
+        internal static bool UpgradeOptionAffectsRange(UpgradeOption option)
+        {
+            return option != null && (option.GainAxis == AxisKind.R || option.LossAxis == AxisKind.R);
+        }
+
+        internal void ShowUpgradeRangePreview(UpgradeOption option, Color gainColor, Color lossColor)
+        {
+            var tower = upgradingSlot >= 0 ? GetTowerAtSlot(upgradingSlot) : null;
+            var definition = GetDefinition(tower);
+            if (tower == null || definition == null)
+            {
+                objectPool?.HideTowerRange();
+                return;
+            }
+
+            var currentRange = GetTowerRange(tower);
+            if (!UpgradeOptionAffectsRange(option))
+            {
+                objectPool?.ShowTowerRangeSemicircle(
+                    GetBaseBoundaryY(),
+                    currentRange,
+                    WaveSystem.DefaultLaneHalfWidth,
+                    GetLaneLength());
+                objectPool?.HideTowerRangeUpgradePreview();
+                return;
+            }
+
+            var preview = new UpgradeState
+            {
+                DGain = tower.Upgrade.DGain,
+                SGain = tower.Upgrade.SGain,
+                MGain = tower.Upgrade.MGain,
+                RGain = tower.Upgrade.RGain,
+                DCut = tower.Upgrade.DCut,
+                SCut = tower.Upgrade.SCut,
+                MCut = tower.Upgrade.MCut,
+                RCut = tower.Upgrade.RCut,
+                DPicks = tower.Upgrade.DPicks,
+                SPicks = tower.Upgrade.SPicks,
+                MPicks = tower.Upgrade.MPicks,
+                RPicks = tower.Upgrade.RPicks,
+                Branch1 = tower.Upgrade.Branch1,
+                Branch2 = tower.Upgrade.Branch2
+            };
+            preview.AddGain(option.GainAxis, option.GainAmount);
+            if (option.HasLoss)
+            {
+                preview.AddCut(option.LossAxis);
+            }
+
+            objectPool?.ShowTowerRangeUpgradePreview(
+                GetBaseBoundaryY(),
+                currentRange,
+                GetTowerRange(tower, preview),
+                WaveSystem.DefaultLaneHalfWidth,
+                GetLaneLength(),
+                option.LossAxis == AxisKind.R ? lossColor : gainColor);
+        }
+
+        internal void HideUpgradeRangePreview()
+        {
+            objectPool?.HideTowerRange();
+        }
+
+
         private void ShowRangeForTower(TowerInstance tower)
         {
             if (!showTowerRangePreview)
@@ -551,10 +617,15 @@ namespace ChaosDice
 
         private float GetTowerRange(TowerInstance tower)
         {
+            return GetTowerRange(tower, tower != null ? tower.Upgrade : null);
+        }
+
+        private float GetTowerRange(TowerInstance tower, UpgradeState upgrade)
+        {
             var towerDefinition = GetDefinition(tower);
-            return towerDefinition == null
+            return towerDefinition == null || upgrade == null
                 ? 0f
-                : UpgradeTuning.TowerRange(towerDefinition.Range, tower.Upgrade)
+                : UpgradeTuning.TowerRange(towerDefinition.Range, upgrade)
                   * (rules != null ? rules.TowerRangeMultiplier : 1f);
         }
 

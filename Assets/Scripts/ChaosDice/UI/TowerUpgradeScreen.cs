@@ -425,7 +425,11 @@ namespace ChaosDice
             if (towerUpgradeOverlay == null || upgrades == null) return;
             var visible = upgrades.Phase != UpgradePhase.Idle;
             towerUpgradeOverlay.SetActive(visible);
-            if (!visible) return;
+            if (!visible)
+            {
+                manager.Board.HideUpgradeRangePreview();
+                return;
+            }
             var tower = manager.Board.GetTowerAtSlot(upgrades.SelectedSlot);
             if (tower == null) return;
             var definition = manager.Board.GetDefinition(tower);
@@ -442,6 +446,7 @@ namespace ChaosDice
             if (towerUpgradeSellRoot != null) towerUpgradeSellRoot.SetActive(selling);
             if (towerUpgradeSellBackdrop != null) towerUpgradeSellBackdrop.SetActive(selling);
             if (towerUpgradeCloseButton != null) towerUpgradeCloseButton.SetActive(quoting);
+            if (!presenting) manager.Board.HideUpgradeRangePreview();
             if (quoting) RefreshUpgradeQuote(tower, definition, upgrades);
             else if (branching) RefreshUpgradeBranches(tower, definition, upgrades);
             else if (presenting) RefreshUpgradeChoices(tower, definition, upgrades);
@@ -662,8 +667,45 @@ namespace ChaosDice
                 var option = upgrades.Options[i];
                 if (towerUpgradeCards[i] != null) towerUpgradeCards[i].SetActive(option != null);
             }
+            manager.Board.ShowUpgradeRangePreview(
+                FindPreviewUpgradeOption(upgrades),
+                ChaosDiceUiPalette.BtnPositive,
+                ChaosDiceUiPalette.Red);
             RefreshTowerUpgradeAssetChoices(tower, definition, upgrades);
         }
+
+        private UpgradeOption FindPreviewUpgradeOption(TowerUpgradeSystem upgrades)
+        {
+            if (upgrades == null) return null;
+
+            var selected = UnityEngine.EventSystems.EventSystem.current != null
+                ? UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject
+                : null;
+            if (selected != null)
+            {
+                for (var i = 0; i < towerUpgradeCards.Length; i++)
+                {
+                    var card = towerUpgradeCards[i];
+                    if (card != null
+                        && (selected == card || selected.transform.IsChildOf(card.transform)))
+                    {
+                        return upgrades.Options[i];
+                    }
+                }
+            }
+
+            for (var i = 0; i < towerUpgradeCards.Length; i++)
+            {
+                var option = upgrades.Options[i];
+                if (BoardSystem.UpgradeOptionAffectsRange(option))
+                {
+                    return option;
+                }
+            }
+
+            return null;
+        }
+
 
         private static string FormatUpgradeOption(UpgradeOption option, TowerInstance tower, TowerDefinition definition)
         {

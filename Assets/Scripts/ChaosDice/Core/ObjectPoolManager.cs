@@ -298,6 +298,9 @@ namespace ChaosDice
     {
         private const string InactiveRootName = "InactivePooledViews";
         private const float RULE_DOT_AURA_ALPHA = 0.35f;
+        internal const float RANGE_PREVIEW_ALPHA = 0.45f;
+        private const int UPGRADE_RANGE_DOT_COUNT = 32;
+        private const float UPGRADE_RANGE_DOT_SIZE = 14f;
         private const float DamageNumberSpawnRadius = 64f;
         private const string CombatDamageTextPrefabResourcePath = "Combat/CombatDamageText";
         private const string CombatVfxImagePrefabResourcePath = "Combat/CombatVfxImage";
@@ -485,6 +488,9 @@ namespace ChaosDice
         private float rangeTransitionLaneHalfWidth;
         private float rangeTransitionLaneLength;
         private Image rangeIndicatorImage;
+        private RectTransform upgradeRangeIndicator;
+        private RectTransform upgradeRangeIndicatorDisc;
+        private Image[] upgradeRangeDots;
         private Action dismissHandler;
         private const string RangeDismissSurfaceName = "TowerRangeDismissSurface";
         private const int EnemyHealthBarCapacity = 24;
@@ -685,6 +691,9 @@ namespace ChaosDice
             rangeIndicatorDisc = null;
             rangeTransitionActive = false;
             rangeIndicatorImage = null;
+            upgradeRangeIndicator = null;
+            upgradeRangeIndicatorDisc = null;
+            upgradeRangeDots = null;
             ClearCombatVfx();
             ClearCombatParticles();
             ClearRuleMarkers();
@@ -1165,6 +1174,7 @@ namespace ChaosDice
             {
                 rangeIndicator.gameObject.SetActive(false);
             }
+            HideTowerRangeUpgradePreview();
         }
 
         private void UpdateTowerRangeTransition(float unscaledDeltaTime)
@@ -1217,6 +1227,66 @@ namespace ChaosDice
             rangeIndicator.SetSiblingIndex(desiredIndex);
         }
 
+
+
+        public void ShowTowerRangeUpgradePreview(
+            float boundaryY,
+            float currentRange,
+            float previewRange,
+            float laneHalfWidth,
+            float laneLength,
+            Color previewColorToken)
+        {
+            ShowTowerRangeSemicircle(boundaryY, currentRange, laneHalfWidth, laneLength);
+            if (activeUiRoot == null || previewRange <= 0f || laneHalfWidth <= 0f || laneLength <= 0f)
+            {
+                HideTowerRangeUpgradePreview();
+                return;
+            }
+
+            EnsureUpgradeRangeIndicator();
+            if (upgradeRangeIndicator == null || upgradeRangeIndicatorDisc == null || upgradeRangeDots == null)
+            {
+                return;
+            }
+
+            var maskPosition = WorldToUiPosition(new Vector2(0f, boundaryY + laneLength * 0.5f));
+            var diameter = previewRange * 2f * PixelsPerWorldUnit;
+            upgradeRangeIndicator.gameObject.SetActive(true);
+            upgradeRangeIndicator.anchoredPosition = maskPosition;
+            upgradeRangeIndicator.sizeDelta = new Vector2(
+                Mathf.Max(activeUiRoot.rect.width, diameter),
+                laneLength * PixelsPerWorldUnit);
+
+            var discCenter = WorldToUiPosition(new Vector2(0f, boundaryY));
+            upgradeRangeIndicatorDisc.anchoredPosition = discCenter - maskPosition;
+            upgradeRangeIndicatorDisc.sizeDelta = new Vector2(diameter, diameter);
+            var previewColor = new Color(
+                previewColorToken.r,
+                previewColorToken.g,
+                previewColorToken.b,
+                RANGE_PREVIEW_ALPHA);
+            for (var i = 0; i < upgradeRangeDots.Length; i++)
+            {
+                if (upgradeRangeDots[i] != null)
+                {
+                    upgradeRangeDots[i].color = previewColor;
+                }
+            }
+
+            var desiredIndex = rangeIndicator != null
+                ? Mathf.Min(rangeIndicator.GetSiblingIndex() + 1, activeUiRoot.childCount - 1)
+                : Mathf.Min(1, activeUiRoot.childCount - 1);
+            upgradeRangeIndicator.SetSiblingIndex(desiredIndex);
+        }
+
+        public void HideTowerRangeUpgradePreview()
+        {
+            if (upgradeRangeIndicator != null)
+            {
+                upgradeRangeIndicator.gameObject.SetActive(false);
+            }
+        }
 
 
         public void RefreshRuleBoardMarkers(RuleDraftSystem rules, BoardSystem board, WaveSystem wave)
@@ -1722,6 +1792,61 @@ namespace ChaosDice
             ChaosVisuals.DestroyView(enemyOverlayRoot.gameObject);
             enemyOverlayRoot = null;
         }
+
+        private void EnsureUpgradeRangeIndicator()
+        {
+            if (upgradeRangeIndicator != null && upgradeRangeIndicatorDisc != null && upgradeRangeDots != null)
+            {
+                return;
+            }
+            if (activeUiRoot == null) return;
+
+            var maskObject = new GameObject(
+                "TowerUpgradeRangePreviewMask",
+                typeof(RectTransform),
+                typeof(RectMask2D));
+            maskObject.transform.SetParent(activeUiRoot, false);
+            upgradeRangeIndicator = maskObject.GetComponent<RectTransform>();
+            upgradeRangeIndicator.anchorMin = new Vector2(0.5f, 0.5f);
+            upgradeRangeIndicator.anchorMax = new Vector2(0.5f, 0.5f);
+            upgradeRangeIndicator.pivot = new Vector2(0.5f, 0.5f);
+
+            var discObject = new GameObject("TowerUpgradeRangePreviewDisc", typeof(RectTransform));
+            discObject.transform.SetParent(upgradeRangeIndicator, false);
+            upgradeRangeIndicatorDisc = discObject.GetComponent<RectTransform>();
+            upgradeRangeIndicatorDisc.anchorMin = new Vector2(0.5f, 0.5f);
+            upgradeRangeIndicatorDisc.anchorMax = new Vector2(0.5f, 0.5f);
+            upgradeRangeIndicatorDisc.pivot = new Vector2(0.5f, 0.5f);
+
+            upgradeRangeDots = new Image[UPGRADE_RANGE_DOT_COUNT];
+            for (var i = 0; i < upgradeRangeDots.Length; i++)
+            {
+                var angle = Mathf.PI * 2f * i / upgradeRangeDots.Length;
+                var anchor = new Vector2(
+                    0.5f + Mathf.Cos(angle) * 0.5f,
+                    0.5f + Mathf.Sin(angle) * 0.5f);
+                var dotObject = new GameObject(
+                    $"Dot_{i:00}",
+                    typeof(RectTransform),
+                    typeof(CanvasRenderer),
+                    typeof(Image));
+                dotObject.transform.SetParent(upgradeRangeIndicatorDisc, false);
+                var dotRect = dotObject.GetComponent<RectTransform>();
+                dotRect.anchorMin = anchor;
+                dotRect.anchorMax = anchor;
+                dotRect.pivot = new Vector2(0.5f, 0.5f);
+                dotRect.anchoredPosition = Vector2.zero;
+                dotRect.sizeDelta = new Vector2(UPGRADE_RANGE_DOT_SIZE, UPGRADE_RANGE_DOT_SIZE);
+                var dot = dotObject.GetComponent<Image>();
+                dot.sprite = ChaosVisuals.CircleSprite;
+                dot.preserveAspect = true;
+                dot.raycastTarget = false;
+                upgradeRangeDots[i] = dot;
+            }
+
+            maskObject.SetActive(false);
+        }
+
 
         private void EnsureRangeIndicator()
         {
