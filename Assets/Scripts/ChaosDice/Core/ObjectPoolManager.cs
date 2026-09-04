@@ -105,6 +105,7 @@ namespace ChaosDice
         public float Size;
         public float Lifetime;
         public float Delay;
+        public int Count;
     }
 
     internal sealed class TierBadgePulseItem
@@ -311,6 +312,9 @@ namespace ChaosDice
         private const float CRIT_NUM_SCALE_STACKED = 2.4f;
         private static readonly Color DAMAGE_NUM_COLOR = new Color(1f, 0.95f, 0.72f, 1f);
         private static readonly Color CRIT_NUM_COLOR = new Color32(0xD8, 0x20, 0x00, 0xFF);
+        private static readonly Color BASE_HIT_IMPACT_COLOR = new Color32(0x90, 0x90, 0x90, 0xFF);
+        private static readonly Color BASE_HIT_NUM_COLOR = new Color32(0xD8, 0x20, 0x00, 0xFF);
+
         private static readonly Vector2 DAMAGE_NUM_BASE_BOX_SIZE = new Vector2(132f, 64f);
         private static readonly Vector2 DamageNumberBaseOffset = new Vector2(0f, 46f);
         internal const float CURRENCY_COALESCE_WINDOW = 0.16f;
@@ -356,6 +360,9 @@ namespace ChaosDice
         internal const float MUZZLE_FLASH_SIZE = 0.52f;
         internal const float IMPACT_SIZE = 0.48f;
         internal const float IMPACT_SIZE_SPLASH = 0.72f;
+        internal const float BASE_HIT_IMPACT_SIZE = 0.62f;
+        internal const float BASE_HIT_MAGNITUDE_GAIN = 6.0f;
+        internal const float BASE_HIT_MAGNITUDE_CAP = 0.10f;
         internal const float SNIPER_SCREEN_EXIT_PADDING = 48f;
         internal const float MULTISHOT_STAGGER = 0.03f;
         internal const float HIT_IMPACT_DURATION = 0.12f;
@@ -1952,7 +1959,73 @@ namespace ChaosDice
                     EmitSpawnPop(signal.WorldPos, faction, FindActiveTowerView(faction, signal.WorldPos));
                     break;
                 }
+                case CueKind.LeakDamage:
+                {
+                    PlayBaseHitImpact(signal.WorldPos, signal.Magnitude, signal.Variant);
+                    break;
+                }
             }
+        }
+
+        /// <summary>기지 피격 연출(유형 12). 위치는 성벽 크레스트, 강도는 잃은 HP 비율에 비례한다.</summary>
+        private void PlayBaseHitImpact(Vector2 crestWorldPosition, float magnitude, int leakDamage)
+        {
+            if (activeUiRoot == null || !EnsureCombatParticleSystems()) return;
+
+            var particles = GetImpactParticles(TowerImpactVfxKind.Splash);
+            if (particles == null) return;
+
+            var reducedMotion = SaveManager.LoadReducedMotion();
+            ScheduleImpact(new PendingImpactVfx
+            {
+                ParticleSystem = particles,
+                Position = UiToWorldPosition(WorldToUiPosition(crestWorldPosition)),
+                Color = BASE_HIT_IMPACT_COLOR,
+                Size = BASE_HIT_IMPACT_SIZE * GetBaseHitMagnitudeGain(magnitude),
+                Lifetime = ReadableDuration(HIT_IMPACT_DURATION, MIN_READABLE_FLASH, GetGameSpeed()),
+                Delay = 0f,
+                Count = reducedMotion ? 1 : 2
+            });
+
+            ShowBaseHitNumber(crestWorldPosition, leakDamage);
+        }
+
+        private void ShowBaseHitNumber(Vector2 crestWorldPosition, int leakDamage)
+        {
+            if (activeUiRoot == null || leakDamage <= 0) return;
+
+            var view = GetCombatTextView("BaseHitNumber");
+            if (view == null) return;
+            var rect = view.GetComponent<RectTransform>();
+            var text = view.GetComponent<TextMeshProUGUI>();
+            var outline = view.GetComponent<Outline>();
+            if (rect == null || text == null || outline == null)
+            {
+                Debug.LogError("[ObjectPoolManager] CombatDamageText prefab is missing RectTransform, TextMeshProUGUI, or Outline.");
+                return;
+            }
+
+            var start = WorldToUiPosition(crestWorldPosition) + DamageNumberBaseOffset;
+            var end = start + new Vector2(0f, 72f);
+            text.text = FormatBaseHitDamage(leakDamage);
+            text.fontSize = damageNumberBaseFontSize;
+            text.color = BASE_HIT_NUM_COLOR;
+            outline.effectDistance = new Vector2(2.5f, -2.5f);
+
+            rect.anchoredPosition = start;
+            rect.sizeDelta = DAMAGE_NUM_BASE_BOX_SIZE;
+            AddCombatVfx(view, rect, text, text, start, end, rect.sizeDelta, rect.sizeDelta, BASE_HIT_NUM_COLOR,
+                ReadableDuration(DAMAGE_NUM_DURATION, MIN_READABLE_TEXT, GetGameSpeed()), true, false, true);
+        }
+
+        internal static float GetBaseHitMagnitudeGain(float magnitude)
+        {
+            return 1f + Mathf.Min(Mathf.Max(0f, magnitude), BASE_HIT_MAGNITUDE_CAP) * BASE_HIT_MAGNITUDE_GAIN;
+        }
+
+        internal static string FormatBaseHitDamage(int leakDamage)
+        {
+            return "-" + Mathf.Max(0, leakDamage);
         }
 
         private void EmitUpgradeBurst(Vector2 worldPosition, GameObject towerView)
@@ -2153,7 +2226,7 @@ namespace ChaosDice
                 startLifetime = pending.Lifetime,
                 startSize = pending.Size
             };
-            pending.ParticleSystem.Emit(emit, 1);
+            pending.ParticleSystem.Emit(emit, Mathf.Max(1, pending.Count));
         }
 
         private void ReserveProjectileSlot()
