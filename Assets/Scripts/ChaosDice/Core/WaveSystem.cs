@@ -324,7 +324,7 @@ namespace ChaosDice
                 Id = nextEnemyId++,
                 Definition = definition,
                 Hp = definition.MaxHp,
-                Position = CreateSpawnPosition(),
+                Position = CreateSpawnPosition(definition.Archetype),
                 AnimPhase = UnityEngine.Random.value * GetEnemyWalkFrameCount(definition.Archetype)
             };
             enemies.Add(enemy);
@@ -339,9 +339,12 @@ namespace ChaosDice
             Changed?.Invoke();
         }
 
-        private Vector2 CreateSpawnPosition()
+        /// <summary>적의 시각 폭을 고려해 스프라이트가 레인 밖으로 넘치지 않는 중심 x를 고른다.</summary>
+        private Vector2 CreateSpawnPosition(EnemyArchetype archetype)
         {
-            return new Vector2(UnityEngine.Random.Range(-laneHalfWidth, laneHalfWidth), spawnY);
+            var halfVisualWidth = GetEnemyVisualHeight(archetype) * 0.5f;
+            var usableHalfWidth = Mathf.Max(0f, laneHalfWidth - halfVisualWidth);
+            return new Vector2(UnityEngine.Random.Range(-usableHalfWidth, usableHalfWidth), spawnY);
         }
 
         private bool HasEnteredBase(EnemyRuntime enemy)
