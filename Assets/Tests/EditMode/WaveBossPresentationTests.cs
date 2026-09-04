@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+
+namespace ChaosDice.Tests
+{
+    public sealed class WaveBossPresentationTests
+    {
+        [Test]
+        public void BossWave_SpawnsBossFirstAndExactlyOnce()
+        {
+            var wave = ChaosDiceDefaults.CreateWave(10, CreateBaseEnemies());
+
+            Assert.That(wave.SpawnQueue[0].Archetype, Is.EqualTo(EnemyArchetype.Boss));
+            Assert.That(wave.SpawnQueue.Count(enemy =>
+                enemy.Archetype == EnemyArchetype.Boss), Is.EqualTo(1));
+        }
+
+[Test]
+        public void BossWave_MobOrderMatchesLegacyInterleaveWithoutBoss()
+        {
+            var baseEnemies = CreateBaseEnemies();
+            var wave = ChaosDiceDefaults.CreateWave(10, baseEnemies);
+            var actualMobs = wave.SpawnQueue.Skip(1).ToArray();
+            var expectedMobs = CreateLegacyMobQueue(10, baseEnemies);
+
+            CollectionAssert.AreEqual(
+                expectedMobs.Select(enemy => enemy.Archetype),
+                actualMobs.Select(enemy => enemy.Archetype));
+        }
+
+[TestCase(5)]
+        [TestCase(9)]
+        public void NonBossWave_StillUsesLegacyInterleaveOrder(int waveNumber)
+        {
+            var baseEnemies = CreateBaseEnemies();
+            var wave = ChaosDiceDefaults.CreateWave(waveNumber, baseEnemies);
+            var expected = CreateLegacyMobQueue(waveNumber, baseEnemies);
+
+            CollectionAssert.AreEqual(
+                expected.Select(enemy => enemy.Archetype),
+                wave.SpawnQueue.Select(enemy => enemy.Archetype));
+        }
+
+        [Test]
+        public void BossLeadDelay_UsesPositiveCountdownAfterImmediateBossSpawn()
+        {
+            Assert.That(WaveSystem.BOSS_LEAD_DELAY, Is.EqualTo(2.0f));
+
+            var source = File.ReadAllText(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "Assets/Scripts/ChaosDice/Core/WaveSystem.cs"));
+            StringAssert.Contains("spawnTimer -= deltaTime", source);
+            StringAssert.Contains("spawnTimer = BOSS_LEAD_DELAY", source);
+        }
+
+private static EnemyDefinition[] CreateLegacyMobQueue(
+            int waveNumber, EnemyDefinition[] baseEnemies)
+        {
+            var kind = waveNumber % 10 == 0
+                ? WaveKind.Boss
+                : waveNumber % 5 == 0 ? WaveKind.Spike : WaveKind.Normal;
+            var budget = ChaosDiceDefaults.CalculateWaveBudget(waveNumber);
+            var types = new List<EnemyDefinition>();
+            var counts = new List<int>();
+
+            AddLegacyMob(types, counts, baseEnemies, EnemyArchetype.Grunt, budget,
+                kind == WaveKind.Spike ? 0.20f : 0.50f);
+            AddLegacyMob(types, counts, baseEnemies, EnemyArchetype.Runner, budget,
+                kind == WaveKind.Spike ? 0.70f : kind == WaveKind.Boss ? 0.50f : 0.30f);
+            AddLegacyMob(types, counts, baseEnemies, EnemyArchetype.Brute, budget,
+                kind == WaveKind.Spike ? 0.10f : kind == WaveKind.Boss ? 0f : 0.20f);
+
+            return LegacyInterleave(types, counts);
+        }
+
+        private static void AddLegacyMob(
+            List<EnemyDefinition> types,
+            List<int> counts,
+            EnemyDefinition[] baseEnemies,
+            EnemyArchetype archetype,
+            float budget,
+            float share)
+        {
+            if (share <= 0f) return;
+            var enemy = baseEnemies.Single(item => item.Archetype == archetype);
+            types.Add(enemy);
+            counts.Add(UnityEngine.Mathf.Max(
+                1, UnityEngine.Mathf.RoundToInt(budget * share / enemy.SpawnCost)));
+        }
+
+        private static EnemyDefinition[] LegacyInterleave(
+            List<EnemyDefinition> types, List<int> counts)
+        {
+            var total = counts.Sum();
+            var queue = new EnemyDefinition[total];
+            var placed = new int[counts.Count];
+            for (var position = 0; position < total; position++)
+            {
+                var selected = -1;
+                var selectedDeficit = float.NegativeInfinity;
+                for (var i = 0; i < counts.Count; i++)
+                {
+                    if (placed[i] >= counts[i]) continue;
+                    var expected = (position + 1f) * counts[i] / total;
+                    var deficit = expected - placed[i];
+                    if (deficit > selectedDeficit)
+                    {
+                        selected = i;
+                        selectedDeficit = deficit;
+                    }
+                }
+
+                queue[position] = types[selected];
+                placed[selected]++;
+            }
+
+            return queue;
+        }
+
+        private static EnemyDefinition[] CreateBaseEnemies()
+        {
+            return new[]
+            {
+                Enemy(EnemyArchetype.Grunt, 40f, 1.0f, 1.0f),
+                Enemy(EnemyArchetype.Runner, 18f, 1.8f, 0.6f),
+                Enemy(EnemyArchetype.Brute, 140f, 0.55f, 4.0f),
+                Enemy(EnemyArchetype.Boss, 500f, 0.40f, 1.0f)
+            };
+        }
+
+        private static EnemyDefinition Enemy(
+            EnemyArchetype archetype, float hp, float speed, float cost)
+        {
+            return new EnemyDefinition
+            {
+                Archetype = archetype,
+                MaxHp = hp,
+                MoveSpeed = speed,
+                SpawnCost = cost,
+                GoldReward = 1,
+                LeakDamage = 1
+            };
+        }
+    }
+}

@@ -18,6 +18,7 @@ namespace ChaosDice
         internal const float MaxDepth = 1f;
         internal const float LaneSpeedBase = 0.085f;
         internal const float BaseSpawnInterval = 0.8f;
+        internal const float BOSS_LEAD_DELAY = 2.0f;
         private const float HIT_FLASH_DURATION = 0.12f;
         private static readonly Color HIT_FLASH_COLOR = new Color32(0xD8, 0x20, 0x00, 0xFF);
         private const float HIT_FLASH_STRENGTH = 0.85f;
@@ -211,7 +212,15 @@ namespace ChaosDice
             spawned = 0;
             spawnTimer = 0f;
             running = true;
-            if (currentWave.SpawnQueue.Length > 0) SpawnEnemy();
+            if (currentWave.SpawnQueue.Length > 0)
+            {
+                SpawnEnemy();
+                if (currentWave.Kind == WaveKind.Boss)
+                {
+                    // spawnTimer is a countdown: hold the escort while the boss enters alone.
+                    spawnTimer = BOSS_LEAD_DELAY;
+                }
+            }
             Changed?.Invoke();
         }
 

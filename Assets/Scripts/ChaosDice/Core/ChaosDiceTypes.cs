@@ -510,10 +510,15 @@ namespace ChaosDice
             AddMobCount(types, counts, scaled, EnemyArchetype.Grunt, budget, GetBudgetShare(kind, EnemyArchetype.Grunt));
             AddMobCount(types, counts, scaled, EnemyArchetype.Runner, budget, GetBudgetShare(kind, EnemyArchetype.Runner));
             AddMobCount(types, counts, scaled, EnemyArchetype.Brute, budget, GetBudgetShare(kind, EnemyArchetype.Brute));
+
+            var queue = Interleave(types, counts);
             if (kind == WaveKind.Boss)
             {
-                types.Add(FindEnemy(scaled, EnemyArchetype.Boss));
-                counts.Add(1);
+                var boss = FindEnemy(scaled, EnemyArchetype.Boss);
+                var withBoss = new EnemyDefinition[queue.Length + 1];
+                withBoss[0] = boss;
+                Array.Copy(queue, 0, withBoss, 1, queue.Length);
+                queue = withBoss;
             }
 
             return new WaveDefinition
@@ -521,7 +526,7 @@ namespace ChaosDice
                 WaveNumber = normalizedWave,
                 Kind = kind,
                 SpawnInterval = CalculateSpawnInterval(normalizedWave),
-                SpawnQueue = Interleave(types, counts),
+                SpawnQueue = queue,
                 ClearReward = BaseClearReward + ClearRewardGrowth * (normalizedWave - 1),
                 RequiredPower = CalculateRequiredPower(normalizedWave, kind, budget, scaled)
             };
