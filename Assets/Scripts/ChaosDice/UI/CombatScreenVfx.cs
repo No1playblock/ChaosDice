@@ -495,7 +495,7 @@ internal void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
             var net = payout - stake;
             burstLabel.gameObject.SetActive(true);
             burstAmount.gameObject.SetActive(true);
-            burstLabel.text = GetSettlementLabel(rank);
+            burstLabel.text = GetSettlementLabel(rank, stake, payout);
             burstAmount.text = FormatSigned(net);
             var accent = rank == YahtzeeRank.None ? SettlementGray
                 : rank == YahtzeeRank.FourOfAKind || rank == YahtzeeRank.Yahtzee ? SettlementGold : Color.white;
@@ -510,13 +510,22 @@ internal void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
             }
         }
 
-        private static string GetSettlementLabel(YahtzeeRank rank)
+internal static string GetSettlementLabel(YahtzeeRank rank, int stake, int payout)
         {
             if (rank == YahtzeeRank.None) return "꽝";
             if (rank == YahtzeeRank.Yahtzee) return "YAHTZEE!";
             return YahtzeeGambleSystem.GetPatternName(rank)
-                   + "  ×" + YahtzeeGambleSystem.GetMultiplier(rank).ToString("0.0#");
+                   + "  ×" + GetEffectiveMultiplier(stake, payout).ToString("0.0#");
         }
+
+/// <summary>
+        /// 실제 반환액을 베팅액으로 나눈 실효 배율이다. 증강과 커맨더 보정을 포함한다.
+        /// </summary>
+        internal static float GetEffectiveMultiplier(int stake, int payout)
+        {
+            return stake > 0 ? payout / (float)stake : 0f;
+        }
+
 
 internal static string GetSettlementDetailText(int stake, int payout)
         {
