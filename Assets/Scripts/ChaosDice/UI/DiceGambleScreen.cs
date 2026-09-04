@@ -146,7 +146,9 @@ namespace ChaosDice
         private readonly Image[] overlayPresetImages = new Image[3];
         private readonly Image[] overlayPayoutRows = new Image[8];
         private readonly TextMeshProUGUI[] overlayPayoutTexts = new TextMeshProUGUI[8];
-        private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[8];
+        
+        private TextMeshProUGUI overlayPayoutHeader;
+private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[8];
         private readonly bool[] overlayHeldDice = new bool[5];
         private readonly GameObject[] overlayHoldLabels = new GameObject[5];
         private readonly GameObject[] overlayPayoutOutlineMarkers = new GameObject[8];
@@ -188,7 +190,14 @@ namespace ChaosDice
                 overlayDiceSpinObjects[i] = spin;
             }
 
-            CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
+            
+            var payoutHeader = FindChild(
+                diceOverlayPanel != null ? diceOverlayPanel.transform : null,
+                "DicePayoutHeader");
+            overlayPayoutHeader = payoutHeader != null
+                ? payoutHeader.GetComponent<TextMeshProUGUI>()
+                : null;
+CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
             for (var i = 0; i < overlayPayoutTexts.Length; i++)
             {
                 var row = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_PAYOUT_ROW_{i}");
@@ -208,6 +217,51 @@ namespace ChaosDice
                 }
             }
         }
+
+internal void EnsureRuntimePayoutHeader()
+        {
+            if (!Application.isPlaying || diceOverlayPanel == null || overlayPayoutHeader != null)
+            {
+                return;
+            }
+
+            var existing = FindChild(diceOverlayPanel.transform, "DicePayoutHeader");
+            if (existing != null)
+            {
+                overlayPayoutHeader = existing.GetComponent<TextMeshProUGUI>();
+                return;
+            }
+
+            var firstRow = FindChild(diceOverlayPanel.transform, "DICE_PAYOUT_ROW_0");
+            var firstRect = firstRow != null ? firstRow.GetComponent<RectTransform>() : null;
+            if (firstRect == null || firstRect.parent == null)
+            {
+                return;
+            }
+
+            var headerObject = new GameObject(
+                "DicePayoutHeader",
+                typeof(RectTransform),
+                typeof(TextMeshProUGUI));
+            headerObject.transform.SetParent(firstRect.parent, false);
+            var rect = headerObject.GetComponent<RectTransform>();
+            rect.anchorMin = firstRect.anchorMin;
+            rect.anchorMax = firstRect.anchorMax;
+            rect.pivot = firstRect.pivot;
+            rect.anchoredPosition = firstRect.anchoredPosition
+                + Vector2.up * (firstRect.sizeDelta.y * 0.72f);
+            rect.sizeDelta = new Vector2(firstRect.sizeDelta.x, 30f);
+            headerObject.transform.SetSiblingIndex(firstRect.GetSiblingIndex());
+
+            overlayPayoutHeader = headerObject.GetComponent<TextMeshProUGUI>();
+            overlayPayoutHeader.text = "족보 / 배율 / 정산";
+            overlayPayoutHeader.fontSize = 18f;
+            overlayPayoutHeader.alignment = TextAlignmentOptions.Center;
+            overlayPayoutHeader.color = ChaosDiceUiPalette.TextSecondary;
+            overlayPayoutHeader.raycastTarget = false;
+            overlayPayoutHeader.enableWordWrapping = false;
+        }
+
 
         internal void BindDiceOverlayInputs()
         {

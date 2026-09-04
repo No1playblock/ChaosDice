@@ -146,6 +146,27 @@ namespace ChaosDice.Tests
                 Is.EqualTo(0.6f).Within(Tolerance));
         }
 
+[Test]
+        public void UiCopy_UsesCountSuffixAndSeparateRuntimeOnlyLabels()
+        {
+            var root = Directory.GetCurrentDirectory();
+            var runtime = File.ReadAllText(Path.Combine(root,
+                "Assets/Scripts/ChaosDice/UI/ChaosDiceRuntimeUI.cs"));
+            var dice = File.ReadAllText(Path.Combine(root,
+                "Assets/Scripts/ChaosDice/UI/DiceGambleScreen.cs"));
+            var screen = File.ReadAllText(Path.Combine(root,
+                "Assets/Scripts/ChaosDice/UI/CombatScreenVfx.cs"));
+
+            StringAssert.Contains("$\"도박 {gamble.GamblesAvailable}회\"", runtime);
+            StringAssert.DoesNotContain("$\"도박 x{gamble.GamblesAvailable}\"", runtime);
+            StringAssert.Contains("private readonly TextMeshProUGUI[] overlayPayoutTexts = new TextMeshProUGUI[8]", dice);
+            StringAssert.Contains("private TextMeshProUGUI overlayPayoutHeader", dice);
+            StringAssert.Contains("overlayPayoutHeader.text = \"족보 / 배율 / 정산\"", dice);
+            StringAssert.Contains("EnsureRuntimeBurstDetail();", screen);
+            StringAssert.Contains("!Application.isPlaying || screenVfxLayerPanel == null || burstDetail != null", screen);
+        }
+
+
 
 
     }

@@ -339,10 +339,26 @@ burstAmount = amount != null ? amount.GetComponent<TextMeshProUGUI>() : null;
             PositionDangerWarningIcon();
         }
 
-        private void EnsureScreenVfxLayersIfMissing()
+private void EnsureScreenVfxLayersIfMissing()
         {
-            if (screenVfxLayerPanel == null || dangerVignetteLayerPanel == null) EnsureScreenVfxLayers();
+            if (screenVfxLayerPanel == null || dangerVignetteLayerPanel == null)
+                EnsureScreenVfxLayers();
+            EnsureRuntimeBurstDetail();
         }
+
+private void EnsureRuntimeBurstDetail()
+        {
+            if (!Application.isPlaying || screenVfxLayerPanel == null || burstDetail != null)
+            {
+                return;
+            }
+
+            var existing = FindChild(screenVfxLayerPanel.transform, "BurstDetail");
+            burstDetail = existing != null
+                ? existing.GetComponent<TextMeshProUGUI>()
+                : CreateScreenText("BurstDetail", screenVfxLayerPanel.transform, 34f, -70f);
+        }
+
 
         internal void SetDangerColor(float alpha)
                 {

@@ -235,19 +235,15 @@ namespace ChaosDice.Tests.EditMode
 
 
 [Test]
-        public void LosingSettlement_CountsDownStakeToPayout_InRedWithoutPlusPrefix()
+        public void LosingSettlement_ShowsNegativeNetInRed()
         {
             var amountMethod = typeof(CombatHud).GetMethod("GetSettlementDisplayAmount", StaticAny);
             Assert.That(amountMethod, Is.Not.Null);
-            var previous = 401;
             for (var i = 0; i <= 10; i++)
             {
                 var amount = (int)amountMethod.Invoke(null, new object[] { 400, 80, i / 10f, false });
-                Assert.That(amount, Is.LessThanOrEqualTo(previous));
-                previous = amount;
+                Assert.That(amount, Is.EqualTo(-320));
             }
-            Assert.That((int)amountMethod.Invoke(null, new object[] { 400, 80, 0f, false }), Is.EqualTo(400));
-            Assert.That((int)amountMethod.Invoke(null, new object[] { 400, 80, 1f, false }), Is.EqualTo(80));
 
             var host = new GameObject("SettlementLossPresentationTest");
             try
@@ -267,7 +263,7 @@ namespace ChaosDice.Tests.EditMode
 
                 var amountText = (TextMeshProUGUI)typeof(CombatHud)
                     .GetField("burstAmount", InstancePrivate).GetValue(combatHud);
-                Assert.That(amountText.text, Is.EqualTo("400"));
+                Assert.That(amountText.text, Is.EqualTo("-320"));
                 Assert.That((Color32)amountText.color, Is.EqualTo(new Color32(0xD8, 0x20, 0x00, 0xFF)));
             }
             finally

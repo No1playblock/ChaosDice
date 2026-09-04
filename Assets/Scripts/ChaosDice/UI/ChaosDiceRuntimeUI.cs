@@ -591,7 +591,9 @@ private void OnDisable()
             }
 
             ConfigureCanvasRenderMode(canvas);
-            CacheGeneratedReferences();
+            
+            DiceGamble.EnsureRuntimePayoutHeader();
+CacheGeneratedReferences();
             combatHud.EnsureScreenVfxLayers();
             ApplyEntityLayerOrder();
             BindEntityLayerRuntimeReferences();
@@ -1695,7 +1697,7 @@ private void RequestDrawReadyGlow()
                 inPrep && manager.Economy.Gold >= 10 && gamble != null && gamble.HasGambleChargeLeft);
             if (manager.State == GameState.PrepPhase && gamble != null)
             {
-                SetButtonLabel("GAMBLE 40", $"도박 x{gamble.GamblesAvailable}");
+                SetButtonLabel("GAMBLE 40", $"도박 {gamble.GamblesAvailable}회");
             }
             SetButtonLabelColor(
                 "GAMBLE 40",
