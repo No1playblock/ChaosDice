@@ -20,6 +20,7 @@ namespace ChaosDice
         internal const float SETTLEMENT_INTENSITY_CAP = 1.0f;
         internal const float SETTLEMENT_INTENSITY_GAIN = 1.0f;
         internal const float SETTLEMENT_SIZE_GAIN = 0.35f;
+        internal const float WAVE_BANNER_DURATION = 0.65f;
 private const float HP_BAR_PUNCH_DURATION = 0.18f;
 
         private readonly Func<ChaosDiceUiSkin> skinAccessor;
@@ -52,11 +53,13 @@ private readonly Action<Coroutine> stopCoroutine;
         private bool hasBurstAmountRestScale;
 private TextMeshProUGUI burstDetail;
 private TextMeshProUGUI burstAmount;
+        private TextMeshProUGUI waveBanner;
         private Image ultimateIdentityImage;
         private ParticleSystem yahtzeeConfettiParticles;
         private Coroutine settlementBurstCoroutine;
         private Coroutine ultimateCutInCoroutine;
         private Coroutine baseHpPunchCoroutine;
+        private Coroutine waveBannerCoroutine;
         private RectTransform baseHpPunchTarget;
         private float dangerPulseTime;
         private float dangerRecoveryTime;
@@ -86,6 +89,7 @@ private TextMeshProUGUI burstAmount;
         internal GameObject DangerVignetteLayerPanel => dangerVignetteLayerPanel;
         internal GameObject ScreenVfxLayerPanel => screenVfxLayerPanel;
         internal TextMeshProUGUI BurstAmount => burstAmount;
+        internal TextMeshProUGUI WaveBanner => waveBanner;
         internal bool DangerVisible => dangerVisible;
 
         internal void SetDangerVisibleForRelay(bool value)
@@ -347,6 +351,7 @@ private void EnsureScreenVfxLayersIfMissing()
             if (screenVfxLayerPanel == null || dangerVignetteLayerPanel == null)
                 EnsureScreenVfxLayers();
             EnsureRuntimeBurstDetail();
+            EnsureRuntimeWaveBanner();
         }
 
 private void EnsureRuntimeBurstDetail()
@@ -361,6 +366,20 @@ private void EnsureRuntimeBurstDetail()
                 ? existing.GetComponent<TextMeshProUGUI>()
                 : CreateScreenText("BurstDetail", screenVfxLayerPanel.transform, 34f, -70f);
         }
+
+        private void EnsureRuntimeWaveBanner()
+        {
+            if (!Application.isPlaying || screenVfxLayerPanel == null || waveBanner != null)
+            {
+                return;
+            }
+
+            var existing = FindChild(screenVfxLayerPanel.transform, "WaveBanner");
+            waveBanner = existing != null
+                ? existing.GetComponent<TextMeshProUGUI>()
+                : CreateScreenText("WaveBanner", screenVfxLayerPanel.transform, 56f, 260f);
+        }
+
 
 
         internal void SetDangerColor(float alpha)
@@ -617,6 +636,15 @@ internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
         {
             switch (signal.Kind)
             {
+                case CueKind.WaveStart:
+                    StartWaveBanner(
+                        $"WAVE {signal.Variant}",
+                        ChaosDiceDefaults.IsSpikeWave(signal.Variant) ? DangerRed : Color.white);
+                    break;
+                case CueKind.WaveClear:
+                    var clearedWave = manager != null ? manager.CurrentWave : 1;
+                    StartWaveBanner($"웨이브 {clearedWave} 방어 성공", SettlementGold);
+                    break;
                 case CueKind.UltimateActivate:
                     StartUltimateCutIn(signal.Variant);
                     break;
@@ -625,6 +653,56 @@ internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
                     break;
             }
         }
+
+        private void StartWaveBanner(string text, Color color)
+        {
+            EnsureScreenVfxLayersIfMissing();
+            StopWaveBanner();
+            if (waveBanner == null || startCoroutine == null) return;
+
+            waveBannerCoroutine = startCoroutine(RunWaveBanner(text, color));
+        }
+
+        private IEnumerator RunWaveBanner(string text, Color color)
+        {
+            waveBanner.text = text;
+            waveBanner.gameObject.SetActive(true);
+
+            var gameSpeed = manager != null ? manager.GameSpeed : 1;
+            var duration = ObjectPoolManager.ReadableDuration(
+                WAVE_BANNER_DURATION, ObjectPoolManager.MIN_READABLE_TEXT, gameSpeed);
+            var elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.deltaTime;
+                var fadeIn = Mathf.Clamp01(elapsed / 0.1f);
+                var fadeOut = 1f - Mathf.Clamp01((elapsed - duration + 0.2f) / 0.2f);
+                var visibleColor = color;
+                visibleColor.a = Mathf.Min(fadeIn, fadeOut);
+                waveBanner.color = visibleColor;
+                yield return null;
+            }
+
+            waveBanner.color = Color.clear;
+            waveBanner.gameObject.SetActive(false);
+            waveBannerCoroutine = null;
+        }
+
+        private void StopWaveBanner()
+        {
+            if (waveBannerCoroutine != null)
+            {
+                stopCoroutine?.Invoke(waveBannerCoroutine);
+                waveBannerCoroutine = null;
+            }
+
+            if (waveBanner != null)
+            {
+                waveBanner.color = Color.clear;
+                waveBanner.gameObject.SetActive(false);
+            }
+        }
+
 
         private void StartBaseHpPunch()
         {
@@ -794,6 +872,7 @@ if (burstAmount != null)
         internal void CancelScreenVfx()
         {
             StopTransientScreenVfx();
+            StopWaveBanner();
             StopBaseHpPunch();
             HideDangerVfx();
         }

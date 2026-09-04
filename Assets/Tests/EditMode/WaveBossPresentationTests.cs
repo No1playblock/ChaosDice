@@ -55,7 +55,33 @@ namespace ChaosDice.Tests
             StringAssert.Contains("spawnTimer = BOSS_LEAD_DELAY", source);
         }
 
-private static EnemyDefinition[] CreateLegacyMobQueue(
+        [Test]
+        public void WaveBanner_FitsInsideClearTransitionAndKeepsReadableFloor()
+        {
+            Assert.That(CombatScreenVfx.WAVE_BANNER_DURATION,
+                Is.LessThan(GameLoopManager.WAVE_CLEAR_TO_PREP_DELAY));
+            Assert.That(
+                ObjectPoolManager.ReadableDuration(
+                    CombatScreenVfx.WAVE_BANNER_DURATION,
+                    ObjectPoolManager.MIN_READABLE_TEXT,
+                    2) / 2f,
+                Is.GreaterThanOrEqualTo(ObjectPoolManager.MIN_READABLE_TEXT));
+        }
+
+        [Test]
+        public void WaveBanner_HandlesExistingWaveCuesWithoutAddingANewCue()
+        {
+            var source = File.ReadAllText(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "Assets/Scripts/ChaosDice/UI/CombatScreenVfx.cs"));
+            StringAssert.Contains("case CueKind.WaveStart:", source);
+            StringAssert.Contains("case CueKind.WaveClear:", source);
+            StringAssert.Contains("manager.CurrentWave", source);
+            StringAssert.Contains("EnsureRuntimeWaveBanner", source);
+            StringAssert.Contains("Application.isPlaying", source);
+        }
+
+        private static EnemyDefinition[] CreateLegacyMobQueue(
             int waveNumber, EnemyDefinition[] baseEnemies)
         {
             var kind = waveNumber % 10 == 0

@@ -218,6 +218,8 @@ namespace ChaosDice
 
     public sealed class GameLoopManager : MonoBehaviour
     {
+        internal const float WAVE_CLEAR_TO_PREP_DELAY = 0.8f;
+
         [SerializeField] private EconomySystem economy;
         [SerializeField] private BaseHPSystem baseHp;
         [SerializeField] private ScoreSystem score;
@@ -958,11 +960,16 @@ namespace ChaosDice
 
             // GDD #11 R14/E17b — 도박 횟수는 웨이브 단위로 "지급"된다(리셋 아님).
             // 미사용분은 GambleBankMax(3)까지 이월되고 초과분은 소멸한다.
-            // 여기가 지급 지점인 이유: 웨이브당 정확히 1회 실행되며 바로 다음 줄이 프렙 진입이다.
+            // 여기가 지급 지점인 이유: 웨이브당 정확히 1회 실행되며 연출 지연 후 프렙에 진입한다.
             // 라운드 경계 신호(WaveSystem.RoundBoundaryReached)에 연결하지 말 것 —
             // 그러면 5웨이브에 2회가 되어 밸런스 전제가 바뀐다.
             gamble?.GrantWaveGambles();
+            StartCoroutine(EnterPrepAfterWaveClearDelay());
+        }
 
+        private IEnumerator EnterPrepAfterWaveClearDelay()
+        {
+            yield return new WaitForSeconds(WAVE_CLEAR_TO_PREP_DELAY);
             currentWave++;
             EnterPrepPhaseOrRuleDraft();
         }
