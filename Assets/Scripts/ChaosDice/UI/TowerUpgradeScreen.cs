@@ -824,14 +824,14 @@ namespace ChaosDice
             var ratio = option.HasLoss ? $"+{tradeoffPercent}%" : $"+{purePercent}%";
             var gainValues =
                 $"<size=125%><color=#{secondaryHex}>{FormatAxisValue(option.GainAxis, definition, before)}</color> " +
-                $"<color=#{secondaryHex}>→</color> <color=#{positiveHex}>{FormatAxisValue(option.GainAxis, definition, after)}</color></size>";
+                $"<color=#{positiveHex}>{FormatAxisValue(option.GainAxis, definition, after)}</color></size>";
             var loss = string.Empty;
             if (option.HasLoss)
             {
                 var lossBefore = AxisValue(tower, definition, tower.Upgrade, option.LossAxis);
                 var lossAfter = AxisValue(tower, definition, preview, option.LossAxis);
                 loss = $"\n<color=#{redHex}>손실 {AxisName(option.LossAxis, definition)}  " +
-                       $"{FormatAxisValue(option.LossAxis, definition, lossBefore)} → " +
+                       $"{FormatAxisValue(option.LossAxis, definition, lossBefore)} " +
                        $"{FormatAxisValue(option.LossAxis, definition, lossAfter)}  -{cutPercent}%</color>";
             }
 

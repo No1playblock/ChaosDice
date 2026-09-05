@@ -9,8 +9,8 @@ namespace ChaosDice.Tests
     public sealed class BranchAxisRedesignDirectiveTests
     {
         // 구분자는 하이픈이다. 2026-08-11 "TowerUpgrade 장식 문자 제거" 결정에 따라
-        // 장식용 중점은 계속 금지한다. 2026-09-05 지시문은 실제 값 비교의 의미 기호로
-        // 유니코드 화살표를 승인했으며, TowerUpgradeValueArrowIconTests의 범위도 그 예외만 허용한다.
+        // 장식용 중점과 기하 문자는 계속 금지한다.
+
         private static readonly string[] CanonBranchNames =
         {
             "연발 - 2회 공격", "삼연발 - 3회 공격", "분산 사격 - 두 번째 탄이 다른 적",

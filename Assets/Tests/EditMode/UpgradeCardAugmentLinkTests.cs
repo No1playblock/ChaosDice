@@ -29,7 +29,7 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void UpgradeCopy_UsesUnicodeArrow_NotAsciiArrow()
+        public void UpgradeCopy_DoesNotEmbedTextArrow_BecauseStructuredCardUsesImages()
         {
             var text = FormatOption(new UpgradeOption
             {
@@ -38,7 +38,10 @@ namespace ChaosDice.Tests
                 GainAmount = UpgradeTuning.TierScale
             });
 
-            StringAssert.Contains("→", text);
+            StringAssert.DoesNotContain("→", text);
+            var source = TestSourceReader.Ui("TowerUpgradeAssets");
+            StringAssert.Contains("towerUpgradeChoiceGainValueArrows", source);
+            StringAssert.Contains("towerUpgradeChoiceLossValueArrows", source);
             StringAssert.DoesNotContain("->", text);
         }
 
