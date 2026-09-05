@@ -839,7 +839,7 @@ namespace ChaosDice
             if (close != null)
             {
                 SetInvisibleGraphic(close);
-                EnsureText(close.transform, "Glyph", "×", 0f, 0f, 72f, 72f, 48f,
+                EnsureText(close.transform, "Glyph", "x", 0f, 0f, 72f, 72f, 48f,
                     ChaosDiceUiPalette.Ink, TextAlignmentOptions.Center);
                 SetButtonTransitionNone(close);
             }

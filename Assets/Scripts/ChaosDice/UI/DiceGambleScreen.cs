@@ -612,7 +612,7 @@ internal void EnsureRuntimePayoutHeader()
 
                 if (overlayPayoutTexts[i] != null)
                 {
-                    overlayPayoutTexts[i].text = $"×{rowMultiplier:0.##}   {rowPayout:N0}";
+                    overlayPayoutTexts[i].text = $"x{rowMultiplier:0.##}   {rowPayout:N0}";
                     overlayPayoutTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
                 }
 
@@ -845,7 +845,7 @@ internal void EnsureRuntimePayoutHeader()
             if (close != null)
             {
                 SetInvisibleGraphic(close);
-                EnsureText(close.transform, "Glyph", "×", 0f, 0f, 70f, 70f, 48f,
+                EnsureText(close.transform, "Glyph", "x", 0f, 0f, 70f, 70f, 48f,
                     ChaosDiceUiPalette.Ink, TextAlignmentOptions.Center);
                 SetButtonTransitionNone(close);
             }

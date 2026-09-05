@@ -596,7 +596,7 @@ internal void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
                 ? rankDisplayName(rank)
                 : YahtzeeGambleSystem.GetPatternName(rank);
             return displayName
-                   + "  ×" + GetEffectiveMultiplier(stake, payout).ToString("0.0#");
+                   + "  x" + GetEffectiveMultiplier(stake, payout).ToString("0.0#");
         }
 
         /// <summary>
