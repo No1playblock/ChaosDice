@@ -209,14 +209,14 @@ namespace ChaosDice
             SetChildLabelText(card.transform, "Title", data.Name);
             SetChildImageSprite(card.transform, "Icon", AbilityIconSprite(MetaBranchIconKey(index)));
             var current = rank > 0 && data.Values != null && data.Values.Length >= rank ? data.Values[rank - 1] : string.Empty;
-            SetChildLabelText(card.transform, "Description", rank == 0 ? "미해금 — 강화하면 열려요." : data.Description.Replace("{v}", current));
+            SetChildLabelText(card.transform, "Description", rank == 0 ? "미해금 - 강화하면 열려요." : data.Description.Replace("{v}", current));
             SetLabelColor(card.transform, "Description", rank == 0 ? ChaosDiceUiPalette.TextDisabled : ChaosDiceUiPalette.TextBody);
             SetCommanderUpgradeV2RankPips(card.transform, rank);
 
             var next = FindChild(card.transform, "NextValue");
             if (next != null)
             {
-                var preview = rank >= CommanderUpgradeV2BranchMaxRank ? "최대 강화" : (rank == 0 ? "해금 → " : "다음 → ") + data.Values[Mathf.Clamp(rank, 0, data.Values.Length - 1)];
+                var preview = rank >= CommanderUpgradeV2BranchMaxRank ? "최대 강화" : (rank == 0 ? "해금: " : "다음: ") + data.Values[Mathf.Clamp(rank, 0, data.Values.Length - 1)];
                 SetChildLabelText(next.transform, "Text", preview);
             }
 

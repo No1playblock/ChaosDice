@@ -101,7 +101,7 @@ namespace ChaosDice
 
         public void ResetRun()
         {
-            GamblesAvailable = MaxGamblesPerWave; // 이월분 없음. AC22b ⓔ
+            GamblesAvailable = MaxGamblesPerWave; // 이월분 없음. AC22b
             hasOpenGambleEntry = false;
             openGambleEntryCommitted = false;
             ResetSessionFlags();

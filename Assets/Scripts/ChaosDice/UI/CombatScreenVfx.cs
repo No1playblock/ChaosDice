@@ -610,7 +610,7 @@ internal void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
 
 internal static string GetSettlementDetailText(int stake, int payout)
         {
-            return $"정산 {Mathf.Max(0, payout):N0} · 베팅 {Mathf.Max(0, stake):N0}";
+            return $"정산 {Mathf.Max(0, payout):N0} - 베팅 {Mathf.Max(0, stake):N0}";
         }
 
 internal static int GetSettlementGoldBefore(int stake, int currentGold)

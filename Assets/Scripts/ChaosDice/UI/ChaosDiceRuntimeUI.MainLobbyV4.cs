@@ -18,7 +18,7 @@ namespace ChaosDice
             const float rightTabX = 339.05f;
             var selectedX = selected == LobbyScreenCommanderUpgrade ? leftTabX : selected == LobbyScreenLeaderboard ? rightTabX : 0f;
             var selectedTab = AddPixelPanel(nav.transform, "SelectedTab", selectedX, 0, 338, 230, Color.white, skin != null ? skin.MainLobbyV4NavSelectedTab : null);
-            AddPixelText(selectedTab.transform, LobbySelectedPointerName, "▲", 0, 126, 56, 42, 38,
+            AddPixelText(selectedTab.transform, LobbySelectedPointerName, string.Empty, 0, 126, 56, 42, 38,
                 ChaosDiceUiPalette.HighlightSelect, TextAlignmentOptions.Center).raycastTarget = false;
             AddMainLobbyV4NavTab(nav.transform, "COMMANDERS", "\uCEE4\uB9E8\uB354 \uAC15\uD654", skin != null ? skin.MainLobbyV4CommanderIcon : null, leftTabX, selected == LobbyScreenCommanderUpgrade);
             AddMainLobbyV4NavTab(nav.transform, "LOBBY", "\uBA54\uC778 \uB85C\uBE44", skin != null ? skin.MainLobbyV4LobbyIcon : null, 0f, selected == LobbyScreenMain);

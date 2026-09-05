@@ -140,11 +140,11 @@ namespace ChaosDice
                         var badgeText = FindChild(badge.transform, "Text");
                         if (badgeText == null)
                         {
-                            AddPixelText(badge.transform, "Text", "↑강화", 0, 0, 64, 36, 20,
+                            AddPixelText(badge.transform, "Text", "강화", 0, 0, 64, 36, 20,
                                 ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
                             changed = true;
                         }
-                        changed |= SetVisualTextV2(badge, "Text", "↑강화");
+                        changed |= SetVisualTextV2(badge, "Text", "강화");
                         changed |= SetVisualTextColorV2(badge, ChaosDiceUiPalette.TextBody);
                     }
 
@@ -280,7 +280,7 @@ namespace ChaosDice
                 var nextLabel = FindFirstLabel(FindChild(next != null ? next.transform : null, "Text"));
                 if (nextLabel != null && nextLabel.text.Contains("->"))
                 {
-                    nextLabel.text = nextLabel.text.Replace("->", "→");
+                    nextLabel.text = nextLabel.text.Replace("->", "에서");
                     changed = true;
                 }
 
@@ -442,7 +442,7 @@ namespace ChaosDice
                 return SetVisualTextColorV2(pointer, ChaosDiceUiPalette.HighlightSelect);
             }
 
-            var label = AddPixelText(selected.transform, LobbySelectedPointerName, "▲", 0, 126, 56, 42, 38,
+            var label = AddPixelText(selected.transform, LobbySelectedPointerName, string.Empty, 0, 126, 56, 42, 38,
                 ChaosDiceUiPalette.HighlightSelect, TextAlignmentOptions.Center);
             label.raycastTarget = false;
             return true;

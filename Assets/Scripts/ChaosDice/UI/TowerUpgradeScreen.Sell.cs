@@ -175,7 +175,7 @@ namespace ChaosDice
             towerUpgradeSellRefundValue = AddTowerUpgradeSellSummaryRow(summary.transform, "Row_Refund", "환급", 30f);
             var divider = AddPixelPanel(summary.transform, "Divider", 0f, -26f, 712f, 3f, ChaosDiceUiPalette.Ink, null);
             divider.GetComponent<Image>().raycastTarget = false;
-            towerUpgradeSellLossValue = AddTowerUpgradeSellSummaryRow(summary.transform, "Row_Loss", "손실 ↓", -82f);
+            towerUpgradeSellLossValue = AddTowerUpgradeSellSummaryRow(summary.transform, "Row_Loss", "손실 감소", -82f);
             var lossLabel = FindFirstLabel(FindChild(FindChild(summary.transform, "Row_Loss").transform, "Label"));
             if (lossLabel != null) lossLabel.color = ChaosDiceUiPalette.TextSecondary;
             if (towerUpgradeSellLossValue != null) towerUpgradeSellLossValue.color = ChaosDiceUiPalette.TextSecondary;
@@ -250,7 +250,7 @@ namespace ChaosDice
                         : null;
                     if (confirmButton != null) confirmButton.interactable = true;
 
-                    if (towerUpgradeSellSubtitle != null) towerUpgradeSellSubtitle.text = $"슬롯 {tower.Slot + 1} · {tower.Tier}등급";
+                    if (towerUpgradeSellSubtitle != null) towerUpgradeSellSubtitle.text = $"슬롯 {tower.Slot + 1} - {tower.Tier}등급";
                     if (towerUpgradeSellInvestedValue != null) towerUpgradeSellInvestedValue.text = $"{invested:N0}";
                     if (towerUpgradeSellRefundValue != null) towerUpgradeSellRefundValue.text = $"{refund:N0}";
                     if (towerUpgradeSellLossValue != null) towerUpgradeSellLossValue.text = $"-{loss:N0}";

@@ -235,9 +235,9 @@ namespace ChaosDice
                     summaryImage.color = Color.clear;
                     summaryImage.raycastTarget = false;
                 }
-                EnsureLifetimeSummaryCard(summary.transform, "LifetimeCardYacht", "YachtCard", "Yacht", "👑", -287f, "0회");
-                EnsureLifetimeSummaryCard(summary.transform, "LifetimeCardHighest", "HighestCard", "Highest", "🪙", 0f, "0");
-                EnsureLifetimeSummaryCard(summary.transform, "LifetimeCardTotal", "TotalCard", "Total", "🎲", 287f, "0회");
+                EnsureLifetimeSummaryCard(summary.transform, "LifetimeCardYacht", "YachtCard", "Yacht", "야추", -287f, "0회");
+                EnsureLifetimeSummaryCard(summary.transform, "LifetimeCardHighest", "HighestCard", "Highest", "최고", 0f, "0");
+                EnsureLifetimeSummaryCard(summary.transform, "LifetimeCardTotal", "TotalCard", "Total", "누적", 287f, "0회");
                 var runWave = FindChild(hands.transform, "RunWave");
                 if (runWave != null && runWave.transform.parent != hands.transform)
                 {
@@ -577,7 +577,7 @@ namespace ChaosDice
             }
 
             var pointerName = GetInGameProfileSelectedPointerName(tabName);
-            var pointer = EnsureText(sheet, pointerName, "▼", tabRect != null ? tabRect.anchoredPosition.x : 0f,
+            var pointer = EnsureText(sheet, pointerName, string.Empty, tabRect != null ? tabRect.anchoredPosition.x : 0f,
                 InGameProfileSelectedPointerY, 40f, 24f, 24f, ChaosDiceUiPalette.Ink, TextAlignmentOptions.Center);
             pointer.raycastTarget = false;
             selectedCheck.transform.SetAsLastSibling();
@@ -672,13 +672,13 @@ namespace ChaosDice
             var ultimate = FindChild(root.transform, "UltimateBlock");
             if (passive != null)
             {
-                SetChildLabelText(passive.transform, "Title", "패시브 · " + GetCommanderAbilityNameV2(commander, false));
+                SetChildLabelText(passive.transform, "Title", "패시브 - " + GetCommanderAbilityNameV2(commander, false));
                 SetChildLabelText(passive.transform, "Description", GetCommanderAbilityDescriptionV2(commander, false));
                 SetChildLabelText(passive.transform, "Rank", "강화 " + GetCommanderTrackRankV2(commander, false) + "/" + (MetaConstants.MAX_RANK * 3));
             }
             if (ultimate != null)
             {
-                SetChildLabelText(ultimate.transform, "Title", "궁극기 · " + GetCommanderAbilityNameV2(commander, true));
+                SetChildLabelText(ultimate.transform, "Title", "궁극기 - " + GetCommanderAbilityNameV2(commander, true));
                 SetChildLabelText(ultimate.transform, "Description", GetCommanderAbilityDescriptionV2(commander, true));
 
                 var charge = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateCharge : 0;
@@ -770,7 +770,7 @@ namespace ChaosDice
                 SetChildLabelText(summary.transform, "Yacht", record.YachtCount.ToString("N0") + "회");
                 SetChildLabelText(summary.transform, "Highest", record.HighestPayout.ToString("N0"));
                 SetChildLabelText(summary.transform, "Total", record.TotalGambles.ToString("N0") + "회");
-                SetChildLabelText(summary.transform, "RunWave", "현재 런 · 웨이브 " + manager.CurrentWave);
+                SetChildLabelText(summary.transform, "RunWave", "현재 런 - 웨이브 " + manager.CurrentWave);
             }
         }
 

@@ -456,10 +456,10 @@ namespace ChaosDice
         private void RefreshUpgradeHeader(TowerInstance tower, TowerDefinition definition)
         {
             towerUpgradeTitle.text = FactionName(tower.Faction, definition);
-            towerUpgradeStatus.text = $"슬롯 {tower.Slot + 1} · {AttackTypeShort(definition.AttackType)}";
-            towerUpgradeTier.text = tower.Tier <= 0 ? "◇ 기본" : $"◇ {tower.Tier}등급";
+            towerUpgradeStatus.text = $"슬롯 {tower.Slot + 1} - {AttackTypeShort(definition.AttackType)}";
+            towerUpgradeTier.text = tower.Tier <= 0 ? "기본" : $"{tower.Tier}등급";
             var branchCount = (tower.Upgrade.Branch1 >= 0 ? 1 : 0) + (tower.Upgrade.Branch2 >= 0 ? 1 : 0);
-            towerUpgradePath.text = branchCount == 0 ? "◇ 갈래 없음" : branchCount == 1 ? "◇ 갈래 1/2" : "◇ 갈래 2/2";
+            towerUpgradePath.text = branchCount == 0 ? "갈래 없음" : branchCount == 1 ? "갈래 1/2" : "갈래 2/2";
             var pathChip = towerUpgradePath.transform.parent.GetComponent<Image>();
             if (pathChip != null)
             {
@@ -550,7 +550,7 @@ namespace ChaosDice
                         if (tierLabel != null)
                         {
                             tierLabel.gameObject.SetActive(true);
-                            tierLabel.text = $"◇ {occupant.Tier}";
+                            tierLabel.text = $"{occupant.Tier}";
                             tierLabel.color = enabledTierColor;
                         }
 
