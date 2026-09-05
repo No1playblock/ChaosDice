@@ -215,10 +215,10 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void T18_RailTierGlyphIsHollowDiamond()
+        public void T18_RailTierTextDoesNotUseDecorativeGlyph()
         {
             var source = TestSourceReader.Ui("TowerUpgradeOverlay");
-            StringAssert.Contains("tierLabel.text = $\"◇ {occupant.Tier}\";", source);
+            StringAssert.Contains("tierLabel.text = $\"{occupant.Tier}\";", source);
             StringAssert.DoesNotContain("tierLabel.text = $\"◈", source);
         }
 

@@ -173,7 +173,7 @@ namespace ChaosDice
                     towerUpgradePortrait.raycastTarget = false;
                     towerUpgradePortrait.gameObject.SetActive(false);
 
-                    towerUpgradeTitle = AddPixelText(towerSummarySection, "FactionName", "媛쒖껜 媛뺥솕", 75f, 32f, 550.3116f, 72.4948f, 64, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
+                    towerUpgradeTitle = AddPixelText(towerSummarySection, "FactionName", "개체 강화", 75f, 32f, 550.3116f, 72.4948f, 64, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
                     towerUpgradeStatus = AddPixelText(towerSummarySection, "TowerStatus", string.Empty, 82.5109f, -36f, 380f, 44.4948f, 36, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
                     var tierChip = AddPixelPanel(towerSummarySection, "TierBadge", -126.16f, -99f, 148f, 58.4948f, ChaosDiceUiPalette.HighlightSelect, null);
                     tierChip.GetComponent<Image>().raycastTarget = false;
@@ -218,9 +218,6 @@ namespace ChaosDice
                     var branchIcon = AddPixelImage(towerUpgradeBranchChip.transform, "BranchIcon", null, -92f, 0f, 56f, 50f, Color.white, true);
                     branchIcon.raycastTarget = false;
                     AddPixelText(towerUpgradeBranchChip.transform, "Text", "\uAC08\uB798 \uACE0\uB974\uAE30", 22f, 0f, 180f, 48f, 36, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-        /*
-                    AddPixelText(towerUpgradeBranchChip.transform, "Text", "媛덈옒 怨좊Ⅴ湲?, 22f, 0f, 180f, 48f, 36, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-        */
                     var priceValue = AddPixelPanel(priceBox.transform, "PriceValue", 0f, -39f, 267.891f, 92f, Color.clear, null);
                     priceValue.GetComponent<Image>().raycastTarget = false;
                     towerUpgradePriceCoin = AddPixelImage(priceValue.transform, "PriceCoin", skin != null ? skin.InGameHudGoldIcon : null, -88f, 0f, 82f, 82f, Color.white, true);
@@ -231,7 +228,7 @@ namespace ChaosDice
                     divider.GetComponent<Image>().raycastTarget = false;
                     towerUpgradePriceAfter = AddPixelText(priceBox.transform, "PriceAfter", string.Empty, 0f, -148f, 280f, 40f, 28, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
 
-                    AddPixelText(boardRailSection, "RailCaption", "??蹂대뱶", 0f, 115f, 1000f, 39.52f, 44, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+                    AddPixelText(boardRailSection, "RailCaption", "내 보드", 0f, 115f, 1000f, 39.52f, 44, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
                     for (var i = 0; i < SlotLayout.Count; i++)
                     {
                         var railX = (i - (SlotLayout.Count - 1) * 0.5f) * 168f;
@@ -249,11 +246,11 @@ namespace ChaosDice
                         towerUpgradeRailCoins[i] = AddPixelImage(cell.transform, "PriceCoin", skin != null ? skin.InGameHudGoldIcon : null, -50.6f, -58.6f, 44f, 43.52f, Color.white, true);
                         towerUpgradeRailCoins[i].raycastTarget = false;
                         towerUpgradeRailCoins[i].gameObject.SetActive(false);
-                        towerUpgradeRailPriceLabels[i] = AddPixelText(cell.transform, "Price", "鍮꾩뙂", 19.6161f, -57.6f, 90.1678f, 45.52f, 44, ChaosDiceUiPalette.TextDisabled, TextAlignmentOptions.Right);
+                        towerUpgradeRailPriceLabels[i] = AddPixelText(cell.transform, "Price", string.Empty, 19.6161f, -57.6f, 90.1678f, 45.52f, 44, ChaosDiceUiPalette.TextDisabled, TextAlignmentOptions.Right);
                         towerUpgradeRailCells[i] = cell;
                     }
 
-                    towerUpgradePayButton = MakePixelButton(actionSection, "UPGRADE_PAY", "媛뺥솕?섍린", 0f, -493f, 1000f, 160f, ChaosDiceUiPalette.BtnBuild, 80, null, UiCommand.UpgradePay).gameObject;
+                    towerUpgradePayButton = MakePixelButton(actionSection, "UPGRADE_PAY", "강화하기", 0f, -493f, 1000f, 160f, ChaosDiceUiPalette.BtnBuild, 80, null, UiCommand.UpgradePay).gameObject;
                     towerUpgradePayText = FindFirstLabel(towerUpgradePayButton);
                     if (towerUpgradePayText != null) towerUpgradePayText.color = ChaosDiceUiPalette.TextOnDark;
                 }

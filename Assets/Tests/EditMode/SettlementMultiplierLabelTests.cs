@@ -26,9 +26,9 @@ namespace ChaosDice.Tests
 
             var label = screenVfx.GetSettlementLabel(YahtzeeRank.Straight, 50, 193);
 
-            Assert.That(label, Is.EqualTo("스트레이트  ×3.86"));
+            Assert.That(label, Is.EqualTo("스트레이트  x3.86"));
             StringAssert.DoesNotContain("Straight", label);
-            StringAssert.DoesNotContain("×2.2", label);
+            StringAssert.DoesNotContain("x2.2", label);
         }
 
         [TestCase(YahtzeeRank.None, "꽝")]
@@ -49,7 +49,7 @@ namespace ChaosDice.Tests
 
             Assert.That(
                 screenVfx.GetSettlementLabel(YahtzeeRank.Straight, 50, 193),
-                Is.EqualTo("Straight  ×3.86"));
+                Is.EqualTo("Straight  x3.86"));
         }
 
         [Test]
@@ -63,7 +63,7 @@ namespace ChaosDice.Tests
             Assert.That(payout / (float)stake, Is.EqualTo(multiplier).Within(Tolerance));
             Assert.That(payout - stake, Is.EqualTo(net));
             Assert.That(CombatScreenVfx.GetSettlementDetailText(stake, payout),
-                Is.EqualTo("정산 193 · 베팅 50"));
+                Is.EqualTo("정산 193 - 베팅 50"));
         }
 
         private static CombatScreenVfx CreateScreenVfx(

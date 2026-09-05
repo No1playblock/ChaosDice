@@ -16,7 +16,7 @@ namespace ChaosDice.Tests
             Assert.That(displayed, Is.EqualTo(14));
             Assert.That(ChaosDiceUGUIHelpers.FormatSigned(displayed), Is.EqualTo("+14"));
             Assert.That(CombatScreenVfx.GetSettlementDetailText(12, 26),
-                Is.EqualTo("정산 26 · 베팅 12"));
+                Is.EqualTo("정산 26 - 베팅 12"));
         }
 
         [Test]
@@ -27,7 +27,7 @@ namespace ChaosDice.Tests
             Assert.That(displayed, Is.EqualTo(-50));
             Assert.That(ChaosDiceUGUIHelpers.FormatSigned(displayed), Is.EqualTo("-50"));
             Assert.That(CombatScreenVfx.GetSettlementDetailText(50, 0),
-                Is.EqualTo("정산 0 · 베팅 50"));
+                Is.EqualTo("정산 0 - 베팅 50"));
         }
 
         [Test]
