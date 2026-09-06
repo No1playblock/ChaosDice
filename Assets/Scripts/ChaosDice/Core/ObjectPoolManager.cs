@@ -78,6 +78,18 @@ namespace ChaosDice
         public float LastSize;
     }
 
+    internal sealed class EnemyDeathVfxItem
+    {
+        public GameObject View;
+        public RectTransform RectTransform;
+        public Image Image;
+        public Sprite[] Frames;
+        public float AnimationDuration;
+        public float FadeDuration;
+        public float HitFlashDuration;
+        public float Elapsed;
+    }
+
     internal enum TowerImpactVfxKind
     {
         Shard,
@@ -372,6 +384,13 @@ namespace ChaosDice
         internal const float MIN_READABLE_FLASH = 0.15f;
         internal const float MIN_READABLE_TEXT = 0.25f;
         internal const int PROJECTILE_MAX_ACTIVE = 40;
+        internal const float DEATH_ANIM_FPS = 15f;
+        internal const float DEATH_FADE_DURATION = 0.15f;
+        internal const int DEATH_MAX_ACTIVE = 12;
+        private const int PigeonDeathFrameCount = 4;
+        private const int SquirrelDeathFrameCount = 6;
+        private const int RaccoonDeathFrameCount = 6;
+        private const int CoyoteDeathFrameCount = 6;
         
         
         private const float CRIT_IMPACT_BASE_SIZE = 0.48f;
@@ -424,6 +443,7 @@ namespace ChaosDice
 
         private readonly List<TierBadgePulseItem> activeTierBadgePulses = new List<TierBadgePulseItem>();
         private readonly List<CombatVfxItem> activeCombatVfx = new List<CombatVfxItem>();
+        private readonly List<EnemyDeathVfxItem> activeEnemyDeathVfx = new List<EnemyDeathVfxItem>(DEATH_MAX_ACTIVE);
         private readonly Queue<FieldVfxItem> fieldVfxPool = new Queue<FieldVfxItem>();
         private readonly List<FieldVfxItem> activeFieldVfx = new List<FieldVfxItem>();
         private readonly Dictionary<TowerCombat.AreaDotField, FieldVfxItem> fieldVfxByField = new Dictionary<TowerCombat.AreaDotField, FieldVfxItem>();
@@ -451,6 +471,10 @@ namespace ChaosDice
         
         private GameObject upgradeBurstParticlesPrefab;
         private GameObject spawnPopParticlesPrefab;
+        private Sprite[] pigeonDeathSprites;
+        private Sprite[] squirrelDeathSprites;
+        private Sprite[] raccoonDeathSprites;
+        private Sprite[] coyoteDeathSprites;
         private Sprite curseMarkSprite;
         private bool curseMarkSpriteLoadAttempted;
         private Sprite fieldSprite;
@@ -639,6 +663,7 @@ namespace ChaosDice
         {
             UpdatePendingCombatParticles(Time.deltaTime);
             UpdateCombatVfx(Time.deltaTime);
+            UpdateEnemyDeathVfx(Time.deltaTime);
             UpdatePersistentFieldVfx(Time.deltaTime);
             UpdateTierBadgePulses(Time.deltaTime);
             UpdateTowerRangeTransition(Time.unscaledDeltaTime);
@@ -694,6 +719,7 @@ namespace ChaosDice
             upgradeRangeIndicator = null;
             upgradeRangeIndicatorDisc = null;
             upgradeRangeDots = null;
+            ClearEnemyDeathVfx();
             ClearCombatVfx();
             ClearCombatParticles();
             ClearRuleMarkers();
@@ -910,6 +936,7 @@ namespace ChaosDice
             GameCueBus.OnGameCue -= HandleCombatVfxCue;
             GameLoopManager.OnStateChanged -= HandleGameStateChanged;
             activeTowerViews.Clear();
+            ClearEnemyDeathVfx();
             ClearPersistentFieldVfx();
         }
 
@@ -2084,6 +2111,11 @@ namespace ChaosDice
                     EmitSpawnPop(signal.WorldPos, faction, FindActiveTowerView(faction, signal.WorldPos));
                     break;
                 }
+                case CueKind.EnemyKill:
+                {
+                    PlayEnemyDeath(signal.WorldPos, DecodeEnemyDeathArchetype(signal.Magnitude));
+                    break;
+                }
                 case CueKind.LeakDamage:
                 {
                     PlayBaseHitImpact(signal.WorldPos, signal.Magnitude, signal.Variant);
@@ -2091,6 +2123,298 @@ namespace ChaosDice
                 }
             }
         }
+
+        private void PlayEnemyDeath(Vector2 worldPosition, EnemyArchetype archetype)
+        {
+            if (activeUiRoot == null)
+            {
+                return;
+            }
+
+            var frames = GetEnemyDeathSprites(archetype);
+            if (!HasAllEnemyDeathFrames(frames, GetEnemyDeathFrameCount(archetype)))
+            {
+                Debug.LogError("[ObjectPoolManager] Missing enemy death sprite frames for " + archetype + ".");
+                return;
+            }
+
+            ReserveEnemyDeathSlot();
+            var view = GetCombatImageView("EnemyDeath_" + archetype);
+            if (view == null)
+            {
+                return;
+            }
+
+            var rect = view.GetComponent<RectTransform>();
+            var image = view.GetComponent<Image>();
+            if (rect == null || image == null)
+            {
+                Debug.LogError("[ObjectPoolManager] CombatVfxImage prefab is missing RectTransform or Image.", view);
+                view.SetActive(false);
+                return;
+            }
+
+            var nominalDuration = GetEnemyDeathNominalDuration(archetype);
+            var readableDuration = ReadableDuration(nominalDuration, MIN_READABLE_TEXT, GetGameSpeed());
+            var durationScale = readableDuration / nominalDuration;
+            var item = new EnemyDeathVfxItem
+            {
+                View = view,
+                RectTransform = rect,
+                Image = image,
+                Frames = frames,
+                AnimationDuration = GetEnemyDeathFrameCount(archetype) / DEATH_ANIM_FPS * durationScale,
+                FadeDuration = DEATH_FADE_DURATION * durationScale,
+                HitFlashDuration = ReadableDuration(
+                    WaveSystem.HIT_FLASH_DURATION,
+                    MIN_READABLE_FLASH,
+                    GetGameSpeed()),
+                Elapsed = 0f
+            };
+
+            var pixelHeight = Mathf.Max(48f, WaveSystem.GetEnemyVisualHeight(archetype) * PixelsPerWorldUnit);
+            rect.anchoredPosition = WorldToUiPosition(worldPosition);
+            rect.sizeDelta = new Vector2(pixelHeight, pixelHeight);
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.one;
+            image.sprite = frames[0];
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            image.enabled = true;
+            activeEnemyDeathVfx.Add(item);
+            ApplyEnemyDeathVfx(item);
+
+            // TODO(사망 파티클): GDD 11-B 3 - 전용 파티클 아트가 아직 없다(2026-09-06).
+            // 아트가 나오면 사망 애니메이션 시작과 동시에 여기서 재생한다.
+            // 피격 임팩트를 재사용하지 않는다.
+        }
+
+        private void ReserveEnemyDeathSlot()
+        {
+            while (activeEnemyDeathVfx.Count >= DEATH_MAX_ACTIVE)
+            {
+                var oldest = activeEnemyDeathVfx[0];
+                activeEnemyDeathVfx.RemoveAt(0);
+                ReleaseEnemyDeathVfx(oldest);
+            }
+        }
+
+        private void UpdateEnemyDeathVfx(float deltaTime)
+        {
+            deltaTime = Mathf.Max(0f, deltaTime);
+            for (var i = activeEnemyDeathVfx.Count - 1; i >= 0; i--)
+            {
+                var item = activeEnemyDeathVfx[i];
+                if (item == null || item.View == null || item.Image == null)
+                {
+                    activeEnemyDeathVfx.RemoveAt(i);
+                    ReleaseEnemyDeathVfx(item);
+                    continue;
+                }
+
+                item.Elapsed += deltaTime;
+                ApplyEnemyDeathVfx(item);
+                if (item.Elapsed >= item.AnimationDuration + item.FadeDuration)
+                {
+                    activeEnemyDeathVfx.RemoveAt(i);
+                    ReleaseEnemyDeathVfx(item);
+                }
+            }
+
+            SortEnemyDeathViewsBelowLivingEnemies();
+        }
+
+        private static void ApplyEnemyDeathVfx(EnemyDeathVfxItem item)
+        {
+            if (item == null || item.Image == null || item.Frames == null || item.Frames.Length == 0)
+            {
+                return;
+            }
+
+            float alpha;
+            if (item.Elapsed < item.AnimationDuration)
+            {
+                var animationProgress = Mathf.Clamp01(item.Elapsed / Mathf.Max(0.01f, item.AnimationDuration));
+                var frameIndex = Mathf.Min(
+                    item.Frames.Length - 1,
+                    Mathf.FloorToInt(animationProgress * item.Frames.Length));
+                item.Image.sprite = item.Frames[frameIndex];
+                alpha = 1f;
+            }
+            else
+            {
+                item.Image.sprite = item.Frames[item.Frames.Length - 1];
+                var fadeProgress = Mathf.Clamp01(
+                    (item.Elapsed - item.AnimationDuration) / Mathf.Max(0.01f, item.FadeDuration));
+                alpha = 1f - fadeProgress;
+            }
+
+            var color = Color.white;
+            if (item.Elapsed < item.HitFlashDuration)
+            {
+                var flashProgress = Mathf.Clamp01(item.Elapsed / Mathf.Max(0.01f, item.HitFlashDuration));
+                color = Color.Lerp(
+                    Color.white,
+                    WaveSystem.HIT_FLASH_COLOR,
+                    WaveSystem.HIT_FLASH_STRENGTH * (1f - flashProgress));
+            }
+
+            color.a = alpha;
+            item.Image.color = color;
+        }
+
+        private void SortEnemyDeathViewsBelowLivingEnemies()
+        {
+            if (activeUiRoot == null || activeEnemyDeathVfx.Count == 0)
+            {
+                return;
+            }
+
+            var firstLivingEnemyIndex = activeUiRoot.childCount;
+            for (var i = 0; i < activeUiRoot.childCount; i++)
+            {
+                var child = activeUiRoot.GetChild(i);
+                var pooled = child != null ? child.GetComponent<PooledView>() : null;
+                if (child != null
+                    && child.gameObject.activeSelf
+                    && pooled != null
+                    && pooled.Kind == PooledViewKind.Enemy)
+                {
+                    firstLivingEnemyIndex = i;
+                    break;
+                }
+            }
+
+            if (firstLivingEnemyIndex >= activeUiRoot.childCount && enemyOverlayRoot != null)
+            {
+                firstLivingEnemyIndex = enemyOverlayRoot.GetSiblingIndex();
+            }
+
+            for (var i = 0; i < activeEnemyDeathVfx.Count; i++)
+            {
+                var view = activeEnemyDeathVfx[i].View;
+                if (view == null || !view.activeSelf || view.transform.parent != activeUiRoot)
+                {
+                    continue;
+                }
+
+                var targetIndex = Mathf.Clamp(firstLivingEnemyIndex + i, 0, activeUiRoot.childCount - 1);
+                view.transform.SetSiblingIndex(targetIndex);
+            }
+        }
+
+        private void ReleaseEnemyDeathVfx(EnemyDeathVfxItem item)
+        {
+            if (item == null || item.View == null)
+            {
+                return;
+            }
+
+            if (item.Image != null)
+            {
+                item.Image.sprite = null;
+                item.Image.color = Color.white;
+                item.Image.raycastTarget = false;
+                item.Image.enabled = false;
+            }
+
+            item.View.SetActive(false);
+            item.View.transform.SetParent(inactiveRoot, false);
+            combatImagePool.Enqueue(item.View);
+        }
+
+        private void ClearEnemyDeathVfx()
+        {
+            for (var i = activeEnemyDeathVfx.Count - 1; i >= 0; i--)
+            {
+                ReleaseEnemyDeathVfx(activeEnemyDeathVfx[i]);
+            }
+
+            activeEnemyDeathVfx.Clear();
+        }
+
+        private Sprite[] GetEnemyDeathSprites(EnemyArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case EnemyArchetype.Runner:
+                    LoadEnemyDeathSprites(ref squirrelDeathSprites, "squirrel", SquirrelDeathFrameCount);
+                    return squirrelDeathSprites;
+                case EnemyArchetype.Brute:
+                    LoadEnemyDeathSprites(ref raccoonDeathSprites, "raccoon", RaccoonDeathFrameCount);
+                    return raccoonDeathSprites;
+                case EnemyArchetype.Boss:
+                    LoadEnemyDeathSprites(ref coyoteDeathSprites, "coyote", CoyoteDeathFrameCount);
+                    return coyoteDeathSprites;
+                default:
+                    LoadEnemyDeathSprites(ref pigeonDeathSprites, "pigeon", PigeonDeathFrameCount);
+                    return pigeonDeathSprites;
+            }
+        }
+
+        private static void LoadEnemyDeathSprites(ref Sprite[] frames, string resourceName, int frameCount)
+        {
+            if (frames == null || frames.Length != frameCount)
+            {
+                frames = new Sprite[frameCount];
+            }
+
+            for (var i = 0; i < frames.Length; i++)
+            {
+                if (frames[i] == null)
+                {
+                    frames[i] = Resources.Load<Sprite>(
+                        "EnemyDeath/" + resourceName + "/enemy_" + resourceName + "_death_f" + (i + 1).ToString("00"));
+                }
+            }
+        }
+
+        private static bool HasAllEnemyDeathFrames(Sprite[] frames, int expectedCount)
+        {
+            if (frames == null || frames.Length != expectedCount)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < frames.Length; i++)
+            {
+                if (frames[i] == null)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        internal static int GetEnemyDeathFrameCount(EnemyArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case EnemyArchetype.Runner:
+                    return SquirrelDeathFrameCount;
+                case EnemyArchetype.Brute:
+                    return RaccoonDeathFrameCount;
+                case EnemyArchetype.Boss:
+                    return CoyoteDeathFrameCount;
+                default:
+                    return PigeonDeathFrameCount;
+            }
+        }
+
+        internal static EnemyArchetype DecodeEnemyDeathArchetype(float magnitude)
+        {
+            var value = Mathf.RoundToInt(magnitude);
+            return value >= (int)EnemyArchetype.Grunt && value <= (int)EnemyArchetype.Boss
+                ? (EnemyArchetype)value
+                : EnemyArchetype.Grunt;
+        }
+
+        internal static float GetEnemyDeathNominalDuration(EnemyArchetype archetype)
+        {
+            return GetEnemyDeathFrameCount(archetype) / DEATH_ANIM_FPS + DEATH_FADE_DURATION;
+        }
+
 
         /// <summary>기지 피격 연출(유형 12). 위치는 성벽 크레스트, 강도는 잃은 HP 비율에 비례한다.</summary>
         private void PlayBaseHitImpact(Vector2 crestWorldPosition, float magnitude, int leakDamage)

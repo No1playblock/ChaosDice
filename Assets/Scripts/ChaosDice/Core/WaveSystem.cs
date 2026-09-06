@@ -19,9 +19,9 @@ namespace ChaosDice
         internal const float LaneSpeedBase = 0.085f;
         internal const float BaseSpawnInterval = 0.8f;
         internal const float BOSS_LEAD_DELAY = 2.0f;
-        private const float HIT_FLASH_DURATION = 0.12f;
-        private static readonly Color HIT_FLASH_COLOR = new Color32(0xD8, 0x20, 0x00, 0xFF);
-        private const float HIT_FLASH_STRENGTH = 0.85f;
+        internal const float HIT_FLASH_DURATION = 0.12f;
+        internal static readonly Color HIT_FLASH_COLOR = new Color32(0xD8, 0x20, 0x00, 0xFF);
+        internal const float HIT_FLASH_STRENGTH = 0.85f;
 
         public static IReadOnlyList<int> RuleDraftWaves => RuleDraftWaveSchedule;
 
@@ -404,13 +404,17 @@ namespace ChaosDice
             enemies.Remove(enemy);
             ReleaseEnemyView(enemy);
             EnemyKilled?.Invoke(enemy);
+            var archetype = enemy.Definition != null
+                ? enemy.Definition.Archetype
+                : EnemyArchetype.Grunt;
             var variant = 0;
             if (enemy.Definition != null)
             {
                 if (enemy.Definition.Archetype == EnemyArchetype.Boss) variant = 2;
                 else if (enemy.Definition.Archetype == EnemyArchetype.Brute) variant = 1;
             }
-            GameCueBus.Emit(CueKind.EnemyKill, enemy.Position, variant: variant);
+            // Magnitude carries the archetype in addition to the existing audio tier variant.
+            GameCueBus.Emit(CueKind.EnemyKill, enemy.Position, magnitude: (float)archetype, variant: variant);
             Changed?.Invoke();
         }
 
@@ -617,7 +621,7 @@ namespace ChaosDice
             }
         }
 
-        private static float GetEnemyVisualHeight(EnemyArchetype archetype)
+        internal static float GetEnemyVisualHeight(EnemyArchetype archetype)
         {
             const float gruntHeight = 0.92f;
             switch (archetype)
