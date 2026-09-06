@@ -16,7 +16,6 @@ namespace ChaosDice
         private Image ultimateReadyGlow;
         private RectTransform inGameProfileReadyRect;
         private RectTransform ultimateButtonRect;
-        private Outline ultimateReadyOutline;
         private bool ultimateReadyForVisuals;
 
         internal UltimateRingWidget(
@@ -55,28 +54,6 @@ namespace ChaosDice
             return ultimateButtonRect;
         }
 
-        /// <summary>
-        /// READY 외곽선을 지연 해석한다. 리트로핏에서만 채우면 CombatHud가
-        /// 재생성될 때(CacheGeneratedReferences) 사라져 발광이 켜지지 않는다.
-        /// </summary>
-        private Outline ResolveUltimateReadyOutline()
-        {
-            if (ultimateReadyOutline != null)
-            {
-                return ultimateReadyOutline;
-            }
-
-            if (ultimateRingBackground == null)
-            {
-                return null;
-            }
-
-            ultimateReadyOutline = GetOrAddComponent<Outline>(ultimateRingBackground.gameObject);
-            ConfigureOutline(ultimateReadyOutline, ChaosDiceUiPalette.UltReady, 8f);
-            ultimateReadyOutline.enabled = false;
-            return ultimateReadyOutline;
-        }
-
         internal void RetrofitUltimateRingVisuals()
         {
             var actionBar = FindChild(runPanel != null ? runPanel.transform : null, "Buttons");
@@ -106,9 +83,6 @@ namespace ChaosDice
             if (ultimateRingBackground != null)
             {
                 ultimateRingBackground.color = ChaosDiceUiPalette.BgWallSlot;
-                ultimateReadyOutline = GetOrAddComponent<Outline>(backgroundObject);
-                ConfigureOutline(ultimateReadyOutline, ChaosDiceUiPalette.UltReady, 8f);
-                ultimateReadyOutline.enabled = false;
             }
 
             var fillObject = FindChild(ultimate.transform, "UltimateRingFill");
@@ -141,12 +115,6 @@ namespace ChaosDice
             if (ultimateRingBackground != null)
             {
                 ultimateRingBackground.color = ChaosDiceUiPalette.BgWallSlot;
-            }
-
-            var readyOutline = ResolveUltimateReadyOutline();
-            if (readyOutline != null)
-            {
-                readyOutline.enabled = ready;
             }
 
             var buttonRect = ResolveUltimateButtonRect();
