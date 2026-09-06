@@ -138,10 +138,11 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void KillCue_CarriesArchetypeWithoutChangingAudioVariant()
+        public void KillCue_KeepsUnitMagnitudeAndRoutesArchetypeViaEnemyKilled()
         {
             var owner = new GameObject("EnemyDeathKillCueTest");
             GameCueSignal captured = default;
+            EnemyRuntime killedEnemy = null;
             var cueCount = 0;
             var killCount = 0;
             GameCueHandler cueHandler = delegate(in GameCueSignal signal)
@@ -150,7 +151,11 @@ namespace ChaosDice.Tests
                 captured = signal;
                 cueCount++;
             };
-            System.Action<EnemyRuntime> killHandler = enemy => killCount++;
+            System.Action<EnemyRuntime> killHandler = enemy =>
+            {
+                killedEnemy = enemy;
+                killCount++;
+            };
             GameCueBus.OnGameCue += cueHandler;
             WaveSystem.EnemyKilled += killHandler;
             try
@@ -163,8 +168,19 @@ namespace ChaosDice.Tests
                 Assert.That(wave.DamageEnemy(enemy, 1f), Is.False);
                 Assert.That(killCount, Is.EqualTo(1));
                 Assert.That(cueCount, Is.EqualTo(1));
-                Assert.That(captured.Magnitude, Is.EqualTo((float)EnemyArchetype.Boss));
+                Assert.That(captured.Magnitude, Is.EqualTo(1f));
                 Assert.That(captured.Variant, Is.EqualTo(2));
+                Assert.That(killedEnemy, Is.SameAs(enemy));
+
+                WithPool((pool, root) =>
+                {
+                    Invoke(pool, "HandleEnemyKilledForVfx", killedEnemy);
+                    var item = GetDeathItem(pool, 0);
+                    Assert.That(item.Frames.Length, Is.EqualTo(6));
+                    Assert.That(
+                        item.AnimationDuration + item.FadeDuration,
+                        Is.EqualTo(0.75f).Within(0.01f));
+                });
             }
             finally
             {
