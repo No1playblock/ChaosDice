@@ -612,7 +612,7 @@ internal void EnsureRuntimePayoutHeader()
 
                 if (overlayPayoutTexts[i] != null)
                 {
-                    overlayPayoutTexts[i].text = $"x{rowMultiplier:0.##}   {rowPayout:N0}";
+                    overlayPayoutTexts[i].text = FormatPayoutRow(overlayStake, rowMultiplier, rowPayout);
                     overlayPayoutTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
                 }
 
@@ -630,6 +630,11 @@ internal void EnsureRuntimePayoutHeader()
                 }
             }
         }
+        private static string FormatPayoutRow(int stake, float multiplier, int payout)
+        {
+            return $"{stake:N0} x {multiplier:0.##} = {payout:N0}";
+        }
+
 
         private int[] BuildStableDiceHighlightGroups(int[] diceValues, YahtzeeRank rank)
         {
