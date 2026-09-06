@@ -323,47 +323,40 @@ namespace ChaosDice
         }
 
         private void RefreshTowerUpgradeAssetBranches(TowerInstance tower, TowerUpgradeSystem upgrades)
+        {
+            for (var i = 0; i < towerUpgradeBranchIllustrations.Length; i++)
+            {
+                var option = upgrades != null ? upgrades.Options[i] : null;
+                var show = option != null;
+                // TODO(data): 갈래 확정 후 CSV 이관.
+                var id = show ? Mathf.Clamp(option.BranchId, 0, BranchNames.Length - 1) : 0;
+
+                if (towerUpgradeBranchTitleTexts[i] != null)
                 {
-                    for (var i = 0; i < towerUpgradeBranchIllustrations.Length; i++)
-                    {
-                        var option = upgrades != null ? upgrades.Options[i] : null;
-                        var show = option != null;
-                        // TODO(data): 갈래 확정 후 CSV 이관.
-                        var id = show ? Mathf.Clamp(option.BranchId, 0, BranchNames.Length - 1) : 0;
-
-                        if (towerUpgradeBranchTitleTexts[i] != null)
-                        {
-                            towerUpgradeBranchTitleTexts[i].text = show ? BranchNames[id] : string.Empty;
-                        }
-                        if (towerUpgradeBranchTagTexts[i] != null)
-                        {
-                            var letter = show ? BranchOffsetLetters[option.BranchId % 6].ToUpperInvariant() : string.Empty;
-                            towerUpgradeBranchTagTexts[i].text = show ? letter + " - " + BranchNames[id] : string.Empty;
-                        }
-                        if (towerUpgradeBranchEffectTexts[i] != null)
-                        {
-                            towerUpgradeBranchEffectTexts[i].text = show
-                                ? $"공격 거동이 바뀌고\n출력 목표가 <b>{UpgradeTuning.BranchPowerRatio:0.00}배</b>가 됩니다"
-                                : string.Empty;
-                        }
-                        if (towerUpgradeBranchVisibleTexts[i] != null)
-                        {
-                            towerUpgradeBranchVisibleTexts[i].text = show
-                                ? tower != null && tower.Faction == TowerFaction.Sniper
-                                    ? "관통선과 충돌 연출이 달라집니다"
-                                    : "발사와 타격 연출이 달라집니다"
-                                : string.Empty;
-                        }
-
-                        var image = towerUpgradeBranchIllustrations[i];
-                        if (image == null) continue;
-                        var sprite = show ? AbilityIconSprite(TowerBranchIconKey(option.BranchId)) : null;
-                        image.sprite = sprite;
-                        image.color = Color.white;
-                        image.gameObject.SetActive(show && sprite != null);
-                    }
-
+                    towerUpgradeBranchTitleTexts[i].text = show ? BranchNames[id] : string.Empty;
                 }
+                if (towerUpgradeBranchTagTexts[i] != null)
+                {
+                    var letter = show ? BranchOffsetLetters[option.BranchId % 6].ToUpperInvariant() : string.Empty;
+                    towerUpgradeBranchTagTexts[i].text = show ? letter + " - " + BranchNames[id] : string.Empty;
+                }
+                if (towerUpgradeBranchEffectTexts[i] != null)
+                {
+                    towerUpgradeBranchEffectTexts[i].text = show ? BranchEffects[id] : string.Empty;
+                }
+                if (towerUpgradeBranchVisibleTexts[i] != null)
+                {
+                    towerUpgradeBranchVisibleTexts[i].text = show ? BranchVisuals[id] : string.Empty;
+                }
+
+                var image = towerUpgradeBranchIllustrations[i];
+                if (image == null) continue;
+                var sprite = show ? AbilityIconSprite(TowerBranchIconKey(option.BranchId)) : null;
+                image.sprite = sprite;
+                image.color = Color.white;
+                image.gameObject.SetActive(show && sprite != null);
+            }
+        }
 
         private void RefreshTowerUpgradeAssetChoices(TowerInstance tower, TowerDefinition definition, TowerUpgradeSystem upgrades)
                 {

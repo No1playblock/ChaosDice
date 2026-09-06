@@ -27,6 +27,49 @@ namespace ChaosDice.Tests
             Assert.That(formatted.All(IsAllowedUiCharacter), Is.True);
         }
 
+        [Test]
+        public void BranchEffects_AreUnique()
+        {
+            var effects = GetStringArray("BranchEffects");
+
+            Assert.That(effects.Distinct().Count(), Is.EqualTo(effects.Length));
+        }
+
+        [Test]
+        public void BranchVisuals_AreUnique()
+        {
+            var visuals = GetStringArray("BranchVisuals");
+
+            Assert.That(visuals.Distinct().Count(), Is.EqualTo(visuals.Length));
+        }
+
+        [Test]
+        public void BranchDescriptionArrays_MatchBranchNamesAndCount()
+        {
+            var names = GetStringArray("BranchNames");
+            var effects = GetStringArray("BranchEffects");
+            var visuals = GetStringArray("BranchVisuals");
+
+            Assert.That(names.Length, Is.EqualTo(18));
+            Assert.That(effects.Length, Is.EqualTo(names.Length));
+            Assert.That(visuals.Length, Is.EqualTo(names.Length));
+        }
+
+        [Test]
+        public void BranchDescriptionArrays_ContainNoBlankEntries()
+        {
+            Assert.That(GetStringArray("BranchEffects").All(value => !string.IsNullOrWhiteSpace(value)), Is.True);
+            Assert.That(GetStringArray("BranchVisuals").All(value => !string.IsNullOrWhiteSpace(value)), Is.True);
+        }
+
+        private static string[] GetStringArray(string fieldName)
+        {
+            var field = typeof(TowerUpgradeScreen).GetField(fieldName, PrivateStatic);
+
+            Assert.That(field, Is.Not.Null);
+            return (string[])field.GetValue(null);
+        }
+
         private static bool IsAllowedUiCharacter(char value)
         {
             return value <= 0x7f
