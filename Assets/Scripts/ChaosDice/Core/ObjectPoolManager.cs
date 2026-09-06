@@ -87,6 +87,7 @@ namespace ChaosDice
         public float AnimationDuration;
         public float FadeDuration;
         public float HitFlashDuration;
+        public float HitFlashStrength;
         public float Elapsed;
     }
 
@@ -391,6 +392,8 @@ namespace ChaosDice
         private const int SquirrelDeathFrameCount = 6;
         private const int RaccoonDeathFrameCount = 6;
         private const int CoyoteDeathFrameCount = 6;
+        internal const float DEATH_BRUTE_TIME_MULTIPLIER = 1.2f;
+        internal const float DEATH_BOSS_TIME_MULTIPLIER = 1.5f;
         
         
         private const float CRIT_IMPACT_BASE_SIZE = 0.48f;
@@ -2113,7 +2116,10 @@ namespace ChaosDice
                 }
                 case CueKind.EnemyKill:
                 {
-                    PlayEnemyDeath(signal.WorldPos, DecodeEnemyDeathArchetype(signal.Magnitude));
+                    PlayEnemyDeath(
+                        signal.WorldPos,
+                        DecodeEnemyDeathArchetype(signal.Magnitude),
+                        signal.Variant);
                     break;
                 }
                 case CueKind.LeakDamage:
@@ -2124,7 +2130,7 @@ namespace ChaosDice
             }
         }
 
-        private void PlayEnemyDeath(Vector2 worldPosition, EnemyArchetype archetype)
+        private void PlayEnemyDeath(Vector2 worldPosition, EnemyArchetype archetype, int variant)
         {
             if (activeUiRoot == null)
             {
@@ -2154,7 +2160,11 @@ namespace ChaosDice
                 return;
             }
 
-            var nominalDuration = GetEnemyDeathNominalDuration(archetype);
+            var reducedMotion = SaveManager.LoadReducedMotion();
+            var nominalAnimationDuration = GetEnemyDeathAnimationDuration(archetype, variant);
+            var nominalDuration = reducedMotion
+                ? DEATH_FADE_DURATION
+                : nominalAnimationDuration + DEATH_FADE_DURATION;
             var readableDuration = ReadableDuration(nominalDuration, MIN_READABLE_TEXT, GetGameSpeed());
             var durationScale = readableDuration / nominalDuration;
             var item = new EnemyDeathVfxItem
@@ -2163,12 +2173,13 @@ namespace ChaosDice
                 RectTransform = rect,
                 Image = image,
                 Frames = frames,
-                AnimationDuration = GetEnemyDeathFrameCount(archetype) / DEATH_ANIM_FPS * durationScale,
+                AnimationDuration = reducedMotion ? 0f : nominalAnimationDuration * durationScale,
                 FadeDuration = DEATH_FADE_DURATION * durationScale,
                 HitFlashDuration = ReadableDuration(
                     WaveSystem.HIT_FLASH_DURATION,
                     MIN_READABLE_FLASH,
                     GetGameSpeed()),
+                HitFlashStrength = WaveSystem.HIT_FLASH_STRENGTH * (reducedMotion ? 0.5f : 1f),
                 Elapsed = 0f
             };
 
@@ -2232,7 +2243,7 @@ namespace ChaosDice
             }
 
             float alpha;
-            if (item.Elapsed < item.AnimationDuration)
+            if (item.AnimationDuration > 0f && item.Elapsed < item.AnimationDuration)
             {
                 var animationProgress = Mathf.Clamp01(item.Elapsed / Mathf.Max(0.01f, item.AnimationDuration));
                 var frameIndex = Mathf.Min(
@@ -2256,7 +2267,7 @@ namespace ChaosDice
                 color = Color.Lerp(
                     Color.white,
                     WaveSystem.HIT_FLASH_COLOR,
-                    WaveSystem.HIT_FLASH_STRENGTH * (1f - flashProgress));
+                    item.HitFlashStrength * (1f - flashProgress));
             }
 
             color.a = alpha;
@@ -2410,10 +2421,39 @@ namespace ChaosDice
                 : EnemyArchetype.Grunt;
         }
 
-        internal static float GetEnemyDeathNominalDuration(EnemyArchetype archetype)
+        internal static float GetEnemyDeathNominalDuration(EnemyArchetype archetype, int variant)
         {
-            return GetEnemyDeathFrameCount(archetype) / DEATH_ANIM_FPS + DEATH_FADE_DURATION;
+            return GetEnemyDeathAnimationDuration(archetype, variant) + DEATH_FADE_DURATION;
         }
+
+        internal static float GetEnemyDeathAnimationDuration(EnemyArchetype archetype, int variant)
+        {
+            return GetEnemyDeathFrameCount(archetype) / DEATH_ANIM_FPS
+                * GetEnemyDeathTierMultiplier(variant);
+        }
+
+        internal static float GetEnemyDeathTierMultiplier(int variant)
+        {
+            if (variant >= 2)
+            {
+                return DEATH_BOSS_TIME_MULTIPLIER;
+            }
+
+            return variant == 1 ? DEATH_BRUTE_TIME_MULTIPLIER : 1f;
+        }
+
+        internal static float GetEnemyDeathEffectiveDuration(
+            EnemyArchetype archetype,
+            int variant,
+            int gameSpeed,
+            bool reducedMotion)
+        {
+            var nominalDuration = reducedMotion
+                ? DEATH_FADE_DURATION
+                : GetEnemyDeathNominalDuration(archetype, variant);
+            return ReadableDuration(nominalDuration, MIN_READABLE_TEXT, gameSpeed);
+        }
+
 
 
         /// <summary>기지 피격 연출(유형 12). 위치는 성벽 크레스트, 강도는 잃은 HP 비율에 비례한다.</summary>

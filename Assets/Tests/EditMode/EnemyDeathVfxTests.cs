@@ -19,6 +19,53 @@ namespace ChaosDice.Tests
             Assert.That(ObjectPoolManager.GetEnemyDeathFrameCount(archetype), Is.EqualTo(expected));
         }
 
+        [TestCase(EnemyArchetype.Grunt, 0, 0.4167f)]
+        [TestCase(EnemyArchetype.Runner, 0, 0.55f)]
+        [TestCase(EnemyArchetype.Brute, 1, 0.63f)]
+        [TestCase(EnemyArchetype.Boss, 2, 0.75f)]
+        public void NominalDuration_MatchesSpeciesAndTier(
+            EnemyArchetype archetype,
+            int variant,
+            float expected)
+        {
+            Assert.That(
+                ObjectPoolManager.GetEnemyDeathNominalDuration(archetype, variant),
+                Is.EqualTo(expected).Within(0.01f));
+        }
+
+        [Test]
+        public void PigeonAtTwoSpeed_HitsTextReadabilityFloor()
+        {
+            var duration = ObjectPoolManager.GetEnemyDeathEffectiveDuration(
+                EnemyArchetype.Grunt,
+                0,
+                2,
+                false);
+
+            Assert.That(duration, Is.EqualTo(0.5f).Within(0.001f));
+            Assert.That(duration / 2f, Is.GreaterThanOrEqualTo(ObjectPoolManager.MIN_READABLE_TEXT));
+        }
+
+        [Test]
+        public void ReducedMotion_ShowsLastFrameAndFadeOnly()
+        {
+            WithPool((pool, root) =>
+            {
+                PlayDeath(pool, EnemyArchetype.Boss, 2);
+                var item = GetDeathItem(pool, 0);
+                var last = item.Frames[item.Frames.Length - 1];
+
+                Assert.That(item.AnimationDuration, Is.Zero);
+                Assert.That(item.FadeDuration, Is.EqualTo(ObjectPoolManager.MIN_READABLE_TEXT).Within(0.001f));
+                Assert.That(item.Image.sprite, Is.SameAs(last));
+                Assert.That(item.HitFlashStrength, Is.EqualTo(WaveSystem.HIT_FLASH_STRENGTH * 0.5f).Within(0.001f));
+
+                Invoke(pool, "UpdateEnemyDeathVfx", item.FadeDuration * 0.5f);
+                Assert.That(item.Image.sprite, Is.SameAs(last));
+                Assert.That(item.Image.color.a, Is.EqualTo(0.5f).Within(0.02f));
+            }, true);
+        }
+
         [TestCase(EnemyArchetype.Grunt, "pigeon")]
         [TestCase(EnemyArchetype.Runner, "squirrel")]
         [TestCase(EnemyArchetype.Brute, "raccoon")]
@@ -217,9 +264,12 @@ namespace ChaosDice.Tests
             return (IList)typeof(WaveSystem).GetField("enemies", PrivateInstance).GetValue(wave);
         }
 
-        private static void PlayDeath(ObjectPoolManager pool, EnemyArchetype archetype)
+        private static void PlayDeath(
+            ObjectPoolManager pool,
+            EnemyArchetype archetype,
+            int variant = 0)
         {
-            Invoke(pool, "PlayEnemyDeath", Vector2.zero, archetype);
+            Invoke(pool, "PlayEnemyDeath", Vector2.zero, archetype, variant);
         }
 
         private static IList GetDeathItems(ObjectPoolManager pool)
@@ -241,19 +291,24 @@ namespace ChaosDice.Tests
             return method.Invoke(pool, args);
         }
 
-        private static void WithPool(System.Action<ObjectPoolManager, RectTransform> assertion)
+        private static void WithPool(
+            System.Action<ObjectPoolManager, RectTransform> assertion,
+            bool reducedMotion = false)
         {
+            var originalReducedMotion = SaveManager.LoadReducedMotion();
             var owner = new GameObject("EnemyDeathPoolTest");
             var rootObject = new GameObject("EntityLayer", typeof(RectTransform));
             var root = rootObject.GetComponent<RectTransform>();
             try
             {
+                SaveManager.SaveReducedMotion(reducedMotion);
                 var pool = owner.AddComponent<ObjectPoolManager>();
                 pool.SetUiRootForTest(root);
                 assertion(pool, root);
             }
             finally
             {
+                SaveManager.SaveReducedMotion(originalReducedMotion);
                 Object.DestroyImmediate(owner);
                 Object.DestroyImmediate(rootObject);
             }
