@@ -633,6 +633,7 @@ namespace ChaosDice
             if (Application.isPlaying)
             {
                 GameCueBus.OnGameCue += HandleCombatVfxCue;
+                WaveSystem.EnemyKilled += HandleEnemyKilledForVfx;
                 GameLoopManager.OnStateChanged += HandleGameStateChanged;
             }
         }
@@ -642,6 +643,7 @@ namespace ChaosDice
             if (Application.isPlaying)
             {
                 GameCueBus.OnGameCue -= HandleCombatVfxCue;
+                WaveSystem.EnemyKilled -= HandleEnemyKilledForVfx;
                 GameLoopManager.OnStateChanged -= HandleGameStateChanged;
             }
         }
@@ -937,6 +939,7 @@ namespace ChaosDice
         private void OnDestroy()
         {
             GameCueBus.OnGameCue -= HandleCombatVfxCue;
+            WaveSystem.EnemyKilled -= HandleEnemyKilledForVfx;
             GameLoopManager.OnStateChanged -= HandleGameStateChanged;
             activeTowerViews.Clear();
             ClearEnemyDeathVfx();
@@ -2114,20 +2117,26 @@ namespace ChaosDice
                     EmitSpawnPop(signal.WorldPos, faction, FindActiveTowerView(faction, signal.WorldPos));
                     break;
                 }
-                case CueKind.EnemyKill:
-                {
-                    PlayEnemyDeath(
-                        signal.WorldPos,
-                        DecodeEnemyDeathArchetype(signal.Magnitude),
-                        signal.Variant);
-                    break;
-                }
                 case CueKind.LeakDamage:
                 {
                     PlayBaseHitImpact(signal.WorldPos, signal.Magnitude, signal.Variant);
                     break;
                 }
             }
+        }
+
+        private void HandleEnemyKilledForVfx(EnemyRuntime enemy)
+        {
+            if (enemy == null || enemy.Definition == null)
+            {
+                return;
+            }
+
+            var archetype = enemy.Definition.Archetype;
+            var variant = archetype == EnemyArchetype.Boss
+                ? 2
+                : archetype == EnemyArchetype.Brute ? 1 : 0;
+            PlayEnemyDeath(enemy.Position, archetype, variant);
         }
 
         private void PlayEnemyDeath(Vector2 worldPosition, EnemyArchetype archetype, int variant)
@@ -2411,14 +2420,6 @@ namespace ChaosDice
                 default:
                     return PigeonDeathFrameCount;
             }
-        }
-
-        internal static EnemyArchetype DecodeEnemyDeathArchetype(float magnitude)
-        {
-            var value = Mathf.RoundToInt(magnitude);
-            return value >= (int)EnemyArchetype.Grunt && value <= (int)EnemyArchetype.Boss
-                ? (EnemyArchetype)value
-                : EnemyArchetype.Grunt;
         }
 
         internal static float GetEnemyDeathNominalDuration(EnemyArchetype archetype, int variant)

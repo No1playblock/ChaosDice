@@ -404,17 +404,13 @@ namespace ChaosDice
             enemies.Remove(enemy);
             ReleaseEnemyView(enemy);
             EnemyKilled?.Invoke(enemy);
-            var archetype = enemy.Definition != null
-                ? enemy.Definition.Archetype
-                : EnemyArchetype.Grunt;
             var variant = 0;
             if (enemy.Definition != null)
             {
                 if (enemy.Definition.Archetype == EnemyArchetype.Boss) variant = 2;
                 else if (enemy.Definition.Archetype == EnemyArchetype.Brute) variant = 1;
             }
-            // Magnitude carries the archetype in addition to the existing audio tier variant.
-            GameCueBus.Emit(CueKind.EnemyKill, enemy.Position, magnitude: (float)archetype, variant: variant);
+            GameCueBus.Emit(CueKind.EnemyKill, enemy.Position, variant: variant);
             Changed?.Invoke();
         }
 
