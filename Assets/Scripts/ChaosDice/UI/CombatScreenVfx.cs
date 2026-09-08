@@ -61,6 +61,105 @@ namespace ChaosDice
             }
         }
 
+        internal const float BOUNDARY_FLASH_DURATION = 0.22f;
+        private readonly Func<GameObject> baseBoundaryPanelAccessor;
+        private GameObject boundaryTarget;
+        private Graphic[] boundaryGraphics = Array.Empty<Graphic>();
+        private Color[] boundaryRestColors = Array.Empty<Color>();
+        private int boundaryChildCount;
+        private Coroutine boundaryFlashCoroutine;
+        private bool boundaryFlashing;
+        private float boundaryElapsed;
+        private float boundaryDuration;
+
+        internal static float GetBoundaryFlashDuration(int gameSpeed)
+        {
+            return ObjectPoolManager.ReadableDuration(
+                BOUNDARY_FLASH_DURATION, ObjectPoolManager.MIN_READABLE_FLASH, gameSpeed);
+        }
+
+        private void CacheBaseBoundaryGraphics(GameObject panel)
+        {
+            if (panel == boundaryTarget && panel != null && panel.transform.childCount == boundaryChildCount
+                && boundaryGraphics.Length > 0)
+            {
+                var valid = true;
+                foreach (var graphic in boundaryGraphics)
+                    if (graphic == null || !graphic.transform.IsChildOf(panel.transform)) { valid = false; break; }
+                if (valid) return;
+            }
+
+            boundaryTarget = panel;
+            boundaryChildCount = panel != null ? panel.transform.childCount : 0;
+            var graphics = new List<Graphic>();
+            if (panel != null && boundaryChildCount > 0)
+            {
+                foreach (var child in panel.GetComponentsInChildren<Image>(true))
+                    if (child.gameObject != panel) graphics.Add(child);
+                foreach (var child in panel.GetComponentsInChildren<TextMeshProUGUI>(true))
+                    if (child.gameObject != panel) graphics.Add(child);
+            }
+            boundaryGraphics = graphics.ToArray();
+            boundaryRestColors = new Color[boundaryGraphics.Length];
+            for (var i = 0; i < boundaryGraphics.Length; i++)
+                boundaryRestColors[i] = boundaryGraphics[i].color;
+        }
+
+        internal void StartBaseBoundaryFlash(int gameSpeed)
+        {
+            StopBaseBoundaryFlash();
+            CacheBaseBoundaryGraphics(baseBoundaryPanelAccessor?.Invoke());
+            if (boundaryGraphics.Length == 0) return;
+            boundaryElapsed = 0f;
+            boundaryDuration = GetBoundaryFlashDuration(gameSpeed);
+            boundaryFlashing = true;
+            ApplyBaseBoundaryFlash(0f);
+            boundaryFlashCoroutine = startCoroutine?.Invoke(RunBaseBoundaryFlash());
+        }
+
+        private IEnumerator RunBaseBoundaryFlash()
+        {
+            while (boundaryFlashing)
+            {
+                yield return null;
+                AdvanceBaseBoundaryFlash(Time.deltaTime);
+            }
+            boundaryFlashCoroutine = null;
+        }
+
+        internal void AdvanceBaseBoundaryFlash(float deltaTime)
+        {
+            if (!boundaryFlashing) return;
+            if (boundaryTarget == null || baseBoundaryPanelAccessor?.Invoke() != boundaryTarget)
+            {
+                ApplyBaseBoundaryFlash(1f);
+                boundaryFlashing = false;
+                return;
+            }
+            boundaryElapsed += Mathf.Max(0f, deltaTime);
+            var progress = Mathf.Clamp01(boundaryElapsed / boundaryDuration);
+            ApplyBaseBoundaryFlash(progress);
+            if (progress >= 1f) boundaryFlashing = false;
+        }
+
+        private void ApplyBaseBoundaryFlash(float progress)
+        {
+            for (var i = 0; i < boundaryGraphics.Length; i++)
+                if (boundaryGraphics[i] != null)
+                    boundaryGraphics[i].color = Color.Lerp(ChaosDiceUiPalette.Red, boundaryRestColors[i], progress);
+        }
+
+        internal void StopBaseBoundaryFlash()
+        {
+            if (boundaryFlashCoroutine != null)
+            {
+                stopCoroutine?.Invoke(boundaryFlashCoroutine);
+                boundaryFlashCoroutine = null;
+            }
+            if (boundaryFlashing) ApplyBaseBoundaryFlash(1f);
+            boundaryFlashing = false;
+        }
+
         private const string YahtzeeConfettiResourcePath = "Combat/YahtzeeConfettiParticles";
         private static readonly Color SettlementGray = new Color32(0x91, 0x91, 0x91, 0xFF);
         private static readonly Color SettlementGold = new Color32(0xFF, 0xC3, 0x34, 0xFF);
@@ -128,7 +227,7 @@ private TextMeshProUGUI burstAmount;
             Func<Image> baseHpFillAccessor,
             Func<IEnumerator, Coroutine> startCoroutine,
             Action<Coroutine> stopCoroutine,
-            Func<YahtzeeRank, string> rankDisplayName = null)
+            Func<YahtzeeRank, string> rankDisplayName = null, Func<GameObject> baseBoundaryPanelAccessor = null)
         {
             this.skinAccessor = skinAccessor ?? throw new ArgumentNullException(nameof(skinAccessor));
             this.managerAccessor = managerAccessor ?? throw new ArgumentNullException(nameof(managerAccessor));
@@ -138,6 +237,7 @@ private TextMeshProUGUI burstAmount;
             this.startCoroutine = startCoroutine;
             this.stopCoroutine = stopCoroutine;
             this.rankDisplayName = rankDisplayName;
+            this.baseBoundaryPanelAccessor = baseBoundaryPanelAccessor;
         }
 
         internal GameObject DangerVignetteLayerPanel => dangerVignetteLayerPanel;
@@ -770,6 +870,7 @@ internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
                     StartUltimateCutIn(signal.Variant);
                     break;
                 case CueKind.LeakDamage:
+                    StartBaseBoundaryFlash(manager != null ? manager.GameSpeed : 1);
                     StartBaseHpPunch();
                     break;
             }
@@ -1067,6 +1168,7 @@ if (burstAmount != null)
             StopTransientScreenVfx();
             StopWaveBanner();
             StopBaseHpPunch();
+            StopBaseBoundaryFlash();
             HideDangerVfx();
         }
 

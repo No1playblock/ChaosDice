@@ -759,7 +759,8 @@ CacheGeneratedReferences();
                 () => baseHpFill,
                 StartCoroutine,
                 StopCoroutine,
-                GetRankDisplayName);
+                GetRankDisplayName,
+                () => baseBoundaryPanel);
             screenVfx.SetDrawReadyGlowRequester(RequestDrawReadyGlow);
             var ruleFeedback = new CombatRuleFeedback(
                 AugmentFamilySprite,
