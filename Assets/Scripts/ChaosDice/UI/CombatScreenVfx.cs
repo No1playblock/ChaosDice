@@ -12,6 +12,55 @@ namespace ChaosDice
 {
     internal sealed class CombatScreenVfx
     {
+        internal const float BOUNDARY_LABEL_OUTLINE = 2.0f;
+
+        internal static void ApplyBaseBoundaryLabelOutline(GameObject panel)
+        {
+            if (panel == null) return;
+            foreach (var label in panel.GetComponentsInChildren<TextMeshProUGUI>(true))
+            {
+                // TMP bypasses UGUI IMeshModifier. Use its supported pre-render hook.
+                // Draw four ink copies behind the untouched face, like UGUI Outline.
+                label.OnPreRenderText -= OutlineBaseBoundaryMesh;
+                label.OnPreRenderText += OutlineBaseBoundaryMesh;
+                label.SetVerticesDirty();
+            }
+        }
+
+        private static void OutlineBaseBoundaryMesh(TMP_TextInfo textInfo)
+        {
+            for (var m = 0; m < textInfo.materialCount; m++)
+            {
+                var info = textInfo.meshInfo[m];
+                var count = info.vertexCount;
+                if (count == 0 || count * 5 > 65532) continue;
+                if (info.vertices.Length < count * 5) info.ResizeMeshInfo(count * 5 / 4);
+                // Preserve the original face as the last layer, so ink never covers it.
+                Array.Copy(info.vertices, 0, info.vertices, count * 4, count);
+                Array.Copy(info.uvs0, 0, info.uvs0, count * 4, count);
+                Array.Copy(info.uvs2, 0, info.uvs2, count * 4, count);
+                Array.Copy(info.colors32, 0, info.colors32, count * 4, count);
+                for (var copy = 0; copy < 4; copy++)
+                {
+                    var offset = new Vector3((copy % 2 == 0 ? -1f : 1f) * BOUNDARY_LABEL_OUTLINE,
+                        (copy < 2 ? -1f : 1f) * BOUNDARY_LABEL_OUTLINE, 0f);
+                    for (var i = 0; i < count; i++)
+                    {
+                        var source = count * 4 + i;
+                        var target = count * copy + i;
+                        info.vertices[target] = info.vertices[source] + offset;
+                        info.uvs0[target] = info.uvs0[source];
+                        info.uvs2[target] = info.uvs2[source];
+                        Color32 ink = ChaosDiceUiPalette.Ink;
+                        ink.a = info.colors32[source].a;
+                        info.colors32[target] = ink;
+                    }
+                }
+                info.vertexCount = count * 5;
+                textInfo.meshInfo[m] = info;
+            }
+        }
+
         private const string YahtzeeConfettiResourcePath = "Combat/YahtzeeConfettiParticles";
         private static readonly Color SettlementGray = new Color32(0x91, 0x91, 0x91, 0xFF);
         private static readonly Color SettlementGold = new Color32(0xFF, 0xC3, 0x34, 0xFF);

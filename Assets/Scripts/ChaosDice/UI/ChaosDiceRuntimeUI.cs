@@ -344,6 +344,7 @@ namespace ChaosDice
         private GameObject placementAreaPanel;
         private Image placementAreaImage;
         private GameObject baseBoundaryPanel;
+        private GameObject outlinedBaseBoundaryPanel;
         private GameObject rulePanel;
         private GameObject inGameProfileOverlayPanel;
         private GameObject gameOverPanel;
@@ -594,6 +595,11 @@ private void OnDisable()
             
             DiceGamble.EnsureRuntimePayoutHeader();
 CacheGeneratedReferences();
+            if (Application.isPlaying && baseBoundaryPanel != null && outlinedBaseBoundaryPanel != baseBoundaryPanel)
+            {
+                CombatScreenVfx.ApplyBaseBoundaryLabelOutline(baseBoundaryPanel);
+                outlinedBaseBoundaryPanel = baseBoundaryPanel;
+            }
             combatHud.EnsureScreenVfxLayers();
             ApplyEntityLayerOrder();
             BindEntityLayerRuntimeReferences();
