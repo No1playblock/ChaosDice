@@ -169,6 +169,7 @@ namespace ChaosDice
         private bool suppressNextClick;
 
         public bool UsesUi => UiImage != null;
+        internal bool IsPickedUp => isDragging && dragPickedUp;
 
         private void LateUpdate()
         {
@@ -307,7 +308,7 @@ namespace ChaosDice
         }
     }
 
-    public sealed class ObjectPoolManager : MonoBehaviour
+    public sealed partial class ObjectPoolManager : MonoBehaviour
     {
         private const string InactiveRootName = "InactivePooledViews";
         private const float RULE_DOT_AURA_ALPHA = 0.35f;
@@ -712,6 +713,7 @@ namespace ChaosDice
                 return;
             }
 
+            ClearGroundShadows();
             ClearEnemyHealthBars(true);
             activeUiRoot = uiRoot;
             currencyHudAnchorsSet = false;
@@ -938,6 +940,7 @@ namespace ChaosDice
 
         private void OnDestroy()
         {
+            ClearGroundShadows();
             GameCueBus.OnGameCue -= HandleCombatVfxCue;
             WaveSystem.EnemyKilled -= HandleEnemyKilledForVfx;
             GameLoopManager.OnStateChanged -= HandleGameStateChanged;
@@ -1001,6 +1004,7 @@ namespace ChaosDice
                 return;
             }
 
+            ReleaseGroundShadow(view);
             HideEnemyHealthBar(view);
             var pooled = view.GetComponent<PooledView>();
             if (pooled == null)
@@ -1051,6 +1055,7 @@ namespace ChaosDice
                     rect.anchoredPosition = WorldToUiPosition(worldPosition);
                     var pixelHeight = Mathf.Max(48f, visualHeight * PixelsPerWorldUnit);
                     rect.sizeDelta = new Vector2(pixelHeight, pixelHeight);
+                    ApplyGroundShadow(pooled, rect, pixelHeight, SHADOW_ENABLED);
 
                     if (pooled.Kind == PooledViewKind.Tower)
                     {
@@ -2127,6 +2132,7 @@ namespace ChaosDice
 
         private void HandleEnemyKilledForVfx(EnemyRuntime enemy)
         {
+            if (enemy != null) ReleaseGroundShadow(enemy.View);
             if (enemy == null || enemy.Definition == null)
             {
                 return;
@@ -4012,6 +4018,7 @@ public void PlaySettlementGoldFlight(int amount, float intensity)
 
         internal void SetUiRootForTest(RectTransform uiRoot)
         {
+            ClearGroundShadows();
             ClearCombatVfx();
             activeUiRoot = uiRoot;
             currencyVfxRoot = null;
