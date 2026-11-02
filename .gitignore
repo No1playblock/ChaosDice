@@ -66,5 +66,19 @@ Assets/_Recovery.meta
 # === Local Unity verification screenshots ===
 /Assets/Screenshots/
 
-# === Local Unity test files ===
-/Assets/Tests/
+# === Regression test sources and Unity metadata are versioned ===
+# Generated reports and temporary runner scenes stay local.
+/TestResults/
+/Captures/
+/.codex-remote-attachments/
+/Assets/InitTestScene*.unity
+/Assets/InitTestScene*.unity.meta
+**/__pycache__/
+*.pyc
+*.pdb.meta
+*.mdb.meta
+*.unitypackage.meta
+
+# Dependency resolver caches and machine-specific analytics preferences.
+/ProjectSettings/AndroidResolverDependencies.xml
+/ProjectSettings/GvhProjectSettings.xml
