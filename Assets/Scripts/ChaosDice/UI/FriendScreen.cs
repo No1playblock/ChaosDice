@@ -54,7 +54,7 @@ namespace ChaosDice
         private const string FriendRequestRowPrefabResourcePath = "UI/Rows/FriendRequestRow";
         private GameObject friendAddPanel;
         private GameObject friendRequestPanel;
-        private int socialRequestCount = 3;
+        private int socialRequestCount;
         private bool incomingFriendRequestsInitialized;
         private readonly List<FriendRequestEntry> incomingFriendRequests = new List<FriendRequestEntry>();
 
@@ -117,15 +117,12 @@ namespace ChaosDice
 
         private void EnsureDefaultIncomingFriendRequests()
         {
-            if (incomingFriendRequestsInitialized && (Application.isPlaying || incomingFriendRequests.Count > 0))
+            if (incomingFriendRequestsInitialized)
             {
                 return;
             }
 
             incomingFriendRequests.Clear();
-            incomingFriendRequests.Add(new FriendRequestEntry("\uBC24\uBE44\uB0E5", "B7Q2-MK9P", 2));
-            incomingFriendRequests.Add(new FriendRequestEntry("\uB8E8\uB098\uCEA3", "N4YA-7QK2", 1));
-            incomingFriendRequests.Add(new FriendRequestEntry("\uBAA8\uCC0C", "C8PA-2ZLM", 4));
             incomingFriendRequestsInitialized = true;
         }
 

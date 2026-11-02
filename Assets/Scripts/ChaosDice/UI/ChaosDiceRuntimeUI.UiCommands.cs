@@ -160,7 +160,7 @@ namespace ChaosDice
                     button.onClick.AddListener(GameLoopRequestBus.RequestRollTower);
                     break;
                 case UiCommand.UpgradePay:
-                    button.onClick.AddListener(GameLoopRequestBus.RequestUpgradePayment);
+                    // Retired overlay payment command. Serialized enum ID stays stable.
                     break;
                 case UiCommand.UpgradeCard:
                 case UiCommand.UpgradeBranchSelect:
@@ -244,7 +244,12 @@ namespace ChaosDice
                     button.onClick.AddListener(ShowCommanderUpgradeScreen);
                     break;
                 case UiCommand.ShowLeaderboard:
-                    button.onClick.AddListener(ShowLeaderboardScreen);
+                    button.onClick.AddListener(IsChildOf(button.transform, gameOverPanel != null ? gameOverPanel.transform : null)
+                        ? (UnityEngine.Events.UnityAction)ShowGameOverLeaderboard
+                        : ShowLeaderboardScreen);
+                    break;
+                case UiCommand.GameOverShare:
+                    button.onClick.AddListener(ShareGameOverResult);
                     break;
                 case UiCommand.LeaderboardScopeGlobal:
                     button.onClick.AddListener(ShowGlobalLeaderboard);

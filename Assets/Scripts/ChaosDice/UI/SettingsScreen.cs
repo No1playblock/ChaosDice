@@ -215,7 +215,9 @@ namespace ChaosDice
 
             if (settingsAccountStatusText != null)
             {
-                settingsAccountStatusText.text = SaveManager.LoadGpgsSignedIn() ? "냥냥이 - 로그인됨" : "냥냥이 - 로그인되지 않음";
+                settingsAccountStatusText.text = AccountSessionEvents.IsRankEligible
+                    ? AccountSessionEvents.Nickname + " - 로그인됨"
+                    : AccountSessionEvents.IsAuthenticated ? "닉네임 설정이 필요해요" : "순위를 준비하는 중이에요";
             }
         }
 

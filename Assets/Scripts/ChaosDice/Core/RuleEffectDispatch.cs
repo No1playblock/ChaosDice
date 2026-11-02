@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -142,7 +143,7 @@ namespace ChaosDice
     public struct RuleRuntimeEntry
     {
         public int StackCount;
-        public int Counter;
+        public BigInteger Counter;
         public float Value;
         public float ActiveValue;
         public float ExpiresAt;
@@ -150,7 +151,7 @@ namespace ChaosDice
         public float DamageMultiplier;
         public float DamageTakenMultiplier;
         public float AttackSpeedMultiplier;
-        public float CarryDamage;
+        public BigDyadic CarryDamage;
         public float CritChanceAdd;
         public float CritMultiplierAdd;
         public RuleRuntimeReset ResetFlags;
@@ -171,7 +172,7 @@ namespace ChaosDice
         public int RuleId;
         public int SourceTowerId;
         public int TargetId;
-        public float TickDamage;
+        public BigDyadic TickDamage;
         public float RemainingDuration;
         public float TickInterval;
         public float TimeUntilTick;
@@ -186,6 +187,7 @@ namespace ChaosDice
 
     public sealed class RuleRuntimeState
     {
+        public AugmentPreparationLedger Preparation { get; internal set; } = new AugmentPreparationLedger();
         private readonly Dictionary<int, RuleRuntimeEntry> entries = new Dictionary<int, RuleRuntimeEntry>(72);
         private readonly Dictionary<RuleRuntimeKey, RuleRuntimeEntry> entityEntries = new Dictionary<RuleRuntimeKey, RuleRuntimeEntry>(96);
         private readonly List<RuleRuntimeKey> removalKeys = new List<RuleRuntimeKey>(32);
@@ -196,9 +198,9 @@ namespace ChaosDice
         private bool towerRolledThisWave;
 
         public int Count => entries.Count + entityEntries.Count + dots.Count;
-        public int CurrentGold { get; private set; }
-        public int CurrentTowerRollCost { get; private set; }
-        public int WavesWithoutTowerRoll { get; private set; }
+        public BigInteger CurrentGold { get; private set; }
+        public BigInteger CurrentTowerRollCost { get; private set; }
+        public BigInteger WavesWithoutTowerRoll { get; private set; }
         public int WaveLeakDamage { get; private set; }
 
         public RuleRuntimeEntry Get(int ruleId)
@@ -270,12 +272,12 @@ namespace ChaosDice
             }
         }
 
-        public void UpdateGold(int gold)
+        public void UpdateGold(BigInteger gold)
         {
             CurrentGold = gold;
         }
 
-        public void UpdateTowerRollCost(int cost)
+        public void UpdateTowerRollCost(BigInteger cost)
         {
             CurrentTowerRollCost = cost;
         }
@@ -435,6 +437,20 @@ namespace ChaosDice
             return false;
         }
 
+        public float GetDotRemaining(int targetId)
+        {
+            var remaining = 0f;
+            foreach (var dot in dots) if (dot.TargetId == targetId) remaining = Mathf.Max(remaining, dot.RemainingDuration);
+            return remaining;
+        }
+        public float GetDotSourceRemaining(int targetId, int ruleId)
+        {
+            var remaining=0f;
+            foreach(var dot in dots) if(dot.TargetId==targetId && dot.RuleId==ruleId)
+                remaining=Mathf.Max(remaining,dot.RemainingDuration);
+            return remaining;
+        }
+
         public void ApplyOrRefreshDot(in RuleDotState dot)
         {
             var destination = advancingDots ? pendingDots : dots;
@@ -446,7 +462,7 @@ namespace ChaosDice
                     continue;
                 }
 
-                current.TickDamage = Mathf.Max(current.TickDamage, dot.TickDamage);
+                current.TickDamage = BigDyadic.Max(current.TickDamage, dot.TickDamage);
                 current.RemainingDuration = Mathf.Max(current.RemainingDuration, dot.RemainingDuration);
                 current.TickInterval = dot.TickInterval;
                 current.TimeUntilTick = dot.TickInterval;
@@ -530,6 +546,7 @@ namespace ChaosDice
 
         public void Reset()
         {
+            Preparation = new AugmentPreparationLedger();
             entries.Clear();
             entityEntries.Clear();
             removalKeys.Clear();
@@ -548,19 +565,21 @@ namespace ChaosDice
     public sealed class RuleAttackFrame
     {
         public float DamageMultiplier { get; set; } = 1f;
-        public float BonusDamage { get; set; }
-        public float OverkillDamage { get; set; }
+        public BigDyadic BonusDamage { get; set; }
+        public BigDyadic OverkillDamage { get; set; }
+        public BigDyadic CarryDamageConsumed { get; set; }
         public float EmberDamageRatio { get; set; }
         public float EmberDuration { get; set; }
         public int EmberRuleId { get; set; }
         public bool PandemicRequested { get; set; }
-        public int GoldReward { get; set; }
+        public BigInteger GoldReward { get; set; }
 
         public void Reset()
         {
             DamageMultiplier = 1f;
             BonusDamage = 0f;
             OverkillDamage = 0f;
+            CarryDamageConsumed = 0;
             EmberDamageRatio = 0f;
             EmberDuration = 0f;
             EmberRuleId = 0;
@@ -605,7 +624,7 @@ namespace ChaosDice
 
     public sealed class RuleEconomyFrame
     {
-        public int GoldReward { get; set; }
+        public BigInteger GoldReward { get; set; }
         public float ClearRewardMultiplier { get; set; } = 1f;
         public float BaseRepairPercent { get; set; }
 
@@ -619,6 +638,23 @@ namespace ChaosDice
 
     public sealed class RulePayoutFrame
     {
+        private readonly List<AugmentSettlementFactor> decisions = new List<AugmentSettlementFactor>();
+        public void RecordFactor(int ruleId, string text)
+        {
+            if (previewMode) return;
+            decisions.Add(new AugmentSettlementFactor(ruleId, text));
+        }
+        internal GambleIncomeTrace IncomeTrace;
+        internal float IncomeStaticBonus, IncomeRefundRate;
+        internal BigInteger IncomeDiceGold;
+        internal void ObserveIncome(RuleDefinition rule)
+        {
+            IncomeTrace?.Observe(rule.RuleId, rule.RuleName,
+                Mathf.Max(0f, 1f + (IncomeStaticBonus + PayoutBonusSum)) * SpikeMultiplier * BustMultiplier,
+                IncomeDiceGold + GoldReward, IncomeRefundRate);
+        }
+        public AugmentSettlementFactor[] FactorSnapshot() => decisions.ToArray();
+
         private const int RuleIdMax = 72;
         private readonly float[] rolls = new float[RuleIdMax + 1];
         private bool previewMode;
@@ -626,11 +662,13 @@ namespace ChaosDice
         public float PayoutBonusSum { get; set; }
         public float SpikeMultiplier { get; set; } = 1f;
         public float BustMultiplier { get; set; } = 1f;
-        public int GoldReward { get; set; }
-        public int BossBounty { get; private set; }
+        public BigInteger GoldReward { get; set; }
+        public BigInteger BossBounty { get; private set; }
 
-        public void Reset(bool preview, int bossBounty = 0)
+        public void Reset(bool preview, BigInteger bossBounty = default)
         {
+            decisions.Clear();
+            IncomeTrace = null;
             System.Array.Fill(rolls, -1f);
             previewMode = preview;
             PayoutBonusSum = 0f;
@@ -651,16 +689,26 @@ namespace ChaosDice
 
     public sealed class RuleDiceRollFrame
     {
+        internal void RecordIncome(RuleDefinition rule, BigInteger amount)
+        { if (!amount.IsZero) decisions.Add(new AugmentSettlementFactor(rule.RuleId, rule.RuleName, amount)); }
+        private readonly List<AugmentSettlementFactor> decisions = new List<AugmentSettlementFactor>();
+        public void RecordFactor(int ruleId, string text)
+        {
+            decisions.Add(new AugmentSettlementFactor(ruleId, text));
+        }
+        public AugmentSettlementFactor[] FactorSnapshot() => decisions.ToArray();
+
         public int HandTier { get; set; }
-        public int Stake { get; private set; }
-        public int TowerRollCost { get; private set; }
-        public int BossBounty { get; private set; }
+        public BigInteger Stake { get; private set; }
+        public BigInteger TowerRollCost { get; private set; }
+        public BigInteger BossBounty { get; private set; }
         public float EmberDuration { get; private set; }
-        public int GoldReward { get; set; }
+        public BigInteger GoldReward { get; set; }
         public int FreeTowerCount { get; set; }
 
-        public void Reset(int handTier, int stake, int towerRollCost, int bossBounty, float emberDuration)
+        public void Reset(int handTier, BigInteger stake, BigInteger towerRollCost, BigInteger bossBounty, float emberDuration)
         {
+            decisions.Clear();
             HandTier = handTier;
             Stake = stake;
             TowerRollCost = towerRollCost;
@@ -674,10 +722,10 @@ namespace ChaosDice
     public sealed class RuleWaveFrame
     {
         public WaveSystem Wave { get; private set; }
-        public float SpawnProgress { get; private set; }
+        public ExactHpRatio SpawnProgress { get; private set; }
         public int FreeTowerCount { get; set; }
 
-        public void Reset(WaveSystem wave, float spawnProgress)
+        public void Reset(WaveSystem wave, ExactHpRatio spawnProgress)
         {
             Wave = wave;
             SpawnProgress = spawnProgress;
@@ -687,10 +735,18 @@ namespace ChaosDice
 
     public readonly struct RuleContext
     {
+        private readonly bool emitTelemetry;
+
         public RuleContext(RuleDefinition rule, RuleRuntimeState runtimeState)
+            : this(rule, runtimeState, true)
+        {
+        }
+
+        public RuleContext(RuleDefinition rule, RuleRuntimeState runtimeState, bool emitTelemetry)
         {
             Rule = rule;
             RuntimeState = runtimeState;
+            this.emitTelemetry = emitTelemetry;
         }
 
         public RuleDefinition Rule { get; }
@@ -699,18 +755,27 @@ namespace ChaosDice
 
         public void EmitTel(Vector2 worldPosition, float magnitude)
         {
-            if (Rule == null || Rule.TelKind == TelKind.None)
+            if (!emitTelemetry || Rule == null || Mathf.Approximately(magnitude, 0f))
             {
                 return;
             }
 
-            var signal = new RuleTelSignal(Rule.RuleId, Rule.TelKind, worldPosition, magnitude);
+            var signal = new RuleTelSignal(Rule.RuleId, Rule.TelKind != TelKind.None ? Rule.TelKind : DefaultTelKind(Rule), worldPosition, magnitude);
             RuleEffectDispatcher.PublishTel(signal);
+        }
+
+        private static TelKind DefaultTelKind(RuleDefinition rule)
+        {
+            if (rule.BehaviorKey == "ColdSnap" || rule.BehaviorKey == "SpikeField") return TelKind.Status;
+            if (rule.BehaviorKey == "LastRoar") return TelKind.Burst;
+            if (rule.Trigger == RuleTrigger.OnPayout) return TelKind.Payout;
+            if (rule.Domain == RuleDomain.Gold) return TelKind.Gold;
+            return TelKind.Empower;
         }
 
         public void EmitConfiguredTel(Vector2 worldPosition, float magnitude)
         {
-            if (Rule == null || !Rule.HasBoardMarker || Rule.VisualMarker == RuleVisualMarker.None)
+            if (!emitTelemetry || Rule == null || Mathf.Approximately(magnitude, 0f))
             {
                 return;
             }
@@ -726,7 +791,7 @@ namespace ChaosDice
                     kind = TelKind.Status;
                     break;
                 default:
-                    kind = TelKind.Empower;
+                    kind = DefaultTelKind(Rule);
                     break;
             }
 
@@ -741,17 +806,17 @@ namespace ChaosDice
             int sourceId = 0,
             int targetId = 0,
             Vector2 worldPosition = default,
-            float enemyHpRatio = 0f,
+            ExactHpRatio enemyHpRatio = default,
             int handTier = 0,
-            int waveIndex = 0,
+            BigInteger waveIndex = default,
             bool isBossWave = false,
-            int gold = 0,
+            BigInteger gold = default,
             float baseHpRatio = 0f,
             float stakeRatio = 0f,
             bool isCrit = false,
             int hitIndex = 0,
             int hitCount = 0,
-            int amount = 0,
+            BigInteger amount = default,
             int[] dice = null,
             float time = 0f,
             float normalizedDistance = 0f,
@@ -798,17 +863,17 @@ namespace ChaosDice
         public int SourceId { get; }
         public int TargetId { get; }
         public Vector2 WorldPosition { get; }
-        public float EnemyHpRatio { get; }
+        public ExactHpRatio EnemyHpRatio { get; }
         public int HandTier { get; }
-        public int WaveIndex { get; }
+        public BigInteger WaveIndex { get; }
         public bool IsBossWave { get; }
-        public int Gold { get; }
+        public BigInteger Gold { get; }
         public float BaseHpRatio { get; }
         public float StakeRatio { get; }
         public bool IsCrit { get; }
         public int HitIndex { get; }
         public int HitCount { get; }
-        public int Amount { get; }
+        public BigInteger Amount { get; }
         public int[] Dice { get; }
         public float Time { get; }
         public float NormalizedDistance { get; }
@@ -1051,7 +1116,7 @@ namespace ChaosDice
             for (var i = 0; i < modifierBindings.Count; i++)
             {
                 var binding = modifierBindings[i];
-                var context = new RuleContext(binding.Rule, runtimeState);
+                var context = new RuleContext(binding.Rule, runtimeState, false);
                 binding.Behavior.ContributeMods(context, ref mods);
             }
         }
@@ -1099,7 +1164,10 @@ namespace ChaosDice
                     continue;
                 }
 
+                var beforeGold = resolvedArgs.DiceRollFrame != null ? resolvedArgs.DiceRollFrame.GoldReward : BigInteger.Zero;
                 binding.Behavior.OnTrigger(new RuleContext(binding.Rule, runtimeState), resolvedArgs);
+                if (resolvedArgs.DiceRollFrame != null)
+                    resolvedArgs.DiceRollFrame.RecordIncome(binding.Rule, resolvedArgs.DiceRollFrame.GoldReward - beforeGold);
             }
         }
 
@@ -1110,7 +1178,10 @@ namespace ChaosDice
                 var binding = payoutSettlementBindings[i];
                 if (EvaluateCondition(binding.Rule, args))
                 {
-                    binding.Behavior.OnTrigger(new RuleContext(binding.Rule, runtimeState), args);
+                    // The gamble panel evaluates these behaviors for display previews. Keep their
+                    // payout calculations, but only publish one-shot feedback for committed rolls.
+                    binding.Behavior.OnTrigger(new RuleContext(binding.Rule, runtimeState, args.CommitState), args);
+                    if (args.CommitState && args.PayoutFrame != null) args.PayoutFrame.ObserveIncome(binding.Rule);
                 }
             }
         }
@@ -1140,7 +1211,8 @@ namespace ChaosDice
             for (var i = 0; i < payoutResolvedBindings.Count; i++)
             {
                 var binding = payoutResolvedBindings[i];
-                ((IRulePayoutResolvedBehavior)binding.Behavior).OnPayoutResolved(new RuleContext(binding.Rule, runtimeState), args);
+                ((IRulePayoutResolvedBehavior)binding.Behavior).OnPayoutResolved(
+                    new RuleContext(binding.Rule, runtimeState, args.CommitState), args);
             }
         }
 
@@ -1202,6 +1274,17 @@ namespace ChaosDice
             }
         }
 
+        public void FireWaveTick(WaveSystem wave, float deltaTime)
+        {
+            if (wave == null || !wave.IsRunning || wave.Status == null || deltaTime <= 0f) return;
+            for (var i = 0; i < modifierBindings.Count; i++)
+            {
+                var binding = modifierBindings[i];
+                if (binding.Behavior is IRuleWaveTickBehavior tick)
+                    tick.TickWave(new RuleContext(binding.Rule, runtimeState), wave, deltaTime);
+            }
+        }
+
         public void FireWaveProgress(RuleWaveFrame frame)
         {
             for (var i = 0; i < waveProgressBindings.Count; i++)
@@ -1226,6 +1309,7 @@ namespace ChaosDice
             }
 
             behavior.OnTrigger(new RuleContext(rule, runtimeState), args);
+            if (args.PayoutFrame != null) args.PayoutFrame.ObserveIncome(rule);
             return true;
         }
 
@@ -1353,7 +1437,7 @@ namespace ChaosDice
                 new GoldPipBehavior(),
                 new DiceBlessBehavior(),
                 new BurstDieBehavior(),
-                new NotImplementedBehavior("ColdSnap"),
+                new ColdSnapBehavior(),
                 new DiceStormBehavior(),
                 new BonanzaBehavior(),
                 new JackpotDieBehavior(),
@@ -1384,10 +1468,10 @@ namespace ChaosDice
                 new AllInRewardBehavior(),
                 new BrinkBehavior(),
                 new RouletteBehavior(),
-                new NotImplementedBehavior("SpikeField"),
+                new SpikeFieldBehavior(),
                 new FlawlessSealBehavior(),
                 new TauntWallBehavior(),
-                new NotImplementedBehavior("LastRoar"),
+                new LastRoarBehavior(),
                 new UndyingCoreBehavior()
             };
 

@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -34,25 +35,15 @@ namespace ChaosDice
             entry.StackCount++;
             entry.ExpiresAt = args.Time + rule.EffectParam;
             context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.StackCount);
+            // The actual kill settlement already emits its credited gold and existing coin drop.
         }
     }
 
     public sealed class FireSaleBehavior : RuleBehaviorBase
     {
         public override string Key => "FireSale";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null || context.RuntimeState.WavesWithoutTowerRoll <= 0)
-            {
-                return;
-            }
-
-            var discount = Mathf.Min(rule.EffectValue, rule.EffectParam * context.RuntimeState.WavesWithoutTowerRoll);
-            mods.TowerRollCostMultiplier *= 1f - discount;
-        }
+        // Quote/transaction policy owns the coupon. No roll-cost modifiers.
+        internal static float Discount(RuleDefinition rule, BigInteger waves) => 0f;
     }
 
     public sealed class MidasTouchBehavior : RuleBehaviorBase
@@ -67,26 +58,19 @@ namespace ChaosDice
                 return;
             }
 
-            var reward = Mathf.FloorToInt(args.WaveIndex / rule.EffectParam) + Math.Sign(rule.EffectParam);
+            var reward = ((ExactRational)args.WaveIndex / ExactRational.FromSingle(rule.EffectParam)).Floor() + Math.Sign(rule.EffectParam);
             args.AttackFrame.GoldReward += reward;
-            context.EmitConfiguredTel(args.WorldPosition, reward);
+            // Successful credit emits the existing coin feedback in TowerCombat.
         }
     }
 
     public sealed class AssetHolderBehavior : RuleBehaviorBase
     {
         public override string Key => "AssetHolder";
-
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (context.Rule == null || args.EconomyFrame == null || args.Gold <= 0)
-            {
-                return;
-            }
-
-            var reward = Mathf.FloorToInt(args.Gold * context.Rule.EffectValue);
-            args.EconomyFrame.GoldReward += reward;
-            context.EmitConfiguredTel(args.WorldPosition, reward);
+            if (args.EconomyFrame == null) return;
+            args.EconomyFrame.GoldReward += context.Runtime.Preparation.ClearAssetCredit(context.Runtime.Preparation.Investment);
         }
     }
 
@@ -102,79 +86,39 @@ namespace ChaosDice
                 return;
             }
 
-            var groups = Mathf.FloorToInt(context.RuntimeState.CurrentGold / rule.EffectParam);
-            mods.LeakDamageMultiplier *= 1f - groups * rule.EffectValue;
+            // Approved #58 is snapshotted and consumed by RuleDraftSystem / RunSettlement.
+            // It no longer contributes gold-proportional mitigation.
         }
     }
 
     public sealed class SpenderBehavior : RuleBehaviorBase
     {
         public override string Key => "Spender";
-
         public override void ContributeMods(RuleContext context, ref RuleMods mods)
         {
-            var entry = context.Rule != null ? context.RuntimeState.Get(context.Rule.RuleId) : default;
-            mods.TowerDamageMultiplier *= 1f + entry.ActiveValue;
+            mods.TowerDamageMultiplier *= 1f + context.Runtime.Preparation.ActiveSpender.ToSingle();
         }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectParam <= 0f || args.Amount <= 0)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(rule.RuleId);
-            entry.Value += args.Amount * rule.EffectValue / rule.EffectParam;
-            entry.ResetFlags |= RuleRuntimeReset.PromoteOnWaveStart | RuleRuntimeReset.ClearActiveOnWaveEnd;
-            context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.Value);
-        }
+        // Typed, actual-money ledger hooks replace the broad trigger accumulation.
     }
 
     public sealed class RichGuardBehavior : RuleBehaviorBase
     {
         public override string Key => "RichGuard";
-
         public override void ContributeMods(RuleContext context, ref RuleMods mods)
         {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectParam <= 0f)
-            {
-                return;
-            }
-
-            var groups = Mathf.FloorToInt(context.RuntimeState.CurrentGold / rule.EffectParam);
-            mods.TowerDamageMultiplier *= 1f + groups * rule.EffectValue;
+            mods.TowerDamageMultiplier *= 1f + context.Runtime.Preparation.RichBonus.ToSingle();
         }
+        // Typed, actual-money ledger hooks replace the broad trigger accumulation.
     }
 
     public sealed class AlchemyBehavior : RuleBehaviorBase
     {
         public override string Key => "Alchemy";
-
         public override void ContributeMods(RuleContext context, ref RuleMods mods)
         {
-            if (context.Rule != null)
-            {
-                mods.TowerDamageMultiplier *= 1f + context.RuntimeState.Get(context.Rule.RuleId).Value;
-            }
+            mods.TowerDamageMultiplier *= 1f + context.Runtime.Preparation.ActiveAlchemy.ToSingle();
         }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null || rule.EffectParam <= 0f || args.Amount >= 0)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(rule.RuleId);
-            entry.Value += -args.Amount * rule.EffectValue / rule.EffectParam;
-            context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.Value);
-        }
+        // Typed, actual-money ledger hooks replace the broad trigger accumulation.
     }
 
     public sealed class RouletteBehavior : RuleBehaviorBase
@@ -220,6 +164,7 @@ namespace ChaosDice
 
             var outcome = ResolveMultiplier(rule.EffectParam, rule.EffectValue, args.PayoutFrame.GetRoll(rule.RuleId));
             args.PayoutFrame.SpikeMultiplier *= outcome;
+            args.PayoutFrame.RecordFactor(rule.RuleId, outcome == 0f ? "룰렛 · 실제 배당 무지급" : outcome == 1f ? "룰렛 · 기본 배당 유지" : "룰렛 · 실제 배당 ×" + outcome.ToString("0.##"));
             context.EmitConfiguredTel(args.WorldPosition, outcome);
         }
     }

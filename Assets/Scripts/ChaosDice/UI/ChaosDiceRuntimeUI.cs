@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -54,6 +55,7 @@ namespace ChaosDice
         private FriendScreen friendScreen;
         private CommanderScreen commanderScreen;
         private DiceGambleScreen diceGambleScreen;
+        [SerializeField] private GambleSettlementView gambleSettlementView;
         private RuleCardScreen ruleCardScreen;
         private GameObject leaderboardPanel;
         private bool leaderboardShowingFriends;
@@ -71,7 +73,8 @@ namespace ChaosDice
                 SetButtonInteractable,
                 GetRankDisplayName,
                 CacheImageArray,
-                ConfigureDiceActionButtonPressFeedback);
+                ConfigureDiceActionButtonPressFeedback,
+                () => gambleSettlementView);
 
         private GameObject diceOverlayPanel
         {
@@ -97,19 +100,24 @@ namespace ChaosDice
             set => DiceGamble.GambleText = value;
         }
 
-        private void OpenDiceOverlay() => DiceGamble.OpenDiceOverlay();
+        private void OpenDiceOverlay()
+        {
+            DiceGamble.OpenDiceOverlay();
+        }
         private void CloseDiceOverlay() => DiceGamble.CloseDiceOverlay();
         private void RollDiceOverlay() => DiceGamble.RollDiceOverlay();
         private void ConfirmDiceOverlay() => DiceGamble.ConfirmDiceOverlay();
+
         private void RollDicePreview() => DiceGamble.RollDicePreview();
         private void ConfirmMockupDiceOverlay() => DiceGamble.ConfirmMockupDiceOverlay();
         private void ToggleOverlayDie(int index) => DiceGamble.ToggleOverlayDie(index);
-        private void SelectDiceStake(int stake) => DiceGamble.SelectDiceStake(stake);
+        private void SelectDiceStake(BigInteger stake) => DiceGamble.SelectDiceStake(stake);
         private void SelectDiceStakePreset(int preset) => DiceGamble.SelectDiceStakePreset(preset);
         private void AdjustDiceStake(int delta) => DiceGamble.AdjustDiceStake(delta);
 
         private void RetrofitDiceOverlayVisuals() => DiceGamble.RetrofitDiceOverlayVisuals();
         private void CancelDiceRollPresentation() => DiceGamble.CancelDiceRollPresentation();
+        private void CancelDiceSuccessPresentation() => DiceGamble.CancelSuccessPresentation();
 
         private void CacheDiceOverlayReferences() => DiceGamble.CacheDiceOverlayReferences();
         private void BindDiceOverlayInputs() => DiceGamble.BindDiceOverlayInputs();
@@ -337,6 +345,7 @@ namespace ChaosDice
         private readonly Dictionary<Button, Color> churuReadyButtonLabelColors = new Dictionary<Button, Color>();
 
         private Canvas canvas;
+        private TextMeshProUGUI draftCostLabel;
         private GameObject commanderPanel;
         private GameObject runPanel;
         private GameObject entityLayerPanel;
@@ -354,6 +363,8 @@ namespace ChaosDice
         private TextMeshProUGUI commanderStyleText;
         private TextMeshProUGUI commanderBestRecordText;
         private TextMeshProUGUI lobbySilverBellText;
+        private TextMeshProUGUI lobbyProfileNameText;
+        private string lobbyProfileDefaultName;
         private Image commanderFullBodyImage;
         private TextMeshProUGUI commanderFullBodyFallbackText;
         private Image commanderPortraitImage;
@@ -381,6 +392,14 @@ namespace ChaosDice
         private TextMeshProUGUI ruleText;
         private TextMeshProUGUI gameOverText;
         private TextMeshProUGUI gameOverWaveCountText;
+        private TextMeshProUGUI gameOverBestWaveCountText;
+        private TextMeshProUGUI gameOverKillsText;
+        private TextMeshProUGUI gameOverGamblesText;
+        private TextMeshProUGUI gameOverTimeText;
+        private GameObject gameOverNewRecordRibbon;
+        private System.Numerics.BigInteger gameOverCountupTarget;
+        private float gameOverCountupStartedAt;
+        private bool gameOverCountupActive;
         private TextMeshProUGUI debugStateText;
         private int selectedCommanderIndex;
         private int overlayPrepRerolls;
@@ -421,6 +440,8 @@ private Vector2Int lastCurrencyAnchorScreenSize = new Vector2Int(-1, -1);
             GameLoopManager.OnStateChanged += HandleStateChanged;
             GameLoopManager.OnSnapshotChanged += HandleSnapshotChanged;
             GameLoopManager.OnBootCompleted += HandleBootCompleted;
+            AccountSessionEvents.Authenticated += HandleAccountAuthenticated;
+            AccountSessionEvents.Ready += HandleNicknameReady;
             combatHud?.BindRuleFeedbackEvents();
             combatHud?.BindScreenVfxEvents();
             if (BalanceDatabaseBootstrap.IsLoaded)
@@ -443,18 +464,37 @@ private void OnDisable()
             }
 
             CancelDiceRollPresentation();
+            CancelDiceSuccessPresentation();
             StopDrawReadyGlow();
             combatHud?.CancelScreenVfx();
 
             GameLoopManager.OnStateChanged -= HandleStateChanged;
             GameLoopManager.OnSnapshotChanged -= HandleSnapshotChanged;
             GameLoopManager.OnBootCompleted -= HandleBootCompleted;
+            AccountSessionEvents.Authenticated -= HandleAccountAuthenticated;
+            AccountSessionEvents.Ready -= HandleNicknameReady;
             combatHud?.UnbindRuleFeedbackEvents();
             combatHud?.UnbindScreenVfxEvents();
             balanceUiInitialized = false;
             bootUiInitialized = false;
             pendingCommanderRunIndex = -1;
             pendingRefreshAreas = UiRefreshArea.None;
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused && Application.isPlaying)
+            {
+                diceGambleScreen?.SuspendSettlementPresentation();
+            }
+            else if (!paused) diceGambleScreen?.ResumeSettlementPresentation();
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!Application.isPlaying) return;
+            if (!focused) diceGambleScreen?.SuspendSettlementPresentation();
+            else diceGambleScreen?.ResumeSettlementPresentation();
         }
 
         private IEnumerator Start()
@@ -508,6 +548,7 @@ private void OnDisable()
             }
 
             combatHud?.Update();
+            diceGambleScreen?.UpdateSettlementPresentation(Time.unscaledDeltaTime);
         }
 
         private void LateUpdate()
@@ -528,7 +569,8 @@ private void OnDisable()
                     churuScreen?.UpdateChuruUi();
                     UpdateProfileOverlayInput();
                     UpdateAvatarPickerInput();
-                    UpdateTowerUpgradeSellInput();
+                     UpdateTowerUpgradeSellInput();
+                     UpdateGameOverCountup();
                     if (pendingRefreshAreas == UiRefreshArea.None)
                     {
                         return;
@@ -564,6 +606,21 @@ private void OnDisable()
         private void HandleStateChanged(GameState state)
         {
             combatHud?.HandleRuleFeedbackStateChanged(state);
+            diceGambleScreen?.CancelSuccessPresentation();
+            if (state == GameState.GameOver && manager != null && manager.Score != null)
+            {
+                gameOverCountupTarget = manager.Score.WavesSurvived;
+                gameOverCountupStartedAt = Time.unscaledTime;
+                gameOverCountupActive = gameOverCountupTarget > 0;
+                // Resolve the current result subtree and publish the final run values
+                // before its visibility changes, even when no score changed this frame.
+                CacheGameOverReferences();
+                RefreshGameOver();
+            }
+            else if (state != GameState.GameOver)
+            {
+                gameOverCountupActive = false;
+            }
         }
 
         private void HandleSnapshotChanged(GameSnapshotChange changes)
@@ -593,8 +650,7 @@ private void OnDisable()
 
             ConfigureCanvasRenderMode(canvas);
             
-            DiceGamble.EnsureRuntimePayoutHeader();
-CacheGeneratedReferences();
+            CacheGeneratedReferences();
             if (Application.isPlaying && baseBoundaryPanel != null && outlinedBaseBoundaryPanel != baseBoundaryPanel)
             {
                 CombatScreenVfx.ApplyBaseBoundaryLabelOutline(baseBoundaryPanel);
@@ -674,6 +730,16 @@ CacheGeneratedReferences();
             var commanderRoot = commanderPanel != null ? commanderPanel.transform : null;
             var commanderCard = FindChild(commanderRoot, "CommanderCard");
             commanderName = FindFirstLabel(FindChild(commanderRoot, "CharacterName")) ?? FindFirstLabel(commanderCard);
+            var lobbyProfile = FindChild(commanderRoot, "LobbyProfile");
+            lobbyProfileNameText = FindFirstLabel(FindChild(lobbyProfile != null ? lobbyProfile.transform : null, "ProfileName"));
+            if (lobbyProfileNameText != null && lobbyProfileDefaultName == null)
+                lobbyProfileDefaultName = lobbyProfileNameText.text;
+            if (lobbyProfileNameText != null)
+            {
+                lobbyProfileNameText.enableAutoSizing = true;
+                lobbyProfileNameText.fontSizeMin = 14f;
+                lobbyProfileNameText.textWrappingMode = TextWrappingModes.NoWrap;
+            }
             var commanderStyleBadge = FindChild(commanderRoot, "CharacterStyleBadge")
                                       ?? FindChild(commanderRoot, "CharacterStyle");
             commanderStyleText = FindFirstLabel(commanderStyleBadge);
@@ -686,6 +752,10 @@ CacheGeneratedReferences();
             var runRoot = runPanel != null ? runPanel.transform : null;
             var actionBar = FindChild(runRoot, "Buttons");
             var actionBarRoot = actionBar != null ? actionBar.transform : null;
+            var draftButton = FindChild(actionBarRoot, "ROLL TOWER");
+            var drawCostPanel = FindChild(draftButton != null ? draftButton.transform : null, "DrawCostPanel");
+            var drawCostTextRoot = FindChild(drawCostPanel != null ? drawCostPanel.transform : null, "DrawCostText");
+            draftCostLabel = FindFirstLabel(drawCostTextRoot);
             var commanderPortrait = FindChild(actionBarRoot, "PortraitImage");
             commanderPortraitImage = commanderPortrait != null ? commanderPortrait.GetComponent<Image>() : null;
             var ultimateButton = FindChild(actionBarRoot, "ULTIMATE");
@@ -719,15 +789,27 @@ CacheGeneratedReferences();
             actionHintText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "ActionHint"));
             payoutTableText = FindFirstLabel(FindChild(runPanel != null ? runPanel.transform : null, "PayoutTable"));
             ruleText = FindFirstLabel(FindChild(rulePanel != null ? rulePanel.transform : null, "RuleSubtitle")) ?? FindLabel(rulePanel, 1);
+            CacheGameOverReferences();
+
+            InitializeCombatHud();
+            RefreshAvatarSurfaces();
+        }
+
+        private void CacheGameOverReferences()
+        {
             gameOverText = FindFirstLabel(FindChild(gameOverPanel != null ? gameOverPanel.transform : null, "WaveResult"));
             gameOverWaveCountText = FindFirstLabel(FindChild(gameOverPanel != null ? gameOverPanel.transform : null, "WaveCount"));
+            var gameOverRoot = gameOverPanel != null ? gameOverPanel.transform : null;
+            gameOverNewRecordRibbon = FindChild(gameOverRoot, "NewRecordRibbon");
+            gameOverBestWaveCountText = FindFirstLabel(FindChild(gameOverRoot, "BestWaveCount"));
+            var summaryRoot = FindChild(gameOverRoot, "RunSummaryPanel")?.transform;
+            gameOverKillsText = FindFirstLabel(FindChild(FindChild(summaryRoot, "Kills")?.transform, "Value"));
+            gameOverGamblesText = FindFirstLabel(FindChild(FindChild(summaryRoot, "Dice")?.transform, "Value"));
+            gameOverTimeText = FindFirstLabel(FindChild(FindChild(summaryRoot, "Time")?.transform, "Value"));
             if (gameOverText == null)
             {
                 gameOverText = FindLabel(gameOverPanel, 1);
             }
-
-            InitializeCombatHud();
-            RefreshAvatarSurfaces();
         }
 
         private void MarkRuleFeedbackOwnerDirty()
@@ -1065,7 +1147,7 @@ private void RequestDrawReadyGlow()
             }
             if ((changes & GameSnapshotChange.PlayRecord) != 0)
             {
-                areas |= UiRefreshArea.Profile;
+                areas |= UiRefreshArea.Profile | UiRefreshArea.GameOver;
             }
 
             return areas;
@@ -1209,6 +1291,7 @@ private void RequestDrawReadyGlow()
 
         private void RefreshCommander()
                 {
+                    RefreshLobbyProfileName();
                     var churu = ChuruWallet.Settle();
                     var commanders = GetCommanderProfiles();
                     RestoreSavedCommanderSelection(commanders.Length);
@@ -1265,6 +1348,25 @@ private void RequestDrawReadyGlow()
                     churuScreen?.RefreshLobbyChuruAmountLabels();
                 }
 
+        private void RefreshLobbyProfileName()
+        {
+            if (lobbyProfileNameText != null)
+                lobbyProfileNameText.text = AccountSessionEvents.IsRankEligible
+                    ? AccountSessionEvents.Nickname : lobbyProfileDefaultName;
+        }
+
+        private void HandleNicknameReady()
+        {
+            RefreshLobbyProfileName();
+            RefreshProfileOverlay();
+        }
+
+        private void HandleAccountAuthenticated()
+        {
+            RefreshLobbyProfileName();
+            RefreshProfileOverlay();
+        }
+
         private CommanderProfile[] GetCommanderProfiles() => CommanderQueries.GetCommanderProfiles(manager);
 
         private int GetCommanderBranchRank(CommanderProfile commander, string branchId)
@@ -1300,7 +1402,7 @@ private void RequestDrawReadyGlow()
             }
         }
 
-        private static int GetCommanderBestWave(int index)
+        private static System.Numerics.BigInteger GetCommanderBestWave(int index)
         {
             return SaveManager.LoadCommanderHighScore(index);
         }
@@ -1343,7 +1445,7 @@ private void RequestDrawReadyGlow()
             Boss
         }
 
-        private static NextWaveBadgeKind GetNextWaveBadge(int waveNumber)
+        private static NextWaveBadgeKind GetNextWaveBadge(BigInteger waveNumber)
         {
             if (ChaosDiceDefaults.IsBossWave(waveNumber))
             {
@@ -1451,12 +1553,13 @@ private void RequestDrawReadyGlow()
 
             if (goldText != null)
             {
-                goldText.text = $"{manager.Economy.Gold:N0}";
+                if (diceGambleScreen != null) diceGambleScreen.RefreshGoldDisplay(goldText);
+                else goldText.text = HudAmountText.Format(manager.Economy.Gold);
             }
 
             if (bellText != null)
             {
-                bellText.text = $"{manager.SessionSilverBellGained:N0}";
+                bellText.text = HudAmountText.Format(manager.SessionSilverBellGained);
             }
 
             if (baseText != null)
@@ -1523,7 +1626,7 @@ private void RequestDrawReadyGlow()
                 boardFullText.gameObject.SetActive(manager.Board.IsFull);
             }
 
-            SetButtonLabel("ROLL TOWER", "\uD0C0\uC6CC \uC0DD\uC131");
+            if (draftCostLabel != null) draftCostLabel.text = $"{manager.GetDraftCost():N0}";
             SetButtonLabel("START WAVE", "\uC804\uD22C \uC2DC\uC791");
 
             RefreshBoardUpgradeUi();
@@ -1676,16 +1779,39 @@ private void RequestDrawReadyGlow()
 
         private void RefreshGameOver()
         {
-            if (gameOverText == null || manager.Score == null)
+            if (manager == null || manager.Score == null || manager.PlayRecord == null)
             {
+                Debug.LogError("[ChaosDiceRuntimeUI] GameOver result data is unavailable.", this);
                 return;
             }
 
-            gameOverText.text = "WAVE";
-            if (gameOverWaveCountText != null)
+            var score = manager.Score;
+            if (gameOverWaveCountText != null && !gameOverCountupActive)
             {
-                gameOverWaveCountText.text = manager.Score.WavesSurvived.ToString();
+                gameOverWaveCountText.text = score.WavesSurvived.ToString();
             }
+            if (gameOverBestWaveCountText != null)
+                gameOverBestWaveCountText.text = score.HighScore.ToString();
+            if (gameOverKillsText != null)
+                gameOverKillsText.text = score.Kills.ToString();
+            if (gameOverGamblesText != null)
+                gameOverGamblesText.text = manager.PlayRecord.GetRunTotalGambles() + "회";
+            if (gameOverTimeText != null)
+            {
+                var seconds = Mathf.Max(0, Mathf.FloorToInt(score.RunElapsedSeconds));
+                gameOverTimeText.text = (seconds / 60) + ":" + (seconds % 60).ToString("D2");
+            }
+            if (gameOverNewRecordRibbon != null)
+                gameOverNewRecordRibbon.SetActive(score.IsNewHighScore);
+        }
+
+        private void UpdateGameOverCountup()
+        {
+            if (!gameOverCountupActive || gameOverWaveCountText == null || manager == null || manager.State != GameState.GameOver)
+                return;
+            var step = Mathf.Clamp(Mathf.FloorToInt((Time.unscaledTime - gameOverCountupStartedAt) / 0.05f), 0, 40);
+            gameOverWaveCountText.text = (gameOverCountupTarget * step / 40).ToString();
+            if (step >= 40) gameOverCountupActive = false;
         }
 
         private void RefreshButtonStates()
@@ -1697,9 +1823,9 @@ private void RequestDrawReadyGlow()
 
             var inPrep = manager.IsPrepActionAvailable;
             var inRun = inPrep || manager.State == GameState.WaveCombat;
-            var rollCost = manager.GetTowerRollCost();
+            var draftCost = manager.GetDraftCost();
             var gamble = manager.Gamble;
-            SetButtonInteractable(UiCommand.RollTower, inRun && !manager.Board.IsFull && manager.Economy.Gold >= rollCost);
+            SetButtonInteractable(UiCommand.RollTower, inPrep && manager.CanDrawDraft() && manager.Economy.Gold >= draftCost);
             SetButtonInteractable(
                 UiCommand.OpenGamble,
                 inPrep && manager.Economy.Gold >= 10 && gamble != null && gamble.HasGambleChargeLeft);
@@ -1793,6 +1919,20 @@ private void RequestDrawReadyGlow()
 
         private static void EmitUiTap(UiCommand command)
         {
+            // These actions already publish their dedicated result cue.
+            if (command == UiCommand.DiceHold || command == UiCommand.UpgradeBranchSelect)
+            {
+                return;
+            }
+
+            // Roll buttons should not add the generic UI tap over their action audio.
+            if (command == UiCommand.RollTower
+                || command == UiCommand.DiceRoll
+                || command == UiCommand.DiceRollPreview)
+            {
+                return;
+            }
+
             var variant = GetUiTapVariant(command);
             if (variant == 0)
             {

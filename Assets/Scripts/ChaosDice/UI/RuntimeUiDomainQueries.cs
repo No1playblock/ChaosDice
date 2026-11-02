@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using UnityEngine;
 
 namespace ChaosDice
@@ -16,10 +17,10 @@ namespace ChaosDice
         internal static readonly int CommanderUpgradeResetSilverBellCost = MetaConstants.SHARD_RESET_COST;
         internal const int CommanderUpgradeMaxRank = MetaConstants.MAX_RANK;
 
-        internal static int GetAvailableGold(GameLoopManager manager)
+        internal static BigInteger GetAvailableGold(GameLoopManager manager)
         {
             return manager != null && manager.Economy != null
-                ? Mathf.Max(0, manager.Economy.Gold)
+                ? BigInteger.Max(0, manager.Economy.Gold)
                 : 100;
         }
 

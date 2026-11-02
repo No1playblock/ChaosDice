@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -148,7 +149,7 @@ namespace ChaosDice
         public TowerFaction Faction;
         public int Tier;
         public int Slot;
-        public int TotalInvested;
+        public BigInteger TotalInvested;
         public UpgradeState Upgrade = new UpgradeState();
         public float Cooldown;
         public GameObject View;
@@ -161,8 +162,11 @@ namespace ChaosDice
         public string DisplayName;
         public Color Color;
         public float MaxHp;
+        [NonSerialized] private BigDyadic? exactMaxHp;
+        public BigDyadic ExactMaxHp => exactMaxHp ?? (BigDyadic)MaxHp;
+        internal void SetScaledMaxHp(int value) { exactMaxHp = value; MaxHp = value; }
         public float MoveSpeed;
-        public int GoldReward;
+        public long GoldReward;
         public int LeakDamage;
         public float SpawnCost;
     }
@@ -171,22 +175,26 @@ namespace ChaosDice
     {
         public int Id;
         public EnemyDefinition Definition;
-        public float Hp;
+        public BigDyadic Hp;
         public Vector2 Position;
         public float AnimPhase;
         public float HitFlashRemaining;
         public float HitFlashDuration;
+        public float HitFlashCooldown;
+        public EnemyViewProfile ViewProfile;
+        public EnemyStatusVisual StatusVisual;
         public GameObject View;
+        internal RectTransform HitVisual;
     }
 
     [Serializable]
     public sealed class WaveDefinition
     {
-        public int WaveNumber;
+        public BigInteger WaveNumber;
         public WaveKind Kind;
         public float SpawnInterval;
-        public EnemyDefinition[] SpawnQueue;
-        public int ClearReward;
+        public WavePlan SpawnPlan;
+        public BigInteger ClearReward;
         public float RequiredPower;
     }
 
@@ -235,21 +243,41 @@ namespace ChaosDice
 
     public sealed class GambleResult
     {
+        // Set by GameLoopManager only after the economy has received the confirmed payout.
+        public long SettlementId { get; internal set; }
+        public BigInteger ConfirmedReturnAmount { get; internal set; }
+        public BigInteger ConfirmedNetProfit { get; internal set; }
+        public BigInteger ConfirmedGoldBalance { get; internal set; }
         public YahtzeeRank Rank;
-        public int Stake;
-        public int BalanceBeforeStake;
-        public int Payout;
-        public int Refund;
+        // Rank of the rolled faces before rule effects adjust the settlement tier.
+        public YahtzeeRank RolledRank;
+        public BigInteger Stake;
+        public BigInteger BalanceBeforeStake;
+        public BigInteger Payout;
+        public BigInteger Refund;
         public int[] Dice;
+        // Preserve the physical UI slot order. Dice remains sorted for existing settlement consumers.
+        public int[] DiceInSlotOrder;
         public string Pattern;
         public float Multiplier;
-        public int RuleGoldReward;
+        /// <summary>Unrounded payout rate for the betting table; actual settlement keeps Multiplier.</summary>
+        public float? QuotedMultiplier;
+        // Retain the rule settlement channel when a commander replaces the base payout.
+        public float RulePayoutFactor = 1f;
+        public BigInteger RuleGoldReward;
+        public IReadOnlyList<AugmentSettlementFactor> AugmentFactors { get; internal set; }
+        internal GambleIncomeTrace IncomeTrace;
+        internal IReadOnlyList<AugmentSettlementFactor> IncomeRows;
+        public BigInteger IncomeBaseline { get; internal set; }
+        public bool IncomeTraceReconciled { get; internal set; }
         public int RuleFreeTowerCount;
-        public int RuleBossBounty;
-        public int RuleWaveIndex;
+        public BigInteger RuleBossBounty;
+        public BigInteger RuleWaveIndex;
+        public BigInteger FeedbackBaseReturn;
+        public bool HasFeedbackBaseReturn;
 
-        public int ReturnAmount => Payout + Refund;
-        public int Profit => ReturnAmount - Stake;
+        public BigInteger ReturnAmount => Payout + Refund;
+        public BigInteger Profit => ReturnAmount - Stake;
     }
 
     [Serializable]
@@ -258,7 +286,7 @@ namespace ChaosDice
         public const int RankCount = 8;
         public int[] Counts = new int[RankCount];
         public int TotalGambles;
-        public int RunBestPayout;
+        public BigInteger RunBestPayout;
         public HandRank RunBestHand;
 
         public void Reset()
@@ -316,13 +344,13 @@ namespace ChaosDice
     {
         public int[] CumulativeHandCounts = new int[RunHandLog.RankCount];
         public int TotalGambles;
-        public int HighestPayout;
+        public BigInteger HighestPayout;
         public HandRank HighestPayoutHand;
         public int YachtCount;
         public int HighTierCount;
 
         public int TotalRuns;
-        public int TotalKills;
+        public System.Numerics.BigInteger TotalKills;
         public void EnsureCounts()
         {
             if (CumulativeHandCounts == null || CumulativeHandCounts.Length != RunHandLog.RankCount)
@@ -331,11 +359,11 @@ namespace ChaosDice
             }
 
             TotalGambles = Mathf.Max(0, TotalGambles);
-            HighestPayout = Mathf.Max(0, HighestPayout);
+            HighestPayout = BigInteger.Max(0, HighestPayout);
             YachtCount = Mathf.Max(0, YachtCount);
             HighTierCount = Mathf.Max(0, HighTierCount);
             TotalRuns = Mathf.Max(0, TotalRuns);
-            TotalKills = Mathf.Max(0, TotalKills);
+            TotalKills = System.Numerics.BigInteger.Max(0, TotalKills);
             HighestPayoutHand = ClampHandRank(HighestPayoutHand);
         }
 
@@ -479,16 +507,19 @@ namespace ChaosDice
         }
 
 
-        public static WaveDefinition CreateWave(int waveNumber)
+        public static WaveDefinition CreateWave(BigInteger waveNumber)
         {
-            return CreateWave(waveNumber, EnemyDatabaseCsv.LoadRequired());
+            return CreateWave(waveNumber, EnemyPrefabCatalog.LoadRequired());
         }
 
-        // GDD #4 Enemy/Wave Data, formulas F1-F4, balance lock 2026-07-20.
+        // Legacy F1-F4 base growth, shaped by the staged wave_progression profile (2026-10-03).
         internal const float HpGrowth = 1.171f;
         internal const float BountyGrowth = 1.05f;
         internal const float BudgetBase = 6f;
         internal const float BudgetGrowth = 1.12f;
+        // GDD #12 F2: decay before spike compression.
+        internal const float SpawnDecay = 0.96f;
+        internal const float SpawnIntervalMin = 0.10f;
         internal const int SpikePeriod = 5;
         internal const int BossPeriod = 10;
         internal const float SpikeMultiplier = 1.30f;
@@ -499,74 +530,80 @@ namespace ChaosDice
         internal const int BaseClearReward = 30;
         internal const int ClearRewardGrowth = 3;
 
-        internal static WaveDefinition CreateWave(int waveNumber, EnemyDefinition[] baseEnemies)
+        internal static WaveDefinition CreateWave(BigInteger waveNumber, EnemyDefinition[] baseEnemies)
         {
-            var normalizedWave = Mathf.Max(1, waveNumber);
+            var normalizedWave = BigInteger.Max(1, waveNumber);
             var kind = GetWaveKind(normalizedWave);
             var budget = CalculateWaveBudget(normalizedWave);
             var scaled = CreateScaledDefinitions(normalizedWave, baseEnemies);
             var types = new List<EnemyDefinition>(4);
-            var counts = new List<int>(4);
-            AddMobCount(types, counts, scaled, EnemyArchetype.Grunt, budget, GetBudgetShare(kind, EnemyArchetype.Grunt));
-            AddMobCount(types, counts, scaled, EnemyArchetype.Runner, budget, GetBudgetShare(kind, EnemyArchetype.Runner));
-            AddMobCount(types, counts, scaled, EnemyArchetype.Brute, budget, GetBudgetShare(kind, EnemyArchetype.Brute));
+            var counts = new List<System.Numerics.BigInteger>(4);
+            AddMobCount(types, counts, scaled, EnemyArchetype.Grunt, budget, GetBudgetShare(kind, EnemyArchetype.Grunt, normalizedWave), normalizedWave);
+            AddMobCount(types, counts, scaled, EnemyArchetype.Runner, budget, GetBudgetShare(kind, EnemyArchetype.Runner, normalizedWave), normalizedWave);
+            AddMobCount(types, counts, scaled, EnemyArchetype.Brute, budget, GetBudgetShare(kind, EnemyArchetype.Brute, normalizedWave), normalizedWave);
 
-            var queue = Interleave(types, counts);
-            if (kind == WaveKind.Boss)
-            {
-                var boss = FindEnemy(scaled, EnemyArchetype.Boss);
-                var withBoss = new EnemyDefinition[queue.Length + 1];
-                withBoss[0] = boss;
-                Array.Copy(queue, 0, withBoss, 1, queue.Length);
-                queue = withBoss;
-            }
+            var plan = new WavePlan(types.ToArray(), counts.ToArray(),
+                kind == WaveKind.Boss ? FindEnemy(scaled, EnemyArchetype.Boss) : null);
 
             return new WaveDefinition
             {
                 WaveNumber = normalizedWave,
                 Kind = kind,
                 SpawnInterval = CalculateSpawnInterval(normalizedWave),
-                SpawnQueue = queue,
+                SpawnPlan = plan,
                 ClearReward = BaseClearReward + ClearRewardGrowth * (normalizedWave - 1),
                 RequiredPower = CalculateRequiredPower(normalizedWave, kind, budget, scaled)
             };
         }
 
-        internal static bool IsBossWave(int waveNumber)
+        internal static bool IsBossWave(BigInteger waveNumber)
         {
             return waveNumber > 0 && waveNumber % BossPeriod == 0;
         }
 
-        internal static bool IsSpikeWave(int waveNumber)
+        internal static bool IsSpikeWave(BigInteger waveNumber)
         {
             return waveNumber > 0 && waveNumber % SpikePeriod == 0 && !IsBossWave(waveNumber);
         }
 
-        internal static float CalculateWaveBudget(int waveNumber)
+        internal static float CalculateWaveBudget(BigInteger waveNumber)
         {
-            var normalizedWave = Mathf.Max(1, waveNumber);
-            var budget = BudgetBase * Mathf.Pow(BudgetGrowth, normalizedWave - 1);
+            var normalizedWave = BigInteger.Max(1, waveNumber);
+            var budget = BudgetBase * Mathf.Pow(BudgetGrowth, (float)(normalizedWave - 1))
+                * WaveProgressionBalance.ForWave(normalizedWave).BudgetMultiplier;
             return IsSpikeWave(normalizedWave) ? budget * SpikeMultiplier : budget;
         }
 
-        internal static float CalculateSpawnInterval(int waveNumber)
+        internal static float CalculateSpawnInterval(BigInteger waveNumber)
         {
-            return IsSpikeWave(waveNumber)
-                ? WaveSystem.BaseSpawnInterval / SpikeMultiplier
-                : WaveSystem.BaseSpawnInterval;
+            var normalizedWave = BigInteger.Max(1, waveNumber);
+            var baseInterval = Mathf.Max(
+                SpawnIntervalMin,
+                WaveSystem.BaseSpawnInterval * Mathf.Pow(SpawnDecay, (float)(normalizedWave - 1)));
+            baseInterval *= WaveProgressionBalance.ForWave(normalizedWave).IntervalMultiplier;
+            return IsSpikeWave(normalizedWave) ? baseInterval / SpikeMultiplier : baseInterval;
         }
 
-        internal static int ScaleHp(float baseHp, int waveNumber)
+        internal static int ScaleHp(float baseHp, BigInteger waveNumber)
         {
-            return Mathf.RoundToInt(baseHp * Mathf.Pow(HpGrowth, Mathf.Max(1, waveNumber) - 1));
+            float raw = baseHp * Mathf.Pow(HpGrowth, (float)(BigInteger.Max(1, waveNumber) - 1))
+                * WaveProgressionBalance.ForWave(waveNumber).HpMultiplier;
+            if (float.IsNaN(raw) || baseHp <= 0f) throw new InvalidOperationException("Invalid scaled HP.");
+            // Compare before converting. A float cannot represent int.MaxValue exactly.
+            if ((double)raw >= WaveProgressionBalance.HpCap) return WaveProgressionBalance.HpCap;
+            return Mathf.Max(1, Mathf.RoundToInt(raw));
         }
 
-        internal static int ScaleBounty(int baseBounty, int waveNumber)
+        internal static long ScaleBounty(long baseBounty, BigInteger waveNumber)
         {
-            return Mathf.RoundToInt(baseBounty * Mathf.Pow(BountyGrowth, Mathf.Max(1, waveNumber) - 1));
+            if (baseBounty < 0) throw new ArgumentOutOfRangeException(nameof(baseBounty));
+            if (baseBounty == 0) return 0;
+            var raw = baseBounty * Mathf.Pow(BountyGrowth, (float)(BigInteger.Max(1, waveNumber) - 1));
+            if (float.IsPositiveInfinity(raw) || (double)raw >= GoldMath.Maximum) return GoldMath.Maximum;
+            return (long)BigInteger.Min(GoldMath.Maximum, ((BigDyadic)raw).RoundToEven());
         }
 
-        private static WaveKind GetWaveKind(int waveNumber)
+        private static WaveKind GetWaveKind(BigInteger waveNumber)
         {
             if (IsBossWave(waveNumber))
             {
@@ -576,7 +613,7 @@ namespace ChaosDice
             return IsSpikeWave(waveNumber) ? WaveKind.Spike : WaveKind.Normal;
         }
 
-        private static EnemyDefinition[] CreateScaledDefinitions(int waveNumber, EnemyDefinition[] baseEnemies)
+        private static EnemyDefinition[] CreateScaledDefinitions(BigInteger waveNumber, EnemyDefinition[] baseEnemies)
         {
             if (baseEnemies == null || baseEnemies.Length == 0)
             {
@@ -592,18 +629,19 @@ namespace ChaosDice
                     Archetype = source.Archetype,
                     DisplayName = source.DisplayName,
                     Color = source.Color,
-                    MaxHp = ScaleHp(source.MaxHp, waveNumber),
-                    MoveSpeed = source.MoveSpeed,
+                    MaxHp = source.MaxHp,
+                    MoveSpeed = source.MoveSpeed * WaveProgressionBalance.ForWave(waveNumber).SpeedMultiplier,
                     GoldReward = ScaleBounty(source.GoldReward, waveNumber),
-                    LeakDamage = source.LeakDamage,
+                    LeakDamage = source.LeakDamage * WaveProgressionBalance.ForWave(waveNumber).LeakMultiplier,
                     SpawnCost = source.SpawnCost
                 };
+                scaled[i].SetScaledMaxHp(ScaleHp(source.MaxHp, waveNumber));
             }
 
             return scaled;
         }
 
-        private static void AddMobCount(List<EnemyDefinition> types, List<int> counts, EnemyDefinition[] enemies, EnemyArchetype archetype, float budget, float share)
+        private static void AddMobCount(List<EnemyDefinition> types, List<System.Numerics.BigInteger> counts, EnemyDefinition[] enemies, EnemyArchetype archetype, float budget, float share, BigInteger waveNumber)
         {
             if (share <= 0f)
             {
@@ -611,49 +649,17 @@ namespace ChaosDice
             }
 
             var enemy = FindEnemy(enemies, archetype);
-            var count = Mathf.Max(1, Mathf.RoundToInt(budget * share / enemy.SpawnCost));
+            float raw = budget * share / enemy.SpawnCost;
+            var count = BigInteger.Max(1, !float.IsNaN(raw) && !float.IsInfinity(raw)
+                ? ((BigDyadic)raw).RoundToEven()
+                : (WaveNumericModel.Budget(waveNumber) * ExactRational.FromSingle(share) / ExactRational.FromSingle(enemy.SpawnCost)).RoundToEven());
             types.Add(enemy);
             counts.Add(count);
         }
 
-        private static EnemyDefinition[] Interleave(List<EnemyDefinition> types, List<int> counts)
+        private static float CalculateRequiredPower(BigInteger waveNumber, WaveKind kind, float budget, EnemyDefinition[] scaled)
         {
-            var total = 0;
-            for (var i = 0; i < counts.Count; i++)
-            {
-                total += counts[i];
-            }
-
-            var queue = new EnemyDefinition[total];
-            var placed = new int[counts.Count];
-            for (var position = 0; position < total; position++)
-            {
-                var selected = -1;
-                var selectedDeficit = float.NegativeInfinity;
-                for (var i = 0; i < counts.Count; i++)
-                {
-                    if (placed[i] >= counts[i])
-                    {
-                        continue;
-                    }
-
-                    var deficit = (position + 1f) * counts[i] / total - placed[i];
-                    if (deficit > selectedDeficit)
-                    {
-                        selected = i;
-                        selectedDeficit = deficit;
-                    }
-                }
-
-                queue[position] = types[selected];
-                placed[selected]++;
-            }
-
-            return queue;
-        }
-
-        private static float CalculateRequiredPower(int waveNumber, WaveKind kind, float budget, EnemyDefinition[] scaled)
-        {
+            if (float.IsInfinity(budget) || float.IsNaN(budget)) budget = 1f; // Budget cancels from this display-only weighted average.
             var weightedHp = 0f;
             var fractionalCount = 0f;
             var maxHp = 0f;
@@ -662,7 +668,7 @@ namespace ChaosDice
             for (var i = 0; i < mobArchetypes.Length; i++)
             {
                 var archetype = mobArchetypes[i];
-                var share = GetBudgetShare(kind, archetype);
+                var share = GetBudgetShare(kind, archetype, waveNumber);
                 if (share <= 0f)
                 {
                     continue;
@@ -676,6 +682,7 @@ namespace ChaosDice
                 minimumCrossTime = Mathf.Min(minimumCrossTime, CalculateCrossTime(enemy.MoveSpeed));
             }
 
+            if (float.IsInfinity(weightedHp) || float.IsInfinity(fractionalCount)) return CalculateRequiredPower(waveNumber, kind, 1f, scaled);
             var averageHp = weightedHp / Mathf.Max(float.Epsilon, fractionalCount);
             var arrivalRate = averageHp / CalculateSpawnInterval(waveNumber);
             var burstNeed = maxHp / minimumCrossTime;
@@ -687,7 +694,7 @@ namespace ChaosDice
                 bossNeed = boss.MaxHp / CalculateCrossTime(boss.MoveSpeed);
             }
 
-            return Mathf.RoundToInt((mobNeed + bossNeed) * RequiredPowerSafety);
+            return Mathf.Round((mobNeed + bossNeed) * RequiredPowerSafety);
         }
 
         private static float CalculateCrossTime(float relativeMoveSpeed)
@@ -695,8 +702,12 @@ namespace ChaosDice
             return WaveSystem.MaxDepth / (relativeMoveSpeed * WaveSystem.LaneSpeedBase);
         }
 
-        private static float GetBudgetShare(WaveKind kind, EnemyArchetype archetype)
+        private static float GetBudgetShare(WaveKind kind, EnemyArchetype archetype, BigInteger waveNumber)
         {
+            if (WaveProgressionBalance.IsIntroWave(waveNumber))
+            {
+                return archetype == EnemyArchetype.Grunt ? 0.75f : archetype == EnemyArchetype.Runner ? 0.25f : 0f;
+            }
             if (kind == WaveKind.Spike)
             {
                 switch (archetype)

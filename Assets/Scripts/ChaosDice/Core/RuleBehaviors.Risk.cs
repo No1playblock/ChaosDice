@@ -58,18 +58,11 @@ namespace ChaosDice
     public sealed class BrinkBehavior : RuleBehaviorBase
     {
         public override string Key => "Brink";
-
         public override void ContributeMods(RuleContext context, ref RuleMods mods)
         {
-            if (context.Runtime.CurrentGold <= context.Rule.ConditionParam)
-            {
-                mods.KillRewardMultiplier *= context.Rule.EffectValue;
-            }
+            if (context.Runtime.Preparation.BrinkActive) mods.KillRewardMultiplier *= context.Runtime.Preparation.Tuning.BrinkKill.ToSingle();
         }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
-        }
+        public override void OnTrigger(RuleContext context, RuleTriggerArgs args) { }
     }
+
 }

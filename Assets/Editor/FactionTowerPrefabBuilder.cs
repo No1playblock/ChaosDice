@@ -20,15 +20,10 @@ internal static class FactionTowerPrefabBuilder
         public TowerFaction Faction;
     }
 
-[MenuItem("Tools/ChaosDice/Towers/Rebuild Faction Tower Prefabs")]
+    [MenuItem("Tools/ChaosDice/Towers/Create Missing Faction Tower Prefabs")]
     public static void Rebuild()
     {
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        if (AssetDatabase.IsValidFolder(GeneratedRoot))
-        {
-            AssetDatabase.DeleteAsset(GeneratedRoot);
-        }
-
         EnsureFolder("Assets/Resources/Towers");
         EnsureFolder(GeneratedRoot);
 
@@ -37,21 +32,21 @@ internal static class FactionTowerPrefabBuilder
             new TowerSpec
             {
                 Key = "Alley",
-                BasePath = SourceRoot + "/base_alley_lv01.png",
+                BasePath = SourceRoot + "/base_alley_cat_style_lv01.png",
                 FrameFolder = SourceRoot + "/alley",
                 Faction = TowerFaction.Alley
             },
             new TowerSpec
             {
                 Key = "Sniper",
-                BasePath = SourceRoot + "/base_sniper_lv01.png",
+                BasePath = SourceRoot + "/base_card_magician_lv01.png",
                 FrameFolder = SourceRoot + "/sniper",
                 Faction = TowerFaction.Sniper
             },
             new TowerSpec
             {
                 Key = "Witch",
-                BasePath = SourceRoot + "/base_witch_lv01.png",
+                BasePath = SourceRoot + "/base_witch_cat_style_lv01.png",
                 FrameFolder = SourceRoot + "/witch",
                 Faction = TowerFaction.Witch
             }
@@ -59,11 +54,31 @@ internal static class FactionTowerPrefabBuilder
 
         for (var i = 0; i < specs.Length; i++)
         {
+            if (specs[i].Faction == TowerFaction.Sniper)
+            {
+                Debug.LogWarning("[FactionTowerPrefabBuilder] Sniper uses authored magician art; its existing prefab, clips, and anchors are preserved.");
+                continue;
+            }
+
+            if (HasGeneratedAsset(specs[i].Key))
+            {
+                Debug.LogWarning("[FactionTowerPrefabBuilder] Skipped existing " + specs[i].Key + " assets to preserve authored prefab values.");
+                continue;
+            }
+
             Build(specs[i]);
         }
 
         AssetDatabase.SaveAssets();
-        Debug.Log("[FactionTowerPrefabBuilder] Built Alley, Sniper, and Witch tower prefabs.");
+        Debug.Log("[FactionTowerPrefabBuilder] Created missing faction prefabs only; Sniper uses its authored magician assets.");
+    }
+
+    private static bool HasGeneratedAsset(string key)
+    {
+        return AssetDatabase.LoadMainAssetAtPath(GeneratedRoot + "/" + key + "Idle.anim") != null
+            || AssetDatabase.LoadMainAssetAtPath(GeneratedRoot + "/" + key + "Attack.anim") != null
+            || AssetDatabase.LoadMainAssetAtPath(GeneratedRoot + "/" + key + "Tower.controller") != null
+            || AssetDatabase.LoadMainAssetAtPath(GeneratedRoot + "/" + key + "Tower.prefab") != null;
     }
 
     private static void Build(TowerSpec spec)
@@ -187,7 +202,7 @@ internal static class FactionTowerPrefabBuilder
     {
         if (AssetDatabase.LoadAssetAtPath<AnimatorController>(path) != null)
         {
-            AssetDatabase.DeleteAsset(path);
+            throw new System.InvalidOperationException("Refusing to replace an existing animator controller: " + path);
         }
 
         var controller = AnimatorController.CreateAnimatorControllerAtPath(path);

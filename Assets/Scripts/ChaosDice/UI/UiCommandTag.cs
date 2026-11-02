@@ -55,6 +55,7 @@ namespace ChaosDice
         AvatarSelect,
         AvatarApply,
         CloseAvatarPicker,
+        GameOverShare,
     }
 
     [DisallowMultipleComponent]

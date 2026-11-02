@@ -37,73 +37,24 @@ namespace ChaosDice
             var maxStacks = rule.MaxStacks > 0 ? rule.MaxStacks : 30;
             var before = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId).StackCount;
             var stack = context.RuntimeState.AddStack(RuleRuntimeScope.Tower, rule.RuleId, args.TargetId, 1, maxStacks);
-            if (stack > before) args.UpgradeFrame.ExtraGainMult += rule.EffectValue - 1f;
-            context.EmitConfiguredTel(args.WorldPosition, stack);
+            if (stack > before)
+            {
+                args.UpgradeFrame.ExtraGainMult += rule.EffectValue - 1f;
+                context.EmitConfiguredTel(args.WorldPosition, stack);
+            }
         }
     }
 
     public sealed class MassProduceBehavior : RuleBehaviorBase
     {
         public override string Key => "MassProduce";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null)
-            {
-                return;
-            }
-
-            mods.TowerRollCostMultiplier *= Mathf.Max(0.05f, 1f - rule.EffectValue * context.RuntimeState.Get(rule.RuleId).StackCount);
-        }
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            var rule = context.Rule;
-            if (rule == null)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(rule.RuleId);
-            entry.StackCount++;
-            entry.ResetFlags |= RuleRuntimeReset.OnWaveEnd;
-            context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.StackCount);
-        }
+        // Transaction policy handles this effect without a generic trigger or legacy stack.
     }
 
-    public sealed class ThriftyMerchantBehavior : RuleBehaviorBase, IRuleTowerSoldBehavior
+    public sealed class ThriftyMerchantBehavior : RuleBehaviorBase
     {
         public override string Key => "ThriftyMerchant";
-
-        public override void ContributeMods(RuleContext context, ref RuleMods mods)
-        {
-            var rule = context.Rule;
-            if (rule == null)
-            {
-                return;
-            }
-
-            var sales = context.RuntimeState.Get(rule.RuleId).StackCount;
-            mods.SellRefundRateAdd +=
-                rule.EffectValue * UpgradeTuning.ThriftyRampPercentPointScale * sales;
-        }
-
-        public void OnTowerSold(RuleContext context, Vector2 worldPosition)
-        {
-            var rule = context.Rule;
-            if (rule == null)
-            {
-                return;
-            }
-
-            var entry = context.RuntimeState.Get(rule.RuleId);
-            entry.StackCount++;
-            entry.ResetFlags |= RuleRuntimeReset.OnWaveEnd;
-            context.RuntimeState.Set(rule.RuleId, entry);
-            context.EmitTel(worldPosition, entry.StackCount);
-        }
+        // Transaction policy handles this effect without a generic trigger or legacy stack.
     }
 
     public sealed class OneHeartBehavior : RuleBehaviorBase
@@ -148,17 +99,7 @@ namespace ChaosDice
     public sealed class TwinBranchBehavior : RuleBehaviorBase
     {
         public override string Key => "TwinBranch";
-
-        public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
-        {
-            if (context.Rule == null || args.UpgradeFrame == null || !args.UpgradeFrame.BranchSelected)
-            {
-                return;
-            }
-
-            args.UpgradeFrame.GrantSiblingBranch = true;
-            context.EmitConfiguredTel(args.WorldPosition, args.UpgradeFrame.SelectedBranchId);
-        }
+        // Transaction policy handles this effect without a generic trigger or legacy stack.
     }
 
     public sealed class BoardTranscendBehavior : RuleBehaviorBase

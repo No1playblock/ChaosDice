@@ -60,19 +60,6 @@ namespace ChaosDice
 
 
 
-        private void AddRuleCard(Transform parent, int index, string title, string tier, string description, float x, float y)
-        {
-            var card = AddPixelPanel(parent, GetRuleCardName(index), x, y, 330, 592, Color.white, RuleCardSprite(tier));
-            card.AddComponent<Button>();
-            SetUiCommand(card, UiCommand.RuleChoice, index);
-            AddPixelImage(card.transform, "TierBadge", RuleTierIconSprite(tier), 0, 282, 85.76f, 85.76f, Color.white, true);
-            AddPixelText(card.transform, "Title", title, -4, 11, 286, 82, 37, RuleTitleColor(tier), TextAlignmentOptions.Center);
-            // The legacy name is scene-baked; runtime refresh fills this with the augment family icon.
-            AddPixelImage(card.transform, "TierIcon", null, 0, 152, 157.19f, 157.19f, Color.white, true);
-            AddPixelText(card.transform, "Description", description, 0, -118, 278, 176, 25, RuleDescriptionColor(tier), TextAlignmentOptions.Center);
-            AddRuleBranchContainer(card.transform, tier);
-            MakeRuleRefreshButton(parent, GetRuleRefreshButtonName(index), tier, RuleRefreshX(tier, x), -455);
-        }
 
         private void AddRuleBranchContainer(Transform card, string tier)
         {
@@ -389,10 +376,14 @@ namespace ChaosDice
 
         internal void RefreshRuleChoice(int index)
         {
-            if (manager != null)
-            {
-                GameLoopRequestBus.RequestRuleRefresh(index);
-            }
+            var card = FindRuleCard(index);
+            var reveal = rulePanel != null ? rulePanel.GetComponent<ChoiceArtRevealFeedback>() : null;
+            if (card != null && reveal != null && reveal.IsRevealingFor(card.transform)) return;
+            if (manager == null || !GameLoopRequestBus.RequestRuleRefresh(index)) return;
+
+            // Bind the confirmed replacement before revealing it; unchanged slots stay still.
+            RefreshRuleCard(index, manager.Rules.GetDraftChoice(index));
+            if (card != null && reveal != null) reveal.ReplayCard(card.transform);
         }
 
         private GameObject FindRuleRefreshButton(int index)

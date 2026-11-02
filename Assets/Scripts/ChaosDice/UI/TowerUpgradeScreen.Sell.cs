@@ -1,4 +1,5 @@
-﻿using ChaosDice.UI;
+using BigInteger = System.Numerics.BigInteger;
+using ChaosDice.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -58,7 +59,7 @@ namespace ChaosDice
             var summary = quoting != null ? FindChild(quoting.transform, "TowerSummarySection") : null;
             if (summary == null)
             {
-                Debug.LogError("TowerUpgradeOverlay 판매 UI 적용 실패: Quoting/TowerSummarySection 경로가 없습니다.");
+                Debug.LogError("TowerUpgradeOverlay sell UI setup failed: Quoting/TowerSummarySection path is missing.");
                 return;
             }
 
@@ -106,7 +107,7 @@ namespace ChaosDice
             towerUpgradeSellButton = MakePixelButton(
                 summary,
                 "SellButton",
-                "팔기 0",
+                "\uD310\uB9E4 0",
                 380f,
                 -105f,
                 240f,
@@ -165,26 +166,26 @@ namespace ChaosDice
             towerUpgradeSellPortrait.raycastTarget = false;
             towerUpgradeSellPortrait.gameObject.SetActive(false);
 
-            AddPixelText(root, "SheetTitle", "이 타워를 파시겠어요?", 40f, 515f, 620f, 60f, 56, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
+            AddPixelText(root, "SheetTitle", "SELL THIS TOWER?", 40f, 515f, 620f, 60f, 56, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
             towerUpgradeSellSubtitle = AddPixelText(root, "SheetSubtitle", string.Empty, -120f, 451f, 300f, 44f, 36, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
 
             var summary = AddPixelPanel(root, "SellSummary", 0f, 138f, 760f, 384f, ChaosDiceUiPalette.PanelSunken, null);
             summary.GetComponent<Image>().raycastTarget = false;
             AddBorder(summary, ChaosDiceUiPalette.Ink, 6f);
-            towerUpgradeSellInvestedValue = AddTowerUpgradeSellSummaryRow(summary.transform, "Row_Invested", "투자", 130f);
-            towerUpgradeSellRefundValue = AddTowerUpgradeSellSummaryRow(summary.transform, "Row_Refund", "환급", 30f);
+            towerUpgradeSellInvestedValue = AddTowerUpgradeSellSummaryRow(summary.transform, "Row_Invested", "INVESTED", 130f);
+            towerUpgradeSellRefundValue = AddTowerUpgradeSellSummaryRow(summary.transform, "Row_Refund", "REFUND", 30f);
             var divider = AddPixelPanel(summary.transform, "Divider", 0f, -26f, 712f, 3f, ChaosDiceUiPalette.Ink, null);
             divider.GetComponent<Image>().raycastTarget = false;
-            towerUpgradeSellLossValue = AddTowerUpgradeSellSummaryRow(summary.transform, "Row_Loss", "손실 감소", -82f);
+            towerUpgradeSellLossValue = AddTowerUpgradeSellSummaryRow(summary.transform, "Row_Loss", "LOSS", -82f);
             var lossLabel = FindFirstLabel(FindChild(FindChild(summary.transform, "Row_Loss").transform, "Label"));
             if (lossLabel != null) lossLabel.color = ChaosDiceUiPalette.TextSecondary;
             if (towerUpgradeSellLossValue != null) towerUpgradeSellLossValue.color = ChaosDiceUiPalette.TextSecondary;
 
-            towerUpgradeSellWarning = AddPixelText(root, "SellWarning", "강화한 등급과 갈래가 사라집니다", 0f, -115f, 1000f, 34f, 28, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
-            var cancel = MakePixelButton(root, "Btn_CancelSell", "취소", -260f, -493f, 480f, 160f, ChaosDiceUiPalette.BtnSecondary, 64, null, UiCommand.UpgradeSellCancel).gameObject;
+            towerUpgradeSellWarning = AddPixelText(root, "SellWarning", "UPGRADE TIERS AND BRANCHES WILL BE LOST", 0f, -115f, 1000f, 34f, 28, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Center);
+            var cancel = MakePixelButton(root, "Btn_CancelSell", "CANCEL", -260f, -493f, 480f, 160f, ChaosDiceUiPalette.BtnSecondary, 64, null, UiCommand.UpgradeSellCancel).gameObject;
             var cancelText = FindFirstLabel(cancel);
             if (cancelText != null) cancelText.color = ChaosDiceUiPalette.Ink;
-            towerUpgradeSellConfirmButton = MakePixelButton(root, "Btn_ConfirmSell", "판매 확정", 260f, -493f, 480f, 160f, ChaosDiceUiPalette.Red, 64, null, UiCommand.UpgradeSellConfirm).gameObject;
+            towerUpgradeSellConfirmButton = MakePixelButton(root, "Btn_ConfirmSell", "CONFIRM SELL", 260f, -493f, 480f, 160f, ChaosDiceUiPalette.Red, 64, null, UiCommand.UpgradeSellConfirm).gameObject;
             var confirmText = FindFirstLabel(towerUpgradeSellConfirmButton);
             if (confirmText != null) confirmText.color = ChaosDiceUiPalette.TextOnDark;
             towerUpgradeSellRoot.SetActive(false);
@@ -240,21 +241,21 @@ namespace ChaosDice
 
         private void RefreshUpgradeSell(TowerInstance tower, TowerDefinition definition)
                 {
-                    var invested = Mathf.Max(0, tower.TotalInvested);
+                    var invested = BigInteger.Max(0, tower.TotalInvested);
                     manager.GetTowerRollCost();
                     var refund = manager.Board.GetSellRefund(tower);
-                    var loss = Mathf.Max(0, invested - refund);
+                    var loss = BigInteger.Max(0, invested - refund);
 
                     var confirmButton = towerUpgradeSellConfirmButton != null
                         ? towerUpgradeSellConfirmButton.GetComponent<Button>()
                         : null;
                     if (confirmButton != null) confirmButton.interactable = true;
 
-                    if (towerUpgradeSellSubtitle != null) towerUpgradeSellSubtitle.text = $"슬롯 {tower.Slot + 1} - {tower.Tier}등급";
+                    if (towerUpgradeSellSubtitle != null) towerUpgradeSellSubtitle.text = $"Slot {tower.Slot + 1} - Tier {tower.Tier}";
                     if (towerUpgradeSellInvestedValue != null) towerUpgradeSellInvestedValue.text = $"{invested:N0}";
                     if (towerUpgradeSellRefundValue != null) towerUpgradeSellRefundValue.text = $"{refund:N0}";
                     if (towerUpgradeSellLossValue != null) towerUpgradeSellLossValue.text = $"-{loss:N0}";
-                    if (towerUpgradeSellWarning != null) towerUpgradeSellWarning.text = "강화한 등급과 선택한 갈래는 되돌릴 수 없습니다";
+                    if (towerUpgradeSellWarning != null) towerUpgradeSellWarning.text = "Upgrade tiers and selected branches cannot be undone";
 
                     if (towerUpgradeSellPortraitBackground != null)
                     {
@@ -274,7 +275,7 @@ namespace ChaosDice
             if (towerUpgradeSellButton == null || towerUpgradeSellButtonText == null) return;
             towerUpgradeSellButton.SetActive(true);
             manager.GetTowerRollCost();
-            towerUpgradeSellButtonText.text = $"팔기 {manager.Board.GetSellRefund(tower):N0}";
+            towerUpgradeSellButtonText.text = FormatSellQuote(manager.Board.GetSellRefund(tower));
             var button = towerUpgradeSellButton.GetComponent<Button>();
             if (button != null) button.interactable = true;
         }

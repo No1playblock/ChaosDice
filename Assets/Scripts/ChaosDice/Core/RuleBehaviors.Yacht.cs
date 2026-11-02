@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -68,7 +69,7 @@ namespace ChaosDice
         {
             var entry = context.RuntimeState.Get(context.Rule.RuleId);
             if (entry.ActiveValue <= 0f) return;
-            context.EmitTel(Vector2.zero, entry.Counter);
+            context.EmitTel(Vector2.zero, (float)entry.Counter);
             entry.Counter = 0;
             context.RuntimeState.Set(context.Rule.RuleId, entry);
         }
@@ -83,9 +84,9 @@ namespace ChaosDice
             if (context.Rule == null || args.DiceRollFrame == null) return;
             var count = args.CountDiceFace(Mathf.RoundToInt(context.Rule.EffectParam));
             if (count <= 0) return;
-            var reward = Mathf.RoundToInt(context.Rule.EffectValue * count);
+            var reward = context.Runtime.Preparation.OnesCredit(args.DiceRollFrame.Stake,count);
             args.DiceRollFrame.GoldReward += reward;
-            context.EmitTel(Vector2.zero, reward);
+            context.EmitTel(Vector2.zero, (float)reward);
         }
     }
 
@@ -112,7 +113,7 @@ namespace ChaosDice
         {
             var entry = context.RuntimeState.Get(context.Rule.RuleId);
             if (entry.ActiveValue == 0f) return;
-            context.EmitTel(Vector2.zero, entry.Counter);
+            context.EmitTel(Vector2.zero, (float)entry.Counter);
             entry.Counter = 0;
             context.RuntimeState.Set(context.Rule.RuleId, entry);
         }
@@ -136,7 +137,7 @@ namespace ChaosDice
         {
             var entry = context.RuntimeState.Get(context.Rule.RuleId);
             if (entry.ActiveValue == 0f || frame.Wave == null) return;
-            frame.Wave.DamageAllEnemiesByMaxHpRatio(entry.ActiveValue);
+            frame.Wave.DamageAllEnemiesByMaxHpRatio(entry.ActiveValue, context.Rule.RuleId);
             context.EmitTel(Vector2.zero, entry.StackCount);
             entry.ActiveValue = 0f;
             entry.StackCount = 0;
@@ -161,7 +162,7 @@ namespace ChaosDice
         {
             var entry = context.RuntimeState.Get(context.Rule.RuleId);
             if (entry.ActiveValue == 0f || entry.Flag || frame.Wave == null || frame.SpawnProgress < entry.ExpiresAt) return;
-            frame.Wave.DamageAllEnemiesByMaxHpRatio(entry.ActiveValue);
+            frame.Wave.DamageAllEnemiesByMaxHpRatio(entry.ActiveValue, context.Rule.RuleId);
             context.EmitTel(Vector2.zero, 1f);
             entry.Flag = true;
             entry.ActiveValue = 0f;
@@ -177,33 +178,22 @@ namespace ChaosDice
         {
             if (context.Rule == null || args.DiceRollFrame == null || args.Dice == null) return;
             var sum = DiceRuleMath.Sum(args.Dice);
-            var reward = Mathf.RoundToInt(sum * args.DiceRollFrame.Stake * context.Rule.EffectValue);
+            var reward = GoldMath.RoundProduct(sum * args.DiceRollFrame.Stake, context.Rule.EffectValue);
             args.DiceRollFrame.GoldReward += reward;
             context.EmitTel(Vector2.zero, sum);
         }
     }
 
-    public sealed class JackpotDieBehavior : RuleBehaviorBase, IRuleWaveStartBehavior
+    public sealed class JackpotDieBehavior : RuleBehaviorBase
     {
         public override string Key => "JackpotDie";
-
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (context.Rule == null || args.Dice == null) return;
-            var count = Mathf.RoundToInt((DiceRuleMath.BestGroup(args.Dice) - 2) * context.Rule.EffectValue);
-            if (count <= 0) return;
-            DiceRuleMath.Reserve(context, count);
-        }
-
-        public void OnWaveStart(RuleContext context, RuleWaveFrame frame)
-        {
-            var entry = context.RuntimeState.Get(context.Rule.RuleId);
-            if (entry.ActiveValue == 0f) return;
-            var count = Mathf.RoundToInt(entry.ActiveValue);
-            frame.FreeTowerCount += count;
-            context.EmitTel(Vector2.zero, count);
-            entry.ActiveValue = 0f;
-            context.RuntimeState.Set(context.Rule.RuleId, entry);
+            if (args.Dice != null && args.DiceRollFrame != null)
+            {
+                context.Runtime.Preparation.ReserveMatching(DiceRuleMath.BestGroup(args.Dice));
+                args.DiceRollFrame.RecordFactor(context.Rule.RuleId, "잭팟주사위 · 확정 매치 " + DiceRuleMath.BestGroup(args.Dice) + " · 증가분 예약 " + context.Runtime.Preparation.MatchingBonus(context.Runtime.Preparation.MatchingReservation).ToSingle().ToString("0.##"));
+            }
         }
     }
 
@@ -214,7 +204,7 @@ namespace ChaosDice
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
             if (context.Rule == null || args.PayoutFrame == null) return;
-            var reward = Mathf.RoundToInt(args.HandTier * args.Amount * context.Rule.EffectValue);
+            var reward = GoldMath.RoundProduct(args.HandTier * args.Amount, context.Rule.EffectValue);
             args.PayoutFrame.GoldReward += reward;
             context.EmitTel(Vector2.zero, args.HandTier);
         }
@@ -237,14 +227,13 @@ namespace ChaosDice
     public sealed class StraightRewardBehavior : RuleBehaviorBase
     {
         public override string Key => "StraightReward";
-
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (context.Rule == null || args.DiceRollFrame == null) return;
-            var reward = Mathf.RoundToInt(args.DiceRollFrame.TowerRollCost * context.Rule.EffectValue);
-            args.DiceRollFrame.GoldReward += reward;
-            args.DiceRollFrame.FreeTowerCount += Mathf.RoundToInt(context.Rule.EffectParam);
-            context.EmitTel(Vector2.zero, reward);
+            if (args.DiceRollFrame != null && args.HandTier == 6)
+            {
+                context.Runtime.Preparation.ReserveStraight();
+                args.DiceRollFrame.RecordFactor(context.Rule.RuleId, "스트레이트 투자 · 실제 환급 예약 1개 확정");
+            }
         }
     }
 
@@ -268,9 +257,9 @@ namespace ChaosDice
         {
             if (context.Rule == null || args.PayoutFrame == null) return;
             args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue - 1f;
-            var reward = Mathf.RoundToInt(args.PayoutFrame.BossBounty * context.Rule.EffectParam);
+            var reward = GoldMath.RoundProduct(args.PayoutFrame.BossBounty, context.Rule.EffectParam);
             args.PayoutFrame.GoldReward += reward;
-            context.EmitTel(Vector2.zero, reward);
+            context.EmitTel(Vector2.zero, (float)reward);
         }
     }
 
@@ -285,11 +274,14 @@ namespace ChaosDice
             if (tier <= 3)
             {
                 args.PayoutFrame.BustMultiplier = 0f;
+                args.PayoutFrame.RecordFactor(context.Rule.RuleId, "일확천금 · 실제 기본 배당 무지급");
             }
             else if (tier >= 5)
             {
                 args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue;
+                args.PayoutFrame.RecordFactor(context.Rule.RuleId, "일확천금 · 실제 배당 보너스 +" + (context.Rule.EffectValue * 100f).ToString("0.##") + "%");
             }
+            else return; // Neutral hands do not activate an effect.
             context.EmitTel(Vector2.zero, tier);
         }
     }

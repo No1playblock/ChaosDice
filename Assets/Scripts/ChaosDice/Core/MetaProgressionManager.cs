@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using UnityEngine;
 
@@ -131,7 +132,7 @@ namespace ChaosDice
         /// </para>
         /// </summary>
         /// <returns>은방울이 실제로 드롭됐으면 true (연출 트리거용).</returns>
-        public bool OnEnemyKilled(int currentWave)
+        public bool OnEnemyKilled(BigInteger currentWave)
         {
             if (_randomProvider() >= MetaConstants.SHARD_DROP_RATE)
             {

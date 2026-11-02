@@ -32,7 +32,7 @@ namespace ChaosDice
             new AvatarEntry("cmd_nojang", "노장", "Assets/Art/Commanders/Portrait/commander_portrait_nojang_circle_alpha-soft.png"),
             new AvatarEntry("cmd_beongae", "번개", "Assets/Art/Commanders/Portrait/commander_portrait_beongae_circle_alpha-soft.png"),
             new AvatarEntry("tower_alley", "길냥이", "Assets/Art/UIAssets/ProfileOverlay/Avatars/avatar_tower_alley.png"),
-            new AvatarEntry("tower_sniper", "저격수", "Assets/Art/UIAssets/ProfileOverlay/Avatars/avatar_tower_sniper.png"),
+            new AvatarEntry("tower_sniper", "카드 마술사 고양이", "Assets/Art/UIAssets/ProfileOverlay/Avatars/avatar_tower_sniper.png"),
             new AvatarEntry("tower_witch", "흑묘", "Assets/Art/UIAssets/ProfileOverlay/Avatars/avatar_tower_witch.png"),
             new AvatarEntry("enemy_pigeon", "비둘기", "Assets/Art/UIAssets/ProfileOverlay/Avatars/avatar_enemy_pigeon.png"),
             new AvatarEntry("enemy_squirrel", "다람쥐", "Assets/Art/UIAssets/ProfileOverlay/Avatars/avatar_enemy_squirrel.png"),

@@ -85,12 +85,15 @@ namespace ChaosDice
                 return;
             }
 
+            var previous = context.RuntimeState.Get(RuleRuntimeScope.Tower,rule.RuleId,args.SourceId);
+            var appliedBeforeTrigger = previous.DamageMultiplier > 0f ? previous.DamageMultiplier : 1f;
             var stack = context.RuntimeState.AddStack(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, 1, rule.MaxStacks);
             var entry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId);
             entry.DamageMultiplier = 1f + rule.EffectValue * stack;
             entry.ResetFlags |= RuleRuntimeReset.OnIdle;
             context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, entry);
-            args.AttackFrame.DamageMultiplier *= entry.DamageMultiplier;
+            // PrepareAttack already multiplied the previous runtime stack. Apply only the change.
+            args.AttackFrame.DamageMultiplier *= entry.DamageMultiplier / appliedBeforeTrigger;
             context.EmitConfiguredTel(args.WorldPosition, stack);
         }
     }
@@ -171,13 +174,14 @@ namespace ChaosDice
             }
 
             var entry = context.RuntimeState.Get(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId);
-            var carry = Mathf.Max(0f, entry.CarryDamage);
+            var carry = BigDyadic.Max(0, entry.CarryDamage);
             if (carry <= 0f)
             {
                 return;
             }
 
             args.AttackFrame.BonusDamage += carry;
+            args.AttackFrame.CarryDamageConsumed = carry;
             entry.CarryDamage = 0f;
             context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, entry);
         }
@@ -195,7 +199,7 @@ namespace ChaosDice
             entry.CarryDamage = args.AttackFrame.OverkillDamage * rule.EffectValue;
             entry.ResetFlags |= RuleRuntimeReset.OnWaveEnd;
             context.RuntimeState.Set(RuleRuntimeScope.Tower, rule.RuleId, args.SourceId, entry);
-            context.EmitConfiguredTel(args.WorldPosition, entry.CarryDamage);
+            // Carry reservation is information, not a successful subsequent hit.
         }
     }
 

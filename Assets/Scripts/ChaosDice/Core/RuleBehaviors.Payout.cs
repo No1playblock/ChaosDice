@@ -8,7 +8,10 @@ namespace ChaosDice
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (args.PayoutFrame == null || args.PayoutFrame.GetRoll(context.Rule.RuleId) >= context.Rule.EffectParam) return;
+            if (args.PayoutFrame == null) return;
+            var triggered = args.PayoutFrame.GetRoll(context.Rule.RuleId) < context.Rule.EffectParam;
+            args.PayoutFrame.RecordFactor(context.Rule.RuleId, triggered ? "큰손 · 실제 배당 ×" + context.Rule.EffectValue.ToString("0.##") : "큰손 · 미발동");
+            if (!triggered) return;
             args.PayoutFrame.SpikeMultiplier *= context.Rule.EffectValue;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }
@@ -48,6 +51,7 @@ namespace ChaosDice
             var entry = context.Runtime.Get(context.Rule.RuleId);
             // StackCount is intentionally reused as the previous hand-tier slot, not a stack count.
             var previousTier = entry.StackCount;
+            args.PayoutFrame.RecordFactor(context.Rule.RuleId, "판박이 · 이전 족보 " + previousTier + " → 확정 족보 " + args.HandTier + (args.HandTier != 0 && args.HandTier == previousTier ? " · 실제 연속 보너스 적용" : " · 미발동"));
             if (args.HandTier != 0 && args.HandTier == previousTier)
             {
                 args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue;
@@ -76,7 +80,7 @@ namespace ChaosDice
         {
             if (args.PayoutFrame == null) return;
             var interval = Mathf.Max(1, Mathf.RoundToInt(context.Rule.EffectParam));
-            var round = Mathf.Max(0, args.WaveIndex - 1) / interval;
+            var round = System.Numerics.BigInteger.Max(0, args.WaveIndex - 1) / interval;
             var entry = context.Runtime.Get(context.Rule.RuleId);
             if (entry.Flag && entry.Counter == round) return;
             args.PayoutFrame.PayoutBonusSum += context.Rule.EffectValue - 1f;
@@ -94,7 +98,10 @@ namespace ChaosDice
 
         public override void OnTrigger(RuleContext context, RuleTriggerArgs args)
         {
-            if (args.PayoutFrame == null || args.PayoutFrame.GetRoll(context.Rule.RuleId) >= context.Rule.EffectParam) return;
+            if (args.PayoutFrame == null) return;
+            var triggered = args.PayoutFrame.GetRoll(context.Rule.RuleId) < context.Rule.EffectParam;
+            args.PayoutFrame.RecordFactor(context.Rule.RuleId, triggered ? "돈벼락 · 실제 배당 ×" + context.Rule.EffectValue.ToString("0.##") : "돈벼락 · 미발동");
+            if (!triggered) return;
             args.PayoutFrame.SpikeMultiplier *= context.Rule.EffectValue;
             context.EmitTel(args.WorldPosition, context.Rule.EffectValue);
         }

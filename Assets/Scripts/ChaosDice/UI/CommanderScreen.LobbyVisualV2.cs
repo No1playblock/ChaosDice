@@ -262,8 +262,7 @@ namespace ChaosDice
 
                 var rank = GetDisplayedCommanderBranchRankV2(i);
                 var description = FindChild(branch.transform, "Description");
-                changed |= SetVisualTextColorV2(description,
-                    rank == 0 ? ChaosDiceUiPalette.TextDisabled : ChaosDiceUiPalette.TextBody);
+                changed |= SetVisualTextColorV2(description, ChaosDiceUiPalette.TextBody);
 
                 var next = FindChild(branch.transform, "NextValue");
                 var nextImage = next != null ? next.GetComponent<Image>() : null;

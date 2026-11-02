@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -41,7 +42,7 @@ namespace ChaosDice
         private readonly int[] dice = new int[DiceCount];
         private readonly bool[] holdMask = new bool[DiceCount];
         private System.Random deterministicRandom;
-        private int settlementBalanceBeforeStake;
+        private BigInteger settlementBalanceBeforeStake;
         private int manualFreeRerollsRemaining;
         private int biasedFace;
         private float biasedFaceProbability;
@@ -50,7 +51,7 @@ namespace ChaosDice
         private bool hasOpenGambleEntry;
 
 
-        public static event Action<YahtzeeRank, int, int, bool> OnGambleResolved;
+        public static event Action<YahtzeeRank, BigInteger, BigInteger, bool> OnGambleResolved;
 
         public static event Action<GambleResult> GambleResolved;
 
@@ -113,7 +114,7 @@ namespace ChaosDice
         {
             BeginRoll(abilities);
             manualFreeRerollsRemaining = Mathf.Max(0, freeRerolls);
-            RollUnheld();
+            RollUnheld(emitAudioCue: false);
             State = GambleState.Holding;
         }
 
@@ -127,7 +128,7 @@ namespace ChaosDice
             }
 
             manualFreeRerollsRemaining--;
-            RollUnheld();
+            RollUnheld(emitAudioCue: false);
             State = GambleState.Holding;
         }
 
@@ -140,23 +141,23 @@ namespace ChaosDice
         }
 
 
-        public GambleResult ResolveManual(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, int waveIndex = 0, int towerRollCost = 0, int bossBounty = 0)
+        public GambleResult ResolveManual(BigInteger stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, BigInteger waveIndex = default, BigInteger towerRollCost = default, BigInteger bossBounty = default)
         {
             if (State == GambleState.Rolling || State == GambleState.Resolving)
             {
                 return null;
             }
 
-            var result = ResolveCurrent(Mathf.Max(1, stake), commander, abilities, rules, waveIndex, towerRollCost, bossBounty);
+            var result = ResolveCurrent(BigInteger.Max(1, stake), commander, abilities, rules, waveIndex, towerRollCost, bossBounty);
             ResetSessionFlags();
             return result;
         }
 
-        public GambleResult Resolve(int stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, int waveIndex = 0, int towerRollCost = 0, int bossBounty = 0)
+        public GambleResult Resolve(BigInteger stake, CommanderProfile commander, CommanderAbilitySystem abilities = null, RuleDraftSystem rules = null, BigInteger waveIndex = default, BigInteger towerRollCost = default, BigInteger bossBounty = default)
         {
             if (State == GambleState.Rolling || State == GambleState.Resolving) return null;
 
-            stake = Mathf.Max(1, stake);
+            stake = BigInteger.Max(1, stake);
             BeginRoll(abilities);
             RollUnheld();
             State = GambleState.Holding;
@@ -212,9 +213,9 @@ namespace ChaosDice
         }
 
 
-        public void SetSettlementBalanceBeforeStake(int balanceBeforeStake)
+        public void SetSettlementBalanceBeforeStake(BigInteger balanceBeforeStake)
         {
-            settlementBalanceBeforeStake = Mathf.Max(0, balanceBeforeStake);
+            settlementBalanceBeforeStake = BigInteger.Max(0, balanceBeforeStake);
         }
 
 
@@ -350,12 +351,12 @@ namespace ChaosDice
             return Multipliers[index];
         }
 
-        public static int CalculatePayout(int stake, YahtzeeRank rank)
+        public static BigInteger CalculatePayout(BigInteger stake, YahtzeeRank rank)
         {
-            return Mathf.RoundToInt(Mathf.Max(0, stake) * Mathf.Max(0f, GetMultiplier(rank)));
+            return GoldMath.RoundProduct(BigInteger.Max(0, stake), Mathf.Max(0f, GetMultiplier(rank)));
         }
 
-        public static float CalculateMultiplier(int stake, YahtzeeRank rank, CommanderProfile commander)
+        public static float CalculateMultiplier(BigInteger stake, YahtzeeRank rank, CommanderProfile commander)
         {
             var multiplier = GetMultiplier(rank);
             if (commander == null)
@@ -376,7 +377,7 @@ namespace ChaosDice
             return Mathf.Max(0f, multiplier);
         }
 
-        public static float CalculateMultiplier(int stake, YahtzeeRank rank, CommanderProfile commander, RuleDraftSystem rules)
+        public static float CalculateMultiplier(BigInteger stake, YahtzeeRank rank, CommanderProfile commander, RuleDraftSystem rules)
         {
             var multiplier = CalculateMultiplier(stake, rank, commander);
             if (rules == null)
@@ -389,41 +390,41 @@ namespace ChaosDice
             return Mathf.Max(0f, multiplier);
         }
 
-        public static int CalculatePayout(int stake, YahtzeeRank rank, CommanderProfile commander)
+        public static BigInteger CalculatePayout(BigInteger stake, YahtzeeRank rank, CommanderProfile commander)
         {
-            return Mathf.RoundToInt(Mathf.Max(0, stake) * CalculateMultiplier(stake, rank, commander));
+            return GoldMath.RoundProduct(BigInteger.Max(0, stake), CalculateMultiplier(stake, rank, commander));
         }
 
-        public static int CalculatePayout(int stake, YahtzeeRank rank, CommanderProfile commander, RuleDraftSystem rules)
+        public static BigInteger CalculatePayout(BigInteger stake, YahtzeeRank rank, CommanderProfile commander, RuleDraftSystem rules)
         {
-            return Mathf.RoundToInt(Mathf.Max(0, stake) * CalculateMultiplier(stake, rank, commander, rules));
+            return GoldMath.RoundProduct(BigInteger.Max(0, stake), CalculateMultiplier(stake, rank, commander, rules));
         }
 
-        public static int CalculateReturn(int stake, YahtzeeRank rank, CommanderProfile commander)
+        public static BigInteger CalculateReturn(BigInteger stake, YahtzeeRank rank, CommanderProfile commander)
         {
             var payout = CalculatePayout(stake, rank, commander);
             if (commander != null && commander.Archetype == CommanderArchetype.Downside && payout < stake)
             {
-                payout += Mathf.RoundToInt((stake - payout) * NojangPassiveRefundRate);
+                payout += GoldMath.RoundProduct((stake - payout), NojangPassiveRefundRate);
             }
 
-            return Mathf.Max(0, payout);
+            return BigInteger.Max(0, payout);
         }
 
-        public static int CalculateReturn(int stake, YahtzeeRank rank, CommanderProfile commander, RuleDraftSystem rules)
+        public static BigInteger CalculateReturn(BigInteger stake, YahtzeeRank rank, CommanderProfile commander, RuleDraftSystem rules)
         {
             var payout = CalculatePayout(stake, rank, commander, rules);
             if (commander != null && commander.Archetype == CommanderArchetype.Downside && payout < stake)
             {
-                payout += Mathf.RoundToInt((stake - payout) * NojangPassiveRefundRate);
+                payout += GoldMath.RoundProduct((stake - payout), NojangPassiveRefundRate);
             }
 
             if (rules != null && rules.BetRefundOnLoss > 0f && payout < stake)
             {
-                payout += Mathf.RoundToInt((stake - payout) * rules.BetRefundOnLoss);
+                payout += GoldMath.RoundProduct((stake - payout), rules.BetRefundOnLoss);
             }
 
-            return Mathf.Max(0, payout);
+            return BigInteger.Max(0, payout);
         }
 
         private void BeginRoll(CommanderAbilitySystem abilities)
@@ -437,7 +438,7 @@ namespace ChaosDice
             }
         }
 
-        private void RollUnheld()
+        private void RollUnheld(bool emitAudioCue = true)
         {
             for (var i = 0; i < DiceCount; i++)
             {
@@ -447,7 +448,10 @@ namespace ChaosDice
                 }
             }
 
-            GameCueBus.Emit(CueKind.DiceRoll, Vector2.zero);
+            if (emitAudioCue)
+            {
+                GameCueBus.Emit(CueKind.DiceRoll, Vector2.zero);
+            }
         }
 
         private int RollDie()
@@ -505,7 +509,7 @@ namespace ChaosDice
             return count;
         }
 
-        private GambleResult ResolveCurrent(int stake, CommanderProfile commander, CommanderAbilitySystem abilities, RuleDraftSystem rules, int waveIndex, int towerRollCost, int bossBounty)
+        private GambleResult ResolveCurrent(BigInteger stake, CommanderProfile commander, CommanderAbilitySystem abilities, RuleDraftSystem rules, BigInteger waveIndex, BigInteger towerRollCost, BigInteger bossBounty)
         {
             State = GambleState.Resolving;
             ApplyJanggoNoSixRelief(abilities);
@@ -552,7 +556,7 @@ namespace ChaosDice
         }
 
 
-        private GambleResult EvaluateWithCommanderRecovery(int stake, CommanderProfile commander, CommanderAbilitySystem abilities)
+        private GambleResult EvaluateWithCommanderRecovery(BigInteger stake, CommanderProfile commander, CommanderAbilitySystem abilities)
         {
             var result = Evaluate(stake);
             if (commander == null || commander.Archetype != CommanderArchetype.ExtraRoll || abilities == null
@@ -571,20 +575,24 @@ namespace ChaosDice
         }
 
 
-        private GambleResult Evaluate(int stake)
+        private GambleResult Evaluate(BigInteger stake)
         {
+            var diceInSlotOrder = new int[DiceCount];
+            Array.Copy(dice, diceInSlotOrder, DiceCount);
             var sorted = CopySortedDice();
             var rank = EvaluateRank(sorted);
             var multiplier = GetMultiplier(rank);
             return new GambleResult
             {
                 Rank = rank,
+                RolledRank = rank,
                 Stake = stake,
-                BalanceBeforeStake = Mathf.Max(stake, settlementBalanceBeforeStake),
+                BalanceBeforeStake = BigInteger.Max(stake, settlementBalanceBeforeStake),
                 Dice = sorted,
+                DiceInSlotOrder = diceInSlotOrder,
                 Pattern = GetPatternName(rank),
                 Multiplier = multiplier,
-                Payout = Mathf.RoundToInt(stake * multiplier)
+                Payout = GoldMath.RoundProduct(stake, multiplier)
             };
         }
 
@@ -622,7 +630,8 @@ namespace ChaosDice
         private static void ApplyCommanderPassive(GambleResult result, CommanderProfile commander)
         {
             result.Multiplier = CalculateMultiplier(result.Stake, result.Rank, commander);
-            result.Payout = Mathf.RoundToInt(result.Stake * result.Multiplier);
+            result.Payout = GoldMath.RoundProduct(result.Stake, result.Multiplier);
+            result.IncomeTrace?.ReplacePayout(result.Payout);
             if (commander.Archetype == CommanderArchetype.Downside)
             {
                 ApplyRefund(result, NojangPassiveRefundRate);
@@ -651,7 +660,8 @@ namespace ChaosDice
                 return;
             }
 
-            result.Refund = Mathf.Max(result.Refund, Mathf.RoundToInt(loss * Mathf.Clamp01(refundRate)));
+            result.Refund = BigInteger.Max(result.Refund, GoldMath.RoundProduct(loss, Mathf.Clamp01(refundRate)));
+            result.IncomeTrace?.Refund(refundRate);
         }
 
 

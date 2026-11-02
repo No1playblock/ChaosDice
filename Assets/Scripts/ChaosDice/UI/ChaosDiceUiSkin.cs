@@ -92,6 +92,7 @@ namespace ChaosDice
         public Sprite TowerUpgradeSelectButton;
         public Sprite TowerUpgradeLockBanner;
         public Sprite TowerUpgradeChoiceCard;
+        public Sprite TowerUpgradeChoiceUpgradeBackground;
         public Sprite TowerUpgradeChoiceHeader;
         public Sprite TowerUpgradeInfoPanel;
         public Sprite TowerUpgradePortraitAlley;
@@ -158,6 +159,7 @@ namespace ChaosDice
         public Sprite ProgressEmpty;
         public Sprite ProgressFull;
         public Sprite DiceOverlayBase;
+        public Sprite GambleSettlementReceipt;
         public Sprite DiceBettingPanel;
         public Sprite DiceExpectedPayoutPanel;
         public Sprite DiceMultiplierTableOuter;
@@ -503,15 +505,16 @@ namespace ChaosDice
             TowerUpgradeSelectButton = Load("Assets/Art/UIAssets/towerUpgrade/button_select_orange_9slice.png", TowerUpgradeSelectButton);
             TowerUpgradeLockBanner = Load("Assets/Art/UIAssets/towerUpgrade/banner_lock_warning_9slice.png", TowerUpgradeLockBanner);
             TowerUpgradeChoiceCard = Load("Assets/Art/UIAssets/towerUpgrade/card_upgrade_9slice.png", TowerUpgradeChoiceCard);
+            TowerUpgradeChoiceUpgradeBackground = Load("Assets/Art/UIAssets/towerUpgrade/9-sliced/card_presenting_upgrade_9slice_316x748.png", TowerUpgradeChoiceUpgradeBackground);
             TowerUpgradeChoiceHeader = Load("Assets/Art/UIAssets/towerUpgrade/header_card_yellow_9slice.png", TowerUpgradeChoiceHeader);
             TowerUpgradeInfoPanel = Load("Assets/Art/UIAssets/towerUpgrade/panel_info_compact_9slice.png", TowerUpgradeInfoPanel);
             TowerUpgradePortraitAlley = LoadReplacement("Assets/Art/UIAssets/towerUpgrade/cat_alley_portrait_lv01.png", TowerUpgradePortraitAlley);
-            TowerUpgradePortraitSniper = LoadReplacement("Assets/Art/UIAssets/towerUpgrade/cat_sniper_portrait_lv01.png", TowerUpgradePortraitSniper);
+            TowerUpgradePortraitSniper = LoadReplacement("Assets/Art/Towers/FactionPrefabs/sniper/magician-portrait.png", TowerUpgradePortraitSniper);
             TowerUpgradePortraitWitch = LoadReplacement("Assets/Art/UIAssets/towerUpgrade/cat_witch_portrait_lv01.png", TowerUpgradePortraitWitch);
             TowerUpgradeBranchIcon = Load("Assets/Art/UIAssets/towerUpgrade/icon_branch.png", TowerUpgradeBranchIcon);
             TowerUpgradeCloseIcon = Load("Assets/Art/UIAssets/towerUpgrade/icon_close.png", TowerUpgradeCloseIcon);
             TowerUpgradeHandle = Load("Assets/Art/UIAssets/towerUpgrade/handle_grab.png", TowerUpgradeHandle);
-            TowerUpgradeCoin = Load("Assets/Art/UIAssets/towerUpgrade/icon_coin_gold.png", TowerUpgradeCoin);
+            TowerUpgradeCoin = Load("Assets/Art/UIAssets/Shared/paw_coin_honey_gold.png", TowerUpgradeCoin);
             TowerUpgradeEyeIcon = Load("Assets/Art/UIAssets/towerUpgrade/icon_eye.png", TowerUpgradeEyeIcon);
             TowerUpgradeWarningIcon = Load("Assets/Art/UIAssets/towerUpgrade/icon_warning.png", TowerUpgradeWarningIcon);
             TowerUpgradeLockIcon = Load("Assets/Art/UIAssets/towerUpgrade/icon_lock.png", TowerUpgradeLockIcon);
@@ -527,7 +530,7 @@ namespace ChaosDice
             TowerUpgradeRicochetIllustration = LoadReplacement("Assets/Art/UIAssets/towerUpgrade/illustration_penetration_large.png", TowerUpgradeRicochetIllustration);
             TowerUpgradeHighPenetrationIllustration = LoadReplacement("Assets/Art/UIAssets/towerUpgrade/illustration_penetration_large.png", TowerUpgradeHighPenetrationIllustration);
             TowerUpgradeBeamExplosionIllustration = Load("Assets/Art/UIAssets/towerUpgrade/illustration_branch_beam_explosion.png", TowerUpgradeBeamExplosionIllustration);
-InGameHudGoldIcon = Load("Assets/Art/UIAssets/InGameHUD/gold_icon.png", InGameHudGoldIcon);
+InGameHudGoldIcon = Load("Assets/Art/UIAssets/Shared/paw_coin_honey_gold.png", InGameHudGoldIcon);
             InGameHudSilverBellIcon = Load("Assets/Art/UIAssets/InGameHUD/silver_bell_icon.png", InGameHudSilverBellIcon);
             InGameHudPauseButton = Load("Assets/Art/UIAssets/InGameHUD/pause_button.png", InGameHudPauseButton);
             InGameHudPortraitPanel = Load("Assets/Art/UIAssets/InGameHUD/portrait_panel_blank.png", InGameHudPortraitPanel);

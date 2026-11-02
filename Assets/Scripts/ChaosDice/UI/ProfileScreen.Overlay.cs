@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using ChaosDice.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -113,13 +113,12 @@ namespace ChaosDice
 
         private static string ProfileDisplayName()
         {
-            var cached = SaveManager.LoadNicknameCache();
-            return string.IsNullOrWhiteSpace(cached) ? "\uAC8C\uC2A4\uD2B8" : cached;
+            return AccountSessionEvents.IsRankEligible ? AccountSessionEvents.Nickname : "\uAC8C\uC2A4\uD2B8";
         }
 
-        private static string FormatProfileNumber(int value)
+        private static string FormatProfileNumber(System.Numerics.BigInteger value)
         {
-            return Mathf.Max(0, value).ToString("N0", CultureInfo.InvariantCulture);
+            return System.Numerics.BigInteger.Max(0, value).ToString("N0", CultureInfo.InvariantCulture);
         }
 
         internal void RefreshProfileOverlay()
@@ -140,7 +139,9 @@ namespace ChaosDice
             SetProfileStatValue(root, "YachuCountRow", FormatProfileNumber(record.YachtCount) + "\uD68C");
 
             var commandBindingsChanged = false;
-            DisableProfileAction(FindChild(root, "EDIT NAME"), false, ref commandBindingsChanged);
+            var editName = FindChild(root, "EDIT NAME");
+            DisableProfileAction(editName, false, ref commandBindingsChanged);
+            editName?.SetActive(false);
 
             var friendCodeSection = FindChild(root, "FriendCodeSection");
             DisableProfileAction(FindChild(friendCodeSection != null ? friendCodeSection.transform : null, "COPY"), true, ref commandBindingsChanged);
@@ -153,6 +154,10 @@ namespace ChaosDice
             DisableProfileAction(mailbox, true, ref commandBindingsChanged);
             SetProfileActive(mailbox, "NotificationBadge", false);
             SetProfileActive(mailbox, "NotificationCount", false);
+            SetProfileActive(FindChild(root, "IdentitySection"), "NameFriendCodeDivider", false);
+            SetProfileActive(menuSection, "MailboxSettingsDivider", false);
+            friendCodeSection?.SetActive(false);
+            mailbox?.SetActive(false);
 
             var rootImage = profileOverlayPanel.GetComponent<Image>();
             if (rootImage != null)
@@ -203,7 +208,6 @@ namespace ChaosDice
             if (valueText != null)
             {
                 valueText.text = value;
-                valueText.color = ChaosDiceUiPalette.TextBody;
             }
         }
 

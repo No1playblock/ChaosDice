@@ -207,7 +207,12 @@ namespace ChaosDice
             if (background != null)
             {
                 background.onClick.RemoveAllListeners();
-                background.onClick.AddListener(HideChuruNapPopover);
+                background.onClick.AddListener(() =>
+                {
+                    if (!churuNapPopover.activeSelf) return;
+                    HideChuruNapPopover();
+                    GameCueBus.Emit(CueKind.UiTap, Vector2.zero, variant: 2);
+                });
             }
         }
 

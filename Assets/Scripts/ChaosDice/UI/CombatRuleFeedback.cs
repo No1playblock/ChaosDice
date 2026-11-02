@@ -121,6 +121,7 @@ namespace ChaosDice
         private readonly Queue<RuleFeedbackVfxView> ruleToastVfxPool = new Queue<RuleFeedbackVfxView>(4);
         private readonly GameObject[] ruleTelVfxPrefabs = new GameObject[RULE_TEL_KIND_COUNT];
         private readonly GameObject[] ruleDraftVfxPrefabs = new GameObject[3];
+        private readonly float[] ruleActivationToastUntil = new float[RULE_TEL_RULE_CAPACITY];
         private readonly float[] ruleTelCooldownUntil = new float[RULE_TEL_KEY_COUNT];
         private readonly float[] ruleTelPendingMagnitude = new float[RULE_TEL_KEY_COUNT];
         private readonly Vector2[] ruleTelPendingWorldPos = new Vector2[RULE_TEL_KEY_COUNT];
@@ -286,70 +287,66 @@ namespace ChaosDice
             {
                 startSize = new Vector2(360f, 480f);
             }
-
             var endHeight = 112f;
             var endWidth = Mathf.Clamp(endHeight * startSize.x / startSize.y, 76f, 150f);
             var group = clone.GetComponent<CanvasGroup>();
-            if (group == null)
-            {
-                group = clone.AddComponent<CanvasGroup>();
-            }
+            if (group == null) group = clone.AddComponent<CanvasGroup>();
             group.alpha = 1f;
             group.interactable = false;
             group.blocksRaycasts = false;
 
             var selectables = clone.GetComponentsInChildren<Selectable>(true);
-            for (var i = 0; i < selectables.Length; i++)
-            {
-                selectables[i].interactable = false;
-            }
-
+            for (var i = 0; i < selectables.Length; i++) selectables[i].interactable = false;
             var graphics = clone.GetComponentsInChildren<Graphic>(true);
-            for (var i = 0; i < graphics.Length; i++)
-            {
-                graphics[i].raycastTarget = false;
-            }
+            for (var i = 0; i < graphics.Length; i++) graphics[i].raycastTarget = false;
 
             GameCueBus.Emit(CueKind.RuleClaim, Vector2.zero);
-            AddRuleFeedback(clone, start, GetProfileAnchorCenter(), startSize, new Vector2(endWidth, endHeight), RULE_CLAIM_FLY_DURATION, true, true, RuleFeedbackPoolKind.Destroy, 0, null, cloneRect, group, true, 1f, 0.92f);
+            AddRuleFeedback(clone, start, GetProfileAnchorCenter(), startSize,
+                new Vector2(endWidth, endHeight), RULE_CLAIM_FLY_DURATION, true, true,
+                RuleFeedbackPoolKind.Destroy, 0, null, cloneRect, group, true, 1f, 0.92f);
             PulseProfile(RULE_CLAIM_FLY_DURATION * 0.78f);
         }
 
         private void HandleRuleActivationChanged(RuleDefinition rule, bool active)
         {
-            if (rule == null)
-            {
-                return;
-            }
+            // Condition availability is not an effect activation. Chips are refreshed separately.
+        }
 
-            EnsureRuleFeedbackLayer();
-            if (active)
-            {
-                GameCueBus.Emit(CueKind.RuleTrigger, Vector2.zero, variant: rule.RuleId);
-                GlowTriggeredRuleIcon(rule);
-            }
+        private bool ShowAppliedRuleToast(RuleTelSignal signal)
+        {
+            if (manager == null || manager.Rules == null || signal.RuleId <= 0 || signal.RuleId >= RULE_TEL_RULE_CAPACITY) return false;
+            var rule = manager.Rules.GetRuleById(signal.RuleId);
+            if (rule == null) return false;
+            var suppressActivationVfx = ShouldSuppressTowerEmpowerVfx(rule, signal.Kind);
+            if (Time.unscaledTime < ruleActivationToastUntil[signal.RuleId]) return suppressActivationVfx;
+            ruleActivationToastUntil[signal.RuleId] = Time.unscaledTime + 2f;
+            if (!suppressActivationVfx) EnsureRuleFeedbackLayer();
+            GameCueBus.Emit(CueKind.RuleTrigger, Vector2.zero, variant: rule.RuleId);
+            if (!suppressActivationVfx) GlowTriggeredRuleIcon(rule);
+            // Combat outcome numbers replace activation-name and generic activation toasts.
+            return suppressActivationVfx;
+        }
 
-            var view = AcquireToastVfx();
-            if (view == null)
-            {
-                return;
-            }
-
-            var start = GetProfileAnchorCenter() + AUGMENT_TOAST_OFFSET;
-            var end = start + new Vector2(0f, 82f);
-            var color = active ? RuleFeedbackTierColor(rule.Tier) : new Color(0.52f, 0.54f, 0.60f, 0.92f);
-            var message = rule.RuleName + (active ? " \uBC1C\uB3D9" : " \uD574\uC81C");
-            view.Configure(color, augmentFamilySprite(rule.IconId), message);
-            AddRuleFeedback(view.gameObject, start, end, new Vector2(430f, 112f), new Vector2(430f, 112f), RULE_TRIGGER_TOAST_DURATION, true, false, RuleFeedbackPoolKind.ToastVfx, 0, view, view.Rect, view.CanvasGroup, true, 0.92f, 1f);
+        internal static bool ShouldSuppressTowerEmpowerVfx(RuleDefinition rule, TelKind kind)
+        {
+            return rule != null && rule.Domain == RuleDomain.Tower && kind == TelKind.Empower;
         }
 
         private void HandleRuleTel(RuleTelSignal signal)
         {
+            // These cues are now emitted from successful damage/state results, never from generic activation.
+            switch (signal.RuleId)
+            {
+                case 6: case 11: case 13: case 16: case 18: case 33: case 35: case 58: case 68: case 71: case 72: return;
+                case 5: manager?.ObjectPool?.ShowAppliedDoubleHitMarker(signal.WorldPos); return;
+            }
+            if (AugmentPresentationPolicy.ShouldSuppressGenericCombatTel(signal.RuleId)) return;
             if (signal.Kind == TelKind.None)
             {
                 return;
             }
 
+            if (ShowAppliedRuleToast(signal)) return;
             var key = RuleTelKey(signal.RuleId, signal.Kind);
             if (key < 0)
             {
@@ -365,7 +362,7 @@ namespace ChaosDice
                 return;
             }
 
-            PlayRuleTelVfx(signal.Kind, signal.WorldPos, signal.Magnitude);
+            PlayRuleTelVfx(signal.Kind, signal.WorldPos, signal.Magnitude, signal.RuleId);
             ruleTelCooldownUntil[key] = now + RuleTelCooldown(signal.Kind);
         }
 
@@ -384,13 +381,14 @@ namespace ChaosDice
                 var worldPos = ruleTelPendingWorldPos[key];
                 ruleTelPendingMagnitude[key] = 0f;
                 ruleTelPendingWorldPos[key] = Vector2.zero;
-                PlayRuleTelVfx(kind, worldPos, magnitude);
+                PlayRuleTelVfx(kind, worldPos, magnitude, key / RULE_TEL_KIND_COUNT);
                 ruleTelCooldownUntil[key] = now + RuleTelCooldown(kind);
             }
         }
 
-        private void PlayRuleTelVfx(TelKind kind, Vector2 worldPos, float magnitude)
+        private void PlayRuleTelVfx(TelKind kind, Vector2 worldPos, float magnitude, int ruleId = 0)
         {
+            if (AugmentPresentationPolicy.ShouldSuppressGenericCombatTel(ruleId)) return;
             EnsureRuleFeedbackLayer();
             var kindIndex = (int)kind;
             var view = AcquireTelVfx(kindIndex);
@@ -404,8 +402,10 @@ namespace ChaosDice
             var start = worldPos.sqrMagnitude > 0.0001f ? ObjectPoolManager.WorldToUiPosition(worldPos) : RuleTelScreenAnchor(kind);
             var end = start + RuleTelDrift(kind) * Mathf.Clamp(strength, 0.8f, 1.6f);
             var baseSize = RuleTelBaseSize(kind);
+            if (ruleId == 71) baseSize = new Vector2(760f, 760f);
             var duration = Mathf.Clamp(0.34f + strength * 0.06f, 0.38f, 0.52f);
-            view.Configure(RuleTelColor(kind));
+            var color = ruleId == 34 ? new Color(0.35f,0.85f,1f) : ruleId == 68 ? new Color(0.8f,0.65f,0.35f) : RuleTelColor(kind);
+            view.Configure(color);
             AddRuleFeedback(view.gameObject, start, end, baseSize, baseSize, duration, true, false, RuleFeedbackPoolKind.TelVfx, kindIndex, view, view.Rect, view.CanvasGroup, true, 0.66f * scale, 1.14f * scale);
         }
 
@@ -920,6 +920,7 @@ namespace ChaosDice
             Array.Clear(ruleTelPendingMagnitude, 0, ruleTelPendingMagnitude.Length);
             Array.Clear(ruleTelPendingWorldPos, 0, ruleTelPendingWorldPos.Length);
             Array.Clear(ruleTelCooldownUntil, 0, ruleTelCooldownUntil.Length);
+            Array.Clear(ruleActivationToastUntil, 0, ruleActivationToastUntil.Length);
         }
 
         private void ReleaseRuleFeedbackItem(RuleFeedbackItem item)

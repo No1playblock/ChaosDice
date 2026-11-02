@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System.Collections.Generic;
 using System;
 using TMPro;
@@ -60,6 +61,7 @@ namespace ChaosDice
         public bool TextItem;
         public bool Arc;
         public bool Fade;
+        public float FadeOutDuration;
         public CurrencyVfxKind CurrencyKind;
         public bool TwoLeg;
         public Vector2 LegBreak;
@@ -72,6 +74,7 @@ namespace ChaosDice
         public GameObject View;
         public RectTransform RectTransform;
         public Image Image;
+        public CombatReadabilityGraphic Outline;
         public TowerCombat.AreaDotField Field;
         public float FadeRemaining;
         public float LastAlpha;
@@ -87,7 +90,7 @@ namespace ChaosDice
         public float AnimationDuration;
         public float FadeDuration;
         public float HitFlashDuration;
-        public float HitFlashStrength;
+        public EnemyHitSilhouette HitSilhouette;
         public float Elapsed;
     }
 
@@ -100,6 +103,15 @@ namespace ChaosDice
 
     internal struct PendingProjectileVfx
     {
+        public EnemyRuntime ExpectedLife;
+        public WaveSystem ExpectedWave;
+        public bool SniperShot;
+        public GameObject SniperView;
+        public Vector2 SniperTargetUi;
+        public Vector2 SniperAimUi;
+        public bool SniperFixedOrigin;
+        public bool SniperContinuesToEdge;
+        public Vector2 SniperFromWorld;
         public ParticleSystem ParticleSystem;
         public Vector2 Start;
         public Vector2 End;
@@ -136,9 +148,11 @@ namespace ChaosDice
         public Image Fill;
     }
 
-    public sealed partial class PooledView : MonoBehaviour, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
+    public sealed partial class PooledView : MonoBehaviour, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler, IPointerDownHandler, IPointerUpHandler, ICancelHandler
     {
         public PooledViewKind Kind;
+        public EnemyViewProfile EnemyProfile;
+        public EnemyArchetype EnemyArchetype;
         public Transform VisualRoot;
         public SpriteRenderer SpriteRenderer;
         public Animator Animator;
@@ -147,6 +161,7 @@ namespace ChaosDice
         public Image UiImage;
         public Image UiBaseImage;
         public Image UiVisualImage;
+        internal EnemyHitSilhouette HitSilhouette;
         public RectTransform UiVisualRectTransform;
         public RectTransform MuzzleAnchor;
         public TowerFaction TowerFaction;
@@ -162,14 +177,22 @@ namespace ChaosDice
         private Action<PooledView> handleBeginDrag;
         private Action<PooledView, Vector2> handleDrag;
         private Action<PooledView> handleEndDrag;
+        private Action<PooledView> handleLongPress;
+        private Action<PooledView> handleLongPressEnded;
         private Vector2 dragOrigin;
         private Vector2 dragOffset;
         private bool isDragging;
         private bool dragPickedUp;
         private bool suppressNextClick;
+        private bool pointerHeld;
+        private bool longPressStarted;
+        private float pointerDownAt;
+
+        private const float TowerDragLongPressSeconds = 0.3f;
 
         public bool UsesUi => UiImage != null;
         internal bool IsPickedUp => isDragging && dragPickedUp;
+        internal bool HasConfiguredTowerAnimator { get; set; }
 
         private void LateUpdate()
         {
@@ -188,12 +211,20 @@ namespace ChaosDice
             handleDrop = dropHandler;
         }
 
-        public void ConfigureDrag(Func<PooledView, Vector2, bool> dropHandler, Action<PooledView> beginDragHandler, Action<PooledView, Vector2> dragHandler, Action<PooledView> endDragHandler)
+        public void ConfigureDrag(
+            Func<PooledView, Vector2, bool> dropHandler,
+            Action<PooledView> beginDragHandler,
+            Action<PooledView, Vector2> dragHandler,
+            Action<PooledView> endDragHandler,
+            Action<PooledView> longPressHandler,
+            Action<PooledView> longPressEndedHandler)
         {
             handleDrop = dropHandler;
             handleBeginDrag = beginDragHandler;
             handleDrag = dragHandler;
             handleEndDrag = endDragHandler;
+            handleLongPress = longPressHandler;
+            handleLongPressEnded = longPressEndedHandler;
         }
 
         public void ConfigureClick(Action<PooledView> clickHandler)
@@ -203,15 +234,71 @@ namespace ChaosDice
 
         public void ClearDrag()
         {
+            EndLongPress();
             handleDrop = null;
             handleClick = null;
             handleBeginDrag = null;
             handleDrag = null;
             handleEndDrag = null;
+            handleLongPress = null;
+            handleLongPressEnded = null;
             isDragging = false;
             suppressNextClick = false;
+            pointerHeld = false;
             dragOrigin = Vector2.zero;
             dragOffset = Vector2.zero;
+        }
+
+        private void OnDisable()
+        {
+            EndLongPress();
+            isDragging = false;
+            dragPickedUp = false;
+            pointerHeld = false;
+        }
+
+        private void Update()
+        {
+            if (!pointerHeld || longPressStarted || Kind != PooledViewKind.Tower)
+            {
+                return;
+            }
+
+            if (Time.unscaledTime - pointerDownAt < TowerDragLongPressSeconds)
+            {
+                return;
+            }
+
+            longPressStarted = true;
+            suppressNextClick = true;
+            handleLongPress?.Invoke(this);
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (!CanDrag(eventData, out _))
+            {
+                return;
+            }
+
+            // A completed drag does not always produce an OnPointerClick event. A new touch starts
+            // a new gesture, so it must not inherit that earlier suppression flag.
+            suppressNextClick = false;
+            pointerHeld = true;
+            longPressStarted = false;
+            pointerDownAt = Time.unscaledTime;
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            pointerHeld = false;
+            EndLongPress();
+        }
+
+        public void OnCancel(BaseEventData eventData)
+        {
+            pointerHeld = false;
+            EndLongPress();
         }
 
         public void OnInitializePotentialDrag(PointerEventData eventData)
@@ -263,12 +350,14 @@ namespace ChaosDice
         {
             if (!isDragging)
             {
+                EndLongPress();
                 return;
             }
 
             isDragging = false;
             if (!dragPickedUp)
             {
+                EndLongPress();
                 return;
             }
 
@@ -280,6 +369,7 @@ namespace ChaosDice
             }
 
             handleEndDrag?.Invoke(this);
+            EndLongPress();
         }
         public void OnPointerClick(PointerEventData eventData)
         {
@@ -306,6 +396,17 @@ namespace ChaosDice
                 && RectTransform.parent is RectTransform parent
                 && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out localPoint);
         }
+
+        private void EndLongPress()
+        {
+            if (!longPressStarted)
+            {
+                return;
+            }
+
+            longPressStarted = false;
+            handleLongPressEnded?.Invoke(this);
+        }
     }
 
     public sealed partial class ObjectPoolManager : MonoBehaviour
@@ -320,7 +421,11 @@ namespace ChaosDice
         private const string CombatVfxImagePrefabResourcePath = "Combat/CombatVfxImage";
         private const string EnemyHpBarPrefabResourcePath = "Combat/EnemyHpBar";
         private const string RuleBoardMarkerPrefabResourcePath = "Combat/RuleBoardMarker";
-        private const string EnemyViewPrefabResourcePath = "Combat/EnemyView";
+        private const string EnemyViewGruntPrefabResourcePath = "Combat/EnemyView_Pigeon";
+        private const string EnemyViewRunnerPrefabResourcePath = "Combat/EnemyView_Squirrel";
+        private const string EnemyViewBrutePrefabResourcePath = "Combat/EnemyView_Raccoon";
+        private const string EnemyViewBossPrefabResourcePath = "Combat/EnemyView_Coyote";
+
         private const string TowerRangeIndicatorPrefabResourcePath = "Combat/TowerRangeIndicator";
         private const string RangeDismissSurfacePrefabResourcePath = "Combat/RangeDismissSurface";
         private const string EnemyOverlayCanvasPrefabResourcePath = "Combat/EnemyOverlayCanvas";
@@ -350,7 +455,7 @@ namespace ChaosDice
         private static readonly Vector2 COIN_ICON_SIZE = new Vector2(38f, 40f);
         private const float CurrencyBellArcHeight = 190f;
         private const float CurrencyBellDurationMultiplier = 1.15f;
-        internal const float FIELD_BASE_ALPHA = 0.55f;
+        internal const float FIELD_BASE_ALPHA = 0.65f;
         internal const float FIELD_TICK_PULSE = 0.06f;
         internal const float FIELD_FADE_OUT = 0.16f;
         internal const int COMBAT_PARTICLE_SORTING_ORDER = 25;
@@ -363,8 +468,8 @@ namespace ChaosDice
         internal const float UPGRADE_GLOW_DELAY = 0.06f;
         internal const float BADGE_PULSE_DURATION = 0.2f;
         internal const float BADGE_PULSE_SCALE = 1.35f;
-        internal const float CURSE_MARK_SIZE = 54f;
-        private static readonly Color CurseMarkColor = new Color32(0x6B, 0x3F, 0xA0, 0xEB);
+        internal const float CURSE_MARK_SIZE = 34f;
+        private static readonly Color CurseMarkColor = Color.white;
 
         private const string FieldSpriteResourcePath = "VFX/Tower/vfx_field";
         internal const float PROJECTILE_FLIGHT_TIME = 0.18f;
@@ -375,7 +480,7 @@ namespace ChaosDice
         internal const float PROJECTILE_SIZE_PEBBLE = 0.28f;
         internal const float PROJECTILE_SIZE_BULLET = 0.44f;
         internal const float MUZZLE_FLASH_SIZE = 0.52f;
-        internal const float IMPACT_SIZE = 0.48f;
+        internal const float IMPACT_SIZE = 0.8f;
         internal const float IMPACT_SIZE_SPLASH = 0.72f;
         internal const float BASE_HIT_IMPACT_SIZE = 0.62f;
         internal const float BASE_HIT_MAGNITUDE_GAIN = 6.0f;
@@ -412,25 +517,21 @@ namespace ChaosDice
         private const string CritImpactParticlesPrefabResourcePath = "Combat/CritImpactParticles";
         private const string UpgradeBurstParticlesPrefabResourcePath = "Combat/UpgradeBurstParticles";
         private const string SpawnPopParticlesPrefabResourcePath = "Combat/SpawnPopParticles";
-        private const string CurseMarkSpriteResourcePath = "VFX/Tower/vfx_curse_mark";
+        private const string CurseMarkSpriteResourcePath = "VFX/LegacyReplacement/vfx_curse_mark_v2";
 
         [SerializeField] private int initialTowerCapacity = 32;
         [SerializeField] private int initialEnemyCapacity = 48;
         [SerializeField] private Material towerLevelFontMaterial;
         [SerializeField] private Sprite enemyHpBarEmptySprite;
         [SerializeField] private Sprite enemyHpBarFullSprite;
-        [SerializeField] private Sprite[] alleyAttackFrames;
-        [SerializeField] private Sprite[] sniperAttackFrames;
-        [SerializeField] private Sprite[] witchAttackFrames;
-        [SerializeField] private RuntimeAnimatorController alleyAnimatorController;
-        [SerializeField] private RuntimeAnimatorController sniperAnimatorController;
-        [SerializeField] private RuntimeAnimatorController witchAnimatorController;
 
         private readonly Dictionary<string, GameObject> towerPrefabsById = new Dictionary<string, GameObject>(StringComparer.Ordinal);
         private readonly Dictionary<string, ParticleSystem> combatParticleSystemsById = new Dictionary<string, ParticleSystem>(StringComparer.Ordinal);
         private TowerDefinition[] towerDefinitions;
         private readonly Queue<GameObject> towerPool = new Queue<GameObject>();
-        private readonly Queue<GameObject> enemyPool = new Queue<GameObject>();
+        private readonly Dictionary<EnemyArchetype, Queue<GameObject>> enemyPoolsByArchetype = new Dictionary<EnemyArchetype, Queue<GameObject>>();
+        private readonly Dictionary<EnemyArchetype, GameObject> enemyPrefabsByArchetype = new Dictionary<EnemyArchetype, GameObject>();
+
         private readonly Queue<EnemyHealthBarWidget> enemyHealthBarPool = new Queue<EnemyHealthBarWidget>();
         private readonly Dictionary<GameObject, EnemyHealthBarWidget> activeEnemyHealthBars = new Dictionary<GameObject, EnemyHealthBarWidget>();
         private readonly Queue<GameObject> combatImagePool = new Queue<GameObject>();
@@ -439,7 +540,6 @@ namespace ChaosDice
         private GameObject combatVfxImagePrefab;
         private GameObject enemyHpBarPrefab;
         private GameObject ruleBoardMarkerPrefab;
-        private GameObject enemyViewPrefab;
         private GameObject towerRangeIndicatorPrefab;
         private GameObject rangeDismissSurfacePrefab;
         private GameObject enemyOverlayCanvasPrefab;
@@ -459,6 +559,8 @@ namespace ChaosDice
         private ParticleSystem pebbleParticles;
         private ParticleSystem bulletParticles;
         private ParticleSystem muzzleParticles;
+        private ParticleSystem magicMuzzleParticles;
+        private GameObject magicMuzzlePrefab;
         private ParticleSystem impactShardParticles;
         private ParticleSystem impactPierceParticles;
         private ParticleSystem impactSplashParticles;
@@ -488,7 +590,7 @@ namespace ChaosDice
         private Vector2 currencyGoldHudAnchor;
         private Vector2 currencyBellHudAnchor;
         private bool currencyHudAnchorsSet;
-        private int pendingGold;
+        private BigInteger pendingGold;
         private Vector2 pendingGoldWorldPosition;
         private float goldFlushAt = -1f;
         private Func<float> unscaledTimeProvider = () => Time.unscaledTime;
@@ -507,6 +609,8 @@ namespace ChaosDice
         private Image dismissSurfaceImage;
         private RectTransform rangeIndicator;
         private RectTransform rangeIndicatorDisc;
+        private readonly RectTransform[] towerDragSlotIndicators = new RectTransform[SlotLayout.Count];
+        private readonly Image[] towerDragSlotIndicatorImages = new Image[SlotLayout.Count];
         private bool rangeTransitionActive;
         private float rangeTransitionElapsed;
         private float rangeTransitionDuration;
@@ -530,12 +634,6 @@ namespace ChaosDice
         private const string TowerLevelFontMaterialPath = "Assets/Fonts/BMJUA_ttf Atlas Material_Outline.mat";
         private const string EnemyHpBarEmptySpritePath = "Assets/Art/UIAssets/InGameHUD/HpBar/monster_hp_bar_empty.png";
         private const string EnemyHpBarFullSpritePath = "Assets/Art/UIAssets/InGameHUD/HpBar/monster_hp_bar_full.png";
-        private const string AlleyAttackFramesFolder = "Assets/Resources/Towers/Alley_Anim2";
-        private const string AlleyAnimatorControllerPath = "Assets/Resources/Towers/Alley_Anim2/AlleyTower.controller";
-        private const string SniperAttackFramesFolder = "Assets/Resources/Towers/Sniper_Anim2";
-        private const string SniperAnimatorControllerPath = "Assets/Resources/Towers/Sniper_Anim2/SniperTower.controller";
-        private const string WitchAttackFramesFolder = "Assets/Resources/Towers/Witch_Anim2";
-        private const string WitchAnimatorControllerPath = "Assets/Resources/Towers/Witch_Anim2/WitchTower.controller";
 
         private void Reset()
         {
@@ -568,41 +666,11 @@ namespace ChaosDice
                 changed |= enemyHpBarFullSprite != null;
             }
 
-            if (alleyAttackFrames == null || alleyAttackFrames.Length == 0)
-            {
-                alleyAttackFrames = LoadTowerFrames(AlleyAttackFramesFolder);
-                changed |= alleyAttackFrames.Length > 0;
-            }
 
-            if (sniperAttackFrames == null || sniperAttackFrames.Length == 0)
-            {
-                sniperAttackFrames = LoadTowerFrames(SniperAttackFramesFolder);
-                changed |= sniperAttackFrames.Length > 0;
-            }
 
-            if (witchAttackFrames == null || witchAttackFrames.Length == 0)
-            {
-                witchAttackFrames = LoadTowerFrames(WitchAttackFramesFolder);
-                changed |= witchAttackFrames.Length > 0;
-            }
 
-            if (alleyAnimatorController == null)
-            {
-                alleyAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(AlleyAnimatorControllerPath);
-                changed |= alleyAnimatorController != null;
-            }
 
-            if (sniperAnimatorController == null)
-            {
-                sniperAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SniperAnimatorControllerPath);
-                changed |= sniperAnimatorController != null;
-            }
 
-            if (witchAnimatorController == null)
-            {
-                witchAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(WitchAnimatorControllerPath);
-                changed |= witchAnimatorController != null;
-            }
 
             if (changed)
             {
@@ -610,30 +678,16 @@ namespace ChaosDice
             }
         }
 
-        private static Sprite[] LoadTowerFrames(string folder)
-        {
-            var guids = AssetDatabase.FindAssets("t:Sprite", new[] { folder });
-            var frames = new List<Sprite>(guids.Length);
-            for (var i = 0; i < guids.Length; i++)
-            {
-                var path = AssetDatabase.GUIDToAssetPath(guids[i]);
-                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
-                if (sprite != null)
-                {
-                    frames.Add(sprite);
-                }
-            }
-
-            frames.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-            return SelectSingleTowerFramePerIndex(frames.ToArray());
-        }
 #endif
 
         private void OnEnable()
         {
             if (Application.isPlaying)
             {
+                BoardSystem.TowerUpgraded += HandleTowerUpgradedPresentation;
                 GameCueBus.OnGameCue += HandleCombatVfxCue;
+                ResultFeedback.Applied += QueueContribution;
+                RuleCombatVisuals.Applied += HandleActualRuleVisual;
                 WaveSystem.EnemyKilled += HandleEnemyKilledForVfx;
                 GameLoopManager.OnStateChanged += HandleGameStateChanged;
             }
@@ -641,9 +695,16 @@ namespace ChaosDice
 
         private void OnDisable()
         {
+            ClearReadableEffects();
             if (Application.isPlaying)
             {
+                BoardSystem.TowerUpgraded -= HandleTowerUpgradedPresentation;
+                CancelTowerUpgradePresentations();
                 GameCueBus.OnGameCue -= HandleCombatVfxCue;
+                ResultFeedback.Applied -= QueueContribution;
+                RuleCombatVisuals.Applied -= HandleActualRuleVisual;
+                ClearRuleImpactPool();
+                contributionWindow.Clear();
                 WaveSystem.EnemyKilled -= HandleEnemyKilledForVfx;
                 GameLoopManager.OnStateChanged -= HandleGameStateChanged;
             }
@@ -667,7 +728,13 @@ namespace ChaosDice
 
         private void Update()
         {
+            contributionWindow.Flush(Time.unscaledTime, ShowContribution);
             UpdatePendingCombatParticles(Time.deltaTime);
+            UpdateEchoProjectiles(Time.deltaTime);
+            UpdateImpactUiFrames(Time.deltaTime);
+            UpdateReadableEffects(Time.deltaTime);
+            UpdateRuleImpactPool(Time.deltaTime);
+            UpdateImpactContactLights(Time.deltaTime);
             UpdateCombatVfx(Time.deltaTime);
             UpdateEnemyDeathVfx(Time.deltaTime);
             UpdatePersistentFieldVfx(Time.deltaTime);
@@ -713,14 +780,18 @@ namespace ChaosDice
                 return;
             }
 
+            DisposeReadableEffects();
             ClearGroundShadows();
             ClearEnemyHealthBars(true);
             activeUiRoot = uiRoot;
+            CreateWallForegroundIfMissing();
             currencyHudAnchorsSet = false;
             dismissSurface = null;
             dismissSurfaceImage = null;
             rangeIndicator = null;
             rangeIndicatorDisc = null;
+            Array.Clear(towerDragSlotIndicators, 0, towerDragSlotIndicators.Length);
+            Array.Clear(towerDragSlotIndicatorImages, 0, towerDragSlotIndicatorImages.Length);
             rangeTransitionActive = false;
             rangeIndicatorImage = null;
             upgradeRangeIndicator = null;
@@ -731,7 +802,7 @@ namespace ChaosDice
             ClearCombatParticles();
             ClearRuleMarkers();
             ClearInactivePool(towerPool);
-            ClearInactivePool(enemyPool);
+            ClearEnemyPools();
             ClearPlainPool(combatImagePool);
             ClearPlainPool(combatTextPool);
             Prewarm(PooledViewKind.Tower, initialTowerCapacity);
@@ -843,7 +914,7 @@ namespace ChaosDice
                     item.View.transform.SetParent(activeUiRoot, false);
                     item.RectTransform.localScale = Vector3.one;
                     item.RectTransform.localRotation = Quaternion.identity;
-                    item.Image.sprite = LoadFieldSprite() ?? ChaosVisuals.CircleSprite;
+                    item.Image.enabled = false;
                     item.Image.raycastTarget = false;
                     item.Image.preserveAspect = true;
                     item.Image.type = Image.Type.Simple;
@@ -875,7 +946,8 @@ namespace ChaosDice
                     {
                         View = view,
                         RectTransform = rect,
-                        Image = image
+                        Image = image,
+                        Outline = CreateReadableFieldOutline(rect)
                     };
                 }
 
@@ -900,8 +972,11 @@ namespace ChaosDice
                 return;
             }
 
-            item.RectTransform.sizeDelta = new Vector2(size, size);
-            item.Image.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
+            item.RectTransform.sizeDelta = Vector2.one * (size * CombatReadabilityGraphic.FieldCanvasToArtWidth);
+            item.Image.enabled = false;
+            item.Outline.SetGlyph(CombatReadabilityGraphic.Glyph.Field);
+            item.Outline.raycastTarget = false;
+            item.Outline.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
         }
 
         private void ReleaseFieldVfx(FieldVfxItem item)
@@ -940,7 +1015,14 @@ namespace ChaosDice
 
         private void OnDestroy()
         {
+            BoardSystem.TowerUpgraded -= HandleTowerUpgradedPresentation;
+            CancelTowerUpgradePresentations();
+            DisposeReadableEffects();
             ClearGroundShadows();
+            DisposeImpactUiFrames();
+            DisposeRuleImpactPool();
+            foreach(var material in echoProjectileMaterials.Values)if(material!=null)Destroy(material);
+            echoProjectileMaterials.Clear();echoProjectiles.Clear();
             GameCueBus.OnGameCue -= HandleCombatVfxCue;
             WaveSystem.EnemyKilled -= HandleEnemyKilledForVfx;
             GameLoopManager.OnStateChanged -= HandleGameStateChanged;
@@ -966,6 +1048,16 @@ namespace ChaosDice
             view.transform.localRotation = Quaternion.identity;
             view.transform.localScale = Vector3.one;
 
+            // New tower instances render above the wall (22), below projectiles (25).
+            // Keep a raycaster on the nested Canvas so tower selection/drag still works.
+            if (view.GetComponent<Canvas>() == null)
+            {
+                var towerCanvas = view.AddComponent<Canvas>();
+                towerCanvas.overrideSorting = true;
+                towerCanvas.sortingOrder = 23;
+                view.AddComponent<GraphicRaycaster>();
+            }
+
             var prefabView = view.GetComponent<FactionTowerPrefabView>();
             var pooled = prefabView != null ? prefabView.BindRuntime() : view.GetComponent<PooledView>();
             if (pooled != null)
@@ -986,7 +1078,12 @@ namespace ChaosDice
 
         public GameObject GetEnemyView(Transform parent, string viewName)
         {
-            return CheckoutEnemyView(parent, viewName);
+            return GetEnemyView(parent, viewName, EnemyArchetype.Grunt);
+        }
+
+        public GameObject GetEnemyView(Transform parent, string viewName, EnemyArchetype archetype)
+        {
+            return CheckoutEnemyView(parent, viewName, archetype);
         }
 
         public bool IsTowerAttackPending(GameObject towerView)
@@ -1013,6 +1110,7 @@ namespace ChaosDice
                 return;
             }
 
+            view.GetComponent<TowerUpgradePresentation>()?.Cancel();
             StopTierBadgePulse(view, pooled);
             if (pooled.Kind == PooledViewKind.Tower)
             {
@@ -1035,11 +1133,12 @@ namespace ChaosDice
             }
             else
             {
-                enemyPool.Enqueue(view);
+                var archetype = pooled.EnemyProfile != null ? pooled.EnemyProfile.Archetype : pooled.EnemyArchetype;
+                GetEnemyPool(archetype).Enqueue(view);
             }
         }
 
-        public void ApplyView(GameObject view, Sprite sprite, Color color, string label, Vector2 worldPosition, float visualHeight, float labelFontSize, int sortingOrder)
+        public void ApplyView(GameObject view, Sprite sprite, Color color, string label, Vector2 worldPosition, float visualHeight, float labelFontSize, int sortingOrder, float shadowFootInset = 0f)
         {
             if (view == null)
             {
@@ -1055,7 +1154,7 @@ namespace ChaosDice
                     rect.anchoredPosition = WorldToUiPosition(worldPosition);
                     var pixelHeight = Mathf.Max(48f, visualHeight * PixelsPerWorldUnit);
                     rect.sizeDelta = new Vector2(pixelHeight, pixelHeight);
-                    ApplyGroundShadow(pooled, rect, pixelHeight, SHADOW_ENABLED);
+                    ApplyGroundShadow(pooled, rect, pixelHeight, SHADOW_ENABLED, shadowFootInset);
 
                     if (pooled.Kind == PooledViewKind.Tower)
                     {
@@ -1089,6 +1188,15 @@ namespace ChaosDice
                             FitViewHeight(pooled.VisualRoot != null ? pooled.VisualRoot : pooled.SpriteRenderer.transform, pooled.SpriteRenderer, pixelHeight);
                         }
                     }
+
+                    if (pooled.Kind == PooledViewKind.Enemy && pooled.UiVisualImage != null)
+                    {
+                        pooled.UiVisualImage.sprite = sprite;
+                        pooled.UiVisualImage.color = color;
+                        pooled.UiVisualImage.enabled = sprite != null;
+                        pooled.UiVisualImage.preserveAspect = true;
+                        pooled.UiVisualImage.raycastTarget = false;
+                    }
                 }
 
                 if (pooled.UiImage != null)
@@ -1105,7 +1213,7 @@ namespace ChaosDice
                     {
                         pooled.UiImage.sprite = sprite;
                         pooled.UiImage.color = color;
-                        pooled.UiImage.enabled = sprite != null;
+                        pooled.UiImage.enabled = sprite != null && pooled.UiVisualImage == null;
                         pooled.UiImage.preserveAspect = true;
                         pooled.UiImage.raycastTarget = false;
                     }
@@ -1126,6 +1234,20 @@ namespace ChaosDice
             }
 
             Debug.LogError("[ObjectPoolManager] Pooled combat views must use a UI prefab.", view);
+        }
+
+        public void ApplyEnemyHitFlash(GameObject view, bool flashing)
+        {
+            if (view == null) return;
+            var pooled = view.GetComponent<PooledView>();
+            if (pooled == null || pooled.Kind != PooledViewKind.Enemy) return;
+            if (pooled.HitSilhouette == null && flashing)
+            {
+                var image = pooled.UiVisualImage != null ? pooled.UiVisualImage : pooled.UiImage;
+                if (image != null) pooled.HitSilhouette = image.GetComponent<EnemyHitSilhouette>()
+                    ?? image.gameObject.AddComponent<EnemyHitSilhouette>();
+            }
+            if (pooled.HitSilhouette != null) pooled.HitSilhouette.SetFlashing(flashing);
         }
 
         public void ApplyEnemyHealthBar(GameObject enemyView, Vector2 worldPosition, float visualHeight, float width, float fillAmount)
@@ -1156,10 +1278,12 @@ namespace ChaosDice
             widget.View.SetActive(true);
             widget.View.transform.SetAsLastSibling();
             enemyOverlayRoot.SetAsLastSibling();
+            enemyView.GetComponent<EnemyStatusVisual>()?.BindHealthBar(widget.RectTransform);
         }
 
         public void HideEnemyHealthBar(GameObject enemyView)
         {
+            if (enemyView != null) enemyView.GetComponent<EnemyStatusVisual>()?.BindHealthBar(null);
             if (enemyView == null || !activeEnemyHealthBars.TryGetValue(enemyView, out var widget))
             {
                 return;
@@ -1172,6 +1296,7 @@ namespace ChaosDice
 
         public void ShowTowerRangeSemicircle(float boundaryY, float range, float laneHalfWidth, float laneLength)
         {
+            upgradeRangeOwner = null;
             rangeTransitionActive = false;
             ApplyTowerRangeSemicircle(boundaryY, range, laneHalfWidth, laneLength);
         }
@@ -1184,6 +1309,7 @@ namespace ChaosDice
             float laneLength,
             float duration = 0.35f)
         {
+            upgradeRangeOwner = null;
             if (activeUiRoot == null
                 || fromRange <= 0f
                 || toRange <= 0f
@@ -1207,6 +1333,7 @@ namespace ChaosDice
 
         public void HideTowerRange()
         {
+            upgradeRangeOwner = null;
             rangeTransitionActive = false;
             if (rangeIndicator != null)
             {
@@ -1326,9 +1453,62 @@ namespace ChaosDice
             }
         }
 
+        /// <summary>
+        /// Shows dashed placement guides for every tower slot while a tower is being moved.
+        /// </summary>
+        public void ShowTowerDragSlotIndicators(Sprite sprite, float worldSize)
+        {
+            if (activeUiRoot == null || sprite == null || worldSize <= 0f)
+            {
+                HideTowerDragSlotIndicators();
+                return;
+            }
+
+            var size = worldSize * PixelsPerWorldUnit;
+            for (var slot = 0; slot < SlotLayout.Count; slot++)
+            {
+                EnsureTowerDragSlotIndicator(slot);
+                var indicator = towerDragSlotIndicators[slot];
+                var image = towerDragSlotIndicatorImages[slot];
+                if (indicator == null || image == null)
+                {
+                    continue;
+                }
+
+                image.sprite = sprite;
+                indicator.anchoredPosition = WorldToUiPosition(SlotLayout.WorldOf(slot));
+                indicator.sizeDelta = new Vector2(size, size);
+                indicator.gameObject.SetActive(true);
+
+                // Keep guides above the placement-area decoration. The picked-up tower is moved to
+                // the final sibling by PooledView, so it visually rests over these placement guides.
+                indicator.SetSiblingIndex(Mathf.Min(3 + slot, activeUiRoot.childCount - 1));
+            }
+        }
+
+        /// <summary>
+        /// Hides all tower drag placement guides.
+        /// </summary>
+        public void HideTowerDragSlotIndicators()
+        {
+            for (var slot = 0; slot < towerDragSlotIndicators.Length; slot++)
+            {
+                if (towerDragSlotIndicators[slot] != null)
+                {
+                    towerDragSlotIndicators[slot].gameObject.SetActive(false);
+                }
+            }
+        }
+
 
         public void RefreshRuleBoardMarkers(RuleDraftSystem rules, BoardSystem board, WaveSystem wave)
         {
+            if(board!=null)foreach(var tower in board.Towers)if(tower.View!=null)
+            {
+                var visual=tower.View.GetComponent<TowerRuntimeBuffVisual>();
+                if(visual==null && rules!=null && (rules.HasRule(2)||rules.HasRule(7)))visual=tower.View.AddComponent<TowerRuntimeBuffVisual>();
+                if(visual!=null)visual.Render(rules,tower.Id);
+            }
             if (activeUiRoot == null || rules == null || !rules.HasAnyActiveBoardMarker)
             {
                 ClearRuleMarkers();
@@ -1336,33 +1516,8 @@ namespace ChaosDice
             }
 
             var used = 0;
-            if (rules.HasActiveBoardMarker(RuleVisualMarker.AreaRing) && board != null)
-            {
-                var towers = board.Towers;
-                for (var i = 0; i < towers.Count; i++)
-                {
-                    var tower = towers[i];
-                    var definition = board.GetDefinition(tower);
-                    if (definition == null)
-                    {
-                        continue;
-                    }
-
-                    // 링은 "타워에 붙어 있는 고정 장판"만 그린다.
-                    // 확산(18)이 단일 타워에 주는 스플래시는 '맞은 적' 중심이라 상시 링으로 표현할 수 없다
-                    // (WaveAndCombat.AppendSpreadHits — primary.HitPosition 기준). 그쪽 피드백은 타격 순간 파문이 담당한다.
-                    if (definition.SplashRadius <= 0f)
-                    {
-                        continue;
-                    }
-
-                    var radius = definition.SplashRadius * rules.TowerAreaMultiplier;
-
-                    var marker = GetRuleMarkerView(used++, "RuleAreaRing");
-                    ApplyRuleImageMarker(marker, WorldToUiPosition(board.GetTowerWorldPosition(tower)), radius * 2f * PixelsPerWorldUnit, new Color(0.45f, 0.92f, 1f, 0.18f), ChaosVisuals.CircleSprite);
-                }
-            }
-
+            // Retired tower-area overlay: legacy data for rules 16/18 still contains AreaRing.
+            // Do not recreate circles here. Unused pooled markers are hidden below on every refresh.
             if (wave != null && wave.Enemies != null)
             {
                 var enemies = wave.Enemies;
@@ -1381,25 +1536,8 @@ namespace ChaosDice
                     }
                 }
 
-                if (rules.HasActiveBoardMarker(RuleVisualMarker.Curse))
-                {
-                    for (var i = 0; i < enemies.Count; i++)
-                    {
-                        var enemy = enemies[i];
-                        if (enemy == null || !rules.HasRuleDot(enemy.Id))
-                        {
-                            continue;
-                        }
-
-                        var marker = GetRuleMarkerView(used++, "RuleCurseMarker");
-                        var curseSprite = LoadCurseMarkSprite();
-                        var anchor = WorldToUiPosition(enemy.Position) + new Vector2(0f, 54f);
-                        if (curseSprite != null)
-                            ApplyRuleImageMarker(marker, anchor, CURSE_MARK_SIZE, CurseMarkColor, curseSprite);
-                        else
-                            ApplyRuleTextMarker(marker, anchor, "X", CurseMarkColor);
-                    }
-                }
+                // Actual DoT vulnerability now shares the capped EnemyStatusVisual lane.
+                // Keep the independent burn aura above, without a second curse badge.
             }
 
             for (var i = used; i < ruleMarkerViews.Count; i++)
@@ -1437,6 +1575,12 @@ namespace ChaosDice
                 return;
             }
 
+            var presentation = view.GetComponent<TowerUpgradePresentation>();
+            if (presentation != null)
+            {
+                presentation.LogicalSelected = selected;
+                presentation.UpdateBranchVisibility();
+            }
             var image = view.GetComponent<Image>();
             if (image != null)
             {
@@ -1468,9 +1612,16 @@ namespace ChaosDice
 
         public void PlayTowerAttack(TowerFaction faction, Vector2 fromWorld, Vector2 toWorld, IReadOnlyList<Vector2> projectileTargets, IReadOnlyList<bool> continuePastTargets, float areaRadius, GameObject towerView, Action hitHandler)
         {
+            PlayTowerAttack(faction, fromWorld, toWorld, projectileTargets, continuePastTargets, null, null, areaRadius, towerView, hitHandler);
+        }
+
+        public void PlayTowerAttack(TowerFaction faction, Vector2 fromWorld, Vector2 toWorld, IReadOnlyList<Vector2> projectileTargets, IReadOnlyList<bool> continuePastTargets, IReadOnlyList<Vector2> projectileOrigins, IReadOnlyList<Vector2> projectileAimTargets, float areaRadius, GameObject towerView, Action hitHandler, bool doubleStrike=false, IReadOnlyList<EnemyRuntime> shotLives=null, WaveSystem shotWave=null)
+        {
             if (faction == TowerFaction.Alley || faction == TowerFaction.Sniper || faction == TowerFaction.Witch)
             {
-                var impactHandler = CreateAnimatedTowerImpactHandler(faction, fromWorld, projectileTargets, continuePastTargets, towerView, hitHandler);
+                if (faction == TowerFaction.Sniper && projectileTargets != null && projectileTargets.Count > 0)
+                    AimSniper(towerView, WorldToUiPosition(projectileAimTargets != null && projectileAimTargets.Count > 0 ? projectileAimTargets[0] : projectileTargets[0]) + new Vector2(0f, SNIPER_TARGET_UI_OFFSET_Y));
+                var impactHandler = CreateAnimatedTowerImpactHandler(faction, fromWorld, projectileTargets, continuePastTargets, projectileOrigins, projectileAimTargets, towerView, hitHandler, doubleStrike, shotLives, shotWave);
                 if (PlayTowerAnimatorAttack(towerView, faction, impactHandler))
                 {
                     return;
@@ -1479,19 +1630,19 @@ namespace ChaosDice
 
             if (activeUiRoot != null)
             {
-                PlayFactionProjectiles(faction, fromWorld, projectileTargets, continuePastTargets, towerView);
+                PlayFactionProjectiles(faction, fromWorld, projectileTargets, continuePastTargets, projectileOrigins, projectileAimTargets, towerView, doubleStrike, shotLives, shotWave);
             }
 
             hitHandler?.Invoke();
         }
 
-        private Action CreateAnimatedTowerImpactHandler(TowerFaction faction, Vector2 fromWorld, IReadOnlyList<Vector2> projectileTargets, IReadOnlyList<bool> continuePastTargets, GameObject towerView, Action hitHandler)
+        private Action CreateAnimatedTowerImpactHandler(TowerFaction faction, Vector2 fromWorld, IReadOnlyList<Vector2> projectileTargets, IReadOnlyList<bool> continuePastTargets, IReadOnlyList<Vector2> projectileOrigins, IReadOnlyList<Vector2> projectileAimTargets, GameObject towerView, Action hitHandler, bool doubleStrike=false, IReadOnlyList<EnemyRuntime> shotLives=null, WaveSystem shotWave=null)
         {
             return () =>
             {
                 if (activeUiRoot != null)
                 {
-                    PlayFactionProjectiles(faction, fromWorld, projectileTargets, continuePastTargets, towerView);
+                    PlayFactionProjectiles(faction, fromWorld, projectileTargets, continuePastTargets, projectileOrigins, projectileAimTargets, towerView, doubleStrike, shotLives, shotWave);
                 }
 
                 hitHandler?.Invoke();
@@ -1530,12 +1681,15 @@ namespace ChaosDice
             var controller = pooled.TowerAnimatorController != null
                 ? pooled.TowerAnimatorController
                 : GetTowerAnimatorController(faction);
+            if (pooled.HasConfiguredTowerAnimator && pooled.Animator.runtimeAnimatorController == controller) return;
+            pooled.HasConfiguredTowerAnimator = true;
             pooled.Animator.runtimeAnimatorController = controller;
             ApplyTowerPose(pooled);
         }
 
         private void HandleGameStateChanged(GameState state)
         {
+            if(state != GameState.WaveCombat) ClearRuleImpactPool();
             towerGameState = state;
             for (var i = activeTowerViews.Count - 1; i >= 0; i--)
             {
@@ -1563,6 +1717,7 @@ namespace ChaosDice
             if (towerGameState == GameState.PrepPhase)
             {
                 pooled.Animator.enabled = false;
+                pooled.GetComponent<FactionTowerPrefabView>()?.RestorePreparationPose();
                 var idleSprite = pooled.TowerIdleSprite != null
                     ? pooled.TowerIdleSprite
                     : GetTowerIdleSprite(pooled.TowerFaction);
@@ -1625,11 +1780,23 @@ namespace ChaosDice
                         ReadableDuration(DAMAGE_NUM_DURATION, MIN_READABLE_TEXT, GetGameSpeed()), true, false, true, delay);
                 }
 
-        private GameObject CheckoutEnemyView(Transform parent, string viewName)
+        private GameObject CheckoutEnemyView(Transform parent, string viewName, EnemyArchetype archetype)
         {
             EnsureRoots();
-            var view = enemyPool.Count > 0 ? enemyPool.Dequeue() : CreateEnemyView();
+            var pool = GetEnemyPool(archetype);
+            var view = pool.Count > 0 ? pool.Dequeue() : CreateEnemyView(archetype);
             if (view == null) return null;
+
+            var pooled = view.GetComponent<PooledView>();
+            if (pooled != null)
+            {
+                pooled.EnemyArchetype = archetype;
+                if (pooled.EnemyProfile == null)
+                {
+                    pooled.EnemyProfile = view.GetComponent<EnemyViewProfile>();
+                }
+            }
+
             view.name = viewName;
             view.transform.SetParent(activeUiRoot != null ? activeUiRoot : parent, false);
             view.transform.localPosition = Vector3.zero;
@@ -1647,19 +1814,49 @@ namespace ChaosDice
             }
 
             count = Mathf.Max(0, count);
-            for (var i = 0; i < count; i++)
+            var archetypes = new[]
             {
-                var view = CreateEnemyView();
-                if (view == null) break;
-                view.SetActive(false);
-                enemyPool.Enqueue(view);
+                EnemyArchetype.Grunt,
+                EnemyArchetype.Runner,
+                EnemyArchetype.Brute,
+                EnemyArchetype.Boss
+            };
+            var baseCount = count / archetypes.Length;
+            var remainder = count % archetypes.Length;
+            for (var i = 0; i < archetypes.Length; i++)
+            {
+                PrewarmEnemyViews(archetypes[i], baseCount + (i < remainder ? 1 : 0));
             }
         }
 
-        private GameObject CreateEnemyView()
+        private void PrewarmEnemyViews(EnemyArchetype archetype, int count)
+        {
+            var pool = GetEnemyPool(archetype);
+            for (var i = 0; i < count; i++)
+            {
+                var view = CreateEnemyView(archetype);
+                if (view == null) break;
+                view.SetActive(false);
+                pool.Enqueue(view);
+            }
+        }
+
+        private Queue<GameObject> GetEnemyPool(EnemyArchetype archetype)
+        {
+            Queue<GameObject> pool;
+            if (!enemyPoolsByArchetype.TryGetValue(archetype, out pool) || pool == null)
+            {
+                pool = new Queue<GameObject>();
+                enemyPoolsByArchetype[archetype] = pool;
+            }
+
+            return pool;
+        }
+
+        private GameObject CreateEnemyView(EnemyArchetype archetype)
         {
             EnsureRoots();
-            var prefab = LoadRequiredCombatPrefab(ref enemyViewPrefab, EnemyViewPrefabResourcePath);
+            var prefab = LoadEnemyViewPrefab(archetype);
             if (prefab == null) return null;
 
             var view = Instantiate(prefab);
@@ -1668,18 +1865,62 @@ namespace ChaosDice
 #endif
             view.transform.SetParent(inactiveRoot, false);
             var pooled = view.GetComponent<PooledView>();
+            var profile = view.GetComponent<EnemyViewProfile>();
+            var gameplayProfile = view.GetComponent<EnemyPrefabProfile>();
             if (pooled == null
                 || pooled.Kind != PooledViewKind.Enemy
                 || pooled.RectTransform == null
-                || pooled.UiImage == null)
+                || pooled.UiImage == null
+                || profile == null
+                || profile.Archetype != archetype
+                || gameplayProfile == null
+                || gameplayProfile.Archetype != archetype)
             {
-                Debug.LogError("[ObjectPoolManager] EnemyView prefab is missing its Enemy PooledView bindings.", view);
+                Debug.LogError("[ObjectPoolManager] Enemy archetype prefab is missing matching EnemyViewProfile, EnemyPrefabProfile, or PooledView bindings.", view);
                 ChaosVisuals.DestroyView(view);
                 return null;
             }
 
+            pooled.EnemyProfile = profile;
+            pooled.EnemyArchetype = archetype;
+            EnsureEnemyUiVisual(pooled);
             ResetPooledView(view, pooled);
             return view;
+        }
+
+        private GameObject LoadEnemyViewPrefab(EnemyArchetype archetype)
+        {
+            GameObject prefab;
+            if (enemyPrefabsByArchetype.TryGetValue(archetype, out prefab) && prefab != null)
+            {
+                return prefab;
+            }
+
+            var path = GetEnemyViewPrefabResourcePath(archetype);
+            prefab = Resources.Load<GameObject>(path);
+            if (prefab == null)
+            {
+                Debug.LogError("[ObjectPoolManager] Missing enemy archetype prefab at Resources/" + path + ".");
+                return null;
+            }
+
+            enemyPrefabsByArchetype[archetype] = prefab;
+            return prefab;
+        }
+
+        private static string GetEnemyViewPrefabResourcePath(EnemyArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case EnemyArchetype.Runner:
+                    return EnemyViewRunnerPrefabResourcePath;
+                case EnemyArchetype.Brute:
+                    return EnemyViewBrutePrefabResourcePath;
+                case EnemyArchetype.Boss:
+                    return EnemyViewBossPrefabResourcePath;
+                default:
+                    return EnemyViewGruntPrefabResourcePath;
+            }
         }
 
         private void EnsureEnemyHealthBarPool()
@@ -1935,6 +2176,46 @@ namespace ChaosDice
             }
         }
 
+        private void EnsureTowerDragSlotIndicator(int slot)
+        {
+            if (slot < 0 || slot >= SlotLayout.Count)
+            {
+                return;
+            }
+
+            if (towerDragSlotIndicators[slot] != null && towerDragSlotIndicatorImages[slot] != null)
+            {
+                return;
+            }
+
+            if (activeUiRoot == null)
+            {
+                return;
+            }
+
+            var indicatorObject = new GameObject(
+                $"TowerDragSlotIndicator_{slot}",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image));
+            indicatorObject.transform.SetParent(activeUiRoot, false);
+
+            var indicator = indicatorObject.GetComponent<RectTransform>();
+            indicator.anchorMin = new Vector2(0.5f, 0.5f);
+            indicator.anchorMax = new Vector2(0.5f, 0.5f);
+            indicator.pivot = new Vector2(0.5f, 0.5f);
+
+            var image = indicatorObject.GetComponent<Image>();
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            image.color = Color.white;
+
+            towerDragSlotIndicators[slot] = indicator;
+            towerDragSlotIndicatorImages[slot] = image;
+
+            indicatorObject.SetActive(false);
+        }
+
         private void EnsureDismissSurface()
         {
             if (dismissSurface != null)
@@ -2021,14 +2302,18 @@ namespace ChaosDice
             Vector2 fromWorld,
             IReadOnlyList<Vector2> targets,
             IReadOnlyList<bool> continuePastTargets,
-            GameObject towerView)
+            IReadOnlyList<Vector2> projectileOrigins,
+            IReadOnlyList<Vector2> projectileAimTargets,
+            GameObject towerView, bool doubleStrike=false, IReadOnlyList<EnemyRuntime> shotLives=null, WaveSystem shotWave=null)
         {
             if (!EnsureCombatParticleSystems()) return;
-            EmitFireFlash(fromWorld, towerView);
+            if (doubleStrike && faction!=TowerFaction.Witch && targets!=null && targets.Count>0) ShowAppliedDoubleHitMarker(fromWorld);
+            if (faction != TowerFaction.Sniper) EmitFireFlash(fromWorld, towerView);
             if (faction == TowerFaction.Witch || targets == null || targets.Count == 0) return;
 
             var particles = GetParticleSystemById(GetProjectileVfxId(faction));
             if (particles == null) return;
+            if(doubleStrike)EnsureEchoProjectileTint(particles);
             var isSniper = faction == TowerFaction.Sniper;
             var pooled = towerView != null ? towerView.GetComponent<PooledView>() : null;
             var startUi = GetFireFlashUiPosition(fromWorld, pooled);
@@ -2043,16 +2328,21 @@ namespace ChaosDice
 
             for (var i = 0; i < targets.Count; i++)
             {
-                var impactUi = WorldToUiPosition(targets[i]) + new Vector2(0f, 18f);
+                var impactUi = WorldToUiPosition(targets[i]) + new Vector2(0f, SNIPER_TARGET_UI_OFFSET_Y);
+                var hasFixedOrigin = isSniper && projectileOrigins != null && i < projectileOrigins.Count;
+                var shotStartUi = hasFixedOrigin ? WorldToUiPosition(projectileOrigins[i]) : startUi;
+                var aimUi = isSniper && projectileAimTargets != null && i < projectileAimTargets.Count
+                    ? WorldToUiPosition(projectileAimTargets[i]) + new Vector2(0f, SNIPER_TARGET_UI_OFFSET_Y)
+                    : impactUi;
                 var continueToEdge = isSniper
                     && continuePastTargets != null
                     && i < continuePastTargets.Count
                     && continuePastTargets[i];
                 var endUi = continueToEdge
-                    ? ExtendProjectileToUiEdge(activeUiRoot.rect, startUi, impactUi)
+                    ? ExtendProjectileToUiEdge(activeUiRoot.rect, shotStartUi, impactUi)
                     : impactUi;
-                var impactDistance = Vector2.Distance(startUi, impactUi);
-                var totalDistance = Vector2.Distance(startUi, endUi);
+                var impactDistance = Vector2.Distance(shotStartUi, impactUi);
+                var totalDistance = Vector2.Distance(shotStartUi, endUi);
                 var duration = isSniper ? BULLET_FLIGHT_TIME : PROJECTILE_FLIGHT_TIME;
                 if (continueToEdge && impactDistance > 0.001f)
                 {
@@ -2061,8 +2351,15 @@ namespace ChaosDice
 
                 var pending = new PendingProjectileVfx
                 {
+                    SniperView = isSniper ? towerView : null,
+                    SniperShot = isSniper,
+                    SniperTargetUi = impactUi,
+                    SniperAimUi = aimUi,
+                    SniperFixedOrigin = hasFixedOrigin,
+                    SniperContinuesToEdge = continueToEdge,
+                    SniperFromWorld = fromWorld,
                     ParticleSystem = particles,
-                    Start = UiToWorldPosition(startUi),
+                    Start = UiToWorldPosition(shotStartUi),
                     End = UiToWorldPosition(endUi),
                     Color = color,
                     Size = size,
@@ -2072,20 +2369,39 @@ namespace ChaosDice
                 };
                 if (pending.Delay <= 0f) EmitProjectile(pending);
                 else pendingProjectiles.Add(pending);
+                if (doubleStrike)
+                {
+                    pending.Delay += TowerCombat.DoubleStrikeGap;
+                    pending.Color = new Color32(77,163,255,255);
+                    pending.ExpectedLife = shotLives!=null && i<shotLives.Count ? shotLives[i] : null;
+                    pending.ExpectedWave = shotWave;
+                    pendingProjectiles.Add(pending);
+                }
             }
         }
 
         internal void ShowTowerHitImpact(Vector2 worldPosition, TowerImpactVfxKind kind, float delay = 0f, int critStacks = 0, GameObject towerView = null)
         {
-            if (activeUiRoot == null || !EnsureCombatParticleSystems()) return;
+            ShowScaledTowerHitImpact(worldPosition,kind,delay,critStacks,towerView,1f);
+        }
+
+        private void ShowScaledTowerHitImpact(Vector2 worldPosition, TowerImpactVfxKind kind, float delay, int critStacks, GameObject towerView, float sizeMultiplier)
+        {
+            if (activeUiRoot == null) return;
+            if (kind == TowerImpactVfxKind.Splash)
+            {
+                ShowReadableSplash(worldPosition, IMPACT_SIZE_SPLASH * GetCritVisualScale(critStacks) * sizeMultiplier, delay, towerView);
+                return;
+            }
+            if (!EnsureCombatParticleSystems()) return;
             var particles = GetImpactParticles(kind);
             if (particles == null) return;
             ScheduleImpact(new PendingImpactVfx
             {
                 ParticleSystem = particles,
                 Position = UiToWorldPosition(WorldToUiPosition(worldPosition)),
-                Color = GetTowerVfxColor(towerView),
-                Size = (kind == TowerImpactVfxKind.Splash ? IMPACT_SIZE_SPLASH : IMPACT_SIZE) * GetCritVisualScale(critStacks),
+                Color = kind == TowerImpactVfxKind.Splash ? GetTowerVfxColor(towerView) : Color.white,
+                Size = (kind == TowerImpactVfxKind.Splash ? IMPACT_SIZE_SPLASH : IMPACT_SIZE) * GetCritVisualScale(critStacks) * sizeMultiplier,
                 Lifetime = ReadableDuration(HIT_IMPACT_DURATION, MIN_READABLE_FLASH, GetGameSpeed()),
                 Delay = Mathf.Max(0f, delay)
             });
@@ -2093,16 +2409,8 @@ namespace ChaosDice
 
         public void ShowSpreadRipple(Vector2 worldPosition, float radius, float delay = 0f, GameObject towerView = null)
         {
-            if (activeUiRoot == null || radius <= 0f || !EnsureCombatParticleSystems()) return;
-            ScheduleImpact(new PendingImpactVfx
-            {
-                ParticleSystem = impactSplashParticles,
-                Position = UiToWorldPosition(WorldToUiPosition(worldPosition)),
-                Color = GetTowerVfxColor(towerView),
-                Size = radius * 2f,
-                Lifetime = ReadableDuration(HIT_IMPACT_DURATION, MIN_READABLE_FLASH, GetGameSpeed()),
-                Delay = Mathf.Max(0f, delay)
-            });
+            if (activeUiRoot == null || radius <= 0f) return;
+            ShowReadableSplash(worldPosition, 0.72f, Mathf.Max(0f, delay), towerView);
         }
 
         private void HandleCombatVfxCue(in GameCueSignal signal)
@@ -2110,12 +2418,7 @@ namespace ChaosDice
             if (activeUiRoot == null) return;
             switch (signal.Kind)
             {
-                case CueKind.TowerUpgrade:
-                {
-                    var faction = (TowerFaction)signal.Variant;
-                    EmitUpgradeBurst(signal.WorldPos, FindActiveTowerView(faction, signal.WorldPos));
-                    break;
-                }
+                // TowerUpgrade is audio-only here; typed TowerUpgraded owns visuals.
                 case CueKind.TowerSpawn:
                 {
                     var faction = (TowerFaction)signal.Variant;
@@ -2190,11 +2493,8 @@ namespace ChaosDice
                 Frames = frames,
                 AnimationDuration = reducedMotion ? 0f : nominalAnimationDuration * durationScale,
                 FadeDuration = DEATH_FADE_DURATION * durationScale,
-                HitFlashDuration = ReadableDuration(
-                    WaveSystem.HIT_FLASH_DURATION,
-                    MIN_READABLE_FLASH,
-                    GetGameSpeed()),
-                HitFlashStrength = WaveSystem.HIT_FLASH_STRENGTH * (reducedMotion ? 0.5f : 1f),
+                HitFlashDuration = reducedMotion ? 0f : WaveSystem.HIT_FLASH_DURATION,
+                HitSilhouette = image.GetComponent<EnemyHitSilhouette>() ?? image.gameObject.AddComponent<EnemyHitSilhouette>(),
                 Elapsed = 0f
             };
 
@@ -2276,14 +2576,7 @@ namespace ChaosDice
             }
 
             var color = Color.white;
-            if (item.Elapsed < item.HitFlashDuration)
-            {
-                var flashProgress = Mathf.Clamp01(item.Elapsed / Mathf.Max(0.01f, item.HitFlashDuration));
-                color = Color.Lerp(
-                    Color.white,
-                    WaveSystem.HIT_FLASH_COLOR,
-                    item.HitFlashStrength * (1f - flashProgress));
-            }
+            item.HitSilhouette.SetFlashing(item.Elapsed < item.HitFlashDuration && !SaveManager.LoadReducedMotion());
 
             color.a = alpha;
             item.Image.color = color;
@@ -2336,6 +2629,7 @@ namespace ChaosDice
                 return;
             }
 
+            if (item.HitSilhouette != null) item.HitSilhouette.Restore();
             if (item.Image != null)
             {
                 item.Image.sprite = null;
@@ -2483,7 +2777,7 @@ namespace ChaosDice
                 Count = reducedMotion ? 1 : 2
             });
 
-            ShowBaseHitNumber(crestWorldPosition, leakDamage);
+            // Base damage numbers come from the actual BaseHP result, including mitigation.
         }
 
         private void ShowBaseHitNumber(Vector2 crestWorldPosition, int leakDamage)
@@ -2539,47 +2833,22 @@ namespace ChaosDice
                 Delay = 0f
             });
 
-            if (SaveManager.LoadReducedMotion()) return;
-            var glow = color;
-            glow.a = 0.45f;
-            ScheduleImpact(new PendingImpactVfx
-            {
-                ParticleSystem = upgradeBurstParticles,
-                Position = position,
-                Color = glow,
-                Size = 1.5f,
-                Lifetime = UPGRADE_VFX_DURATION * 0.8f,
-                Delay = UPGRADE_GLOW_DELAY
-            });
         }
 
         private void EmitSpawnPop(Vector2 worldPosition, TowerFaction faction, GameObject towerView)
         {
-            if (!EnsureCombatParticleSystems() || spawnPopParticles == null) return;
-            var position = UiToWorldPosition(WorldToUiPosition(worldPosition));
-            var color = GetTowerVfxColor(towerView);
-            ScheduleImpact(new PendingImpactVfx
+            if (activeUiRoot == null) return;
+            var center = WorldToUiPosition(worldPosition) + new Vector2(0f, -45f);
+            var prefab = towerView != null ? towerView.GetComponent<FactionTowerPrefabView>() : null;
+            if (prefab != null && prefab.BaseImage != null)
+                center = activeUiRoot.InverseTransformPoint(prefab.BaseImage.transform.position);
+            var tint = new Color(1f, 1f, 1f, 0.95f);
+            for (var side = -1; side <= 1; side += 2)
             {
-                ParticleSystem = spawnPopParticles,
-                Position = position,
-                Color = color,
-                Size = 1.1f,
-                Lifetime = SPAWN_ANIM_SEC,
-                Delay = 0f
-            });
-
-            if (SaveManager.LoadReducedMotion()) return;
-            var signatureParticles = GetParticleSystemById(GetImpactVfxId(faction));
-            if (signatureParticles == null) return;
-            ScheduleImpact(new PendingImpactVfx
-            {
-                ParticleSystem = signatureParticles,
-                Position = position,
-                Color = color,
-                Size = 0.5f,
-                Lifetime = SPAWN_ANIM_SEC * 0.7f,
-                Delay = UPGRADE_GLOW_DELAY
-            });
+                var start = center + new Vector2(side * 65f, 0f);
+                var end = center + new Vector2(side * 93f, -3f);
+                QueueReadableEffect(CombatReadabilityGraphic.Glyph.Dust, start, end, 48f, tint, 0.22f);
+            }
         }
 
         public void PlayTierBadgePulse(GameObject towerView)
@@ -2657,10 +2926,13 @@ namespace ChaosDice
             if (particles == null) return;
             var emit = new ParticleSystem.EmitParams
             {
-                position = UiToWorldPosition(GetFireFlashUiPosition(worldPosition, pooled)),
-                startLifetime = ReadableDuration(MUZZLE_FLASH_DURATION, MIN_READABLE_FLASH, GetGameSpeed()),
+                position = UiToWorldPosition(pooled != null && pooled.TowerFaction == TowerFaction.Sniper
+                    ? GetSniperMuzzleUi(worldPosition, pooled) : GetFireFlashUiPosition(worldPosition, pooled)),
+                startLifetime = ReadableDuration(particles == magicMuzzleParticles ? 0.18f : MUZZLE_FLASH_DURATION, MIN_READABLE_FLASH, GetGameSpeed()),
                 startSize = MUZZLE_FLASH_SIZE,
-                rotation = pooled != null ? pooled.FireFlashRotation : 0f
+                rotation = pooled != null && pooled.TowerFaction == TowerFaction.Sniper && pooled.UiVisualRectTransform != null
+                    ? GetSniperFlashRotation(pooled)
+                    : (pooled != null ? pooled.FireFlashRotation : 0f)
             };
             particles.Emit(emit, 1);
         }
@@ -2694,7 +2966,11 @@ namespace ChaosDice
 
         private void EmitProjectile(PendingProjectileVfx pending)
                 {
+                    if (pending.ExpectedLife!=null && (pending.ExpectedWave==null
+                        || !pending.ExpectedWave.ContainsEnemy(pending.ExpectedLife) || pending.ExpectedLife.Hp<=0)) return;
                     if (pending.ParticleSystem == null) return;
+                    if (pending.SniperShot)
+                        PrepareSniperProjectile(ref pending);
                     ReserveProjectileSlot();
                     var duration = pending.Duration > 0f ? pending.Duration : PROJECTILE_FLIGHT_TIME;
                     duration = Mathf.Max(0.01f, duration);
@@ -2706,13 +2982,17 @@ namespace ChaosDice
                         startColor = pending.Color,
                         startLifetime = duration,
                         startSize = pending.Size,
-                        rotation = GetProjectileRotationDegrees(delta),
+                        rotation = pending.SniperShot
+                            ? GetCardProjectileRotationDegrees(delta)
+                            : GetProjectileRotationDegrees(delta),
                         angularVelocity = pending.Rotate && pending.ParticleSystem == pebbleParticles ? 360f : 0f
                     };
+                    if(pending.ExpectedLife!=null)emit.randomSeed=++echoProjectileSeed;
                     pending.ParticleSystem.Emit(emit, 1);
+                    TrackEchoProjectile(pending,emit.randomSeed,duration);
                 }
 
-        private static void EmitImpact(PendingImpactVfx pending)
+        private void EmitImpact(PendingImpactVfx pending)
         {
             if (pending.ParticleSystem == null) return;
             var emit = new ParticleSystem.EmitParams
@@ -2723,6 +3003,11 @@ namespace ChaosDice
                 startSize = pending.Size
             };
             pending.ParticleSystem.Emit(emit, Mathf.Max(1, pending.Count));
+            if (pending.ParticleSystem == impactShardParticles || pending.ParticleSystem == impactPierceParticles)
+            {
+                ShowImpactUiFrame(pending.Position, pending.Size, pending.Lifetime);
+                ShowImpactContactLight(pending.Position, pending.Lifetime);
+            }
         }
 
         private void ReserveProjectileSlot()
@@ -2765,14 +3050,16 @@ namespace ChaosDice
             InstantiateRequiredParticleSystem(ref pebbleParticles, ref alleyPebbleParticlesPrefab, AlleyPebbleParticlesPrefabResourcePath);
             InstantiateRequiredParticleSystem(ref bulletParticles, ref sniperBulletParticlesPrefab, SniperBulletParticlesPrefabResourcePath);
             InstantiateRequiredParticleSystem(ref muzzleParticles, ref towerMuzzleParticlesPrefab, TowerMuzzleParticlesPrefabResourcePath);
+            InstantiateRequiredParticleSystem(ref magicMuzzleParticles, ref magicMuzzlePrefab, "Combat/WitchMagicMuzzleParticles");
             InstantiateRequiredParticleSystem(ref impactShardParticles, ref impactShardParticlesPrefab, ImpactShardParticlesPrefabResourcePath);
             InstantiateRequiredParticleSystem(ref impactPierceParticles, ref impactPierceParticlesPrefab, ImpactPierceParticlesPrefabResourcePath);
             InstantiateRequiredParticleSystem(ref impactSplashParticles, ref impactSplashParticlesPrefab, ImpactSplashParticlesPrefabResourcePath);
             InstantiateRequiredParticleSystem(ref critParticles, ref critImpactParticlesPrefab, CritImpactParticlesPrefabResourcePath);
-            InstantiateRequiredParticleSystem(ref upgradeBurstParticles, ref upgradeBurstParticlesPrefab, UpgradeBurstParticlesPrefabResourcePath);
-            InstantiateRequiredParticleSystem(ref spawnPopParticles, ref spawnPopParticlesPrefab, SpawnPopParticlesPrefabResourcePath);
+
+
 
             combatParticleSystemsById.Clear();
+            if (magicMuzzleParticles != null) combatParticleSystemsById["magic"] = magicMuzzleParticles;
             if (pebbleParticles != null) combatParticleSystemsById["pebble"] = pebbleParticles;
             if (bulletParticles != null) combatParticleSystemsById["bullet"] = bulletParticles;
             if (impactShardParticles != null) combatParticleSystemsById["shard"] = impactShardParticles;
@@ -2783,7 +3070,7 @@ namespace ChaosDice
             return pebbleParticles != null && bulletParticles != null && muzzleParticles != null
                 && impactShardParticles != null && impactPierceParticles != null
                 && impactSplashParticles != null && critParticles != null
-                && upgradeBurstParticles != null && spawnPopParticles != null;
+                ;
         }
 
         private ParticleSystem GetParticleSystemById(string particleSystemId)
@@ -2931,6 +3218,11 @@ namespace ChaosDice
             return -Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
         }
 
+        internal static float GetCardProjectileRotationDegrees(Vector2 delta)
+        {
+            return GetProjectileRotationDegrees(delta) + 90f;
+        }
+
         private static Vector2 GetFireFlashUiPosition(Vector2 worldPosition, PooledView pooled)
         {
             var uiPosition = WorldToUiPosition(worldPosition);
@@ -2953,16 +3245,32 @@ namespace ChaosDice
         private void ClearCombatParticles()
         {
             pendingProjectiles.Clear();
+            echoProjectiles.Clear();
             pendingImpacts.Clear();
             pebbleParticles?.Clear(true);
             bulletParticles?.Clear(true);
             muzzleParticles?.Clear(true);
+            magicMuzzleParticles?.Clear(true);
             impactShardParticles?.Clear(true);
             impactPierceParticles?.Clear(true);
+            ClearImpactUiFrames();
+            ClearRuleImpactPool();
+            ClearImpactContactLights();
             impactSplashParticles?.Clear(true);
             critParticles?.Clear(true);
             upgradeBurstParticles?.Clear(true);
             spawnPopParticles?.Clear(true);
+        }
+
+        public void ClearBattleVisuals()
+        {
+            CancelTowerUpgradePresentations();
+            HideTowerRange();
+            ClearEnemyDeathVfx();
+            ClearPersistentFieldVfx();
+            ClearCombatVfx();
+            ClearCombatParticles();
+            ClearRuleMarkers();
         }
 
         private void AddCombatVfx(
@@ -2987,7 +3295,8 @@ namespace ChaosDice
             bool twoLeg = false,
             Vector2 legBreak = default,
             Vector2 legBreakControl = default,
-            float legBreakDuration = 0f)
+            float legBreakDuration = 0f,
+            float fadeOutDuration = 0f)
         {
             if (currencyKind != CurrencyVfxKind.None)
             {
@@ -3026,6 +3335,7 @@ namespace ChaosDice
                 TextItem = textItem,
                 Arc = arc,
                 Fade = fade,
+                FadeOutDuration = Mathf.Max(0f, fadeOutDuration),
                 CurrencyKind = currencyKind,
                 TwoLeg = twoLeg,
                 LegBreak = legBreak,
@@ -3034,18 +3344,6 @@ namespace ChaosDice
             });
         }
 
-        private Sprite[] GetTowerAttackFrames(TowerFaction faction)
-        {
-            switch (faction)
-            {
-                case TowerFaction.Alley:
-                    return alleyAttackFrames;
-                case TowerFaction.Witch:
-                    return witchAttackFrames;
-                default:
-                    return sniperAttackFrames;
-            }
-        }
 
         public Sprite GetTowerIdleSprite(TowerFaction faction)
         {
@@ -3056,8 +3354,8 @@ namespace ChaosDice
                 return prefabView.IdleSprite;
             }
 
-            var frames = GetTowerAttackFrames(faction);
-            return frames != null && frames.Length > 0 ? frames[0] : null;
+            Debug.LogError("[ObjectPoolManager] Missing IdleSprite on faction tower prefab for " + faction + ".");
+            return null;
         }
 
         private RuntimeAnimatorController GetTowerAnimatorController(TowerFaction faction)
@@ -3069,15 +3367,8 @@ namespace ChaosDice
                 return prefabView.AnimatorController;
             }
 
-            switch (faction)
-            {
-                case TowerFaction.Alley:
-                    return alleyAnimatorController;
-                case TowerFaction.Witch:
-                    return witchAnimatorController;
-                default:
-                    return sniperAnimatorController;
-            }
+            Debug.LogError("[ObjectPoolManager] Missing AnimatorController on faction tower prefab for " + faction + ".");
+            return null;
         }
 
         private GameObject GetTowerPrefab(TowerFaction faction)
@@ -3146,66 +3437,7 @@ namespace ChaosDice
             return true;
         }
 
-        private static Sprite[] SelectSingleTowerFramePerIndex(Sprite[] frames)
-        {
-            if (frames == null || frames.Length == 0)
-            {
-                return frames;
-            }
 
-            var byFrameNumber = new SortedDictionary<int, Sprite>();
-            for (var i = 0; i < frames.Length; i++)
-            {
-                var frame = frames[i];
-                var frameNumber = ExtractTowerFrameNumber(frame != null ? frame.name : string.Empty);
-                if (frameNumber <= 0)
-                {
-                    continue;
-                }
-
-                if (!byFrameNumber.ContainsKey(frameNumber))
-                {
-                    byFrameNumber.Add(frameNumber, frame);
-                }
-            }
-
-            if (byFrameNumber.Count == 0)
-            {
-                return frames;
-            }
-
-            var selected = new Sprite[byFrameNumber.Count];
-            var index = 0;
-            foreach (var frame in byFrameNumber.Values)
-            {
-                selected[index++] = frame;
-            }
-
-            return selected;
-        }
-
-        private static int ExtractTowerFrameNumber(string spriteName)
-        {
-            if (string.IsNullOrEmpty(spriteName))
-            {
-                return -1;
-            }
-
-            var marker = spriteName.LastIndexOf("-f", StringComparison.OrdinalIgnoreCase);
-            if (marker < 0 || marker + 3 >= spriteName.Length)
-            {
-                return -1;
-            }
-
-            var tens = spriteName[marker + 2];
-            var ones = spriteName[marker + 3];
-            if (tens < '0' || tens > '9' || ones < '0' || ones > '9')
-            {
-                return -1;
-            }
-
-            return (tens - '0') * 10 + (ones - '0');
-        }
 
         private void UpdateCombatVfx(float deltaTime)
         {
@@ -3269,7 +3501,9 @@ namespace ChaosDice
                 if (item.Graphic != null)
                 {
                     var color = item.StartColor;
-                    color.a *= item.Fade
+                    color.a *= item.FadeOutDuration > 0f
+                        ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((item.Elapsed - (item.Duration - item.FadeOutDuration)) / item.FadeOutDuration))
+                        : item.Fade
                         ? 1f - t
                         : 1f - Mathf.InverseLerp(0.85f, 1f, t);
                     item.Graphic.color = color;
@@ -3454,6 +3688,8 @@ namespace ChaosDice
 
         private void ClearCombatVfx()
         {
+            ClearReadableEffects();
+            contributionWindow.Clear();
             for (var i = activeCombatVfx.Count - 1; i >= 0; i--)
             {
                 ReleaseCombatVfx(activeCombatVfx[i]);
@@ -3479,6 +3715,7 @@ namespace ChaosDice
 
         private void ResetPooledView(GameObject view, PooledView pooled)
         {
+            if (pooled.HitSilhouette != null) pooled.HitSilhouette.Restore();
             view.transform.localPosition = Vector3.zero;
             view.transform.localRotation = Quaternion.identity;
             view.transform.localScale = Vector3.one;
@@ -3492,6 +3729,7 @@ namespace ChaosDice
 
             if (pooled.Animator != null)
             {
+                pooled.HasConfiguredTowerAnimator = false;
                 pooled.Animator.runtimeAnimatorController = null;
                 pooled.Animator.enabled = false;
             }
@@ -3559,6 +3797,31 @@ namespace ChaosDice
             }
         }
 
+        private static void EnsureEnemyUiVisual(PooledView pooled)
+        {
+            if (pooled == null || pooled.Kind != PooledViewKind.Enemy || !pooled.UsesUi
+                || (pooled.UiVisualImage != null && pooled.UiVisualRectTransform != null))
+            {
+                return;
+            }
+
+            var visualObject = new GameObject("HitReactionVisual", typeof(RectTransform), typeof(Image));
+            visualObject.transform.SetParent(pooled.transform, false);
+            visualObject.transform.SetAsFirstSibling();
+            var visualRect = visualObject.GetComponent<RectTransform>();
+            visualRect.anchorMin = Vector2.zero;
+            visualRect.anchorMax = Vector2.one;
+            visualRect.offsetMin = Vector2.zero;
+            visualRect.offsetMax = Vector2.zero;
+
+            var visualImage = visualObject.GetComponent<Image>();
+            visualImage.raycastTarget = false;
+            visualImage.preserveAspect = true;
+            pooled.UiVisualRectTransform = visualRect;
+            pooled.UiVisualImage = visualImage;
+            pooled.VisualRoot = visualObject.transform;
+        }
+
         private void EnsureTowerUiVisual(PooledView pooled)
         {
             if (pooled == null || pooled.Kind != PooledViewKind.Tower || !pooled.UsesUi)
@@ -3602,6 +3865,21 @@ namespace ChaosDice
             }
         }
 
+        private void ClearEnemyPools()
+        {
+            foreach (var pair in enemyPoolsByArchetype)
+            {
+                if (pair.Value != null)
+                {
+                    ClearInactivePool(pair.Value);
+                }
+            }
+
+            enemyPoolsByArchetype.Clear();
+            enemyPrefabsByArchetype.Clear();
+        }
+
+
         private void ClearPlainPool(Queue<GameObject> pool)
         {
             while (pool.Count > 0)
@@ -3620,8 +3898,32 @@ namespace ChaosDice
             return uiPosition / PixelsPerWorldUnit;
         }
 
-        /// <summary>논리 월드 유닛을 캔버스 픽셀로 환산하는 등방 계수. SampleScene 카메라 ortho 5.4 기준이며 x·y 공통이다.</summary>
-        public const float PixelsPerWorldUnit = 177.78f;
+        private const float ReferencePixelsPerWorldUnit = 177.78f;
+        private static Camera worldProjectionCamera;
+        private static Canvas worldProjectionCanvas;
+
+        /// <summary>현재 카메라와 Canvas 배율에서 월드 1유닛에 해당하는 UI 좌표 단위.</summary>
+        public static float PixelsPerWorldUnit
+        {
+            get
+            {
+                if (worldProjectionCamera == null) worldProjectionCamera = Camera.main;
+                if (worldProjectionCanvas == null)
+                {
+                    var canvasObject = GameObject.Find("ChaosDiceUI/ChaosDiceCanvas");
+                    if (canvasObject != null) worldProjectionCanvas = canvasObject.GetComponent<Canvas>();
+                }
+
+                if (worldProjectionCamera == null || !worldProjectionCamera.orthographic || worldProjectionCanvas == null)
+                {
+                    return ReferencePixelsPerWorldUnit;
+                }
+
+                var canvasScale = Mathf.Max(0.01f, worldProjectionCanvas.scaleFactor);
+                return worldProjectionCamera.pixelHeight /
+                    (2f * Mathf.Max(0.01f, worldProjectionCamera.orthographicSize) * canvasScale);
+            }
+        }
 
         private static void FitViewHeight(Transform target, SpriteRenderer renderer, float desiredHeight)
         {
@@ -3815,11 +4117,11 @@ namespace ChaosDice
         }
 
 
-        internal static int GoldCoinCount(int amount)
+        internal static int GoldCoinCount(BigInteger amount)
         {
             if (amount <= 0) return 0;
-            var steps = Mathf.CeilToInt(amount / (float)COIN_AMOUNT_STEP);
-            return Mathf.Clamp(2 + steps, COIN_COUNT_MIN, COIN_COUNT_MAX);
+            var steps = (amount + COIN_AMOUNT_STEP - 1) / COIN_AMOUNT_STEP;
+            return (int)BigInteger.Max(COIN_COUNT_MIN, BigInteger.Min(COIN_COUNT_MAX, 2 + steps));
         }
 
 internal static int SettlementGoldCoinCount(float intensity)
@@ -3832,7 +4134,7 @@ internal static int SettlementGoldCoinCount(float intensity)
         }
 
 
-        private void PlayGoldDrop(Vector2 worldPosition, int amount)
+        private void PlayGoldDrop(Vector2 worldPosition, BigInteger amount)
         {
             var origin = WorldToUiPosition(worldPosition);
             var end = currencyGoldHudAnchor;
@@ -3840,7 +4142,7 @@ internal static int SettlementGoldCoinCount(float intensity)
 
             if (SaveManager.LoadReducedMotion())
             {
-                AddCurrencyTextStatic("GoldDropAmount", $"+{amount}", origin);
+                // Amount is shown once by ResultFeedback; preserve the existing coin/SFX path.
                 return;
             }
 
@@ -3863,14 +4165,10 @@ internal static int SettlementGoldCoinCount(float intensity)
 
             var textStart = origin + new Vector2(38f, 0f);
             var textLand = textStart + new Vector2(0f, 26f);
-            AddCurrencyText("GoldDropAmount", $"+{amount}", textStart,
-                CurrencyControlPoint(textLand, end, CURRENCY_ARC_HEIGHT), end, total,
-                twoLeg: true, legBreak: textLand,
-                legBreakControl: textStart + new Vector2(0f, 13f),
-                legBreakDuration: COIN_HOP_DURATION);
+            // Numeric base and augment amounts are emitted by the applied result event.
         }
 
-public void PlaySettlementGoldFlight(int amount, float intensity)
+public void PlaySettlementGoldFlight(BigInteger amount, float intensity)
         {
             if (activeUiRoot == null || !currencyHudAnchorsSet || amount <= 0 || intensity <= 0f)
             {
@@ -3881,7 +4179,7 @@ public void PlaySettlementGoldFlight(int amount, float intensity)
             GameCueBus.Emit(CueKind.GoldBurst, origin);
             if (SaveManager.LoadReducedMotion())
             {
-                AddCurrencyTextStatic("SettlementGoldAmount", $"+{amount:N0}", origin);
+                // The observed result owns the number, including reduced motion.
                 return;
             }
 
@@ -3951,7 +4249,7 @@ public void PlaySettlementGoldFlight(int amount, float intensity)
         }
 
 
-        public void PlayCurrencyDrop(Vector2 worldPosition, int goldAmount, bool bellDropped)
+        public void PlayCurrencyDrop(Vector2 worldPosition, BigInteger goldAmount, bool bellDropped)
         {
             if (activeUiRoot == null || !currencyHudAnchorsSet)
             {
@@ -4018,9 +4316,11 @@ public void PlaySettlementGoldFlight(int amount, float intensity)
 
         internal void SetUiRootForTest(RectTransform uiRoot)
         {
+            DisposeReadableEffects();
             ClearGroundShadows();
             ClearCombatVfx();
             activeUiRoot = uiRoot;
+            CreateWallForegroundIfMissing();
             currencyVfxRoot = null;
             currencyHudAnchorsSet = false;
             EnsureRoots();

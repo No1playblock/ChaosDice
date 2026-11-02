@@ -1,11 +1,13 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using UnityEngine;
 
 namespace ChaosDice
 {
-    public static class SaveManager
+    public static partial class SaveManager
     {
-        private const int CurrentSchemaVersion = 8;
+        private const int CurrentSchemaVersion = 9;
+        private const string KeyNumericV9 = "ChaosDice.Save.NumericV9";
         private const int CommanderCount = 6;
         private const int TrackCount = 2;
         private const int BranchCount = 3;
@@ -89,6 +91,8 @@ namespace ChaosDice
                 MigrateChuruGrant();
             }
 
+            if (storedVersion < 9) MigrateNumericV9();
+
 
             if (storedVersion < CurrentSchemaVersion)
             {
@@ -103,7 +107,7 @@ namespace ChaosDice
             return PlayerPrefs.GetString(KeyPlayerId, string.Empty);
         }
 
-        public static bool TrySaveHighScore(int newScore)
+        public static bool TrySaveHighScore(System.Numerics.BigInteger newScore)
         {
             EnsureInitialized();
             if (newScore < 0)
@@ -117,36 +121,40 @@ namespace ChaosDice
                 return false;
             }
 
-            PlayerPrefs.SetInt(KeyHighScore, newScore);
+            var data = ReadNumericV9();
+            data.HighScore = newScore.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            WriteNumericV9(data);
             PlayerPrefs.Save();
             return true;
         }
 
-        public static int LoadHighScore()
+        public static System.Numerics.BigInteger LoadHighScore()
         {
             EnsureInitialized();
-            return Mathf.Max(0, PlayerPrefs.GetInt(KeyHighScore, 0));
+            return NonNegativeCount.Parse(ReadNumericV9().HighScore).Value;
         }
 
-        public static bool TrySaveCommanderHighScore(int commanderIndex, int newScore)
+        public static bool TrySaveCommanderHighScore(int commanderIndex, System.Numerics.BigInteger newScore)
         {
             EnsureInitialized();
             commanderIndex = NormalizeCommanderIndex(commanderIndex);
-            newScore = Mathf.Max(0, newScore);
+            newScore = System.Numerics.BigInteger.Max(0, newScore);
             if (newScore <= LoadCommanderHighScore(commanderIndex))
             {
                 return false;
             }
 
-            PlayerPrefs.SetInt(CommanderHighScoreKey(commanderIndex), newScore);
+            var data = ReadNumericV9();
+            data.CommanderHighScores[commanderIndex] = newScore.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            WriteNumericV9(data);
             PlayerPrefs.Save();
             return true;
         }
 
-        public static int LoadCommanderHighScore(int commanderIndex)
+        public static System.Numerics.BigInteger LoadCommanderHighScore(int commanderIndex)
         {
             EnsureInitialized();
-            return Mathf.Max(0, PlayerPrefs.GetInt(CommanderHighScoreKey(commanderIndex), 0));
+            return NonNegativeCount.Parse(ReadNumericV9().CommanderHighScores[NormalizeCommanderIndex(commanderIndex)]).Value;
         }
 
         public static void SaveBgmVolume(float value)
@@ -404,7 +412,7 @@ namespace ChaosDice
             }
 
             record.TotalGambles = Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("TotalGambles"), SumCounts(record.CumulativeHandCounts)));
-            record.HighestPayout = Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("HighestPayout"), 0));
+            record.HighestPayout = LoadPlayerHighestPayout(ReadNumericV9());
             record.HighestPayoutHand = PlayRecord.ClampHandRank((HandRank)PlayerPrefs.GetInt(PlayRecordKey("HighestPayoutHand"), 0));
             record.YachtCount = PlayerPrefs.HasKey(PlayRecordKey("YachtCount"))
                 ? Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("YachtCount"), 0))
@@ -413,7 +421,7 @@ namespace ChaosDice
                 ? Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("HighTierCount"), 0))
                 : CalculateHighTierCount(record.CumulativeHandCounts);
             record.TotalRuns = Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("TotalRuns"), 0));
-            record.TotalKills = Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("TotalKills"), 0));
+            record.TotalKills = LoadPlayerKills(ReadNumericV9());
             record.EnsureCounts();
             return record;
         }
@@ -433,12 +441,13 @@ namespace ChaosDice
             }
 
             PlayerPrefs.SetInt(PlayRecordKey("TotalGambles"), Mathf.Max(0, record.TotalGambles));
-            PlayerPrefs.SetInt(PlayRecordKey("HighestPayout"), Mathf.Max(0, record.HighestPayout));
             PlayerPrefs.SetInt(PlayRecordKey("HighestPayoutHand"), (int)PlayRecord.ClampHandRank(record.HighestPayoutHand));
             PlayerPrefs.SetInt(PlayRecordKey("YachtCount"), Mathf.Max(0, record.YachtCount));
             PlayerPrefs.SetInt(PlayRecordKey("HighTierCount"), Mathf.Max(0, record.HighTierCount));
             PlayerPrefs.SetInt(PlayRecordKey("TotalRuns"), Mathf.Max(0, record.TotalRuns));
-            PlayerPrefs.SetInt(PlayRecordKey("TotalKills"), Mathf.Max(0, record.TotalKills));
+            var numeric = ReadNumericV9();
+            SavePlayerKills(numeric, new NonNegativeCount(record.TotalKills).ToString(), new NonNegativeCount(record.HighestPayout).ToString());
+            WriteNumericV9(numeric);
             if (flushToDisk)
             {
                 PlayerPrefs.Save();
@@ -574,6 +583,76 @@ namespace ChaosDice
             }
 
             PlayerPrefs.Save();
+        }
+
+        private static void MigrateNumericV9()
+        {
+            if (PlayerPrefs.HasKey(KeyNumericV9)) { ReadNumericV9(); return; }
+            var data = new NumericSaveDataV9
+            {
+                NumericModelVersion = WaveNumericModel.Version,
+                HighScore = Mathf.Max(0, PlayerPrefs.GetInt(KeyHighScore, 0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                TotalKills = Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("TotalKills"), 0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                TotalKillsPlayerId = PlayerPrefs.GetString(KeyPlayerId, string.Empty),
+                HighestPayout = Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("HighestPayout"), 0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                CommanderHighScores = new string[CommanderCount]
+            };
+            for (int i = 0; i < CommanderCount; i++)
+                data.CommanderHighScores[i] = Mathf.Max(0, PlayerPrefs.GetInt(CommanderHighScoreKey(i), 0)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            WriteNumericV9(data);
+            // Old keys remain untouched. EnsureInitialized advances the schema only after this succeeds.
+        }
+        private static NumericSaveDataV9 ReadNumericV9()
+        {
+            var data = JsonUtility.FromJson<NumericSaveDataV9>(PlayerPrefs.GetString(KeyNumericV9, ""));
+            if (data == null) throw new FormatException("Missing numeric save DTO.");
+            data.Validate();
+            bool upgradeModel = data.NumericModelVersion == null;
+            data.NumericModelVersion = WaveNumericModel.Version;
+            // Upgrade the earlier v9 draft once, retaining its current player's exact count.
+            if (string.IsNullOrEmpty(data.TotalKillsPlayerId))
+            {
+                data.TotalKillsPlayerId = PlayerPrefs.GetString(KeyPlayerId, string.Empty);
+                WriteNumericV9(data);
+            }
+            else if (upgradeModel) WriteNumericV9(data);
+            return data;
+        }
+
+        private static System.Numerics.BigInteger LoadPlayerKills(NumericSaveDataV9 data)
+        {
+            var playerId = PlayerPrefs.GetString(KeyPlayerId, string.Empty);
+            if (data.TotalKillsPlayerId == playerId) return NonNegativeCount.Parse(data.TotalKills).Value;
+            if (data.OtherPlayerKills != null)
+                foreach (var record in data.OtherPlayerKills)
+                    if (record.PlayerId == playerId) return NonNegativeCount.Parse(record.TotalKills).Value;
+            return Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("TotalKills"), 0));
+        }
+
+        private static System.Numerics.BigInteger LoadPlayerHighestPayout(NumericSaveDataV9 data)
+        {
+            var playerId = PlayerPrefs.GetString(KeyPlayerId, string.Empty);
+            if (data.TotalKillsPlayerId == playerId && data.HighestPayout != null) return NonNegativeCount.Parse(data.HighestPayout).Value;
+            if (data.OtherPlayerKills != null)
+                foreach (var record in data.OtherPlayerKills)
+                    if (record.PlayerId == playerId && record.HighestPayout != null) return NonNegativeCount.Parse(record.HighestPayout).Value;
+            return Mathf.Max(0, PlayerPrefs.GetInt(PlayRecordKey("HighestPayout"), 0));
+        }
+
+        private static void SavePlayerKills(NumericSaveDataV9 data, string kills, string payout)
+        {
+            var playerId = PlayerPrefs.GetString(KeyPlayerId, string.Empty);
+            if (data.TotalKillsPlayerId == playerId) { data.TotalKills = kills; data.HighestPayout = payout; return; }
+            var records = data.OtherPlayerKills ?? Array.Empty<PlayerKillsV9>();
+            foreach (var record in records)
+                if (record.PlayerId == playerId) { record.TotalKills = kills; record.HighestPayout = payout; return; }
+            Array.Resize(ref records, records.Length + 1);
+            records[records.Length - 1] = new PlayerKillsV9 { PlayerId = playerId, TotalKills = kills, HighestPayout = payout };
+            data.OtherPlayerKills = records;
+        }
+        private static void WriteNumericV9(NumericSaveDataV9 data)
+        {
+            data.Validate(); PlayerPrefs.SetString(KeyNumericV9, JsonUtility.ToJson(data));
         }
 
         private static void MigrateCommanderHighScore()

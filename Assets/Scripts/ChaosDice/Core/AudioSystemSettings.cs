@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -23,5 +24,16 @@ namespace ChaosDice
         public AudioClip FieldLoop;
         public AudioClip DangerEnter;
         public AudioClip DangerLoop;
+        public AudioClip[] MutedSfxClips = Array.Empty<AudioClip>();
+
+        public bool IsSfxClipMuted(AudioClip clip)
+        {
+            if (clip == null || MutedSfxClips == null) return false;
+            for (var i = 0; i < MutedSfxClips.Length; i++)
+            {
+                if (MutedSfxClips[i] == clip) return true;
+            }
+            return false;
+        }
     }
 }

@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -209,6 +210,7 @@ private TextMeshProUGUI burstAmount;
         private Image bossSpawnImpact;
         private Image ultimateIdentityImage;
         private ParticleSystem yahtzeeConfettiParticles;
+        private YahtzeeSettlementBanner yahtzeeBanner;
         private Coroutine settlementBurstCoroutine;
         private Coroutine ultimateCutInCoroutine;
         private Coroutine baseHpPunchCoroutine;
@@ -258,7 +260,7 @@ private TextMeshProUGUI burstAmount;
             HideDangerVfx();
         }
 
-        internal void ForwardGambleSettlementVfx(YahtzeeRank rank, int stake, int payout, bool isLive)
+        internal void ForwardGambleSettlementVfx(YahtzeeRank rank, BigInteger stake, BigInteger payout, bool isLive)
         {
             HandleGambleSettlementVfx(rank, stake, payout, isLive);
         }
@@ -310,7 +312,7 @@ internal void SetDrawReadyGlowRequester(Action requester)
                 : SettlementProfiles[YahtzeeRank.None];
         }
 
-        internal void BindScreenVfxEvents(Action<YahtzeeRank, int, int, bool> handleGambleSettlementVfx, GameCueHandler handleScreenVfxCue)
+        internal void BindScreenVfxEvents(Action<YahtzeeRank, BigInteger, BigInteger, bool> handleGambleSettlementVfx, GameCueHandler handleScreenVfxCue)
         {
             YahtzeeGambleSystem.OnGambleResolved -= handleGambleSettlementVfx;
             YahtzeeGambleSystem.OnGambleResolved += handleGambleSettlementVfx;
@@ -318,7 +320,7 @@ internal void SetDrawReadyGlowRequester(Action requester)
             GameCueBus.OnGameCue += handleScreenVfxCue;
         }
 
-        internal void UnbindScreenVfxEvents(Action<YahtzeeRank, int, int, bool> handleGambleSettlementVfx, GameCueHandler handleScreenVfxCue)
+        internal void UnbindScreenVfxEvents(Action<YahtzeeRank, BigInteger, BigInteger, bool> handleGambleSettlementVfx, GameCueHandler handleScreenVfxCue)
         {
             YahtzeeGambleSystem.OnGambleResolved -= handleGambleSettlementVfx;
             GameCueBus.OnGameCue -= handleScreenVfxCue;
@@ -633,22 +635,28 @@ private void EnsureRuntimeBurstDetail()
             }
         }
 
-        private void HandleGambleSettlementVfx(YahtzeeRank rank, int stake, int payout, bool isLive)
+        private void HandleGambleSettlementVfx(YahtzeeRank rank, BigInteger stake, BigInteger payout, bool isLive)
                 {
+                    if (GameLoopManager.IsOpenGambleResolutionInProgress) return;
+                    // The manual DiceOverlay presents its confirmed result after GameLoopManager
+                    // applies rewards. This earlier gamble event must not start a second celebration.
+                    var manualOverlay = canvas != null ? FindChild(canvas.transform, "DiceOverlay") : null;
+                    if (manualOverlay != null && manualOverlay.activeInHierarchy) return;
                     StartSettlementBurst(rank, stake, payout);
                 }
 
-        internal void StartSettlementBurst(YahtzeeRank rank, int stake, int payout)
+        internal void StartSettlementBurst(YahtzeeRank rank, BigInteger stake, BigInteger payout)
                 {
                     EnsureScreenVfxLayersIfMissing();
                     StopTransientScreenVfx();
                     settlementBurstCoroutine = startCoroutine(
-                        RunSettlementBurst(rank, Mathf.Max(0, stake), Mathf.Max(0, payout)));
+                        RunSettlementBurst(rank, BigInteger.Max(0, stake), BigInteger.Max(0, payout)));
                 }
 
-private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
+private IEnumerator RunSettlementBurst(YahtzeeRank rank, BigInteger stake, BigInteger payout)
         {
-            var profile = GetSettlementVfxProfile(rank);
+            var lossYahtzee = rank == YahtzeeRank.Yahtzee && payout <= stake;
+            var profile = GetSettlementVfxProfile(lossYahtzee ? YahtzeeRank.None : rank);
             var reducedMotion = SaveManager.LoadReducedMotion();
             var duration = profile.Duration * (reducedMotion ? 0.7f : 1f);
             var flashAlpha = reducedMotion ? 0f : profile.FlashAlpha;
@@ -660,6 +668,18 @@ private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
             var isLoss = IsLosingSettlement(stake, payout);
             ConfigureSettlementLabels(rank, stake, payout);
             ApplySettlementAmountScale(intensity);
+            if (YahtzeeSettlementBanner.ShouldCelebrate(rank, stake, payout) && screenVfxLayerPanel != null)
+            {
+                yahtzeeBanner = YahtzeeSettlementBanner.CreateIfMissing(screenVfxLayerPanel.transform,
+                    burstLabel != null ? burstLabel.font : null);
+                if (yahtzeeBanner != null)
+                {
+                    yahtzeeBanner.Show(stake, payout);
+                    if (burstLabel != null) burstLabel.gameObject.SetActive(false);
+                    if (burstAmount != null) burstAmount.gameObject.SetActive(false);
+                    if (burstDetail != null) burstDetail.gameObject.SetActive(false);
+                }
+            }
             EmitYahtzeeConfetti(particleCount);
             if (net > 0 && manager != null)
             {
@@ -691,6 +711,8 @@ private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
                     var amount = GetSettlementDisplayAmount(stake, payout, countT, profile.CountUp);
                     burstAmount.text = FormatSigned(amount);
                     var fade = 1f - Mathf.Clamp01((elapsed - duration + 0.25f) / 0.25f);
+                    if (yahtzeeBanner != null && yahtzeeBanner.gameObject.activeSelf)
+                        yahtzeeBanner.Present(reducedMotion ? net : amount, elapsed, fade, reducedMotion);
                     var amountColor = burstAmount.color;
                     amountColor.a = fade;
                     burstAmount.color = amountColor;
@@ -715,7 +737,7 @@ private IEnumerator RunSettlementBurst(YahtzeeRank rank, int stake, int payout)
             settlementBurstCoroutine = null;
         }
 
-internal void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
+internal void ConfigureSettlementLabels(YahtzeeRank rank, BigInteger stake, BigInteger payout)
         {
             if (burstLabel == null || burstAmount == null) return;
             var net = payout - stake;
@@ -725,7 +747,7 @@ internal void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
             burstAmount.text = FormatSigned(net);
             var accent = rank == YahtzeeRank.None ? SettlementGray
                 : rank == YahtzeeRank.FourOfAKind || rank == YahtzeeRank.Yahtzee ? SettlementGold : Color.white;
-            burstLabel.color = accent;
+            burstLabel.color = net < 0 ? DangerRed : accent;
             burstAmount.color = net >= 0 ? accent : DangerRed;
 
             if (burstDetail != null)
@@ -736,10 +758,10 @@ internal void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
             }
         }
 
-        internal string GetSettlementLabel(YahtzeeRank rank, int stake, int payout)
+        internal string GetSettlementLabel(YahtzeeRank rank, BigInteger stake, BigInteger payout)
         {
             if (rank == YahtzeeRank.None) return "꽝";
-            if (rank == YahtzeeRank.Yahtzee) return "YAHTZEE!";
+            if (rank == YahtzeeRank.Yahtzee) return payout > stake ? "야추!" : "야추";
 
             var displayName = rankDisplayName != null
                 ? rankDisplayName(rank)
@@ -751,23 +773,23 @@ internal void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
         /// <summary>
         /// 실제 반환액을 베팅액으로 나눈 실효 배율이다. 증강과 커맨더 보정을 포함한다.
         /// </summary>
-        internal static float GetEffectiveMultiplier(int stake, int payout)
+        internal static float GetEffectiveMultiplier(BigInteger stake, BigInteger payout)
         {
-            return stake > 0 ? payout / (float)stake : 0f;
+            return stake > 0 ? GoldMath.Ratio(payout, stake) : 0f;
         }
 
 
-internal static string GetSettlementDetailText(int stake, int payout)
+internal static string GetSettlementDetailText(BigInteger stake, BigInteger payout)
         {
-            return $"정산 {Mathf.Max(0, payout):N0} - 베팅 {Mathf.Max(0, stake):N0}";
+            return $"정산 {BigInteger.Max(0, payout):N0} - 베팅 {BigInteger.Max(0, stake):N0}";
         }
 
-internal static int GetSettlementGoldBefore(int stake, int currentGold)
+internal static BigInteger GetSettlementGoldBefore(BigInteger stake, BigInteger currentGold)
         {
-            return Mathf.Max(1, Mathf.Max(0, currentGold) + Mathf.Max(0, stake));
+            return BigInteger.Max(1, BigInteger.Max(0, currentGold) + BigInteger.Max(0, stake));
         }
 
-internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
+internal static bool ShouldGlowDrawButton(BigInteger goldBefore, BigInteger net, BigInteger rollCost)
         {
             return rollCost > 0
                 && net > 0
@@ -777,13 +799,13 @@ internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
 
 
         /// <summary>정산 직전 재산 대비 순이익 비율. 족보(배율)와 독립된 두 번째 강도 축이다.</summary>
-        internal static float GetSettlementIntensity(int stake, int payout, int currentGold)
+        internal static float GetSettlementIntensity(BigInteger stake, BigInteger payout, BigInteger currentGold)
         {
             var net = payout - stake;
             if (net <= 0) return 0f;
 
             var goldBefore = GetSettlementGoldBefore(stake, currentGold);
-            return Mathf.Clamp(net / (float)goldBefore, 0f, SETTLEMENT_INTENSITY_CAP);
+            return Mathf.Clamp(GoldMath.Ratio(net, goldBefore), 0f, SETTLEMENT_INTENSITY_CAP);
         }
 
         internal static int GetSettlementParticleCount(int baseCount, float intensity, bool reducedMotion)
@@ -842,8 +864,8 @@ internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
             {
                 case CueKind.WaveStart:
                     StartWaveBanner(
-                        $"WAVE {signal.Variant}",
-                        ChaosDiceDefaults.IsSpikeWave(signal.Variant) ? DangerRed : Color.white);
+                        $"WAVE {signal.WaveNumber}",
+                        ChaosDiceDefaults.IsSpikeWave(signal.WaveNumber) ? DangerRed : Color.white);
                     break;
                 case CueKind.WaveClear:
                     var clearedWave = manager != null ? manager.CurrentWave : 1;
@@ -1134,6 +1156,7 @@ internal static bool ShouldGlowDrawButton(int goldBefore, int net, int rollCost)
 
 private void HideTransientScreenVfx()
         {
+            if (yahtzeeBanner != null) yahtzeeBanner.Hide();
             SetScreenFlashAlpha(0f);
             if (burstLabel != null)
             {
@@ -1141,7 +1164,7 @@ private void HideTransientScreenVfx()
                 burstLabel.gameObject.SetActive(false);
             }
             
-                if (hasBurstAmountRestScale)
+                if (hasBurstAmountRestScale && burstAmount != null)
                     burstAmount.rectTransform.localScale = burstAmountRestScale;
 if (burstAmount != null)
             {
@@ -1172,18 +1195,18 @@ if (burstAmount != null)
             HideDangerVfx();
         }
 
-        private static bool IsLosingSettlement(int stake, int payout)
+        private static bool IsLosingSettlement(BigInteger stake, BigInteger payout)
                 {
                     return stake > 0 && payout < stake;
                 }
 
-internal static int GetSettlementDisplayAmount(int stake, int payout, float progress, bool countUp)
+internal static BigInteger GetSettlementDisplayAmount(BigInteger stake, BigInteger payout, float progress, bool countUp)
         {
             var net = payout - stake;
             if (!countUp) return net;
 
             var eased = 1f - Mathf.Pow(1f - Mathf.Clamp01(progress), 3f);
-            return Mathf.RoundToInt(net * eased);
+            return GoldMath.RoundProduct(net, eased);
         }
     }
 }

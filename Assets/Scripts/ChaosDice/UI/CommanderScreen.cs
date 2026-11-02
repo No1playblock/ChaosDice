@@ -89,10 +89,6 @@ namespace ChaosDice
 
 
 
-        private void CloseCommanderDetailUpgradeOverlay()
-        {
-            SetVisible(commanderDetailUpgradeOverlayPanel, false);
-        }
 
 
 

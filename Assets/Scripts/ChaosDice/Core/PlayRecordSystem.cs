@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -75,7 +76,7 @@ namespace ChaosDice
             Changed?.Invoke();
         }
 
-        public void EndRun(int runKills)
+        public void EndRun(System.Numerics.BigInteger runKills)
         {
             if (!runActive)
             {
@@ -85,7 +86,7 @@ namespace ChaosDice
 
             runActive = false;
             EnsureLoaded();
-            playRecord.TotalKills = SafeAdd(playRecord.TotalKills, runKills);
+            playRecord.TotalKills += System.Numerics.BigInteger.Max(0, runKills);
             dirty = true;
             Flush();
             Changed?.Invoke();
@@ -103,7 +104,7 @@ namespace ChaosDice
             dirty = false;
         }
 
-        private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
+        private void HandleGambleResolved(YahtzeeRank rank, BigInteger stake, BigInteger payout, bool isLive)
         {
             if (!runActive)
             {
@@ -120,7 +121,7 @@ namespace ChaosDice
             runLog.TotalGambles = SafeIncrement(runLog.TotalGambles);
             if (payout > runLog.RunBestPayout)
             {
-                runLog.RunBestPayout = Mathf.Max(0, payout);
+                runLog.RunBestPayout = BigInteger.Max(0, payout);
                 runLog.RunBestHand = hand;
             }
 
@@ -128,7 +129,7 @@ namespace ChaosDice
             playRecord.TotalGambles = SafeIncrement(playRecord.TotalGambles);
             if (payout > playRecord.HighestPayout)
             {
-                playRecord.HighestPayout = Mathf.Max(0, payout);
+                playRecord.HighestPayout = BigInteger.Max(0, payout);
                 playRecord.HighestPayoutHand = hand;
             }
 

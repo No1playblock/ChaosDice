@@ -111,7 +111,7 @@ public sealed class ChaosDiceDebugPanel : EditorWindow
         using (new EditorGUILayout.HorizontalScope())
         {
             if (GUILayout.Button("길냥이")) PlaceTower(loop, TowerFaction.Alley);
-            if (GUILayout.Button("저격수")) PlaceTower(loop, TowerFaction.Sniper);
+            if (GUILayout.Button("카드 마술사 고양이")) PlaceTower(loop, TowerFaction.Sniper);
             if (GUILayout.Button("마녀냥")) PlaceTower(loop, TowerFaction.Witch);
         }
     }

@@ -1,4 +1,5 @@
 using ChaosDice;
+using ChaosDice.UI;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -75,7 +76,7 @@ namespace ChaosDice.EditorTools
         {
             var section = EmptyPanel(parent, "BettingSection", 0f, 363f, 830f, 405f);
             Label(section.transform, "BettingTitle", "1. 베팅액 선택", -250f, 158f, 360f, 58f, 38f, Ink(), TextAlignmentOptions.Left);
-            Icon(section.transform, "GoldIcon", -278f, 105f, 46f, 48f, "icon_paw_coin.png");
+            Icon(section.transform, "GoldIcon", -278f, 105f, 46f, 48f, "Assets/Art/UIAssets/Shared/paw_coin_honey_gold.png");
             Label(section.transform, "DiceOverlayGold", "보유 골드  1,240", -20f, 105f, 470f, 52f, 31f, Ink(), TextAlignmentOptions.Left);
 
             Button(section.transform, "DICE_PRESET_0", "최소", -278f, 37f, 250f, 76f, "button_minimum_selected_9slice.png", UiCommand.StakePreset, 0, 34f, Ink());
@@ -87,7 +88,7 @@ namespace ChaosDice.EditorTools
 
             var chip = Panel(section.transform, "DiceStakeAmountPanel", 0f, -145f, 370f, 76f, Sprite("panel_input_chip_9slice.png"), Color.white);
             Label(chip.transform, "DiceStakeLabel", "베팅", -92f, 0f, 90f, 52f, 30f, Ink(), TextAlignmentOptions.Center);
-            Icon(chip.transform, "StakeGoldIcon", -26f, 0f, 42f, 44f, "icon_paw_coin.png");
+            Icon(chip.transform, "StakeGoldIcon", -26f, 0f, 42f, 44f, "Assets/Art/UIAssets/Shared/paw_coin_honey_gold.png");
             var stakeText = Label(chip.transform, "DiceStakeAmount", "320", 62f, 0f, 120f, 54f, 40f, Ink(), TextAlignmentOptions.Center);
             var stakeInput = stakeText.transform.parent.gameObject.AddComponent<TMP_InputField>();
             stakeInput.textComponent = stakeText;
@@ -150,13 +151,9 @@ namespace ChaosDice.EditorTools
         {
             var section = EmptyPanel(parent, "MultiplierSection", 0f, -367f, 830f, 390f);
             var rank = Panel(section.transform, "RankSummary", -240f, 0f, 350f, 350f, Sprite("badge_current_hand_9slice.png"), Color.white);
-            Label(rank.transform, "CurrentHandTitle", "현재 조합", 0f, 116f, 250f, 54f, 31f, Color.white, TextAlignmentOptions.Center);
-            Image(rank.transform, "DiceRankMedal", 0f, 25f, 160f, 140f, Sprite("rank_one_pair.png"), true);
-            Label(rank.transform, "DiceRankLabel", "원 페어", 0f, -105f, 280f, 66f, 42f, Color.white, TextAlignmentOptions.Center);
-            Label(rank.transform, "MultiplierGuideLabel", string.Empty, 0f, -145f, 10f, 10f, 1f, Color.clear, TextAlignmentOptions.Center);
+            Label(rank.transform, "DiceRankLabel", "굴리기 전", 0f, 0f, 310f, 178f, 56f, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
 
             var names = new[] { "야추", "스트레이트", "포카인드", "풀하우스", "트리플", "투페어", "원페어", "꽝" };
-            var values = new[] { "× 4.0", "× 2.2", "× 1.5", "× 1.1", "× 0.4", "× 0.2", "× 0.1", "× 0" };
             for (var i = 0; i < names.Length; i++)
             {
                 var row = Panel(section.transform, "DICE_PAYOUT_ROW_" + i, 210f, 151f - i * 43f, 430f, 41f,
@@ -168,8 +165,10 @@ namespace ChaosDice.EditorTools
                 outline.useGraphicAlpha = false;
                 outline.enabled = i == 2;
                 var textColor = i == 7 ? new Color(0.7f, 0.12f, 0.08f) : new Color(0.24f, 0.11f, 0.39f);
-                Label(row.transform, "Name", names[i], -120f, 0f, 170f, 35f, 24f, textColor, TextAlignmentOptions.Left);
-                Label(row.transform, "Value", values[i], 90f, 0f, 220f, 35f, 24f, textColor, TextAlignmentOptions.Right);
+                Label(row.transform, "Name", names[i], -130f, 0f, 120f, 38f, 22f, textColor, TextAlignmentOptions.Left);
+                Label(row.transform, "Value", string.Empty, 2f, 0f, 136f, 38f, 22f, textColor, TextAlignmentOptions.Right);
+                Label(row.transform, "Equals", "=", 83f, 0f, 20f, 38f, 22f, textColor, TextAlignmentOptions.Center);
+                Label(row.transform, "Amount", string.Empty, 143f, 0f, 86f, 38f, 22f, textColor, TextAlignmentOptions.Right);
             }
         }
 
@@ -177,11 +176,18 @@ namespace ChaosDice.EditorTools
         {
             var section = Panel(parent, "ExpectedPayoutSection", 0f, -575f, 860f, 150f, Sprite("panel_settlement_9slice.png"), Color.white);
             Label(section.transform, "DicePayoutLabel", "예상 정산", -310f, 35f, 190f, 54f, 34f, Ink(), TextAlignmentOptions.Left);
-            Label(section.transform, "DicePayoutFormula", "320 × 0.15 =", 10f, 35f, 410f, 54f, 34f, Ink(), TextAlignmentOptions.Right);
-            Label(section.transform, "DicePayoutResult", "48", 280f, 35f, 130f, 54f, 40f, new Color(0.25f, 0.12f, 0.45f), TextAlignmentOptions.Left);
+            Label(section.transform, "DicePayoutFormula", "320 x 0.15", -5f, 35f, 380f, 54f, 34f, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Right);
+            Label(section.transform, "DicePayoutEquals", "=", 200f, 35f, 24f, 54f, 34f, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
+            Label(section.transform, "DicePayoutResult", "48", 312.5f, 35f, 185f, 54f, 34f, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Right);
             Panel(section.transform, "SettlementDivider", 0f, 0f, 790f, 3f, null, Ink());
             Label(section.transform, "NetLabel", "순손익", -310f, -38f, 190f, 54f, 34f, Ink(), TextAlignmentOptions.Left);
-            Label(section.transform, "DiceNetResult", "−272", 50f, -38f, 380f, 54f, 40f, new Color(0.75f, 0.08f, 0.05f), TextAlignmentOptions.Center);
+            Label(section.transform, "DiceNetResult", "−272", 105f, -38f, 600f, 54f, 34f, new Color(0.75f, 0.08f, 0.05f), TextAlignmentOptions.Right);
+            foreach (var text in section.GetComponentsInChildren<TMP_Text>(true))
+            {
+                text.enableAutoSizing = false;
+                text.fontStyle = FontStyles.Normal;
+                if (text.transform.parent.name != "DiceNetResult") text.color = ChaosDiceUiPalette.TextBody;
+            }
         }
 
         private static void Actions(Transform parent)
@@ -279,7 +285,7 @@ private static GameObject EmptyPanel(Transform parent, string name, float x, flo
 
         private static Sprite Sprite(string file)
         {
-            var path = AssetRoot + file;
+            var path = file.StartsWith("Assets/") ? file : AssetRoot + file;
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             if (sprite != null) return sprite;
             var objects = AssetDatabase.LoadAllAssetsAtPath(path);

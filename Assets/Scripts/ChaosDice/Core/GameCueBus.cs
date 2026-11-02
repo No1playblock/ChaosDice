@@ -50,6 +50,7 @@ namespace ChaosDice
         public Vector2 WorldPos { get; }
         public float Magnitude { get; }
         public int Variant { get; }
+        public System.Numerics.BigInteger WaveNumber { get; }
 
         public GameCueSignal(CueKind kind, Vector2 worldPos, float magnitude, int variant)
         {
@@ -57,7 +58,11 @@ namespace ChaosDice
             WorldPos = worldPos;
             Magnitude = magnitude;
             Variant = variant;
+            WaveNumber = variant;
         }
+        public GameCueSignal(CueKind kind, Vector2 worldPos, System.Numerics.BigInteger waveNumber)
+        { Kind = kind; WorldPos = worldPos; Magnitude = 1f; WaveNumber = waveNumber;
+          Variant = waveNumber >= int.MinValue && waveNumber <= int.MaxValue ? (int)waveNumber : 0; }
     }
 
     public delegate void GameCueHandler(in GameCueSignal signal);
@@ -80,6 +85,11 @@ namespace ChaosDice
             }
 
             var signal = new GameCueSignal(kind, worldPos, magnitude, variant);
+            OnGameCue?.Invoke(in signal);
+        }
+        public static void EmitWave(CueKind kind, Vector2 worldPos, System.Numerics.BigInteger waveNumber)
+        {
+            var signal = new GameCueSignal(kind, worldPos, waveNumber);
             OnGameCue?.Invoke(in signal);
         }
     }

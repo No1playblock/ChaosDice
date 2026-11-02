@@ -67,6 +67,47 @@ namespace ChaosDice
             RefreshAreas(UiRefreshArea.All);
         }
 
+        private void ShowGameOverLeaderboard()
+        {
+            if (manager == null || manager.State != GameState.GameOver) return;
+            HideMockupOverlays();
+            GameLoopRequestBus.RequestEnterCommanderSelect();
+            ShowLeaderboardScreen();
+            RefreshAreas(UiRefreshArea.All);
+        }
+
+        private void ShareGameOverResult()
+        {
+            if (manager == null || manager.State != GameState.GameOver || manager.Score == null)
+            {
+                Debug.LogError("[ChaosDiceRuntimeUI] GameOver share result is unavailable.", this);
+                return;
+            }
+
+            var result = "캣시노 디펜스 · " + manager.Score.WavesSurvived + "웨이브 생존!";
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var intentClass = new AndroidJavaClass("android.content.Intent"))
+                using (var intent = new AndroidJavaObject("android.content.Intent", intentClass.GetStatic<string>("ACTION_SEND")))
+                using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
+                {
+                    intent.Call<AndroidJavaObject>("setType", "text/plain");
+                    intent.Call<AndroidJavaObject>("putExtra", intentClass.GetStatic<string>("EXTRA_TEXT"), result);
+                    using (var chooser = intentClass.CallStatic<AndroidJavaObject>("createChooser", intent, ""))
+                        activity.Call("startActivity", chooser);
+                }
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogWarning("[ChaosDiceRuntimeUI] GameOver share sheet could not open: " + exception.Message);
+            }
+#else
+            GUIUtility.systemCopyBuffer = result;
+#endif
+        }
+
         private void RestartFromUi()
         {
             if (!ChuruWallet.TrySpendRunCost())

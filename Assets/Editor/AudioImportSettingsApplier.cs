@@ -58,7 +58,12 @@ namespace ChaosDice.EditorTools
 
                 var sampleSettings = importer.defaultSampleSettings;
                 sampleSettings.loadType = loadType;
-                sampleSettings.compressionFormat = compressionFormat;
+                // Short continuous loops retain exact seams without ADPCM block padding.
+                var fileName = Path.GetFileName(path);
+                var continuousSfxLoop = fileName == "SFX_Field_Loop_v01.wav" ||
+                                        fileName == "SFX_Base_Danger_Loop_v01.wav";
+                sampleSettings.compressionFormat = continuousSfxLoop
+                    ? AudioCompressionFormat.PCM : compressionFormat;
                 if (quality.HasValue)
                 {
                     sampleSettings.quality = quality.Value;

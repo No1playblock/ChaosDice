@@ -53,10 +53,10 @@ namespace ChaosDice
         public bool TryPreventLethal(RuleContext context, int incomingDamage, Vector2 worldPosition)
         {
             var entry = context.Runtime.Get(context.Rule.RuleId);
-            if (entry.Flag) return false;
+            if (entry.Flag || incomingDamage <= 0) return false;
             entry.Flag = true;
             context.Runtime.Set(context.Rule.RuleId, entry);
-            context.EmitTel(worldPosition, incomingDamage);
+            RuleCombatVisuals.Publish(new RuleCombatVisualSignal(72, worldPosition, 0, 0, 0, RuleCombatVisuals.NextAttack()));
             return true;
         }
     }

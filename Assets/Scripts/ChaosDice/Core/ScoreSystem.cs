@@ -7,34 +7,79 @@ namespace ChaosDice
     {
         public static event Action Changed;
 
-        public int HighScore => SaveManager.LoadHighScore();
-        public int WavesSurvived { get; private set; }
-        public int Kills { get; private set; }
-        public int DamageDealt { get; private set; }
+        public System.Numerics.BigInteger HighScore => SaveManager.LoadHighScore();
+        private NonNegativeCount wavesSurvived;
+        private NonNegativeCount kills;
+        public System.Numerics.BigInteger WavesSurvived => wavesSurvived.Value;
+        public System.Numerics.BigInteger Kills => kills.Value;
+        private NonNegativeCount damageDealt;
+        public System.Numerics.BigInteger DamageDealt => damageDealt.Value;
+        public bool IsNewHighScore { get; private set; }
+        public float RunElapsedSeconds => runActive
+            ? (float)((paused ? pausedAt : Time.realtimeSinceStartupAsDouble) - runStartedAt - pausedSeconds)
+            : frozenElapsedSeconds;
+
+        private double runStartedAt;
+        private double pausedAt;
+        private double pausedSeconds;
+        private float frozenElapsedSeconds;
+        private bool runActive;
+        private bool paused;
 
         public void ResetRun()
         {
-            WavesSurvived = 0;
-            Kills = 0;
-            DamageDealt = 0;
+            wavesSurvived = default;
+            kills = default;
+            damageDealt = default;
+            IsNewHighScore = false;
+            runStartedAt = Time.realtimeSinceStartupAsDouble;
+            pausedSeconds = 0;
+            frozenElapsedSeconds = 0;
+            runActive = true;
+            paused = false;
             Changed?.Invoke();
         }
 
-        public void RegisterWaveClear(int waveNumber)
+        public void PauseRun()
         {
-            WavesSurvived = Mathf.Max(WavesSurvived, waveNumber);
+            if (!runActive || paused) return;
+            pausedAt = Time.realtimeSinceStartupAsDouble;
+            paused = true;
+        }
+
+        public void ResumeRun()
+        {
+            if (!runActive || !paused) return;
+            pausedSeconds += Time.realtimeSinceStartupAsDouble - pausedAt;
+            paused = false;
+        }
+
+        public void FinalizeRun(System.Numerics.BigInteger previousHighScore)
+        {
+            if (!runActive) return;
+            frozenElapsedSeconds = Mathf.Max(0f, RunElapsedSeconds);
+            runActive = false;
+            paused = false;
+            IsNewHighScore = WavesSurvived > previousHighScore;
+            Changed?.Invoke();
+        }
+
+        public void RegisterWaveClear(System.Numerics.BigInteger waveNumber)
+        {
+            wavesSurvived = new NonNegativeCount(System.Numerics.BigInteger.Max(wavesSurvived.Value, waveNumber));
             Changed?.Invoke();
         }
 
         public void RegisterKill()
         {
-            Kills++;
+            kills = kills.Increment();
             Changed?.Invoke();
         }
 
-        public void RegisterDamage(float amount)
+        public void RegisterDamage(BigDyadic amount)
         {
-            DamageDealt += Mathf.Max(0, Mathf.RoundToInt(amount));
+            var rounded = BigDyadic.Max(0, amount).RoundToEven();
+            damageDealt = new NonNegativeCount(DamageScorePolicy.Accumulate(damageDealt.Value, rounded));
             Changed?.Invoke();
         }
 

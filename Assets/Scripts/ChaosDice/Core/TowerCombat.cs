@@ -5,8 +5,18 @@ using UnityEngine;
 
 namespace ChaosDice
 {
-    public sealed class TowerCombat : MonoBehaviour, IRuleDotProcessor
+    public sealed class TowerHitObservation
     {
+        public int TowerId, EnemyId, CritStacks;
+        public BigDyadic RawDamage, EffectiveDamage;
+        public bool IsDot, IsSpreadSecondary;
+    }
+
+    public sealed partial class TowerCombat : MonoBehaviour, IRuleDotProcessor
+    {
+        private const float SniperPierceHalfWidth = 0.62f;
+        public event Action<TowerHitObservation> HitApplied;
+        internal Func<float> Clock { get; set; } = () => Time.time;
         [SerializeField] private BoardSystem board;
         [SerializeField] private WaveSystem wave;
         [SerializeField] private ScoreSystem score;
@@ -18,10 +28,20 @@ namespace ChaosDice
         private struct AttackHit
         {
             public EnemyRuntime Enemy;
-            public float Damage;
+            public BigDyadic Damage;
+            public float FeedbackBaseDamage;
+            public bool HasFeedbackBase;
+            public bool FeedbackAugmentOnly;
+            public BigDyadic ExecuteBonus;
+            public bool CarryConsumed, ExtraPierceTarget, ExpandedTarget;
+            public long VisualAttackId;
+            public Vector2 SpreadOrigin;
             public Vector2 HitPosition;
             public int SourceTowerId;
             public int CritStacks;
+            public bool DoubleAttackApplied;
+            public bool DoubleStrikeEcho;
+            public BigDyadic? StatusDamage;
             public bool CanCarryDamage;
             public bool IsPierceImpact;
             public int PierceVariant;
@@ -61,13 +81,17 @@ namespace ChaosDice
             public TowerInstance SourceTower;
             public int SourceTowerId;
             public float DamageScale;
+            public bool FeedbackAugmentOnly;
             public Vector2 Position;
             public float Radius;
+            public float FeedbackBaseRadius;
             public float Duration;
             public float TickInterval;
             public float Elapsed;
             public float NextTickAt;
             public int ChainDepth;
+            public bool BoundaryShown;
+            public float RadiusWithoutWide;
         }
 
         private readonly List<AreaDotField> activeAreaDotFields = new List<AreaDotField>();
@@ -75,6 +99,9 @@ namespace ChaosDice
         private readonly Dictionary<int, AlleyStackState> alleyStackStates = new Dictionary<int, AlleyStackState>();
         private readonly List<EnemyRuntime> areaTargets = new List<EnemyRuntime>(24);
         private readonly RuleAttackFrame attackFrame = new RuleAttackFrame();
+        private bool lastCalculatedDoubleAttack;
+        private float lastCalculatedBaseDamage;
+        private BigDyadic lastCalculatedExecuteBonus;
 
         internal IReadOnlyList<AreaDotField> ActiveAreaDotFields => activeAreaDotFields;
 
@@ -109,6 +136,12 @@ namespace ChaosDice
 
         private void Update()
         {
+            AdvanceCombat(Time.deltaTime);
+        }
+
+        // Explicit time step lets balance verification run the real combat path.
+        internal void AdvanceCombat(float deltaTime)
+        {
             if (board == null || wave == null)
             {
                 return;
@@ -123,16 +156,16 @@ namespace ChaosDice
                 return;
             }
 
-            UpdatePendingHits(Time.deltaTime);
-            UpdateAreaDotFields(Time.deltaTime);
-            rules?.AdvanceRuleDots(Time.deltaTime, this);
+            UpdatePendingHits(deltaTime);
+            UpdateAreaDotFields(deltaTime);
+            rules?.AdvanceRuleDots(deltaTime, this);
 
             var enemies = wave.Enemies;
             var towers = board.Towers;
             for (var i = 0; i < towers.Count; i++)
             {
                 var tower = towers[i];
-                tower.Cooldown -= Time.deltaTime;
+                tower.Cooldown -= deltaTime;
                 if (tower.Cooldown > 0f)
                 {
                     continue;
@@ -156,7 +189,7 @@ namespace ChaosDice
                 if (rules != null)
                 {
                     var runtimeMods = RuleMods.Identity();
-                    rules.ContributeTowerRuntimeMods(tower.Id, Time.time, ref runtimeMods);
+                    rules.ContributeTowerRuntimeMods(tower.Id, Clock(), ref runtimeMods);
                     intervalMultiplier /= Mathf.Max(float.Epsilon, runtimeMods.TowerAttackSpeedMultiplier);
                 }
                 var baseInterval = definition.AttackType == TowerAttackType.AreaDoT
@@ -210,11 +243,16 @@ namespace ChaosDice
 
         private void Fire(TowerInstance tower, TowerDefinition definition, EnemyRuntime target)
         {
+            using (var cycle = new DoubleStrikeCycle(this))
+            {
             var towerPosition = board.GetTowerWorldPosition(tower);
             var targetPosition = target.Position;
             var hits = new List<AttackHit>();
             var projectileTargets = new List<Vector2>(20);
             var projectileContinuesPastTarget = new List<bool>(20);
+            var projectileOrigins = new List<Vector2>(2);
+            var projectileAimTargets = new List<Vector2>(2);
+            var projectileLives = new List<EnemyRuntime>(20);
             var areaRadius = 0f;
             Action resolveAttack;
 
@@ -241,33 +279,49 @@ namespace ChaosDice
                 var totalPrimaryHits = 0;
                 for (var line = 0; line < lineCount; line++)
                 {
-                    var candidates = BuildPierceCandidates(
-                        towerPosition,
-                        target,
-                        GetTowerRange(tower, definition),
-                        wave.Enemies,
-                        nativePierce && tower.Upgrade.HasBranch(6),
-                        excludedAimTargetId,
-                        out var aimTargetId);
+                    var shotOrigin = towerPosition;
+                    var shotDirection = Vector2.up;
+                    var aimPosition = target.Position;
+                    var aimTargetId = -1;
+                    var candidates = nativePierce
+                        ? BuildSniperPierceCandidates(towerPosition, tower.View, target,
+                            GetTowerRange(tower, definition), wave.Enemies, tower.Upgrade.HasBranch(6),
+                            excludedAimTargetId, out aimTargetId, out shotOrigin, out shotDirection, out aimPosition)
+                        : BuildPierceCandidates(towerPosition, target, GetTowerRange(tower, definition),
+                            wave.Enemies, false, excludedAimTargetId, out aimTargetId);
                     if (line > 0 && candidates.Count == 0)
                     {
-                        candidates = BuildPierceCandidates(
-                            towerPosition,
-                            target,
-                            GetTowerRange(tower, definition),
-                            wave.Enemies,
-                            true,
-                            -1,
-                            out aimTargetId);
+                        candidates = nativePierce
+                            ? BuildSniperPierceCandidates(towerPosition, tower.View, target,
+                                GetTowerRange(tower, definition), wave.Enemies, true, -1,
+                                out aimTargetId, out shotOrigin, out shotDirection, out aimPosition)
+                            : BuildPierceCandidates(towerPosition, target, GetTowerRange(tower, definition),
+                                wave.Enemies, true, -1, out aimTargetId);
                     }
                     excludedAimTargetId = aimTargetId;
 
                     var hitsThisLine = Mathf.Min(pierceCount, candidates.Count);
+                    var feedbackUpgrade = tower.Upgrade.CreateFeedbackBaseline();
+                    var feedbackCount = nativePierce ? UpgradeTuning.SniperPierceCount(definition.BasePierceCount, feedbackUpgrade) : 1;
+                    var feedbackHits = Mathf.Min(feedbackCount, candidates.Count);
                     totalPrimaryHits += hitsThisLine;
+                    var endpointProjection = hitsThisLine > 0 && nativePierce
+                        ? Vector2.Dot(ObjectPoolManager.SniperTargetWorldPoint(candidates[hitsThisLine - 1].Position) - shotOrigin, shotDirection)
+                        : 0f;
                     if (hitsThisLine > 0)
                     {
-                        projectileTargets.Add(candidates[hitsThisLine - 1].Position);
-                        projectileContinuesPastTarget.Add(nativePierce && ShouldSniperProjectileContinue(hitsThisLine, pierceCount));
+                        var endpoint = nativePierce
+                            ? shotOrigin + shotDirection * endpointProjection
+                                - new Vector2(0f, ObjectPoolManager.SNIPER_TARGET_UI_OFFSET_Y / ObjectPoolManager.PixelsPerWorldUnit)
+                            : candidates[hitsThisLine - 1].Position;
+                        projectileTargets.Add(endpoint);
+                        projectileLives.Add(candidates[hitsThisLine - 1]);
+                        projectileContinuesPastTarget.Add(false);
+                        if (nativePierce)
+                        {
+                            projectileOrigins.Add(shotOrigin);
+                            projectileAimTargets.Add(aimPosition);
+                        }
                     }
                     var endpointDistance = hitsThisLine > 0
                         ? Vector2.Distance(towerPosition, candidates[hitsThisLine - 1].Position)
@@ -288,22 +342,33 @@ namespace ChaosDice
                             out var critStacks);
                         if (nativePierce)
                         {
+                            lastCalculatedBaseDamage *= UpgradeTuning.SniperPierceDamageScaleForHits(definition.BasePierceCount, feedbackUpgrade, feedbackHits);
                             damage *= UpgradeTuning.SniperPierceDamageScaleForHits(
                                 definition.BasePierceCount,
                                 tower.Upgrade,
                                 hitsThisLine);
+                            lastCalculatedExecuteBonus *= UpgradeTuning.SniperPierceDamageScaleForHits(definition.BasePierceCount, tower.Upgrade, hitsThisLine);
                         }
                         if (nativePierce && rules != null)
                         {
                             damage *= rules.PierceDamageMultiplier;
+                            lastCalculatedExecuteBonus *= rules.PierceDamageMultiplier;
                         }
 
-                        var distanceRatio = endpointDistance > 0.0001f
-                            ? Mathf.Clamp01(Vector2.Distance(towerPosition, enemy.Position) / endpointDistance)
-                            : 1f;
+                        var feedbackAugmentOnly = i >= feedbackCount || (line > 0 && !feedbackUpgrade.HasBranch(7));
+                        if (feedbackAugmentOnly) lastCalculatedBaseDamage = 0f;
+                        var distanceRatio = nativePierce
+                            ? endpointProjection > 0.0001f
+                                ? Mathf.Clamp01(Vector2.Dot(ObjectPoolManager.SniperTargetWorldPoint(enemy.Position) - shotOrigin, shotDirection) / endpointProjection)
+                                : 1f
+                            : endpointDistance > 0.0001f
+                                ? Mathf.Clamp01(Vector2.Distance(towerPosition, enemy.Position) / endpointDistance)
+                                : 1f;
                         AddAttackHit(hits, tower.Id, enemy, damage, emberRatio, emberDuration, attackFrame.EmberRuleId,
                             nativePierce, i, line,
-                            ObjectPoolManager.BULLET_FLIGHT_TIME * distanceRatio + line * ObjectPoolManager.MULTISHOT_STAGGER, critStacks);
+                            ObjectPoolManager.BULLET_FLIGHT_TIME * distanceRatio + line * ObjectPoolManager.MULTISHOT_STAGGER, critStacks, feedbackAugmentOnly);
+                        if (rules != null && rules.AddsPierceTarget)
+                        { var visualHit = hits[hits.Count-1]; visualHit.ExtraPierceTarget = i == pierceCount - 1; hits[hits.Count-1] = visualHit; }
                     }
                 }
 
@@ -331,6 +396,7 @@ namespace ChaosDice
                         ? FindAlternateTarget(target, GetTowerRange(tower, definition))
                         : target;
                     projectileTargets.Add(shotTarget.Position);
+                    projectileLives.Add(shotTarget);
                     projectileContinuesPastTarget.Add(false);
                     var damage = CalculateDamage(
                         tower,
@@ -347,7 +413,10 @@ namespace ChaosDice
                     {
                         damage *= UpgradeTuning.BranchPowerRatio;
                     }
-                    damage *= GetAlleyStackDamageMultiplier(tower, shotTarget);
+                    var alleyMultiplier = GetAlleyStackDamageMultiplier(tower, shotTarget);
+                    damage *= alleyMultiplier;
+                    lastCalculatedBaseDamage *= shotDamageScale * (tower.Upgrade.HasBranch(2) ? UpgradeTuning.BranchPowerRatio : 1f) * alleyMultiplier;
+                    lastCalculatedExecuteBonus *= shotDamageScale * (tower.Upgrade.HasBranch(2) ? UpgradeTuning.BranchPowerRatio : 1f) * alleyMultiplier;
                     AddAttackHit(hits, tower.Id, shotTarget, damage, emberRatio, emberDuration, attackFrame.EmberRuleId,
                         shotIndex: shot,
                         visualDelay: ObjectPoolManager.PROJECTILE_FLIGHT_TIME + shot * ObjectPoolManager.MULTISHOT_STAGGER,
@@ -360,12 +429,92 @@ namespace ChaosDice
             if (objectPool != null)
             {
                 objectPool.PlayTowerAttack(tower.Faction, towerPosition, targetPosition, projectileTargets,
-                    projectileContinuesPastTarget, areaRadius, tower.View, resolveAttack);
+                    projectileContinuesPastTarget, projectileOrigins, projectileAimTargets,
+                    areaRadius, tower.View, resolveAttack, cycle.Applied, projectileLives, wave);
             }
             else
             {
                 resolveAttack();
             }
+            }
+        }
+
+        private List<EnemyRuntime> BuildSniperPierceCandidates(
+            Vector2 towerPosition,
+            GameObject towerView,
+            EnemyRuntime primary,
+            float range,
+            IReadOnlyList<EnemyRuntime> enemies,
+            bool alignForMostHits,
+            int excludedAimTargetId,
+            out int aimTargetId,
+            out Vector2 shotOrigin,
+            out Vector2 shotDirection,
+            out Vector2 aimPosition)
+        {
+            var result = new List<EnemyRuntime>();
+            aimTargetId = primary != null ? primary.Id : -1;
+            shotOrigin = towerPosition;
+            shotDirection = Vector2.up;
+            aimPosition = primary != null ? primary.Position : towerPosition;
+            if (enemies == null || primary == null) return result;
+
+            var bestCount = -1;
+            var bestAimId = int.MaxValue;
+            var aimCount = alignForMostHits ? enemies.Count : 1;
+            for (var aimIndex = 0; aimIndex < aimCount; aimIndex++)
+            {
+                var aim = alignForMostHits ? enemies[aimIndex] : primary;
+                if (aim == null || (alignForMostHits && aim.Id == excludedAimTargetId)
+                    || !IsWithinReach(aim.Position, range)) continue;
+
+                var origin = objectPool != null
+                    ? objectPool.GetSniperShotOriginWorld(towerPosition, aim.Position, towerView)
+                    : towerPosition;
+                var direction = ObjectPoolManager.SniperTargetWorldPoint(aim.Position) - origin;
+                if (direction.sqrMagnitude <= 0.0001f) continue;
+                direction.Normalize();
+
+                var line = new List<EnemyRuntime>();
+                for (var enemyIndex = 0; enemyIndex < enemies.Count; enemyIndex++)
+                {
+                    var enemy = enemies[enemyIndex];
+                    if (enemy == null || !IsWithinReach(enemy.Position, range)) continue;
+                    if (TryGetPierceProjection(origin, direction,
+                            ObjectPoolManager.SniperTargetWorldPoint(enemy.Position),
+                            SniperPierceHalfWidth, out _)) line.Add(enemy);
+                }
+
+                if (line.Count <= bestCount && (line.Count != bestCount || aim.Id >= bestAimId)) continue;
+                result = line;
+                bestCount = line.Count;
+                bestAimId = aim.Id;
+                aimTargetId = aim.Id;
+                aimPosition = aim.Position;
+                shotOrigin = origin;
+                shotDirection = direction;
+            }
+
+            var selectedOrigin = shotOrigin;
+            var selectedDirection = shotDirection;
+            result.Sort((left, right) =>
+            {
+                var leftProjection = Vector2.Dot(ObjectPoolManager.SniperTargetWorldPoint(left.Position) - selectedOrigin, selectedDirection);
+                var rightProjection = Vector2.Dot(ObjectPoolManager.SniperTargetWorldPoint(right.Position) - selectedOrigin, selectedDirection);
+                var order = leftProjection.CompareTo(rightProjection);
+                return order != 0 ? order : left.Id.CompareTo(right.Id);
+            });
+            return result;
+        }
+
+        internal static bool TryGetPierceProjection(Vector2 origin, Vector2 direction, Vector2 point,
+            float halfWidth, out float projection)
+        {
+            var offset = point - origin;
+            projection = Vector2.Dot(offset, direction);
+            if (projection < 0f) return false;
+            var perpendicularSq = Mathf.Max(0f, offset.sqrMagnitude - projection * projection);
+            return perpendicularSq < halfWidth * halfWidth;
         }
 
         private List<EnemyRuntime> BuildPierceCandidates(
@@ -479,7 +628,7 @@ namespace ChaosDice
 
 
 
-        private float CalculateDamage(
+        private BigDyadic CalculateDamage(
             TowerInstance tower,
             TowerDefinition definition,
             EnemyRuntime enemy,
@@ -493,14 +642,20 @@ namespace ChaosDice
             float baseDamageOverride = -1f)
         {
             var baseDamage = baseDamageOverride >= 0f ? baseDamageOverride : definition.Damage;
-            var damage = baseDamage * (tower.Upgrade != null ? tower.Upgrade.DMult : 1f);
+            var feedbackUpgrade = tower.Upgrade != null ? tower.Upgrade.CreateFeedbackBaseline() : null;
+            var feedbackDamage = baseDamage * (feedbackUpgrade != null ? feedbackUpgrade.DMult : 1f);
+            lastCalculatedDoubleAttack = false;
+            lastCalculatedExecuteBonus = 0;
+            BigDyadic damage = baseDamage * (tower.Upgrade != null ? tower.Upgrade.DMult : 1f);
             if (isNativePierce && tower.Upgrade != null && tower.Upgrade.HasBranch(6))
             {
                 damage *= UpgradeTuning.BranchPowerRatio;
+                if (feedbackUpgrade != null && feedbackUpgrade.HasBranch(6)) feedbackDamage *= UpgradeTuning.BranchPowerRatio;
             }
             if (isNativePierce && tower.Upgrade != null && tower.Upgrade.HasBranch(8))
             {
                 damage *= UpgradeTuning.WeightedPierceDamageMultiplier(hitIndex, hitCount);
+                if (feedbackUpgrade != null && feedbackUpgrade.HasBranch(8)) feedbackDamage *= UpgradeTuning.WeightedPierceDamageMultiplier(hitIndex, Mathf.Min(hitCount, UpgradeTuning.SniperPierceCount(definition.BasePierceCount, feedbackUpgrade)));
             }
             emberRatio = 0f;
             emberDuration = 0f;
@@ -508,18 +663,25 @@ namespace ChaosDice
             var runtimeMods = RuleMods.Identity();
             if (rules != null)
             {
-                rules.ContributeTowerRuntimeMods(tower.Id, Time.time, ref runtimeMods);
+                rules.ContributeTowerRuntimeMods(tower.Id, Clock(), ref runtimeMods);
             }
 
             var critChance = UpgradeTuning.CritChance(definition.CritChance, tower.Upgrade);
             critChance += rules != null ? rules.TowerCritChanceAdd + runtimeMods.TowerCritChanceAdd : 0f;
-            var critMultiplier = definition.CritMult > 0f ? definition.CritMult : 2f;
-            if (rules != null)
+            var critMultiplier = tower.Faction == TowerFaction.Alley
+                ? UpgradeTuning.AlleyCritDamageMultiplier
+                : (definition.CritMult > 0f ? definition.CritMult : 2f);
+            if (tower.Faction == TowerFaction.Alley) critChance = Mathf.Clamp01(critChance);
+            if (rules != null && tower.Faction != TowerFaction.Alley)
             {
                 critMultiplier += Mathf.Max(0f, rules.TowerCritMultiplierAdd + runtimeMods.TowerCritMultiplierAdd);
             }
 
-            critStacks = UpgradeTuning.CriticalStackCount(critChance, UnityEngine.Random.value);
+            var critRoll = UnityEngine.Random.value;
+            critStacks = UpgradeTuning.CriticalStackCount(critChance, critRoll);
+            var baseCritChance = UpgradeTuning.CritChance(definition.CritChance, feedbackUpgrade);
+            var baseCritMultiplier = tower.Faction == TowerFaction.Alley ? UpgradeTuning.AlleyCritDamageMultiplier : (definition.CritMult > 0f ? definition.CritMult : 2f);
+            lastCalculatedBaseDamage = feedbackDamage * Mathf.Pow(Mathf.Max(1f, baseCritMultiplier), UpgradeTuning.CriticalStackCount(baseCritChance, critRoll));
             var isCrit = critStacks > 0;
             if (isCrit)
             {
@@ -535,28 +697,34 @@ namespace ChaosDice
             damage += rules.TowerBonusDamagePerHit;
             if (enemy != null)
             {
-                damage += Mathf.Max(0f, enemy.Hp) * rules.TowerCurrentHpDamageRate;
-                if (rules.ExecuteHpRatio > 0f && enemy.Definition != null && enemy.Definition.MaxHp > 0f && enemy.Hp / enemy.Definition.MaxHp <= rules.ExecuteHpRatio)
+                damage += BigDyadic.Max(0, enemy.Hp) * rules.TowerCurrentHpDamageRate;
+                if (rules.ExecuteHpRatio > 0f && enemy.Definition != null && enemy.Definition.MaxHp > 0f && enemy.Hp <= enemy.Definition.ExactMaxHp * rules.ExecuteHpRatio)
                 {
-                    damage = Mathf.Max(damage, enemy.Hp);
+                    lastCalculatedExecuteBonus = BigDyadic.Max(0, enemy.Hp - damage);
+                    damage = BigDyadic.Max(damage, enemy.Hp);
                 }
             }
 
             damage *= runtimeMods.TowerDamageMultiplier;
+            lastCalculatedExecuteBonus *= runtimeMods.TowerDamageMultiplier;
             if (!isCrit)
             {
                 rules.ResetTowerRuntime(tower.Id, RuleRuntimeReset.OnNonCrit);
             }
 
-            if (rules.TowerDoubleAttackChance > 0f && UnityEngine.Random.value < rules.TowerDoubleAttackChance)
+            if (doubleStrikeCycleActive ? doubleStrikeCycleApplied
+                : rules.TowerDoubleAttackChance > 0f && UnityEngine.Random.value < rules.TowerDoubleAttackChance)
             {
                 damage *= 2f;
+                lastCalculatedExecuteBonus *= 2f;
+                lastCalculatedDoubleAttack = true;
             }
 
             if (isDot && enemy != null && enemy.Definition != null)
             {
-                damage += enemy.Definition.MaxHp * rules.DotMaxHpPerTickAdd;
+                damage += enemy.Definition.ExactMaxHp * rules.DotMaxHpPerTickAdd;
                 damage *= rules.TowerDotMultiplier;
+                lastCalculatedExecuteBonus *= rules.TowerDotMultiplier;
             }
 
             var towerPosition = board.GetTowerWorldPosition(tower);
@@ -570,11 +738,11 @@ namespace ChaosDice
                 sourceId: tower.Id,
                 targetId: enemy != null ? enemy.Id : 0,
                 worldPosition: enemy != null ? enemy.Position : towerPosition,
-                enemyHpRatio: enemy != null && enemy.Definition != null && enemy.Definition.MaxHp > 0f ? enemy.Hp / enemy.Definition.MaxHp : 0f,
+                enemyHpRatio: enemy != null && enemy.Definition != null && enemy.Definition.MaxHp > 0f ? new ExactHpRatio(enemy.Hp, enemy.Definition.ExactMaxHp) : default,
                 isCrit: isCrit,
                 hitIndex: hitIndex,
                 hitCount: hitCount,
-                time: Time.time,
+                time: Clock(),
                 normalizedDistance: normalizedDistance,
                 targetHasDot: IsEnemyDotAffected(enemy),
                 isNativePierce: isNativePierce,
@@ -591,18 +759,23 @@ namespace ChaosDice
             }
             if (attackFrame.GoldReward > 0)
             {
+                var goldBefore = economy != null ? economy.Gold : 0;
                 economy?.AddGold(attackFrame.GoldReward);
+                if (economy != null) ResultFeedback.Publish(new ResultContribution(ResultResource.Gold, enemy != null ? enemy.Id : 0, args.WorldPosition, System.Numerics.BigInteger.Zero, economy.Gold - goldBefore));
+                if(economy != null && economy.Gold > goldBefore) rules.EmitAppliedEffect(56,args.WorldPosition,(float)(economy.Gold-goldBefore));
             }
             damage *= attackFrame.DamageMultiplier;
+            lastCalculatedExecuteBonus *= attackFrame.DamageMultiplier;
             if (enemy != null)
             {
                 damage *= rules.RuntimeState.GetEnemyDamageTakenMultiplier(enemy.Id);
+                lastCalculatedExecuteBonus *= rules.RuntimeState.GetEnemyDamageTakenMultiplier(enemy.Id);
             }
 
             emberRatio = attackFrame.EmberDamageRatio;
             emberDuration = attackFrame.EmberDuration;
 
-            return Mathf.Max(0f, damage);
+            return BigDyadic.Max(0, damage);
         }
 
         private void SpawnAreaDotFields(TowerDefinition definition, TowerInstance sourceTower, Vector2 position, float radius)
@@ -611,7 +784,7 @@ namespace ChaosDice
             // saved bits therefore do not reactivate their retired multi-field behavior.
             SpawnAreaDotField(definition, sourceTower, position, radius);
         }
-        private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceTower, Vector2 position, float radius, int chainDepth = 0, float damageScale = 1f)
+        private void SpawnAreaDotField(TowerDefinition definition, TowerInstance sourceTower, Vector2 position, float radius, int chainDepth = 0, float damageScale = 1f, bool feedbackAugmentOnly = false)
         {
             if (wave == null || !wave.IsRunning || definition == null)
             {
@@ -623,9 +796,12 @@ namespace ChaosDice
                 Definition = definition,
                 SourceTower = sourceTower,
                 SourceTowerId = sourceTower != null ? sourceTower.Id : 0,
+                RadiusWithoutWide = radius / (rules != null && rules.HasRule(16) ? Mathf.Max(float.Epsilon, rules.GetRuleById(16).EffectValue) : 1f),
                 DamageScale = Mathf.Max(0f, damageScale),
+                FeedbackAugmentOnly = feedbackAugmentOnly,
                 Position = position,
                 Radius = Mathf.Max(0f, radius),
+                FeedbackBaseRadius = Mathf.Max(0f, definition.SplashRadius),
                 Duration = UpgradeTuning.WitchDuration(definition.DotDuration, sourceTower != null ? sourceTower.Upgrade : null),
                 TickInterval = Mathf.Max(0.01f, definition.DotTickInterval),
                 Elapsed = 0f,
@@ -672,6 +848,8 @@ namespace ChaosDice
 
         private void ApplyAreaDotTick(AreaDotField field)
         {
+            using (var cycle = new DoubleStrikeCycle(this))
+            {
             if (field == null || field.Definition == null || wave == null || !wave.IsRunning)
             {
                 return;
@@ -701,6 +879,7 @@ namespace ChaosDice
             {
                 return;
             }
+            if (cycle.Applied && objectPool!=null) objectPool.ShowAppliedDoubleHitMarker(board.GetTowerWorldPosition(sourceTower));
 
             for (var i = hitCount - 1; i >= 0; i--)
             {
@@ -717,13 +896,20 @@ namespace ChaosDice
                     out var emberDuration,
                     out _,
                     field.Definition.DotTickDamage) * densityMultiplier * Mathf.Max(0f, field.DamageScale);
-                ApplyDamageNow(new AttackHit
+                var applied = ApplyDoubleStrikeDot(new AttackHit
                 {
                     Enemy = enemy,
                     Damage = damage,
+                    ExecuteBonus = lastCalculatedExecuteBonus * densityMultiplier * Mathf.Max(0, field.DamageScale),
+                    ExpandedTarget = rules != null && rules.HasRule(16) && (enemy.Position-field.Position).sqrMagnitude <= radiusSq && (enemy.Position-field.Position).sqrMagnitude > field.RadiusWithoutWide * field.RadiusWithoutWide,
+                    ExtraPierceTarget = (enemy.Position-field.Position).sqrMagnitude > radiusSq,
+                    FeedbackBaseDamage = field.FeedbackAugmentOnly || (enemy.Position - field.Position).sqrMagnitude > field.FeedbackBaseRadius * field.FeedbackBaseRadius ? 0f : lastCalculatedBaseDamage * Mathf.Max(0f, field.DamageScale),
+                    HasFeedbackBase = true,
+                    FeedbackAugmentOnly = field.FeedbackAugmentOnly || (enemy.Position - field.Position).sqrMagnitude > field.FeedbackBaseRadius * field.FeedbackBaseRadius,
                     HitPosition = enemy.Position,
                     SourceTowerId = field.SourceTowerId,
                     CritStacks = 0,
+                    DoubleAttackApplied = lastCalculatedDoubleAttack,
                     EmberDamageRatio = emberRatio,
                     EmberDuration = emberDuration,
                     IsDot = true,
@@ -731,6 +917,12 @@ namespace ChaosDice
                     DotRemainingDuration = Mathf.Max(0f, field.Duration - field.Elapsed),
                     DotTickInterval = field.TickInterval
                 });
+                if (applied && damage > 0 && !field.BoundaryShown && rules != null && rules.HasRule(16))
+                {
+                    field.BoundaryShown = true;
+                    RuleCombatVisuals.Publish(new RuleCombatVisualSignal(116, field.Position, wave.GetInstanceID(), 0, field.SourceTowerId, RuleCombatVisuals.NextAttack(), field.Radius));
+                }
+            }
             }
         }
 
@@ -740,9 +932,9 @@ namespace ChaosDice
             return depthComparison != 0 ? depthComparison : left.Id.CompareTo(right.Id);
         }
 
-        private static void AddAttackHit(List<AttackHit> hits, int sourceTowerId, EnemyRuntime enemy, float damage, float emberRatio,
+        private void AddAttackHit(List<AttackHit> hits, int sourceTowerId, EnemyRuntime enemy, BigDyadic damage, float emberRatio,
             float emberDuration, int emberRuleId, bool isPierceImpact = false, int pierceVariant = 0,
-            int shotIndex = 0, float visualDelay = 0f, int critStacks = 0)
+            int shotIndex = 0, float visualDelay = 0f, int critStacks = 0, bool feedbackAugmentOnly = false)
         {
             if (hits == null || enemy == null)
             {
@@ -753,6 +945,11 @@ namespace ChaosDice
             {
                 Enemy = enemy,
                 Damage = damage,
+                FeedbackBaseDamage = lastCalculatedBaseDamage,
+                ExecuteBonus = lastCalculatedExecuteBonus,
+                ExtraPierceTarget = false,
+                HasFeedbackBase = true,
+                FeedbackAugmentOnly = feedbackAugmentOnly,
                 HitPosition = enemy.Position,
                 SourceTowerId = sourceTowerId,
                 CanCarryDamage = true,
@@ -761,10 +958,20 @@ namespace ChaosDice
                 ShotIndex = Mathf.Max(0, shotIndex),
                 VisualDelay = Mathf.Max(0f, visualDelay),
                 CritStacks = Mathf.Max(0, critStacks),
+                DoubleAttackApplied = lastCalculatedDoubleAttack,
                 EmberDamageRatio = emberRatio,
                 EmberDuration = emberDuration,
                 EmberRuleId = emberRuleId
             });
+        }
+
+        // A display-only contact point, shared by all enemy archetypes. Do not move damage/AoE origins.
+        internal static Vector2 GetOrdinaryImpactPosition(EnemyRuntime enemy, Vector2 fallback)
+        {
+            if (enemy == null) return fallback;
+            var height = enemy.ViewProfile != null ? enemy.ViewProfile.VisualHeight
+                : enemy.Definition != null ? WaveSystem.GetEnemyVisualHeight(enemy.Definition.Archetype) : 0.92f;
+            return enemy.Position + Vector2.down * (height * 0.10f);
         }
 
         private void ApplyAttackHits(List<AttackHit> hits)
@@ -775,9 +982,22 @@ namespace ChaosDice
             }
 
             var hitCount = hits.Count;
+            var visualAttackId = RuleCombatVisuals.NextAttack();
             for (var i = 0; i < hits.Count; i++)
             {
                 var hit = hits[i];
+                hit.VisualAttackId = visualAttackId;
+                if (hit.DoubleAttackApplied)
+                {
+                    hit.StatusDamage = hit.Damage;
+                    hit.Damage *= .5f;
+                    hit.ExecuteBonus *= .5f;
+                    var echo = CreateDoubleStrikeEcho(hit);
+                    // Insert echo first: existing reverse due-hit traversal resolves the primary
+                    // before its echo even when a long frame makes both due together.
+                    pendingHits.Add(new PendingHit { Hit=echo, Delay=hit.VisualDelay+DoubleStrikeGap,
+                        HitIndex=i+1, HitCount=hitCount });
+                }
                 if (hit.VisualDelay > 0f)
                 {
                     var delay = hit.VisualDelay;
@@ -847,20 +1067,21 @@ namespace ChaosDice
                 sourceId: hit.SourceTowerId,
                 targetId: enemy.Id,
                 worldPosition: hit.HitPosition,
-                enemyHpRatio: enemy.Definition != null && enemy.Definition.MaxHp > 0f ? enemy.Hp / enemy.Definition.MaxHp : 0f,
+                enemyHpRatio: enemy.Definition != null && enemy.Definition.MaxHp > 0f ? new ExactHpRatio(enemy.Hp, enemy.Definition.ExactMaxHp) : default,
                 hitIndex: hitIndex,
                 hitCount: hitCount,
-                time: Time.time,
+                time: Clock(),
                 attackFrame: attackFrame);
             rules.FireAttackHitBefore(args);
-            hit.Damage = Mathf.Max(0f, hit.Damage + attackFrame.BonusDamage);
-            var hpBefore = Mathf.Max(0f, enemy.Hp);
+            hit.CarryConsumed = attackFrame.CarryDamageConsumed > 0;
+            hit.Damage = BigDyadic.Max(0, hit.Damage + attackFrame.BonusDamage);
+            var hpBefore = BigDyadic.Max(0, enemy.Hp);
             if (!ApplyDamageNow(hit))
             {
                 return;
             }
 
-            attackFrame.OverkillDamage = Mathf.Max(0f, hit.Damage - hpBefore);
+            attackFrame.OverkillDamage = BigDyadic.Max(0, hit.Damage - hpBefore);
             rules.FireAttackHitAfter(args);
         }
 
@@ -880,34 +1101,55 @@ namespace ChaosDice
                     sourceId: hit.SourceTowerId,
                     targetId: enemy.Id,
                     worldPosition: hit.HitPosition,
-                    time: Time.time,
+                    time: Clock(),
                     isDot: hit.IsDot,
                     dotChainDepth: hit.DotChainDepth,
                     attackFrame: attackFrame);
                 rules.FireTrigger(RuleTrigger.OnEnemyKilled, killArgs);
             }
 
-            if (!wave.DamageEnemy(enemy, hit.Damage))
+            var hpBeforeHit = BigDyadic.Max(0, enemy.Hp);
+            var feedbackPosition = enemy.Position;
+            var visualWaveId = wave.GetInstanceID();
+            var visualLifeId = enemy.Id;
+            if (!wave.DamageEnemy(enemy, hit.Damage, showHitFeedback: !hit.IsDot))
             {
                 return false;
             }
 
-            var sourceTower = FindTower(hit.SourceTowerId);
-            if (!hit.IsSpreadSecondary)
+            var actualVisualDamage = BigDyadic.Min(hpBeforeHit, BigDyadic.Max(0, hit.Damage));
+            if (actualVisualDamage > 0)
             {
+                var executionKilled = hit.ExecuteBonus > 0 && killed && hit.Damage - hit.ExecuteBonus < hpBeforeHit;
+                var cause = RuleCombatVisuals.SelectHitCause(executionKilled, hit.CarryConsumed, hit.ExtraPierceTarget, hit.ExpandedTarget);
+                var visualId = hit.VisualAttackId != 0 ? hit.VisualAttackId : RuleCombatVisuals.NextAttack();
+                if (cause != 0) RuleCombatVisuals.Publish(new RuleCombatVisualSignal(cause, feedbackPosition, visualWaveId, visualLifeId, hit.SourceTowerId, visualId));
+                if (hit.IsSpreadSecondary)
+                {
+                    RuleCombatVisuals.Publish(new RuleCombatVisualSignal(18, feedbackPosition, visualWaveId, visualLifeId, hit.SourceTowerId, visualId));
+                    RuleCombatVisuals.Publish(new RuleCombatVisualSignal(18, hit.SpreadOrigin, visualWaveId, 0, hit.SourceTowerId, visualId, UpgradeTuning.SpreadHitRadius));
+                }
+            }
+            var sourceTower = FindTower(hit.SourceTowerId);
+            if (hit.IsDot)
+            {
+                if(actualVisualDamage>0) objectPool?.ShowDotTickImpact(enemy,hit.HitPosition);
+            }
+            else if (!hit.IsSpreadSecondary)
+            {
+                var ordinaryImpactPosition = GetOrdinaryImpactPosition(hit.Enemy, hit.HitPosition);
                 if (hit.IsPierceImpact)
                 {
                     GameCueBus.Emit(CueKind.PierceHit, hit.HitPosition, variant: hit.PierceVariant);
-                    objectPool?.ShowTowerHitImpact(hit.HitPosition, TowerImpactVfxKind.Pierce,
+                    objectPool?.ShowTowerHitImpact(ordinaryImpactPosition, TowerImpactVfxKind.Pierce,
                         hit.VisualDelay, hit.CritStacks,
                         sourceTower != null ? sourceTower.View : null);
                 }
                 else
                 {
                     var definition = sourceTower != null && board != null ? board.GetDefinition(sourceTower) : null;
-                    var isSplash = hit.IsDot
-                        || (definition != null && definition.AttackType == TowerAttackType.AreaDoT);
-                    objectPool?.ShowTowerHitImpact(hit.HitPosition,
+                    var isSplash = definition != null && definition.AttackType == TowerAttackType.AreaDoT;
+                    objectPool?.ShowTowerHitImpact(isSplash ? hit.HitPosition : ordinaryImpactPosition,
                         isSplash ? TowerImpactVfxKind.Splash : TowerImpactVfxKind.Shard,
                         hit.VisualDelay, hit.CritStacks,
                         sourceTower != null ? sourceTower.View : null);
@@ -922,8 +1164,22 @@ namespace ChaosDice
             {
                 GameCueBus.Emit(CueKind.TowerCrit, hit.HitPosition, magnitude: hit.CritStacks);
             }
-            objectPool?.ShowDamageNumber(hit.HitPosition, hit.Damage, hit.VisualDelay, hit.CritStacks);
+            var augmentOnly = hit.FeedbackAugmentOnly || hit.DotRuleId > 0 || hit.IsSpreadSecondary;
+            // Additional targets / gifted branches have no retained baseline target history.
+            // Show the observed total rather than inventing that counterfactual contribution.
+            var splitKnown = augmentOnly || (hit.HasFeedbackBase
+                && (sourceTower == null || sourceTower.Upgrade.FeedbackAugmentBranchBits == 0)
+                && !(hit.IsDot && rules != null && rules.HasRule(22)));
+            var appliedDamage = BigDyadic.Min(hpBeforeHit, BigDyadic.Max(0, hit.Damage));
+            var feedbackBase = augmentOnly ? (BigDyadic)0 : BigDyadic.Min(hpBeforeHit, Mathf.Max(0f, hit.FeedbackBaseDamage));
+            ResultFeedback.Publish(new ResultContribution(ResultResource.Damage, enemy.Id, feedbackPosition,
+                feedbackBase, appliedDamage, splitKnown, hit.DoubleStrikeEcho ? (int)(hit.VisualAttackId & 0x3fffffff)+1 : 0));
             score?.RegisterDamage(hit.Damage);
+            HitApplied?.Invoke(new TowerHitObservation {
+                TowerId = hit.SourceTowerId, EnemyId = enemy.Id, CritStacks = hit.CritStacks,
+                RawDamage = hit.Damage, EffectiveDamage = appliedDamage,
+                IsDot = hit.IsDot, IsSpreadSecondary = hit.IsSpreadSecondary
+            });
 
             if (!killed && hit.EmberDamageRatio > 0f && hit.EmberDuration > 0f && rules != null)
             {
@@ -933,7 +1189,7 @@ namespace ChaosDice
                     RuleId = hit.EmberRuleId,
                     SourceTowerId = hit.SourceTowerId,
                     TargetId = enemy.Id,
-                    TickDamage = hit.Damage * hit.EmberDamageRatio,
+                    TickDamage = (hit.StatusDamage ?? hit.Damage) * hit.EmberDamageRatio,
                     RemainingDuration = hit.EmberDuration,
                     TickInterval = tickInterval,
                     TimeUntilTick = tickInterval,
@@ -977,7 +1233,7 @@ namespace ChaosDice
                 return false;
             }
 
-            var damage = dot.TickDamage + enemy.Definition.MaxHp * (rules != null ? rules.DotMaxHpPerTickAdd : 0f);
+            var damage = dot.TickDamage + enemy.Definition.ExactMaxHp * (rules != null ? rules.DotMaxHpPerTickAdd : 0f);
             if (rules != null)
             {
                 damage *= rules.TowerDotMultiplier;
@@ -988,7 +1244,7 @@ namespace ChaosDice
             ApplyDamageNow(new AttackHit
             {
                 Enemy = enemy,
-                Damage = Mathf.Max(0f, damage),
+                Damage = BigDyadic.Max(0, damage),
                 HitPosition = enemy.Position,
                 SourceTowerId = dot.SourceTowerId,
                 CritStacks = 0,
@@ -1027,6 +1283,9 @@ namespace ChaosDice
                 {
                     Enemy = enemy,
                     Damage = endpoint.Damage * UpgradeTuning.SniperExplosionDamageScale * (tower.Upgrade.HasBranch(11) ? UpgradeTuning.SniperWideExplosionDamageScale : 1f),
+                    FeedbackBaseDamage = endpoint.FeedbackBaseDamage * UpgradeTuning.SniperExplosionDamageScale * (tower.Upgrade.CreateFeedbackBaseline().HasBranch(11) ? UpgradeTuning.SniperWideExplosionDamageScale : 1f),
+                    HasFeedbackBase = endpoint.HasFeedbackBase && !endpoint.FeedbackAugmentOnly,
+                    FeedbackAugmentOnly = !tower.Upgrade.CreateFeedbackBaseline().HasBranch(9) || (!tower.Upgrade.CreateFeedbackBaseline().HasBranch(11) && (enemy.Position - endpoint.HitPosition).sqrMagnitude > UpgradeTuning.SniperExplosionRadius * UpgradeTuning.SniperExplosionRadius),
                     HitPosition = enemy.Position,
                     SourceTowerId = tower.Id,
                     CritStacks = endpoint.CritStacks,
@@ -1035,7 +1294,8 @@ namespace ChaosDice
                     EmberDamageRatio = endpoint.EmberDamageRatio,
                     EmberDuration = endpoint.EmberDuration,
                     EmberRuleId = endpoint.EmberRuleId,
-                    BranchExplosionDepth = 1
+                    BranchExplosionDepth = 1,
+                    DoubleAttackApplied = endpoint.DoubleAttackApplied
                 });
             }
         }
@@ -1073,6 +1333,9 @@ namespace ChaosDice
                 {
                     Enemy = enemy,
                     Damage = source.Damage,
+                    FeedbackBaseDamage = source.FeedbackBaseDamage,
+                    HasFeedbackBase = source.HasFeedbackBase,
+                    FeedbackAugmentOnly = source.FeedbackAugmentOnly || !tower.Upgrade.CreateFeedbackBaseline().HasBranch(10),
                     HitPosition = enemy.Position,
                     SourceTowerId = source.SourceTowerId,
                     CritStacks = source.CritStacks,
@@ -1108,7 +1371,10 @@ namespace ChaosDice
 
             var radius = definition.SplashRadius * (rules != null ? rules.TowerAreaMultiplier : 1f);
             var tickScale = tower.Upgrade.HasBranch(17) ? 1f : UpgradeTuning.DerivedFieldDamageScale;
-            SpawnAreaDotField(definition, tower, source.HitPosition, radius, source.DotChainDepth + 1, tickScale);
+            var feedbackUpgrade = tower.Upgrade.CreateFeedbackBaseline();
+            var feedbackMaxGeneration = feedbackUpgrade.HasBranch(16) ? 3 : 1;
+            var feedbackAugmentOnly = source.FeedbackAugmentOnly || !feedbackUpgrade.HasBranch(15) || source.DotChainDepth >= feedbackMaxGeneration;
+            SpawnAreaDotField(definition, tower, source.HitPosition, radius, source.DotChainDepth + 1, tickScale, feedbackAugmentOnly);
         }
         private void AppendSpreadHits(List<AttackHit> hits, int primaryCount)
         {
@@ -1124,7 +1390,7 @@ namespace ChaosDice
             for (var i = 0; i < originalCount; i++)
             {
                 var primary = hits[i];
-                primary.EmitSpreadRipple = true;
+                primary.EmitSpreadRipple = false;
                 hits[i] = primary;
                 for (var j = 0; j < enemies.Count && hits.Count < 20; j++)
                 {
@@ -1144,6 +1410,8 @@ namespace ChaosDice
                         ShotIndex = primary.ShotIndex,
                         VisualDelay = primary.VisualDelay,
                         IsSpreadSecondary = true,
+                        DoubleAttackApplied = primary.DoubleAttackApplied,
+                        SpreadOrigin = primary.HitPosition,
                         EmberDamageRatio = primary.EmberDamageRatio,
                         EmberDuration = primary.EmberDuration,
                         EmberRuleId = primary.EmberRuleId
@@ -1187,7 +1455,7 @@ namespace ChaosDice
                 RuleId = source.DotRuleId,
                 SourceTowerId = source.SourceTowerId,
                 TargetId = nearest.Id,
-                TickDamage = Mathf.Max(0f, source.Damage / Mathf.Max(float.Epsilon, rules.TowerDotMultiplier)),
+                TickDamage = BigDyadic.Max(0, source.Damage * (1f / Mathf.Max(float.Epsilon, rules.TowerDotMultiplier))),
                 RemainingDuration = duration,
                 TickInterval = tickInterval,
                 TimeUntilTick = tickInterval,
@@ -1322,9 +1590,5 @@ namespace ChaosDice
         }
 
 
-        internal static bool ShouldSniperProjectileContinue(int hitsThisLine, int pierceCount)
-        {
-            return hitsThisLine > 0 && hitsThisLine < pierceCount;
-        }
     }
 }

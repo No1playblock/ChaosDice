@@ -1,0 +1,106 @@
+{
+  "HpCap": 2147483647,
+  "IntroWaves": 3,
+  "Waves": [
+    {
+      "HpMultiplier": 0.24,
+      "SpeedMultiplier": 0.55,
+      "BudgetMultiplier": 0.7,
+      "IntervalMultiplier": 2.0,
+      "LeakMultiplier": 1
+    },
+    {
+      "HpMultiplier": 0.20,
+      "SpeedMultiplier": 0.6,
+      "BudgetMultiplier": 0.8,
+      "IntervalMultiplier": 1.9,
+      "LeakMultiplier": 1
+    },
+    {
+      "HpMultiplier": 0.20,
+      "SpeedMultiplier": 0.65,
+      "BudgetMultiplier": 0.9,
+      "IntervalMultiplier": 1.8,
+      "LeakMultiplier": 1
+    },
+    {
+      "HpMultiplier": 0.15,
+      "SpeedMultiplier": 0.7,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.6,
+      "LeakMultiplier": 1
+    },
+    {
+      "HpMultiplier": 0.18,
+      "SpeedMultiplier": 0.8,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.4,
+      "LeakMultiplier": 1
+    },
+    {
+      "HpMultiplier": 0.22,
+      "SpeedMultiplier": 0.9,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.3,
+      "LeakMultiplier": 1
+    },
+    {
+      "HpMultiplier": 0.28,
+      "SpeedMultiplier": 1.0,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.2,
+      "LeakMultiplier": 1
+    },
+    {
+      "HpMultiplier": 0.4,
+      "SpeedMultiplier": 1.0,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.1,
+      "LeakMultiplier": 2
+    },
+    {
+      "HpMultiplier": 0.55,
+      "SpeedMultiplier": 1.0,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.0,
+      "LeakMultiplier": 3
+    },
+    {
+      "HpMultiplier": 0.7,
+      "SpeedMultiplier": 1.0,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.0,
+      "LeakMultiplier": 3
+    },
+    {
+      "HpMultiplier": 0.9,
+      "SpeedMultiplier": 1.0,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.0,
+      "LeakMultiplier": 4
+    },
+    {
+      "HpMultiplier": 1.1,
+      "SpeedMultiplier": 1.0,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.0,
+      "LeakMultiplier": 5
+    },
+    {
+      "HpMultiplier": 1.25,
+      "SpeedMultiplier": 1.0,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.0,
+      "LeakMultiplier": 6
+    },
+    {
+      "HpMultiplier": 1.4,
+      "SpeedMultiplier": 1.0,
+      "BudgetMultiplier": 1.0,
+      "IntervalMultiplier": 1.0,
+      "LeakMultiplier": 7
+    }
+  ],
+  "TailHpMultiplierGrowth": 1.0,
+  "TailBudgetMultiplierGrowth": 1.0
+}

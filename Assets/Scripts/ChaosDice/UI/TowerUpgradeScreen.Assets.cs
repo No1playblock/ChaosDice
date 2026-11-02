@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using ChaosDice.UI;
@@ -11,9 +11,8 @@ namespace ChaosDice
         private readonly Image[] towerUpgradeRailPortraits = new Image[SlotLayout.Count];
 
 
-        private readonly Image[] towerUpgradeChoicePairIllustrations = new Image[3];
-        private readonly Image[] towerUpgradeChoiceLossIllustrations = new Image[3];
-        private readonly Image[] towerUpgradeChoiceSlashes = new Image[3];
+        private readonly Image[] towerUpgradeChoiceBackgrounds = new Image[3];
+        private readonly Sprite[] towerUpgradeChoiceDefaultBackgrounds = new Sprite[3];
         private readonly TextMeshProUGUI[] towerUpgradeChoiceTitleTexts = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] towerUpgradeChoiceDescriptionTexts = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] towerUpgradeChoiceGainValueTexts = new TextMeshProUGUI[3];
@@ -33,184 +32,7 @@ namespace ChaosDice
         private readonly TextMeshProUGUI[] towerUpgradeBranchVisibleTexts = new TextMeshProUGUI[2];
 
 
-        private void ConfigureTowerUpgradeBranchAssets(GameObject root)
-                {
-                    if (root == null || skin == null) return;
 
-                    AddTowerUpgradeStateHeader(
-                        root.transform,
-                        out towerUpgradeBranchPortrait,
-                        out towerUpgradeBranchHeaderTitle,
-                        out towerUpgradeBranchHeaderStatus,
-                        "갈래를 고르세요");
-
-                    for (var i = 0; i < towerUpgradeBranchCards.Length; i++)
-                    {
-                        var card = FindChild(root.transform, "BranchCard_" + i);
-                        if (card == null) continue;
-
-                        ApplyTowerUpgradeSprite(card, skin.TowerUpgradeBranchCard, true, 1.8f);
-                        var legacy = FindChild(card.transform, "Text");
-                        if (legacy != null) legacy.SetActive(false);
-
-                        towerUpgradeBranchTagTexts[i] = ApplyOrCreateTowerUpgradeText(
-                            card.transform, "BranchTag", i == 0 ? "A - 확실성" : "B - 폭발력",
-                            0f, 316f, 434f, 52f, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
-                        towerUpgradeBranchTitleTexts[i] = ApplyOrCreateTowerUpgradeText(
-                            card.transform, "BranchTitle", string.Empty,
-                            0f, 256f, 434f, 44f, 36, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
-                        towerUpgradeBranchIllustrations[i] = ApplyOrCreateTowerUpgradeImage(
-                            card.transform, "BranchIllustration", null, 0f, 91f, 434f, 238f, true);
-                        if (towerUpgradeBranchIllustrations[i] != null) towerUpgradeBranchIllustrations[i].raycastTarget = false;
-
-                        towerUpgradeBranchEffectTexts[i] = ApplyOrCreateTowerUpgradeText(
-                            card.transform, "BranchEffect", string.Empty,
-                            0f, -100f, 434f, 96f, 36, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-                        var divider = ApplyOrCreateTowerUpgradePanel(
-                            card.transform, "Divider", 0f, -170f, 434f, 4f, null, false);
-                        if (divider != null)
-                        {
-                            divider.GetComponent<Image>().color = ChaosDiceUiPalette.BgWallSlot;
-                            divider.GetComponent<Image>().raycastTarget = false;
-                        }
-
-                        var eye = ApplyOrCreateTowerUpgradeImage(
-                            card.transform, "EyeIcon", skin.TowerUpgradeEyeIcon, -197f, -214f, 40f, 40f, true);
-                        if (eye != null) eye.raycastTarget = false;
-                        towerUpgradeBranchVisibleTexts[i] = ApplyOrCreateTowerUpgradeText(
-                            card.transform, "VisibleChange", "보이는 변화",
-                            20f, -214f, 374f, 44f, 28, ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
-                    }
-
-                    var warningBanner = ApplyOrCreateTowerUpgradePanel(
-                        root.transform, "WarningBanner", 0f, -426f, 1000f, 80f,
-                        skin.TowerUpgradeLockBanner, true, 2.10f);
-                    if (warningBanner != null)
-                    {
-                        warningBanner.GetComponent<Image>().raycastTarget = false;
-                        var warning = FindChild(root.transform, "Warning");
-                        if (warning != null)
-                        {
-                            warning.transform.SetParent(warningBanner.transform, false);
-                            var warningText = FindFirstLabel(warning);
-                            if (warningText != null) warningText.text = "고르지 않은 쪽은 이 판이 끝날 때까지 잠깁니다";
-                        }
-                        var warningIcon = ApplyOrCreateTowerUpgradeImage(
-                            warningBanner.transform, "WarningIcon", skin.TowerUpgradeWarningIcon, -450f, 0f, 44f, 40f, true);
-                        if (warningIcon != null) warningIcon.raycastTarget = false;
-                        var lockIcon = ApplyOrCreateTowerUpgradeImage(
-                            warningBanner.transform, "LockIcon", skin.TowerUpgradeLockIcon, 450f, 0f, 36f, 46f, true);
-                        if (lockIcon != null) lockIcon.raycastTarget = false;
-                    }
-
-                    SetRaycastsDisabled(root.transform);
-                }
-
-        private void ConfigureTowerUpgradeChoiceAssets(GameObject root)
-                {
-                    if (root == null || skin == null) return;
-
-                    var legacySection = FindChild(root.transform, "SectionTitle");
-                    if (legacySection != null) legacySection.SetActive(false);
-                    AddTowerUpgradeStateHeader(
-                        root.transform,
-                        out towerUpgradeChoicePortrait,
-                        out towerUpgradeChoiceHeaderTitle,
-                        out towerUpgradeChoiceHeaderStatus,
-                        "한 장을 고르세요");
-
-                    for (var i = 0; i < towerUpgradeCards.Length; i++)
-                    {
-                        var card = FindChild(root.transform, "ChoiceCard_" + i);
-                        if (card == null) continue;
-
-                        ApplyTowerUpgradeSprite(card, skin.TowerUpgradeChoiceCard, true, 1.8f);
-                        foreach (var legacyName in new[] { "AxisIconFallback", "RankBadge", "Text", "InfoPanel", "GainValue", "LossValue" })
-                        {
-                            var legacy = FindChild(card.transform, legacyName);
-                            if (legacy != null) legacy.SetActive(false);
-                        }
-
-                        var header = ApplyOrCreateTowerUpgradePanel(
-                            card.transform, "CardHeader", 0f, 374f, 316f, 88f,
-                            skin.TowerUpgradeChoiceHeader, true, 1.28f);
-                        if (header != null)
-                        {
-                            header.transform.SetAsFirstSibling();
-                            header.GetComponent<Image>().raycastTarget = false;
-                            towerUpgradeChoiceTitleTexts[i] = ApplyOrCreateTowerUpgradeText(
-                                header.transform, "Title", string.Empty,
-                                0f, 0f, 264f, 52f, 44, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-                        }
-
-                        var illustrationsGroup = FindChild(card.transform, "IllustrationsGroup");
-                        var illustrationsParent = illustrationsGroup != null ? illustrationsGroup.transform : card.transform;
-                        towerUpgradeChoiceIllustrations[i] = ApplyOrCreateTowerUpgradeImage(
-                            illustrationsParent, "GainIllustration_Pure", null, 0f, 110f, 240f, 240f, true);
-                        towerUpgradeChoicePairIllustrations[i] = ApplyOrCreateTowerUpgradeImage(
-                            illustrationsParent, "GainIllustration_Pair", null, -77f, 110f, 108f, 108f, true);
-                        towerUpgradeChoiceLossIllustrations[i] = ApplyOrCreateTowerUpgradeImage(
-                            illustrationsParent, "LossIllustration", null, 77f, 110f, 108f, 108f, true);
-                        if (towerUpgradeChoiceIllustrations[i] != null) towerUpgradeChoiceIllustrations[i].raycastTarget = false;
-                        if (towerUpgradeChoicePairIllustrations[i] != null) towerUpgradeChoicePairIllustrations[i].raycastTarget = false;
-                        if (towerUpgradeChoiceLossIllustrations[i] != null) towerUpgradeChoiceLossIllustrations[i].raycastTarget = false;
-
-                        var badge = ApplyOrCreateTowerUpgradeImage(
-                            card.transform, "RankBadgeArt", skin.TowerUpgradeRankBadge, 66f, 293f, 132f, 48f, true);
-                        if (badge != null)
-                        {
-                            badge.raycastTarget = false;
-                            towerUpgradeChoiceRankTexts[i] = ApplyOrCreateTowerUpgradeText(
-                                badge.transform, "Text", string.Empty,
-                                0f, 0f, 116f, 40f, 28, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-                        }
-
-                        towerUpgradeChoiceDescriptionTexts[i] = ApplyOrCreateTowerUpgradeText(
-                            card.transform, "Description", string.Empty,
-                            0f, -162f, 264f, 96f, 36, ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Center);
-
-                        var divider = ApplyOrCreateTowerUpgradePanel(
-                            card.transform, "Divider", 0f, -242f, 264f, 4f, null, false);
-                        if (divider != null)
-                        {
-                            divider.GetComponent<Image>().color = ChaosDiceUiPalette.BgWallSlot;
-                            divider.GetComponent<Image>().raycastTarget = false;
-                        }
-
-                        var gainRow = FindChild(card.transform, "GainRow");
-                        var gainParent = gainRow != null ? gainRow.transform : card.transform;
-                        var gainY = gainRow != null ? 0f : -302f;
-                        towerUpgradeChoiceGainValueIcons[i] = ApplyOrCreateTowerUpgradeImage(
-                            gainParent, "GainValueIcon", null, -116f, gainY, 32f, 32f, true);
-                        towerUpgradeChoiceGainValueBeforeTexts[i] = ApplyOrCreateTowerUpgradeText(
-                            gainParent, "GainValueBefore", string.Empty, -42f, gainY, 96f, 40f, 36,
-                            ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
-                        towerUpgradeChoiceGainValueArrows[i] = ApplyOrCreateTowerUpgradeImage(
-                            gainParent, "GainValueArrow", skin != null ? skin.TowerUpgradeGainValueArrow : null,
-                            19f, gainY, 26f, 26f, true);
-                        towerUpgradeChoiceGainValueAfterTexts[i] = ApplyOrCreateTowerUpgradeText(
-                            gainParent, "GainValueAfter", string.Empty, 84f, gainY, 96f, 40f, 36,
-                            ChaosDiceUiPalette.TextBody, TextAlignmentOptions.Left);
-
-                        var lossRow = FindChild(card.transform, "LossRow");
-                        var lossParent = lossRow != null ? lossRow.transform : card.transform;
-                        var lossY = lossRow != null ? 0f : -358f;
-                        towerUpgradeChoiceLossValueIcons[i] = ApplyOrCreateTowerUpgradeImage(
-                            lossParent, "LossValueIcon", null, -116f, lossY, 32f, 32f, true);
-                        towerUpgradeChoiceLossValueBeforeTexts[i] = ApplyOrCreateTowerUpgradeText(
-                            lossParent, "LossValueBefore", string.Empty, -42f, lossY, 96f, 40f, 36,
-                            ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
-                        towerUpgradeChoiceLossValueArrows[i] = ApplyOrCreateTowerUpgradeImage(
-                            lossParent, "LossValueArrow", skin != null ? skin.TowerUpgradeLossValueArrow : null,
-                            19f, lossY, 26f, 26f, true);
-                        towerUpgradeChoiceLossValueAfterTexts[i] = ApplyOrCreateTowerUpgradeText(
-                            lossParent, "LossValueAfter", string.Empty, 84f, lossY, 96f, 40f, 36,
-                            ChaosDiceUiPalette.TextSecondary, TextAlignmentOptions.Left);
-                    }
-
-                    towerUpgradeChoicePaidCaption = FindFirstLabel(FindChild(root.transform, "PaidCaption"));
-                    SetRaycastsDisabled(root.transform);
-                }
 
         private void AddTowerUpgradeStateHeader(
                     Transform root,
@@ -269,39 +91,26 @@ namespace ChaosDice
                     SetTowerUpgradePortrait(towerUpgradeBranchPortrait, portraitSprite);
                     SetTowerUpgradePortrait(towerUpgradeChoicePortrait, portraitSprite);
 
-                    var tierText = tower.Tier <= 0 ? "기본" : tower.Tier + "등급";
+                    var tierText = tower.Tier <= 0 ? "\uAE30\uBCF8" : "\uD2F0\uC5B4 " + tower.Tier;
                     var branchCount = (tower.Upgrade.Branch1 >= 0 ? 1 : 0) + (tower.Upgrade.Branch2 >= 0 ? 1 : 0);
-                    if (towerUpgradeBranchHeaderTitle != null) towerUpgradeBranchHeaderTitle.text = "갈래를 고르세요";
-                    if (towerUpgradeBranchHeaderStatus != null) towerUpgradeBranchHeaderStatus.text = $"슬롯 {tower.Slot + 1} - {tower.Tier + 1}등급 도달";
-                    if (towerUpgradeChoiceHeaderTitle != null) towerUpgradeChoiceHeaderTitle.text = "한 장을 고르세요";
-                    if (towerUpgradeChoiceHeaderStatus != null) towerUpgradeChoiceHeaderStatus.text = $"갈래 {branchCount}/2 - {tower.Tier + 1}번째 강화";
+                    if (towerUpgradeBranchHeaderTitle != null) towerUpgradeBranchHeaderTitle.text = "\uAC15\uD654 \uBD84\uAE30\uB97C \uC120\uD0DD\uD558\uC138\uC694";
+                    if (towerUpgradeBranchHeaderStatus != null) towerUpgradeBranchHeaderStatus.text = $"\uC2AC\uB86F {tower.Slot + 1} - \uD2F0\uC5B4 {tower.Tier + 1} \uB2EC\uC131";
+                    if (towerUpgradeChoiceHeaderTitle != null) towerUpgradeChoiceHeaderTitle.text = "\uCE74\uB4DC 1\uC7A5 \uC120\uD0DD";
+                    if (towerUpgradeChoiceHeaderStatus != null) towerUpgradeChoiceHeaderStatus.text = $"\uBD84\uAE30 {branchCount}/2 - \uAC15\uD654 \uB2E8\uACC4 {tower.Tier + 1}";
 
                     SetTowerUpgradeStateTier(towerUpgradeBranchRoot, tierText);
                     SetTowerUpgradeStateTier(towerUpgradeChoiceRoot, tierText);
                 }
 
-        private void RefreshTowerUpgradeAssetQuote(bool canPay, int selectedSlot)
+        private void RefreshTowerUpgradeAssetQuote(int selectedSlot)
         {
             if (skin == null)
             {
                 return;
             }
 
-            var payImage = towerUpgradePayButton != null ? towerUpgradePayButton.GetComponent<Image>() : null;
-            if (payImage != null)
-            {
-                payImage.color = canPay ? Color.white : new Color(0.62f, 0.62f, 0.62f, 1f);
-            }
-
-            if (towerUpgradePriceCoin != null)
-            {
-                towerUpgradePriceCoin.sprite = skin.TowerUpgradeCoin != null ? skin.TowerUpgradeCoin : skin.InGameHudGoldIcon;
-            }
-
             for (var i = 0; i < SlotLayout.Count; i++)
             {
-                var tower = manager != null && manager.Board != null ? manager.Board.GetTowerAtSlot(i) : null;
-                var affordable = tower != null && manager.Economy.Gold >= UpgradeTuning.UpgradeCost(tower.Tier + 1);
                 var selected = i == selectedSlot;
                 if (towerUpgradeRailCells[i] != null)
                 {
@@ -314,11 +123,6 @@ namespace ChaosDice
                 {
                     cellImage.sprite = cellSprite;
                 }
-                if (towerUpgradeRailCoins[i] != null)
-                {
-                    towerUpgradeRailCoins[i].sprite = skin.TowerUpgradeCoin != null ? skin.TowerUpgradeCoin : skin.InGameHudGoldIcon;
-                    towerUpgradeRailCoins[i].color = affordable || selected ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
-                }
             }
         }
 
@@ -328,7 +132,7 @@ namespace ChaosDice
             {
                 var option = upgrades != null ? upgrades.Options[i] : null;
                 var show = option != null;
-                // TODO(data): 갈래 확정 후 CSV 이관.
+                // TODO(data): move branch copy to balance data after branch lock.
                 var id = show ? Mathf.Clamp(option.BranchId, 0, BranchNames.Length - 1) : 0;
 
                 if (towerUpgradeBranchTitleTexts[i] != null)
@@ -337,7 +141,7 @@ namespace ChaosDice
                 }
                 if (towerUpgradeBranchTagTexts[i] != null)
                 {
-                    var letter = show ? BranchOffsetLetters[option.BranchId % 6].ToUpperInvariant() : string.Empty;
+                    var letter = show ? TowerBranchPresentation.Letter(option.BranchId).ToUpperInvariant() : string.Empty;
                     towerUpgradeBranchTagTexts[i].text = show ? letter + " - " + BranchNames[id] : string.Empty;
                 }
                 if (towerUpgradeBranchEffectTexts[i] != null)
@@ -362,7 +166,7 @@ namespace ChaosDice
                 {
                     if (tower == null || definition == null || upgrades == null)
                     {
-                        Debug.LogError("TowerUpgradeOverlay Presenting 카드 갱신 실패: 데이터가 없습니다.");
+                        Debug.LogError("TowerUpgradeOverlay Presenting refresh failed: data is missing.");
                         return;
                     }
 
@@ -378,11 +182,8 @@ namespace ChaosDice
                         }
 
                         var hasLoss = option.HasLoss;
-                        var gainSprite = TowerUpgradeChoiceIllustration(option.GainAxis, tower.Faction);
-                        var lossSprite = hasLoss ? TowerUpgradeChoiceIllustration(option.LossAxis, tower.Faction) : null;
-                        SetTowerUpgradeChoiceIllustration(towerUpgradeChoiceIllustrations[i], gainSprite, !hasLoss);
-                        SetTowerUpgradeChoiceIllustration(towerUpgradeChoicePairIllustrations[i], gainSprite, hasLoss);
-                        SetTowerUpgradeChoiceIllustration(towerUpgradeChoiceLossIllustrations[i], lossSprite, hasLoss);
+                        var portrait = GetTowerUpgradePortrait(tower.Faction);
+                        SetTowerUpgradeChoiceIllustration(towerUpgradeChoiceIllustrations[i], portrait, portrait != null);
 
                         if (towerUpgradeChoiceTitleTexts[i] != null)
                             towerUpgradeChoiceTitleTexts[i].text = TowerUpgradeCardTitle(option.GainAxis, tower.Faction);
@@ -395,7 +196,7 @@ namespace ChaosDice
 
                         var gainBefore = AxisValue(tower, definition, tower.Upgrade, option.GainAxis);
                         var preview = CopyUpgradeState(tower.Upgrade);
-                        preview.AddGain(option.GainAxis, option.GainAmount);
+                        preview.ApplyCardGain(option, tower.Faction);
                         if (hasLoss) preview.AddCut(option.LossAxis);
                         var gainAfter = AxisValue(tower, definition, preview, option.GainAxis);
 
@@ -427,13 +228,192 @@ namespace ChaosDice
                         SetTowerUpgradeChoiceVisible(i, true);
 
                         SetTowerUpgradeLossRowVisible(i, hasLoss);
-                        if (towerUpgradeChoiceSlashes[i] != null)
-                            towerUpgradeChoiceSlashes[i].gameObject.SetActive(hasLoss);
 
                         var picks = AxisChoiceRank(tower.Upgrade, option.GainAxis);
                         SetTowerUpgradeChoiceRank(i, picks);
                     }
                 }
+
+        private void RefreshTowerUpgradeAssetDraftChoices(TowerUpgradeSystem upgrades)
+        {
+            if (upgrades == null) return;
+            var gainHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.UpgradeGainText);
+            var lossHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.UpgradeLossText);
+
+            for (var i = 0; i < towerUpgradeChoiceIllustrations.Length; i++)
+            {
+                var option = upgrades.Options[i];
+                if (option == null)
+                {
+                    SetTowerUpgradeChoiceVisible(i, false);
+                    continue;
+                }
+
+                SetTowerUpgradeChoiceVisible(i, true);
+                var cardBackground = towerUpgradeChoiceBackgrounds[i];
+                if (cardBackground != null)
+                {
+                    var cardBackgroundSprite = option.IsSummon
+                        ? towerUpgradeChoiceDefaultBackgrounds[i]
+                        : skin != null && skin.TowerUpgradeChoiceUpgradeBackground != null
+                            ? skin.TowerUpgradeChoiceUpgradeBackground
+                            : towerUpgradeChoiceDefaultBackgrounds[i];
+                    if (cardBackgroundSprite != null) cardBackground.sprite = cardBackgroundSprite;
+                }
+                var board = manager != null ? manager.Board : null;
+                var targetTower = !option.IsSummon && board != null && option.TargetSlot >= 0
+                    ? board.GetTowerAtSlot(option.TargetSlot)
+                    : null;
+                var targetDefinition = targetTower != null && board != null
+                    ? board.GetDefinition(targetTower)
+                    : null;
+                var targetStillMatches = option.IsSummon
+                    ? board != null && option.TargetSlot >= 0 && board.GetTowerAtSlot(option.TargetSlot) == null
+                    : targetTower != null
+                      && (option.TargetTowerId <= 0 || targetTower.Id == option.TargetTowerId)
+                      && targetDefinition != null;
+
+                if (towerUpgradeChoiceTitleTexts[i] != null)
+                {
+                    if (option.IsSummon)
+                    {
+                        var summonDefinition = board != null ? board.GetDefinition(option.SummonFaction) : null;
+                        var summonName = FactionName(option.SummonFaction, summonDefinition);
+                        towerUpgradeChoiceTitleTexts[i].text =
+                            $"\uC18C\uD658 - \uC2AC\uB86F {Mathf.Max(0, option.TargetSlot) + 1}";
+                        if (towerUpgradeChoiceDescriptionTexts[i] != null)
+                        {
+                            towerUpgradeChoiceDescriptionTexts[i].text =
+                                $"{summonName}\n\uBE48 \uC2AC\uB86F\uC5D0 \uC18C\uD658";
+                        }
+                    }
+                    else if (!targetStillMatches)
+                    {
+                        towerUpgradeChoiceTitleTexts[i].text =
+                            $"\uAC15\uD654 - \uC2AC\uB86F {Mathf.Max(0, option.TargetSlot) + 1}";
+                        if (towerUpgradeChoiceDescriptionTexts[i] != null)
+                        {
+                            towerUpgradeChoiceDescriptionTexts[i].text =
+                                "\uB300\uC0C1 \uD3EC\uD0D1\uC774 \uBC14\uB00C\uC5B4 \uC120\uD0DD\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4";
+                        }
+                    }
+                    else
+                    {
+                        towerUpgradeChoiceTitleTexts[i].text =
+                            $"\uAC15\uD654 - \uC2AC\uB86F {targetTower.Slot + 1}";
+                        if (towerUpgradeChoiceDescriptionTexts[i] != null)
+                        {
+                            if (option.Kind == UpgradeCardKind.Branch)
+                            {
+                                var branchId = Mathf.Clamp(option.BranchId, 0, BranchNames.Length - 1);
+                                towerUpgradeChoiceDescriptionTexts[i].text =
+                                    $"{BranchNames[branchId]}\n{BranchEffects[branchId]}";
+                            }
+                            else
+                            {
+                                var gainEffect = $"{AxisName(option.GainAxis, targetDefinition)} \uAC15\uD654";
+                                var effect = option.HasLoss
+                                    ? $"<color=#{gainHex}>{gainEffect}</color>\n<color=#{lossHex}>{AxisName(option.LossAxis, targetDefinition)} \uAC10\uC18C</color>"
+                                    : $"<color=#{gainHex}>{gainEffect}</color>";
+                                towerUpgradeChoiceDescriptionTexts[i].text = effect;
+                            }
+                        }
+                    }
+                }
+
+                var towerSprite = option.IsSummon
+                    ? GetTowerUpgradePortrait(option.SummonFaction)
+                    : targetTower != null ? GetTowerUpgradePortrait(targetTower.Faction) : null;
+                var showTowerPortrait = towerSprite != null;
+                SetTowerUpgradeChoiceIllustration(
+                    towerUpgradeChoiceIllustrations[i],
+                    showTowerPortrait ? towerSprite : null,
+                    showTowerPortrait);
+
+                if (towerUpgradeChoiceGainValueBeforeTexts[i] != null)
+                    towerUpgradeChoiceGainValueBeforeTexts[i].color = ChaosDiceUiPalette.TextSecondary;
+                if (towerUpgradeChoiceGainValueAfterTexts[i] != null)
+                    towerUpgradeChoiceGainValueAfterTexts[i].color = ChaosDiceUiPalette.UpgradeGainText;
+                SetTowerUpgradeChoiceValueArrowSecondary(towerUpgradeChoiceGainValueArrows[i]);
+                if (towerUpgradeChoiceLossValueBeforeTexts[i] != null)
+                    towerUpgradeChoiceLossValueBeforeTexts[i].color = ChaosDiceUiPalette.TextSecondary;
+                if (towerUpgradeChoiceLossValueAfterTexts[i] != null)
+                    towerUpgradeChoiceLossValueAfterTexts[i].color = ChaosDiceUiPalette.UpgradeLossText;
+                SetTowerUpgradeChoiceValueArrowSecondary(towerUpgradeChoiceLossValueArrows[i]);
+
+                if (towerUpgradeChoiceGainValueBeforeTexts[i] != null)
+                    towerUpgradeChoiceGainValueBeforeTexts[i].gameObject.SetActive(false);
+                if (towerUpgradeChoiceGainValueAfterTexts[i] != null)
+                    towerUpgradeChoiceGainValueAfterTexts[i].gameObject.SetActive(false);
+                if (towerUpgradeChoiceGainValueArrows[i] != null)
+                    towerUpgradeChoiceGainValueArrows[i].gameObject.SetActive(false);
+                if (towerUpgradeChoiceGainValueIcons[i] != null)
+                    towerUpgradeChoiceGainValueIcons[i].gameObject.SetActive(false);
+                if (towerUpgradeChoiceLossValueBeforeTexts[i] != null)
+                    towerUpgradeChoiceLossValueBeforeTexts[i].gameObject.SetActive(false);
+                if (towerUpgradeChoiceLossValueAfterTexts[i] != null)
+                    towerUpgradeChoiceLossValueAfterTexts[i].gameObject.SetActive(false);
+                if (towerUpgradeChoiceLossValueArrows[i] != null)
+                    towerUpgradeChoiceLossValueArrows[i].gameObject.SetActive(false);
+                SetTowerUpgradeLossRowVisible(i, false);
+                SetTowerUpgradeChoiceRank(i, 0);
+
+                if (!option.IsSummon
+                    && option.Kind != UpgradeCardKind.Branch
+                    && targetStillMatches)
+                {
+                    var preview = CopyUpgradeState(targetTower.Upgrade);
+                    preview.ApplyCardGain(option, targetTower.Faction);
+                    if (option.HasLoss)
+                    {
+                        // The normal preview is deterministic and mirrors the base
+                        // upgrade calculation. Runtime loss-suppression rules remain
+                        // an apply-time random outcome and are not rolled by the UI.
+                        preview.AddCut(option.LossAxis);
+                    }
+
+                    var gainBefore = AxisValue(targetTower, targetDefinition, targetTower.Upgrade, option.GainAxis);
+                    var gainAfter = AxisValue(targetTower, targetDefinition, preview, option.GainAxis);
+                    if (towerUpgradeChoiceGainValueBeforeTexts[i] != null)
+                    {
+                        towerUpgradeChoiceGainValueBeforeTexts[i].text =
+                            FormatTowerUpgradeCardAxisValue(option.GainAxis, targetDefinition, gainBefore);
+                        towerUpgradeChoiceGainValueBeforeTexts[i].gameObject.SetActive(true);
+                    }
+                    if (towerUpgradeChoiceGainValueAfterTexts[i] != null)
+                    {
+                        towerUpgradeChoiceGainValueAfterTexts[i].text =
+                            FormatTowerUpgradeCardAxisValue(option.GainAxis, targetDefinition, gainAfter);
+                        towerUpgradeChoiceGainValueAfterTexts[i].gameObject.SetActive(true);
+                    }
+                    if (towerUpgradeChoiceGainValueArrows[i] != null)
+                        towerUpgradeChoiceGainValueArrows[i].gameObject.SetActive(towerUpgradeChoiceGainValueArrows[i].sprite != null);
+                    if (towerUpgradeChoiceGainValueIcons[i] != null)
+                    {
+                        towerUpgradeChoiceGainValueIcons[i].sprite = TowerUpgradeAxisIcon(option.GainAxis, targetTower.Faction);
+                        towerUpgradeChoiceGainValueIcons[i].gameObject.SetActive(towerUpgradeChoiceGainValueIcons[i].sprite != null);
+                    }
+
+                    if (option.HasLoss)
+                    {
+                        var lossBefore = AxisValue(targetTower, targetDefinition, targetTower.Upgrade, option.LossAxis);
+                        var lossAfter = AxisValue(targetTower, targetDefinition, preview, option.LossAxis);
+                        if (towerUpgradeChoiceLossValueBeforeTexts[i] != null)
+                            towerUpgradeChoiceLossValueBeforeTexts[i].text =
+                                FormatTowerUpgradeCardAxisValue(option.LossAxis, targetDefinition, lossBefore);
+                        if (towerUpgradeChoiceLossValueAfterTexts[i] != null)
+                            towerUpgradeChoiceLossValueAfterTexts[i].text =
+                                FormatTowerUpgradeCardAxisValue(option.LossAxis, targetDefinition, lossAfter);
+                        if (towerUpgradeChoiceLossValueIcons[i] != null)
+                        {
+                            towerUpgradeChoiceLossValueIcons[i].sprite = TowerUpgradeAxisIcon(option.LossAxis, targetTower.Faction);
+                            towerUpgradeChoiceLossValueIcons[i].gameObject.SetActive(towerUpgradeChoiceLossValueIcons[i].sprite != null);
+                        }
+                        SetTowerUpgradeLossRowVisible(i, true);
+                    }
+                }
+            }
+        }
 
         private Sprite TowerUpgradeChoiceIllustration(AxisKind axis, TowerFaction faction)
                 {
@@ -570,14 +550,10 @@ namespace ChaosDice
                     if (!visible)
                     {
                         if (towerUpgradeChoiceIllustrations[index] != null) towerUpgradeChoiceIllustrations[index].gameObject.SetActive(false);
-                        if (towerUpgradeChoicePairIllustrations[index] != null) towerUpgradeChoicePairIllustrations[index].gameObject.SetActive(false);
-                        if (towerUpgradeChoiceLossIllustrations[index] != null) towerUpgradeChoiceLossIllustrations[index].gameObject.SetActive(false);
                         if (towerUpgradeChoiceGainValueIcons[index] != null) towerUpgradeChoiceGainValueIcons[index].gameObject.SetActive(false);
                         if (towerUpgradeChoiceLossValueIcons[index] != null) towerUpgradeChoiceLossValueIcons[index].gameObject.SetActive(false);
 
                         SetTowerUpgradeLossRowVisible(index, false);
-                        if (towerUpgradeChoiceSlashes[index] != null)
-                            towerUpgradeChoiceSlashes[index].gameObject.SetActive(false);
                     }
                 }
 
@@ -597,21 +573,21 @@ namespace ChaosDice
                     if (rankText == null) return;
 
                     rankText.gameObject.SetActive(visible);
-                    if (visible) rankText.text = $"누적 {picks}회";
+                    if (visible) rankText.text = $"\uC911\uCCA9 {picks}";
                 }
 
         private static string TowerUpgradeCardTitle(AxisKind axis, TowerFaction faction)
                 {
                     switch (axis)
                     {
-                        case AxisKind.D: return "강화 탄환";
-                        case AxisKind.S: return "속사 개조";
-                        case AxisKind.R: return "사거리 확장";
+                        case AxisKind.D: return "\uACF5\uACA9\uB825 \uAC15\uD654";
+                        case AxisKind.S: return "\uC5F0\uC0AC \uC18D\uB3C4";
+                        case AxisKind.R: return "\uC0AC\uAC70\uB9AC \uC99D\uAC00";
                         case AxisKind.M:
-                            if (faction == TowerFaction.Alley) return "치명타 각인";
-                            if (faction == TowerFaction.Sniper) return "관통 수";
-                            return "지속 의식";
-                        default: return "개체 강화";
+                            if (faction == TowerFaction.Alley) return "\uCE58\uBA85\uD0C0 \uAC01\uC778";
+                            if (faction == TowerFaction.Sniper) return "\uAD00\uD1B5 \uB300\uC0C1 \uC99D\uAC00";
+                            return "\uC7A5\uD310 \uC9C0\uC18D\uC2DC\uAC04 \uC99D\uAC00";
+                        default: return "\uD3EC\uD0D1 \uAC15\uD654";
                     }
                 }
 
@@ -677,14 +653,18 @@ namespace ChaosDice
                     {
                         var card = towerUpgradeCards[i] ?? FindChild(towerUpgradeChoiceRoot.transform, "ChoiceCard_" + i);
                         towerUpgradeCards[i] = card;
+                        var background = card != null ? card.GetComponent<Image>() : null;
+                        if (towerUpgradeChoiceBackgrounds[i] != background)
+                        {
+                            towerUpgradeChoiceBackgrounds[i] = background;
+                            // Keep the authored summon background when references are recached
+                            // while this same card is displaying the upgrade background.
+                            towerUpgradeChoiceDefaultBackgrounds[i] = background != null ? background.sprite : null;
+                        }
                         var header = FindChild(card != null ? card.transform : null, "CardHeader");
                         towerUpgradeChoiceTitleTexts[i] = FindFirstLabel(FindChild(header != null ? header.transform : null, "Title"));
                         towerUpgradeChoiceIllustrations[i] = FindChild(card != null ? card.transform : null, "GainIllustration_Pure")?.GetComponent<Image>();
-                        towerUpgradeChoicePairIllustrations[i] = FindChild(card != null ? card.transform : null, "GainIllustration_Pair")?.GetComponent<Image>();
 
-                        towerUpgradeChoiceLossIllustrations[i] = FindChild(card != null ? card.transform : null, "LossIllustration")?.GetComponent<Image>();
-                        var illustrationsGroup = FindChild(card != null ? card.transform : null, "IllustrationsGroup");
-                        towerUpgradeChoiceSlashes[i] = FindChild(illustrationsGroup != null ? illustrationsGroup.transform : null, "Slash")?.GetComponent<Image>();
                         var badge = FindChild(card != null ? card.transform : null, "RankBadgeArt");
                         towerUpgradeChoiceRankTexts[i] = FindFirstLabel(FindChild(badge != null ? badge.transform : null, "Text"));
                         towerUpgradeChoiceDescriptionTexts[i] = FindFirstLabel(FindChild(card != null ? card.transform : null, "Description"));
@@ -698,6 +678,21 @@ namespace ChaosDice
                         towerUpgradeChoiceLossValueAfterTexts[i] = FindFirstLabel(FindChild(card != null ? card.transform : null, "LossValueAfter"));
                     }
                 }
+
+        private void SetTowerUpgradeChoiceValueArrowSecondary(Image image)
+        {
+            if (image == null) return;
+            if (skin == null || skin.TowerUpgradeLossValueArrow == null)
+            {
+                Debug.LogError("TowerUpgrade choice secondary value arrow sprite is missing.");
+                return;
+            }
+
+            // This sprite already contains #554A39 pixels. A second brown tint
+            // multiplies those pixels and makes the displayed arrow too dark.
+            image.sprite = skin.TowerUpgradeLossValueArrow;
+            image.color = Color.white;
+        }
 
         private static void SetTowerUpgradeChoiceIllustration(Image image, Sprite sprite, bool visible)
         {

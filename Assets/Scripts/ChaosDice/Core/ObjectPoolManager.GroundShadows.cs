@@ -13,6 +13,7 @@ namespace ChaosDice
 
         private sealed class GroundShadow
         {
+            public float FootInset;
             public PooledView Owner;
             public RectTransform OwnerRect;
             public RectTransform Rect;
@@ -24,7 +25,7 @@ namespace ChaosDice
         private readonly Queue<GroundShadow> groundShadowPool = new Queue<GroundShadow>();
         private readonly List<GameObject> expiredGroundShadows = new List<GameObject>();
 
-        internal void ApplyGroundShadow(PooledView owner, RectTransform ownerRect, float pixelHeight, bool enabled)
+        internal void ApplyGroundShadow(PooledView owner, RectTransform ownerRect, float pixelHeight, bool enabled, float footInset = 0f)
         {
             if (!enabled)
             {
@@ -63,6 +64,7 @@ namespace ChaosDice
                 groundShadows.Add(owner.gameObject, shadow);
             }
 
+            shadow.FootInset = footInset;
             shadow.Rect.sizeDelta = Vector2.one * (pixelHeight * SHADOW_DIAMETER_RATIO);
             UpdateGroundShadow(shadow);
         }
@@ -99,7 +101,7 @@ namespace ChaosDice
         {
             shadow.Rect.gameObject.SetActive(!shadow.Owner.IsPickedUp);
             var rect = shadow.OwnerRect.rect;
-            var foot = shadow.OwnerRect.TransformPoint(new Vector3(rect.center.x, rect.yMin, 0f));
+            var foot = shadow.OwnerRect.TransformPoint(new Vector3(rect.center.x, rect.yMin + rect.height * shadow.FootInset, 0f));
             shadow.Rect.localPosition = shadowRoot.InverseTransformPoint(foot) + Vector3.up * SHADOW_Y_OFFSET;
         }
 

@@ -315,7 +315,7 @@ namespace ChaosDice
                 case "HOME":
                     return "\uBA54\uC778 \uB85C\uBE44";
                 case "ROLL TOWER":
-                    return "\uD0C0\uC6CC \uC0DD\uC131";
+                    return "\uCE74\uB4DC \uBF51\uAE30";
                 case "MERGE":
                     return "\uD569\uC131";
                 case "GAMBLE 40":
@@ -597,7 +597,7 @@ namespace ChaosDice
                     }
                 }
 
-        internal static string FormatSigned(int value)
+        internal static string FormatSigned(System.Numerics.BigInteger value)
         {
             return value >= 0 ? $"+{value:N0}" : value.ToString("N0");
         }

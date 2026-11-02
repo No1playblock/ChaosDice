@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using TMPro;
@@ -125,6 +126,10 @@ namespace ChaosDice
         [SerializeField] private Sprite alleyTowerSprite;
         [SerializeField] private Sprite sniperTowerSprite;
         [SerializeField] private Sprite witchTowerSprite;
+        [SerializeField, Tooltip("타워를 길게 눌러 옮길 때 모든 슬롯에 표시할 점선 테두리입니다.")]
+        private Sprite dragSlotIndicatorSprite;
+        [SerializeField, Min(0.1f), Tooltip("점선 목적지 슬롯 테두리의 월드 단위 크기입니다.")]
+        private float dragSlotIndicatorWorldSize = 1.18f;
         [SerializeField] private ObjectPoolManager objectPool;
         [SerializeField] private RuleDraftSystem rules;
         [SerializeField] private EconomySystem economy;
@@ -144,6 +149,16 @@ namespace ChaosDice
         public static event Action<TowerInstance> TowerUpgraded;
 
         public IReadOnlyList<TowerInstance> Towers => towers;
+        public BigInteger CurrentNetInvestment
+        {
+            get
+            {
+                var total = BigInteger.Zero;
+                for (var i = 0; i < towers.Count; i++)
+                    if (towers[i] != null) total += BigInteger.Max(0, towers[i].TotalInvested);
+                return total;
+            }
+        }
         public int Count => towers.Count;
         public int Capacity => SlotLayout.Count;
         public bool IsFull => Count == SlotLayout.Count;
@@ -152,6 +167,11 @@ namespace ChaosDice
         private void Awake()
         {
             EnsureSlotLayout();
+        }
+
+        private void OnDisable()
+        {
+            objectPool?.HideTowerDragSlotIndicators();
         }
 
 #if UNITY_EDITOR
@@ -185,6 +205,7 @@ namespace ChaosDice
         {
             upgradingSlot = -1;
             objectPool?.HideTowerRange();
+            objectPool?.HideTowerDragSlotIndicators();
             for (var i = 0; i < towers.Count; i++) ReleaseTowerView(towers[i]);
             towers.Clear();
             Array.Clear(slots, 0, slots.Length);
@@ -207,14 +228,30 @@ namespace ChaosDice
             return false;
         }
 
-        public bool RollRandomTower(int actualCost = 0)
+        public bool RollRandomTower(BigInteger actualCost = default)
         {
             if (!TryFindEmptySlot(out var slot)) return false;
-            GameCueBus.Emit(CueKind.GachaRoll, GetPlacementWorldBounds().center, variant: 0);
             var faction = definitions != null && definitions.Length > 0
                 ? definitions[UnityEngine.Random.Range(0, definitions.Length)].Faction
                 : (TowerFaction)UnityEngine.Random.Range(0, Enum.GetValues(typeof(TowerFaction)).Length);
-            AddTower(faction, slot, Mathf.Max(0, actualCost));
+            return TryAddTowerAtSlot(faction, slot, actualCost);
+        }
+
+        public bool TryAddTower(TowerFaction faction, BigInteger actualCost = default)
+        {
+            if (!TryFindEmptySlot(out var slot)) return false;
+            return TryAddTowerAtSlot(faction, slot, actualCost);
+        }
+
+        public bool TryAddTowerAtSlot(TowerFaction faction, int slot, BigInteger actualCost = default)
+        {
+            if (slot < 0 || slot >= slots.Length || slots[slot] != null)
+            {
+                return false;
+            }
+
+            GameCueBus.Emit(CueKind.GachaRoll, GetPlacementWorldBounds().center, variant: 0);
+            AddTower(faction, slot, BigInteger.Max(0, actualCost));
             return true;
         }
 
@@ -300,20 +337,10 @@ namespace ChaosDice
             return SlotLayout.SlotAtWorld(worldPosition, slotSnapRadius).HasValue;
         }
 
-        public int GetSellRefund(TowerInstance tower)
+        public BigInteger GetSellRefund(TowerInstance tower)
         {
             if (tower == null) return 0;
-            var rate = UpgradeTuning.SellRefundRate + (rules != null ? rules.SellRefundRateAdd : 0f);
-            var refund = Mathf.FloorToInt(Mathf.Max(0f, rate) * Mathf.Max(0, tower.TotalInvested));
-
-            // E7 / AC17: the effective sell refund must remain below the effective tower roll cost.
-            var rollCost = rules != null ? rules.CurrentTowerRollCost : 0;
-            if (rollCost > 0)
-            {
-                refund = Mathf.Min(refund, rollCost - 1);
-            }
-
-            return Mathf.Max(0, refund);
+            return rules != null ? rules.Preparation.SaleRefund(tower.TotalInvested,rules.HasRule(23)) : AugmentPreparationLedger.Sale(tower.TotalInvested,false);
         }
 
         public bool TrySellTower(int towerId)
@@ -325,7 +352,7 @@ namespace ChaosDice
         public DropResult ResolveDrop(int towerId, Vector2 dropWorldPosition)
         {
             var tower = FindTower(towerId);
-            if (tower == null || upgradingSlot == tower.Slot) return DropResult.Cancelled;
+            if (tower == null || upgradingSlot == tower.Slot || (rules != null && (rules.Preparation.HasPending || rules.Preparation.MixedPaymentPending))) return DropResult.Cancelled;
 
             var targetSlot = SlotLayout.SlotAtWorld(dropWorldPosition, slotSnapRadius);
             if (!targetSlot.HasValue || targetSlot.Value == tower.Slot) return DropResult.Cancelled;
@@ -353,6 +380,11 @@ namespace ChaosDice
             return DropResult.Moved;
         }
 
+        internal void SetUpgradePresentationOccluded(bool occluded)
+        {
+            if (objectPool != null) objectPool.UpgradePresentationOccluded = occluded;
+        }
+
         public bool TryBeginUpgrade(int slot)
         {
             if (upgradingSlot >= 0 || GetTowerAtSlot(slot) == null) return false;
@@ -363,7 +395,7 @@ namespace ChaosDice
             return true;
         }
 
-        public void EndUpgrade(int slot, bool confirmed, int paidCost)
+        public void EndUpgrade(int slot, bool confirmed, BigInteger paidCost, BigInteger creditedRefund = default)
         {
             if (slot != upgradingSlot) return;
             var tower = GetTowerAtSlot(slot);
@@ -372,9 +404,9 @@ namespace ChaosDice
                 if (confirmed)
                 {
                     tower.Tier++;
-                    tower.TotalInvested += Mathf.Max(0, paidCost);
+                    tower.TotalInvested += BigInteger.Max(0, paidCost - creditedRefund);
+                    rules?.SynchronizeBoardEconomy(economy != null ? (BigInteger)economy.Gold : rules.CurrentGold, CurrentNetInvestment);
                     RefreshTowerView(tower);
-                    objectPool?.PlayTierBadgePulse(tower.View);
                     TowerUpgraded?.Invoke(tower);
                 }
 
@@ -388,7 +420,7 @@ namespace ChaosDice
                 var upgradedRange = GetTowerRange(tower);
                 if (!Mathf.Approximately(upgradeStartRange, upgradedRange))
                 {
-                    objectPool?.PlayTowerRangeTransition(
+                    objectPool?.QueueTowerUpgradeRange(tower,
                         GetBaseBoundaryY(),
                         upgradeStartRange,
                         upgradedRange,
@@ -401,6 +433,13 @@ namespace ChaosDice
             upgradeStartRange = 0f;
         }
 
+        public void RefreshAfterAugmentGift(TowerInstance tower)
+        {
+            if (tower == null || FindTower(tower.Id) != tower) return;
+            RefreshTowerView(tower);
+            Changed?.Invoke();
+        }
+
         private void EnsureSlotLayout()
         {
             if (slotOffsets == null || slotOffsets.Length != SlotLayout.Count)
@@ -410,7 +449,7 @@ namespace ChaosDice
             SlotLayout.Configure(origin, slotOffsets);
         }
 
-        private void AddTower(TowerFaction faction, int slot, int actualCost)
+        private void AddTower(TowerFaction faction, int slot, BigInteger actualCost)
         {
             var tower = new TowerInstance
             {
@@ -425,6 +464,8 @@ namespace ChaosDice
             slots[slot] = tower;
             towers.Add(tower);
             var worldPosition = SlotLayout.WorldOf(slot);
+            rules?.Preparation.RecordPurchase(actualCost);
+            rules?.SynchronizeBoardEconomy(economy != null ? (BigInteger)economy.Gold : rules.CurrentGold, CurrentNetInvestment);
             CreateTowerView(tower);
             GameCueBus.Emit(CueKind.TowerSpawn, worldPosition, 1f, (int)faction);
             TowerSpawned?.Invoke(tower);
@@ -433,13 +474,19 @@ namespace ChaosDice
 
         private bool SellTower(TowerInstance tower)
         {
-            if (tower == null || tower.Slot < 0 || tower.Slot >= slots.Length || slots[tower.Slot] != tower) return false;
+            if (tower == null || tower.Slot < 0 || tower.Slot >= slots.Length || slots[tower.Slot] != tower || (rules != null && (rules.Preparation.HasPending || rules.Preparation.MixedPaymentPending))) return false;
             var refund = GetSellRefund(tower);
+            var feedbackBaseRefund = BigInteger.Max(0, GoldMath.FloorProduct(BigInteger.Max(0, tower.TotalInvested), UpgradeTuning.SellRefundRate));
+
             slots[tower.Slot] = null;
             towers.Remove(tower);
             rules?.RemoveTowerRuntime(tower.Id);
             ReleaseTowerView(tower);
+            var goldBeforeRefund = economy != null ? economy.Gold : 0;
+            rules?.SynchronizeBoardEconomy(economy != null ? (BigInteger)economy.Gold : rules.CurrentGold, CurrentNetInvestment);
             economy?.AddGold(refund);
+            rules?.Preparation.RecordSale((BigInteger)(economy != null ? economy.Gold : 0) - goldBeforeRefund);
+            if (economy != null) ResultFeedback.Publish(new ResultContribution(ResultResource.Gold, tower.Id, SlotLayout.WorldOf(tower.Slot), feedbackBaseRefund, economy.Gold - goldBeforeRefund));
             rules?.NotifyTowerSold(SlotLayout.WorldOf(tower.Slot));
             TowerRemoved?.Invoke(tower);
             Changed?.Invoke();
@@ -478,6 +525,7 @@ namespace ChaosDice
 
             objectPool.ApplyView(tower.View, sprite, color, labelText, GetTowerWorldPosition(tower), height, 3.2f, 20);
             objectPool.ConfigureTowerAnimator(tower.View, tower.Faction);
+            objectPool.BindTowerPresentation(tower);
             ConfigureTowerInput(tower);
             objectPool.SetViewSelected(tower.View, tower.Slot == upgradingSlot);
         }
@@ -491,7 +539,13 @@ namespace ChaosDice
         {
             var pooled = tower.View != null ? tower.View.GetComponent<PooledView>() : null;
             if (pooled == null) return;
-            pooled.ConfigureDrag(HandleTowerDropped, HandleTowerDragStarted, HandleTowerDragged, HandleTowerDragEnded);
+            pooled.ConfigureDrag(
+                HandleTowerDropped,
+                HandleTowerDragStarted,
+                HandleTowerDragged,
+                HandleTowerDragEnded,
+                HandleTowerLongPressed,
+                HandleTowerLongPressEnded);
             pooled.ConfigureClick(HandleTowerClicked);
         }
 
@@ -506,21 +560,54 @@ namespace ChaosDice
             var tower = FindTowerByView(view != null ? view.gameObject : null);
             if (tower != null && tower.Slot != upgradingSlot)
             {
+                ShowTowerDragSlotGuides();
                 ShowRangeForTower(tower);
                 Changed?.Invoke();
             }
         }
 
+        private void HandleTowerLongPressed(PooledView view)
+        {
+            var tower = FindTowerByView(view != null ? view.gameObject : null);
+            if (tower == null || tower.Slot == upgradingSlot)
+            {
+                return;
+            }
+
+            ShowTowerDragSlotGuides();
+            ShowRangeForTower(tower);
+            Changed?.Invoke();
+        }
+
         private void HandleTowerDragged(PooledView view, Vector2 localPosition)
         {
             var tower = FindTowerByView(view != null ? view.gameObject : null);
-            if (tower != null && tower.Slot != upgradingSlot) ShowRangeForTower(tower);
+            if (tower == null || tower.Slot == upgradingSlot)
+            {
+                return;
+            }
+
+            ShowRangeForTower(tower);
+            ShowTowerDragSlotGuides();
         }
 
         private void HandleTowerDragEnded(PooledView view)
         {
             objectPool?.HideTowerRange();
+            objectPool?.HideTowerDragSlotIndicators();
             Changed?.Invoke();
+        }
+
+        private void HandleTowerLongPressEnded(PooledView view)
+        {
+            objectPool?.HideTowerRange();
+            objectPool?.HideTowerDragSlotIndicators();
+            Changed?.Invoke();
+        }
+
+        private void ShowTowerDragSlotGuides()
+        {
+            objectPool?.ShowTowerDragSlotIndicators(dragSlotIndicatorSprite, dragSlotIndicatorWorldSize);
         }
 
         private bool HandleTowerDropped(PooledView view, Vector2 localPosition)

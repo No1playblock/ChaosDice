@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace ChaosDice
 {
-    public sealed class FactionTowerPrefabView : MonoBehaviour
+    public sealed partial class FactionTowerPrefabView : MonoBehaviour
     {
         public TowerFaction Faction;
         public Image BaseImage;
@@ -17,6 +17,44 @@ namespace ChaosDice
         public RuntimeAnimatorController AnimatorController;
         public float FireFlashRotation;
         public Color VfxColor = Color.white;
+
+        [SerializeField] private Vector2 preparationPosition;
+
+        /// <summary>Restores the authored front-facing preparation layout after combat.</summary>
+        public void RestorePreparationPose()
+        {
+            ResetSniperAim();
+            if (CatImage != null)
+            {
+                CatImage.rectTransform.anchoredPosition = preparationPosition;
+            }
+        }
+
+        // Runtime aiming selects shot geometry without rotating CatImage.
+        public bool AimSniperAt(Vector3 targetPosition)
+        {
+            if (Faction != TowerFaction.Sniper) return false;
+            if (CatImage == null || MuzzleAnchor == null || CatImage.transform.parent == null)
+            {
+                Debug.LogError("Sniper aiming requires CatImage and MuzzleAnchor.", this);
+                return false;
+            }
+
+            var cat = CatImage.transform;
+            var target = (Vector2)(cat.parent.InverseTransformPoint(targetPosition) - cat.localPosition);
+            sniperPose = SelectSniperPose(target);
+            return true;
+        }
+
+        public void ResetSniperAim()
+        {
+            ResetSniperDirectionalPose();
+        }
+
+        private void OnDisable()
+        {
+            ResetSniperAim();
+        }
 
         public PooledView BindRuntime()
         {

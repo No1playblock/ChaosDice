@@ -174,6 +174,21 @@ namespace ChaosDice
             return damagePerSecond;
         }
 
+        public bool HasSource(int enemyId, int sourceId)
+        {
+            if (!byEnemy.TryGetValue(enemyId, out var records)) return false;
+            foreach (var record in records) if (record.Key.SourceId == sourceId) return true;
+            return false;
+        }
+
+        public bool HasStopSource(int enemyId, int sourceId, bool except = false)
+        {
+            if (!byEnemy.TryGetValue(enemyId, out var records)) return false;
+            foreach (var record in records)
+                if (record.Key.Kind == StatusKind.Stop && (except ? record.Key.SourceId != sourceId : record.Key.SourceId == sourceId)) return true;
+            return false;
+        }
+
         public StatusKind GetActiveKinds(int enemyId)
         {
             if (!byEnemy.TryGetValue(enemyId, out var records))
@@ -188,6 +203,57 @@ namespace ChaosDice
             }
 
             return activeKinds;
+        }
+
+        public float GetRemaining(int enemyId, StatusKind kind)
+        {
+            if (!byEnemy.TryGetValue(enemyId, out var records)) return 0f;
+            var remaining = 0f;
+            foreach (var record in records) if (record.Key.Kind == kind) remaining = Mathf.Max(remaining, record.Entry.Remaining);
+            return remaining;
+        }
+
+        public float GetStopRemaining(int enemyId, int sourceId, bool except = false)
+        {
+            if (!byEnemy.TryGetValue(enemyId, out var records)) return 0f;
+            var remaining = 0f;
+            foreach (var record in records)
+                if (record.Key.Kind == StatusKind.Stop && (except ? record.Key.SourceId != sourceId : record.Key.SourceId == sourceId))
+                    remaining = Mathf.Max(remaining, record.Entry.Remaining);
+            return remaining;
+        }
+
+        public float GetCategoryMagnitude(int enemyId, StatusKind kind, StatusCategory category)
+        {
+            if (!byEnemy.TryGetValue(enemyId, out var records)) return 0f;
+            var magnitude = 0f;
+            foreach (var record in records)
+                if (record.Key.Kind == kind && record.Key.Category == category)
+                    magnitude = kind == StatusKind.Displace || kind == StatusKind.Dot ? magnitude + record.Entry.Magnitude : Mathf.Max(magnitude, record.Entry.Magnitude);
+            return magnitude;
+        }
+
+        public float GetCategoryRemaining(int enemyId, StatusKind kind, StatusCategory category, int sourceId = -1, bool except = false)
+        {
+            if (!byEnemy.TryGetValue(enemyId, out var records)) return 0f;
+            var remaining = 0f;
+            foreach (var record in records)
+                if (record.Key.Kind == kind && record.Key.Category == category && (sourceId < 0 || (except ? record.Key.SourceId != sourceId : record.Key.SourceId == sourceId)))
+                    remaining = Mathf.Max(remaining, record.Entry.Remaining);
+            return remaining;
+        }
+
+        public float GetSlowReduction(int enemyId)
+        {
+            if (!byEnemy.TryGetValue(enemyId, out var records)) return 0f;
+            var branch = 0f; var augment = 0f;
+            foreach (var record in records)
+                if (record.Key.Kind == StatusKind.Slow)
+                {
+                    if (record.Key.Category == StatusCategory.Branch) branch = Mathf.Max(branch, record.Entry.Magnitude);
+                    else augment = Mathf.Max(augment, record.Entry.Magnitude);
+                }
+            return 1f - (1f - branch) * (1f - augment);
         }
 
         public void Tick(float deltaTime)

@@ -52,6 +52,9 @@ namespace ChaosDice
         private Coroutine bossLayerRoutine;
         private BgmTrack currentTrack;
         private float fieldLoopTargetVolume;
+        private float dangerLoopTargetVolume;
+        private bool dangerActive;
+        private const float RuleClaimDelay = 0.45f;
 
         public BgmTrack CurrentTrack => currentTrack;
         public bool IsBossLayerActive { get; private set; }
@@ -188,6 +191,7 @@ namespace ChaosDice
         private void Update()
         {
             UpdateFieldLoopVolume(Time.unscaledDeltaTime);
+            UpdateDangerLoopVolume(Time.unscaledDeltaTime);
             for (var i = activePitchedSources.Count - 1; i >= 0; i--)
             {
                 var source = activePitchedSources[i];
@@ -287,6 +291,13 @@ namespace ChaosDice
 
         private void HandleGameCue(in GameCueSignal signal)
         {
+            // Branch selection also emits TowerUpgrade; it has one audible result.
+            if (signal.Kind == CueKind.BranchPick) return;
+            if (signal.Kind == CueKind.RuleClaim)
+            {
+                StartCoroutine(PlayRuleClaimAfterSelection());
+                return;
+            }
             if (signal.Kind == CueKind.DangerState)
             {
                 HandleDangerState(signal.Variant);
@@ -325,7 +336,8 @@ namespace ChaosDice
 
         private void HandleRuleTel(RuleTelSignal signal)
         {
-            if (signal.Kind == TelKind.None)
+            var variant = GetRuleTelVariant(signal.Kind);
+            if (variant < 0)
             {
                 return;
             }
@@ -334,7 +346,35 @@ namespace ChaosDice
                 CueKind.RuleTel,
                 Vector2.zero,
                 magnitude: signal.Magnitude,
-                variant: (int)signal.Kind);
+                variant: variant);
+        }
+
+        internal static int GetRuleTelVariant(TelKind kind)
+        {
+            switch (kind)
+            {
+                case TelKind.Strike:
+                case TelKind.Burst:
+                case TelKind.Status: return 0;
+                case TelKind.Gold:
+                case TelKind.Payout:
+                case TelKind.Spawn: return 1;
+                case TelKind.Chain:
+                case TelKind.Empower:
+                case TelKind.Guard: return 2;
+                default: return -1;
+            }
+        }
+
+        private IEnumerator PlayRuleClaimAfterSelection()
+        {
+            // Tier selection lasts up to 0.42s; claim plays at profile absorption.
+            yield return new WaitForSecondsRealtime(RuleClaimDelay);
+            if (settings != null && settings.CueCatalog != null &&
+                settings.CueCatalog.TryGet(CueKind.RuleClaim, 0, out var entry))
+            {
+                PlayEntry(in entry, 1f);
+            }
         }
 
         internal static float GetRuleTelVolume(float magnitude)
@@ -353,8 +393,9 @@ namespace ChaosDice
         }
 
 
-        private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
+        private void HandleGambleResolved(YahtzeeRank rank, System.Numerics.BigInteger stake, System.Numerics.BigInteger payout, bool isLive)
         {
+            if (GameLoopManager.IsOpenGambleResolutionInProgress) return;
             if (rank != YahtzeeRank.Yahtzee)
             {
                 GameCueBus.Emit(CueKind.HandResolve, Vector2.zero, magnitude: HandResolveMagnitude, variant: (int)rank);
@@ -385,6 +426,8 @@ namespace ChaosDice
                     RequestTrack(BgmTrack.Combat);
                     break;
                 case GameState.GameOver:
+                    HandleDangerState(0);
+                    HandleFieldLoopState(0);
                     SetBossLayer(false, true);
                     RequestTrack(BgmTrack.GameOver);
                     break;
@@ -409,7 +452,7 @@ namespace ChaosDice
 
         private void PlayClip(AudioClip clip, ThrottleGroup group, float volume, float pitch, int priority)
         {
-            if (clip == null)
+            if (clip == null || (settings != null && settings.IsSfxClipMuted(clip)))
             {
                 return;
             }
@@ -616,6 +659,9 @@ namespace ChaosDice
 
         private void StopAllSources()
         {
+            dangerActive = false;
+            dangerLoopTargetVolume = 0f;
+            fieldLoopTargetVolume = 0f;
             bgmSourceA?.Stop();
             bgmSourceB?.Stop();
             bossLayerSource?.Stop();
@@ -634,13 +680,15 @@ namespace ChaosDice
             Initialize();
             if (variant > 0)
             {
+                if (dangerActive) return;
                 if (settings == null)
                 {
                     return;
                 }
 
+                dangerActive = true;
                 PlayClip(settings.DangerEnter, ThrottleGroup.None, 1f, 1f, 0);
-                if (settings.DangerLoop == null)
+                if (settings.DangerLoop == null || settings.IsSfxClipMuted(settings.DangerLoop))
                 {
                     return;
                 }
@@ -649,22 +697,33 @@ namespace ChaosDice
                 {
                     dangerLoopSource.clip = settings.DangerLoop;
                 }
-                dangerLoopSource.volume = 1f;
+                dangerLoopTargetVolume = 1f;
                 if (!dangerLoopSource.isPlaying)
                 {
+                    dangerLoopSource.volume = 0f;
                     dangerLoopSource.Play();
                 }
                 return;
             }
 
-            dangerLoopSource?.Stop();
+            dangerActive = false;
+            dangerLoopTargetVolume = 0f;
+        }
+
+        private void UpdateDangerLoopVolume(float deltaTime)
+        {
+            if (dangerLoopSource == null || !dangerLoopSource.isPlaying) return;
+            dangerLoopSource.volume = Mathf.MoveTowards(dangerLoopSource.volume,
+                dangerLoopTargetVolume, Mathf.Max(0f, deltaTime) / FieldLoopFade);
+            if (dangerLoopTargetVolume <= 0f && dangerLoopSource.volume <= 0f)
+                dangerLoopSource.Stop();
         }
 
         private void HandleFieldLoopState(int activeFieldCount)
         {
             Initialize();
             fieldLoopTargetVolume = GetFieldLoopVolume(activeFieldCount);
-            if (fieldLoopTargetVolume <= 0f || settings == null || settings.FieldLoop == null)
+            if (fieldLoopTargetVolume <= 0f || settings == null || settings.FieldLoop == null || settings.IsSfxClipMuted(settings.FieldLoop))
             {
                 return;
             }

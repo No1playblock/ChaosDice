@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -50,6 +51,7 @@ namespace ChaosDice
         private int comboStreak;
         private int lossStreak;
         private float betSizeLossCarry;
+        private BigDyadic? extendedBetSizeLossCarry;
         private bool ultimatePendingResolution;
         private bool pendingLuckyUltimateRefund;
         private bool pendingOttugiRevive;
@@ -305,7 +307,7 @@ namespace ChaosDice
             result.Rank = goldenLadder ? YahtzeeRank.Yahtzee : PromoteRank(result.Rank, pendingRankLadderSteps);
             result.Pattern = YahtzeeGambleSystem.GetPatternName(result.Rank);
             result.Multiplier = YahtzeeGambleSystem.GetMultiplier(result.Rank);
-            result.Payout = Mathf.RoundToInt(result.Stake * result.Multiplier);
+            result.Payout = GoldMath.RoundProduct(result.Stake, result.Multiplier);
             pendingRankLadderUses = 0;
             pendingRankLadderSteps = 0;
             Changed?.Invoke();
@@ -320,16 +322,20 @@ namespace ChaosDice
             {
                 case CommanderArchetype.BetSize:
                     var balance = result.BalanceBeforeStake;
-                    var ratio = balance > 0 ? Mathf.Clamp01(result.Stake / (float)balance) : 0f;
+                    var ratio = balance > 0 ? Mathf.Clamp01(GoldMath.Ratio(result.Stake, balance)) : 0f;
                     AddCharge(ratio * GetRankedValue("passive_b", 0f, 0.013f, 0.025f, 0.038f, 0.051f, 0.064f), false);
                     if (pendingPayoutMultiplierUses > 0)
                     {
                         if (YahtzeeGambleSystem.GetMultiplier(result.Rank) >= 1f)
                         {
-                            result.Payout = Mathf.RoundToInt(result.Payout * pendingPayoutMultiplier);
+                            result.Payout = GoldMath.RoundProduct(result.Payout, pendingPayoutMultiplier);
+                            result.IncomeTrace?.Multiply(pendingPayoutMultiplier);
+                            result.QuotedMultiplier = (result.QuotedMultiplier ?? result.Multiplier) * pendingPayoutMultiplier;
                             if (gamble != null && gamble.RollChance(GetRankedValue("ultimate_c", 0f, 0.06f, 0.13f, 0.19f, 0.25f, 0.32f)))
                             {
-                                result.Payout += Mathf.RoundToInt(result.Stake * BetSizeVaultBonus);
+                                result.Payout += GoldMath.RoundProduct(result.Stake, BetSizeVaultBonus);
+                                result.IncomeTrace?.Add(GoldMath.RoundProduct(result.Stake, BetSizeVaultBonus));
+                                result.QuotedMultiplier = (result.QuotedMultiplier ?? result.Multiplier) + BetSizeVaultBonus;
                             }
                         }
 
@@ -360,17 +366,20 @@ namespace ChaosDice
                     break;
 
                 case CommanderArchetype.Downside when pendingLossGuard:
-                    var rawLoss = Mathf.Max(0, result.Stake - result.Payout);
+                    var rawLoss = BigInteger.Max(0, result.Stake - result.Payout);
                     var baseReturn = result.Payout + result.Refund;
-                    var profitFloor = result.Stake + Mathf.RoundToInt(result.Stake * GetRankedValue("ultimate_a", 0f, 0.11f, 0.23f, 0.34f, 0.46f, 0.57f));
+                    var profitFloor = result.Stake + GoldMath.RoundProduct(result.Stake, GetRankedValue("ultimate_a", 0f, 0.11f, 0.23f, 0.34f, 0.46f, 0.57f));
                     var reversal = rawLoss;
+                    var traceReversal = false;
                     if (rawLoss > 0 && gamble != null && gamble.RollChance(GetRankedValue("ultimate_c", 0f, 0.04f, 0.07f, 0.11f, 0.14f, 0.18f)))
                     {
-                        reversal = Mathf.RoundToInt(rawLoss * NojangReversalMult);
+                        reversal = GoldMath.RoundProduct(rawLoss, NojangReversalMult);
+                        traceReversal = true;
                     }
 
-                    var targetReturn = Mathf.Max(baseReturn, Mathf.Max(profitFloor, result.Payout + reversal));
-                    result.Refund = Mathf.Max(0, targetReturn - result.Payout);
+                    var targetReturn = BigInteger.Max(baseReturn, BigInteger.Max(profitFloor, result.Payout + reversal));
+                    result.Refund = BigInteger.Max(0, targetReturn - result.Payout);
+                    result.IncomeTrace?.Guard(profitFloor, traceReversal, NojangReversalMult);
                     if (rawLoss > 0)
                     {
                         AddCharge(UltimateChargeMax * GetRankedValue("ultimate_b", 0f, 0.14f, 0.28f, 0.42f, 0.56f, 0.70f), false);
@@ -401,6 +410,9 @@ namespace ChaosDice
             }
 
             UpdateDisplayedMultiplier(result);
+            // Native commander arithmetic can overwrite/compound the already augmented
+            // payout/refund. No native baseline ledger exists for this path yet.
+            if (changed) result.HasFeedbackBaseReturn = false;
             if (changed) Changed?.Invoke();
         }
 
@@ -417,9 +429,9 @@ namespace ChaosDice
         }
 
 
-        public GambleResult PreviewSettlement(int stake, YahtzeeRank rank, RuleDraftSystem rules, IReadOnlyList<int> diceValues = null, int balanceBeforeStake = 0)
+        public GambleResult PreviewSettlement(BigInteger stake, YahtzeeRank rank, RuleDraftSystem rules, IReadOnlyList<int> diceValues = null, BigInteger balanceBeforeStake = default)
         {
-            stake = Mathf.Max(1, stake);
+            stake = BigInteger.Max(1, stake);
             var previewRank = commander != null && commander.Archetype == CommanderArchetype.Jackpot && pendingRankLadderUses > 0
                 ? PromoteRank(rank, pendingRankLadderSteps)
                 : rank;
@@ -427,13 +439,16 @@ namespace ChaosDice
             {
                 Rank = previewRank,
                 Stake = stake,
-                BalanceBeforeStake = Mathf.Max(stake, balanceBeforeStake),
+                BalanceBeforeStake = BigInteger.Max(stake, balanceBeforeStake > 0 ? balanceBeforeStake : rules != null ? rules.CurrentGold : stake),
                 Pattern = YahtzeeGambleSystem.GetPatternName(previewRank),
                 Multiplier = YahtzeeGambleSystem.GetMultiplier(previewRank),
+                QuotedMultiplier = YahtzeeGambleSystem.GetMultiplier(previewRank),
                 Payout = YahtzeeGambleSystem.CalculatePayout(stake, previewRank),
                 Dice = CopyDice(diceValues)
             };
 
+            result.FeedbackBaseReturn = result.ReturnAmount;
+            result.HasFeedbackBaseReturn = commander == null;
             rules?.PreviewGambleSettlement(result);
             if (commander == null)
             {
@@ -441,23 +456,24 @@ namespace ChaosDice
                 return result;
             }
 
-            ApplyPassive(result);
+            ApplyPassive(result, false);
             if (commander.Archetype == CommanderArchetype.BetSize && pendingPayoutMultiplierUses > 0
                 && YahtzeeGambleSystem.GetMultiplier(result.Rank) >= 1f)
             {
-                result.Payout = Mathf.RoundToInt(result.Payout * pendingPayoutMultiplier);
+                result.Payout = GoldMath.RoundProduct(result.Payout, pendingPayoutMultiplier);
+                result.QuotedMultiplier = (result.QuotedMultiplier ?? result.Multiplier) * pendingPayoutMultiplier;
             }
             else if (commander.Archetype == CommanderArchetype.Downside && pendingLossGuard)
             {
-                var profitFloor = result.Stake + Mathf.RoundToInt(result.Stake * GetRankedValue("ultimate_a", 0f, 0.11f, 0.23f, 0.34f, 0.46f, 0.57f));
-                result.Refund = Mathf.Max(result.Refund, profitFloor - result.Payout);
+                var profitFloor = result.Stake + GoldMath.RoundProduct(result.Stake, GetRankedValue("ultimate_a", 0f, 0.11f, 0.23f, 0.34f, 0.46f, 0.57f));
+                result.Refund = BigInteger.Max(result.Refund, profitFloor - result.Payout);
             }
 
             UpdateDisplayedMultiplier(result);
             return result;
         }
 
-        private void HandleGambleResolved(YahtzeeRank rank, int stake, int payout, bool isLive)
+        private void HandleGambleResolved(YahtzeeRank rank, BigInteger stake, BigInteger payout, bool isLive)
         {
             var bonusCharge = 0f;
             if (commander != null)
@@ -472,7 +488,7 @@ namespace ChaosDice
                         // when payout reaches the stake, the player did not lose gold on that gamble.
                         if (payout < stake)
                         {
-                            bonusCharge = ((stake - payout) / 100f) * GetRankedValue("passive_b", 0f, 0.04f, 0.08f, 0.11f, 0.15f, 0.19f);
+                            bonusCharge = ((float)(stake - payout) / 100f) * GetRankedValue("passive_b", 0f, 0.04f, 0.08f, 0.11f, 0.15f, 0.19f);
                             lossStreak++;
                         }
                         else
@@ -506,33 +522,44 @@ namespace ChaosDice
             AddCharge(ChargePerGamble + bonusCharge);
         }
 
-        private bool ApplyPassive(GambleResult result)
+        private bool ApplyPassive(GambleResult result, bool commitState = true)
         {
             switch (commander.Archetype)
             {
                 case CommanderArchetype.BetSize:
                     var rankMultiplier = YahtzeeGambleSystem.GetMultiplier(result.Rank);
                     var carryRate = GetRankedValue("passive_c", 0f, 0.004f, 0.007f, 0.011f, 0.014f, 0.018f);
-                    if (rankMultiplier < 1f)
-                    {
-                        betSizeLossCarry += result.Stake * carryRate;
-                        return carryRate > 0f;
-                    }
+                    if (rankMultiplier < 1f && commitState) AccumulateLossCarry(result.Stake, carryRate);
+                    if (result.Rank == YahtzeeRank.None) return carryRate > 0f;
 
-                    var effectiveStake = result.Stake + Mathf.RoundToInt(betSizeLossCarry);
-                    betSizeLossCarry = 0f;
-                    var balanceBeforeStake = Mathf.Max(result.Stake, result.BalanceBeforeStake);
-                    var ratio = Mathf.Clamp01(result.Stake / (float)balanceBeforeStake);
+                    var effectiveStake = result.Stake;
+                    if (rankMultiplier >= 1f)
+                    {
+                        effectiveStake += (extendedBetSizeLossCarry ?? (BigDyadic)betSizeLossCarry).RoundToEven();
+                        if (commitState)
+                        {
+                            betSizeLossCarry = 0f;
+                            extendedBetSizeLossCarry = null;
+                        }
+                    }
+                    var balanceBeforeStake = BigInteger.Max(result.Stake, result.BalanceBeforeStake);
+                    var ratio = Mathf.Clamp01(GoldMath.Ratio(result.Stake, balanceBeforeStake));
                     var coeff = GetRankedValue("passive_a", BetSizeRatioCoeff, 0.084f, 0.088f, 0.093f, 0.097f, 0.101f);
                     var bonus = coeff * ratio;
-                    result.Payout = Mathf.RoundToInt(effectiveStake * (rankMultiplier + bonus));
+                    var basePayout = GoldMath.RoundProduct(effectiveStake, rankMultiplier + bonus);
+                    result.Payout = result.RulePayoutFactor == 1f ? basePayout : GoldMath.RoundProduct(basePayout, result.RulePayoutFactor);
+                    if (commitState) result.IncomeTrace?.Rebase(basePayout);
+                    result.QuotedMultiplier = GoldMath.Ratio(effectiveStake, result.Stake) * (rankMultiplier + bonus) * result.RulePayoutFactor;
                     return bonus > 0f || effectiveStake != result.Stake;
 
                 case CommanderArchetype.Jackpot when result.Rank == YahtzeeRank.Yahtzee || result.Rank == YahtzeeRank.FourOfAKind:
                     AddPayoutMultiplier(result, GetRankedValue("passive_a", LuckyPassiveBonus, 0.33f, 0.35f, 0.38f, 0.41f, 0.43f));
                     if (result.Rank == YahtzeeRank.Yahtzee)
                     {
-                        result.Payout += Mathf.RoundToInt(result.Stake * GetRankedValue("passive_c", 0f, 0.15f, 0.29f, 0.43f, 0.58f, 0.72f));
+                        var luckyBonus = GetRankedValue("passive_c", 0f, 0.15f, 0.29f, 0.43f, 0.58f, 0.72f);
+                        result.Payout += GoldMath.RoundProduct(result.Stake, luckyBonus);
+                        if (commitState) result.IncomeTrace?.Add(GoldMath.RoundProduct(result.Stake, luckyBonus));
+                        result.QuotedMultiplier = (result.QuotedMultiplier ?? result.Multiplier) + luckyBonus;
                     }
 
                     return true;
@@ -546,7 +573,9 @@ namespace ChaosDice
                 case CommanderArchetype.Combo when result.Payout > 0:
                     var step = GetRankedValue("passive_a", BeongaeStreakStep, 0.074f, 0.077f, 0.081f, 0.084f, 0.088f);
                     var comboBonus = step * comboStreak * (pendingBeongaeStorm ? BeongaeStormMult : 1f);
-                    result.Payout = Mathf.RoundToInt(result.Payout * (1f + comboBonus));
+                    result.Payout = GoldMath.RoundProduct(result.Payout, (1f + comboBonus));
+                    if (commitState) result.IncomeTrace?.Multiply(1f + comboBonus);
+                    result.QuotedMultiplier = (result.QuotedMultiplier ?? result.Multiplier) * (1f + comboBonus);
                     return comboBonus > 0f;
 
                 default:
@@ -622,13 +651,28 @@ namespace ChaosDice
         private static void AddPayoutMultiplier(GambleResult result, float bonus)
         {
             if (bonus <= 0f) return;
-            result.Payout += Mathf.RoundToInt(result.Stake * bonus);
+            result.Payout += GoldMath.RoundProduct(result.Stake, bonus);
+            result.IncomeTrace?.Add(GoldMath.RoundProduct(result.Stake, bonus));
+            result.QuotedMultiplier = (result.QuotedMultiplier ?? result.Multiplier) + bonus;
+        }
+
+        private void AccumulateLossCarry(BigInteger stake, float rate)
+        {
+            if (!extendedBetSizeLossCarry.HasValue && stake >= 0 && stake <= int.MaxValue)
+            {
+                var legacy = betSizeLossCarry + (int)stake * rate;
+                if (!float.IsInfinity(legacy) && !float.IsNaN(legacy) && (double)legacy < int.MaxValue)
+                { betSizeLossCarry = legacy; return; }
+            }
+            extendedBetSizeLossCarry = (extendedBetSizeLossCarry ?? (BigDyadic)betSizeLossCarry) + (BigDyadic)stake * rate;
         }
 
         private static void UpdateDisplayedMultiplier(GambleResult result)
         {
-            result.Payout = Mathf.Max(0, result.Payout);
-            result.Multiplier = result.Stake > 0 ? result.Payout / (float)result.Stake : 0f;
+            if (!result.QuotedMultiplier.HasValue) result.QuotedMultiplier = result.Multiplier;
+            result.Payout = BigInteger.Max(0, result.Payout);
+            result.IncomeTrace?.ClampPayout();
+            result.Multiplier = result.Stake > 0 ? GoldMath.Ratio(result.Payout, result.Stake) : 0f;
         }
 
         private static int[] CopyDice(IReadOnlyList<int> diceValues)
@@ -677,7 +721,8 @@ namespace ChaosDice
                 return;
             }
 
-            result.Refund = Mathf.Max(result.Refund, Mathf.RoundToInt(loss * Mathf.Clamp01(refundRate)));
+            result.Refund = BigInteger.Max(result.Refund, GoldMath.RoundProduct(loss, Mathf.Clamp01(refundRate)));
+            result.IncomeTrace?.Refund(refundRate);
         }
 
         private void ClearPendingEffects()
@@ -696,6 +741,7 @@ namespace ChaosDice
             pendingBeongaeStorm = false;
             pendingComboIncrement = 0;
             betSizeLossCarry = 0f;
+            extendedBetSizeLossCarry = null;
             ultimatePendingResolution = false;
         }
 

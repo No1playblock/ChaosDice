@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using TMPro;
@@ -5,7 +6,7 @@ using UnityEngine;
 
 namespace ChaosDice
 {
-    public sealed class WaveSystem : MonoBehaviour
+    public sealed partial class WaveSystem : MonoBehaviour
     {
         private static readonly int[] RuleDraftWaveSchedule = { 1, 7, 15, 20 };
         // GDD #12 R6b round boundary. Reset source for the Yahtzee gamble hard cap (#11 R14/F5).
@@ -19,13 +20,12 @@ namespace ChaosDice
         internal const float LaneSpeedBase = 0.085f;
         internal const float BaseSpawnInterval = 0.8f;
         internal const float BOSS_LEAD_DELAY = 2.0f;
-        internal const float HIT_FLASH_DURATION = 0.12f;
-        internal static readonly Color HIT_FLASH_COLOR = new Color32(0xD8, 0x20, 0x00, 0xFF);
-        internal const float HIT_FLASH_STRENGTH = 0.85f;
+        internal const float HIT_FLASH_DURATION = 0.08f;
+        internal static readonly Color HIT_FLASH_COLOR = new Color32(250, 250, 250, 230);
 
         public static IReadOnlyList<int> RuleDraftWaves => RuleDraftWaveSchedule;
 
-        public static bool IsRuleDraftWave(int waveNumber)
+        public static bool IsRuleDraftWave(BigInteger waveNumber)
         {
             for (var i = 0; i < RuleDraftWaveSchedule.Length; i++)
             {
@@ -39,15 +39,15 @@ namespace ChaosDice
         }
 
         /// <summary>Returns the one-based round index for W1-W5, W6-W10, and so on.</summary>
-        public static int RoundIndex(int waveNumber)
+        public static BigInteger RoundIndex(BigInteger waveNumber)
         {
-            return ((Mathf.Max(1, waveNumber) - 1) / RoundLength) + 1;
+            return ((BigInteger.Max(1, waveNumber) - 1) / RoundLength) + 1;
         }
 
         /// <summary>Returns whether the wave is the first wave of its five-wave round.</summary>
-        public static bool IsRoundBoundary(int waveNumber)
+        public static bool IsRoundBoundary(BigInteger waveNumber)
         {
-            return (Mathf.Max(1, waveNumber) - 1) % RoundLength == 0;
+            return (BigInteger.Max(1, waveNumber) - 1) % RoundLength == 0;
         }
 
         public const float DefaultSpawnY = 4.55f;
@@ -62,6 +62,11 @@ namespace ChaosDice
         private const int RaccoonWalkFrameCount = 5;
         private const int CoyoteWalkFrameCount = 8;
 
+        // Foot contact insets relative to each authored visual height (squirrel stays unchanged).
+        [SerializeField] private float pigeonShadowFootInset = 0.12f;
+        [SerializeField] private float raccoonShadowFootInset = 0.04f;
+        [SerializeField] private float coyoteShadowFootInset = 0.14f;
+        private float ShadowFootInset(EnemyArchetype kind) => kind == EnemyArchetype.Runner ? 0f : kind == EnemyArchetype.Brute ? raccoonShadowFootInset : kind == EnemyArchetype.Boss ? coyoteShadowFootInset : pigeonShadowFootInset;
         [SerializeField] private Sprite enemySprite;
         [SerializeField] private Sprite[] pigeonWalkSprites = new Sprite[PigeonWalkFrameCount];
         [SerializeField] private Sprite[] squirrelWalkSprites = new Sprite[SquirrelWalkFrameCount];
@@ -76,25 +81,29 @@ namespace ChaosDice
         private readonly List<EnemyRuntime> enemies = new List<EnemyRuntime>();
         private readonly List<EnemyRuntime> healthBarCandidates = new List<EnemyRuntime>(EnemyHealthBarCapacity);
         private WaveDefinition currentWave;
+        private WaveSpawnCursor spawnCursor;
         private float spawnTimer;
-        private int spawned;
+        private System.Numerics.BigInteger spawned;
         private int nextEnemyId = 1;
         private bool running;
         private float cachedBaseBoundaryY;
         private bool hasCachedBaseBoundary;
+        private Vector2Int cachedBoundaryScreenSize;
         private EnemyStatusSystem status;
+        private TowerCombat statusCombat;
         private Func<int> gameSpeedProvider = () => 1;
 
         public static event Action Changed;
         public static event Action<EnemyRuntime> EnemyKilled;
         public static event Action<EnemyRuntime> EnemyLeaked;
         public static event Action<WaveDefinition> WaveCleared;
-        public static event Action<WaveSystem, int, int> SpawnProgressed;
-        public static event Action<int> RoundBoundaryReached;
+        public static event Action<WaveSystem, System.Numerics.BigInteger, System.Numerics.BigInteger> SpawnProgressed;
+        public static event Action<BigInteger> RoundBoundaryReached;
 
         private void Awake()
         {
             status = GetComponent<EnemyStatusSystem>();
+            statusCombat=GetComponent<TowerCombat>();
             if (status == null)
             {
                 status = gameObject.AddComponent<EnemyStatusSystem>();
@@ -120,6 +129,7 @@ namespace ChaosDice
 
             var uiPosition = entityLayerRoot.InverseTransformPoint(baseBoundaryLine.position);
             cachedBaseBoundaryY = ObjectPoolManager.UiToWorldPosition(uiPosition).y;
+            cachedBoundaryScreenSize = new Vector2Int(Screen.width, Screen.height);
             hasCachedBaseBoundary = true;
             return true;
         }
@@ -144,11 +154,11 @@ namespace ChaosDice
 
         public IReadOnlyList<EnemyRuntime> Enemies => enemies;
         public bool IsRunning => running;
-        public int Spawned => spawned;
-        public int TargetCount => currentWave != null && currentWave.SpawnQueue != null ? currentWave.SpawnQueue.Length : 0;
-        public int CurrentWaveNumber => currentWave != null ? currentWave.WaveNumber : 0;
+        public System.Numerics.BigInteger Spawned => spawned;
+        public System.Numerics.BigInteger TargetCount => currentWave != null && currentWave.SpawnPlan != null ? currentWave.SpawnPlan.Count : 0;
+        public BigInteger CurrentWaveNumber => currentWave != null ? currentWave.WaveNumber : 0;
 
-        internal static void EmitRoundBoundary(int roundIndex)
+        internal static void EmitRoundBoundary(BigInteger roundIndex)
         {
             RoundBoundaryReached?.Invoke(roundIndex);
         }
@@ -194,25 +204,26 @@ namespace ChaosDice
 
             enemies.Clear();
             currentWave = null;
+            spawnCursor = null;
+            coldSnapRemaining = 0f;
+            if (spikeFieldVisual != null) spikeFieldVisual.gameObject.SetActive(false);
             status?.PurgeAll();
             spawned = 0;
             running = false;
             Changed?.Invoke();
         }
 
-        public void BeginWave(int waveNumber)
+        public void BeginWave(BigInteger waveNumber)
         {
+            coldSnapRemaining = 0f;
             currentWave = ChaosDiceDefaults.CreateWave(waveNumber);
+            spawnCursor = currentWave.SpawnPlan.CreateCursor();
             status?.PurgeAll();
-            GameCueBus.Emit(CueKind.WaveStart, Vector2.zero, variant: waveNumber);
-            if (ChaosDiceDefaults.IsSpikeWave(waveNumber))
-            {
-                GameCueBus.Emit(CueKind.SpikeWarn, Vector2.zero);
-            }
+            GameCueBus.EmitWave(CueKind.WaveStart, Vector2.zero, waveNumber);
             spawned = 0;
             spawnTimer = 0f;
             running = true;
-            if (currentWave.SpawnQueue.Length > 0)
+            if (TargetCount > 0)
             {
                 SpawnEnemy();
                 if (currentWave.Kind == WaveKind.Boss)
@@ -224,26 +235,34 @@ namespace ChaosDice
             Changed?.Invoke();
         }
 
-        public int DamageAllEnemiesByMaxHpRatio(float ratio)
+        public int DamageAllEnemiesByMaxHpRatio(float ratio, int visualRuleId = 0)
         {
             var hitCount = 0;
             for (var i = enemies.Count - 1; i >= 0; i--)
             {
                 var enemy = enemies[i];
                 if (enemy == null || enemy.Definition == null) continue;
-                if (DamageEnemy(enemy, enemy.Definition.MaxHp * ratio)) hitCount++;
+                var position = enemy.Position;
+                var damage = enemy.Definition.ExactMaxHp * ratio;
+                  var feedbackDamage = BigDyadic.Min(BigDyadic.Max(0, enemy.Hp), BigDyadic.Max(0, damage)).ToSingle();
+                if (DamageEnemy(enemy, damage))
+                {
+                    hitCount++;
+                    if (visualRuleId != 0 && feedbackDamage > 0) RuleCombatVisuals.Publish(new RuleCombatVisualSignal(visualRuleId, position, GetInstanceID(), enemy.Id, 0, RuleCombatVisuals.NextAttack()));
+                    ResultFeedback.Publish(new ResultContribution(ResultResource.Damage, enemy.Id, position, 0f, feedbackDamage));
+                }
             }
             return hitCount;
         }
 
-        public bool DamageEnemy(EnemyRuntime enemy, float damage)
+        public bool DamageEnemy(EnemyRuntime enemy, BigDyadic damage, bool showHitFeedback = true)
         {
             if (enemy == null || !enemies.Contains(enemy))
             {
                 return false;
             }
 
-            var appliedDamage = Mathf.Max(0f, damage);
+            var appliedDamage = BigDyadic.Max(0, damage);
             enemy.Hp -= appliedDamage;
             if (enemy.Hp <= 0f)
             {
@@ -251,12 +270,13 @@ namespace ChaosDice
             }
             else
             {
-                if (appliedDamage > 0f)
+                if (appliedDamage > 0f && showHitFeedback && !SaveManager.LoadReducedMotion()
+                    && enemy.HitFlashRemaining <= 0f && enemy.HitFlashCooldown <= 0f)
                 {
-                    var hitFlashDuration = ObjectPoolManager.ReadableDuration(
-                        HIT_FLASH_DURATION, ObjectPoolManager.MIN_READABLE_FLASH, GetGameSpeed());
-                    enemy.HitFlashRemaining = hitFlashDuration;
-                    enemy.HitFlashDuration = hitFlashDuration;
+                    enemy.HitFlashRemaining = HIT_FLASH_DURATION;
+                    enemy.HitFlashDuration = HIT_FLASH_DURATION;
+                    // A full normal interval prevents continuous fire becoming a permanent silhouette.
+                    enemy.HitFlashCooldown = HIT_FLASH_DURATION * 2f;
                 }
                 RefreshEnemyViews();
             }
@@ -266,14 +286,26 @@ namespace ChaosDice
 
         private void Update()
         {
+            if (hasCachedBaseBoundary && (cachedBoundaryScreenSize.x != Screen.width || cachedBoundaryScreenSize.y != Screen.height))
+            {
+                Canvas.ForceUpdateCanvases();
+                CacheBaseBoundaryPosition();
+            }
+
+            AdvanceWave(Time.deltaTime);
+        }
+
+        // The same step is used by runtime Update and deterministic balance checks.
+        internal void AdvanceWave(float deltaTime)
+        {
             if (!running || currentWave == null)
             {
                 return;
             }
-            var deltaTime = Time.deltaTime;
 
             // R10-1 — 만료 처리가 피해와 이동보다 먼저다.
             status?.Tick(deltaTime);
+            coldSnapRemaining = Mathf.Max(0f, coldSnapRemaining - deltaTime);
 
             // R10-2 — DoT 처치가 같은 틱에 다시 움직이지 않도록 역순으로 먼저 적용한다.
             for (var i = enemies.Count - 1; i >= 0; i--)
@@ -282,18 +314,22 @@ namespace ChaosDice
                 var damagePerSecond = status != null ? status.GetDotDamagePerSecond(enemy.Id) : 0f;
                 if (damagePerSecond > 0f)
                 {
-                    DamageEnemy(enemy, damagePerSecond * deltaTime);
+                    var dotDamage=damagePerSecond*deltaTime;
+                    if(DamageEnemy(enemy,dotDamage,showHitFeedback:false) && dotDamage>0f)
+                        objectPool?.ShowDotTickImpact(enemy,enemy.Position);
                 }
             }
 
 
             spawnTimer -= deltaTime;
-            if (spawned < currentWave.SpawnQueue.Length && spawnTimer <= 0f)
+            if (spawned < TargetCount && spawnTimer <= 0f)
             {
                 SpawnEnemy();
                 spawnTimer = currentWave.SpawnInterval;
             }
 
+            rules?.TickWaveEffects(this, deltaTime);
+            RefreshRuleStatusVisuals();
             var worldLaneLength = GetWorldLaneLength();
             for (var i = enemies.Count - 1; i >= 0; i--)
             {
@@ -307,6 +343,7 @@ namespace ChaosDice
                 if (!Mathf.Approximately(displace, 0f))
                 {
                     enemy.Position += Vector2.up * displace * moveSpeedActual * deltaTime;
+                    if (status.HasStopSource(enemy.Id, 71)) enemy.Position.y = Mathf.Min(spawnY, enemy.Position.y);
                 }
                 var boundaryY = GetBaseBoundaryY();
                 var laneLength = Mathf.Max(0.01f, spawnY - boundaryY);
@@ -322,6 +359,11 @@ namespace ChaosDice
                     enemies.RemoveAt(i);
                     ReleaseEnemyView(enemy);
                     EnemyLeaked?.Invoke(enemy);
+                    // A lethal leak can reset this wave from inside the event callback.
+                    if (!running || currentWave == null)
+                    {
+                        return;
+                    }
                     var baseHp = GetComponent<BaseHPSystem>();
                     var maxHp = baseHp != null ? Mathf.Max(1, baseHp.MaxHp) : 1;
                     var leakDamage = enemy.Definition != null ? enemy.Definition.LeakDamage : 0;
@@ -336,11 +378,12 @@ namespace ChaosDice
 
             RefreshEnemyViews(true);
 
-            if (spawned >= currentWave.SpawnQueue.Length && enemies.Count == 0)
+            if (spawned >= TargetCount && enemies.Count == 0)
             {
                 var clearedWave = currentWave;
                 running = false;
                 currentWave = null;
+                if (spikeFieldVisual != null) spikeFieldVisual.gameObject.SetActive(false);
                 CompleteWave(clearedWave);
                 Changed?.Invoke();
             }
@@ -348,22 +391,25 @@ namespace ChaosDice
 
         private void SpawnEnemy()
         {
-            var definition = currentWave.SpawnQueue[spawned];
+            if (spawnCursor == null) spawnCursor = currentWave.SpawnPlan.CreateCursor();
+            if (!spawnCursor.TryNext(out var definition))
+                throw new System.InvalidOperationException("Spawn cursor exhausted before wave count.");
             var enemy = new EnemyRuntime
             {
                 Id = nextEnemyId++,
                 Definition = definition,
-                Hp = definition.MaxHp,
+                Hp = definition.ExactMaxHp,
                 Position = CreateSpawnPosition(definition.Archetype),
                 AnimPhase = UnityEngine.Random.value * GetEnemyWalkFrameCount(definition.Archetype)
             };
             enemies.Add(enemy);
+            ApplyColdSnap(enemy);
             spawned++;
             if (currentWave.Kind == WaveKind.Boss && definition.Archetype == EnemyArchetype.Boss)
             {
                 GameCueBus.Emit(CueKind.BossSpawn, enemy.Position);
             }
-            SpawnProgressed?.Invoke(this, spawned, currentWave.SpawnQueue.Length);
+            SpawnProgressed?.Invoke(this, spawned, TargetCount);
             CreateEnemyView(enemy);
             RefreshEnemyViews();
             Changed?.Invoke();
@@ -429,7 +475,8 @@ namespace ChaosDice
             status?.PurgeAll();
             for (var i = enemies.Count - 1; i >= 0; i--) ReleaseEnemyView(enemies[i]);
             enemies.Clear();
-            spawned = currentWave.SpawnQueue.Length;
+            spawned = TargetCount;
+            spawnCursor?.Complete();
             var clearedWave = currentWave;
             running = false;
             currentWave = null;
@@ -445,12 +492,19 @@ namespace ChaosDice
             {
                 if (Application.isPlaying) Debug.LogError("[WaveSystem] ObjectPoolManager must be configured before creating enemy views.", this);
                 enemy.View = null;
+                enemy.ViewProfile = null;
                 return;
             }
 
-            var view = objectPool.GetEnemyView(transform, $"Enemy_{enemy.Id}");
+            var archetype = enemy.Definition != null ? enemy.Definition.Archetype : EnemyArchetype.Grunt;
+            var view = objectPool.GetEnemyView(transform, $"Enemy_{enemy.Id}", archetype);
             if (view == null) return;
             enemy.View = view;
+            var pooled = view.GetComponent<PooledView>();
+            enemy.ViewProfile = pooled != null && pooled.EnemyProfile != null
+                ? pooled.EnemyProfile
+                : view.GetComponent<EnemyViewProfile>();
+            enemy.HitVisual = pooled != null ? pooled.UiVisualRectTransform : null;
         }
 
         private void ApplyEnemyView(EnemyRuntime enemy)
@@ -460,26 +514,39 @@ namespace ChaosDice
                 return;
             }
 
-            var frameCount = GetEnemyWalkFrameCount(enemy.Definition.Archetype);
+            var frameCount = GetEnemyWalkFrameCount(enemy);
             var frameIndex = Mathf.FloorToInt(enemy.AnimPhase) % frameCount;
-            var authoredSprite = GetEnemySprite(enemy.Definition.Archetype, frameIndex);
+            var authoredSprite = enemy.ViewProfile != null
+                ? enemy.ViewProfile.GetWalkSprite(frameIndex)
+                : null;
+            if (authoredSprite == null)
+            {
+                authoredSprite = GetEnemySprite(enemy.Definition.Archetype, frameIndex);
+            }
+
             var sprite = authoredSprite != null ? authoredSprite : ChaosVisuals.EnemySprite;
             var color = authoredSprite != null ? Color.white : enemy.Definition.Color;
-            if (enemy.HitFlashRemaining > 0f)
-            {
-                var hitFlashDuration = enemy.HitFlashDuration > 0f ? enemy.HitFlashDuration : HIT_FLASH_DURATION;
-                var t = Mathf.Clamp01(enemy.HitFlashRemaining / hitFlashDuration);
-                var strength = HIT_FLASH_STRENGTH * (SaveManager.LoadReducedMotion() ? 0.5f : 1f);
-                color = Color.Lerp(color, HIT_FLASH_COLOR, strength * t);
-            }
-            var visualHeight = GetEnemyVisualHeight(enemy.Definition.Archetype);
+
+            var visualHeight = GetEnemyVisualHeight(enemy);
+            var shadowFootInset = enemy.ViewProfile != null
+                ? enemy.ViewProfile.ShadowFootInset
+                : ShadowFootInset(enemy.Definition.Archetype);
             if (objectPool == null)
             {
                 if (Application.isPlaying) Debug.LogError("[WaveSystem] ObjectPoolManager must be configured before applying enemy views.", this);
                 return;
             }
 
-            objectPool.ApplyView(enemy.View, sprite, color, string.Empty, enemy.Position, visualHeight, 2.2f, 10);
+            objectPool.ApplyView(enemy.View, sprite, color, string.Empty, enemy.Position, visualHeight, 2.2f, 10, shadowFootInset);
+            objectPool.ApplyEnemyHitFlash(enemy.View, enemy.HitFlashRemaining > 0f && !SaveManager.LoadReducedMotion());
+            if (enemy.HitVisual != null)
+            {
+                var hitDuration = enemy.HitFlashDuration > 0f ? enemy.HitFlashDuration : HIT_FLASH_DURATION;
+                var recoil = enemy.HitFlashRemaining > 0f && !SaveManager.LoadReducedMotion()
+                    ? 5f * Mathf.Clamp01(enemy.HitFlashRemaining / hitDuration)
+                    : 0f;
+                enemy.HitVisual.anchoredPosition = new Vector2(0f, recoil);
+            }
         }
 
         private void RefreshEnemyViews(bool advanceWalkAnimation = false)
@@ -491,11 +558,27 @@ namespace ChaosDice
                 if (advanceWalkAnimation)
                 {
                     var animationFps = Mathf.Clamp(12f * enemy.Definition.MoveSpeed, 6f, 20f);
-                    var frameCount = GetEnemyWalkFrameCount(enemy.Definition.Archetype);
-                    enemy.AnimPhase = Mathf.Repeat(enemy.AnimPhase + animationFps * Time.deltaTime, frameCount);
-                    enemy.HitFlashRemaining = Mathf.Max(0f, enemy.HitFlashRemaining - Time.deltaTime);
+                    var frameCount = GetEnemyWalkFrameCount(enemy);
+                    enemy.AnimPhase = Mathf.Repeat(enemy.AnimPhase + animationFps * Time.deltaTime * (status != null ? status.GetSpeedMultiplier(enemy.Id) : 1f), frameCount);
+                    AdvanceHitFeedback(enemy, Time.deltaTime);
                 }
                 ApplyEnemyView(enemy);
+                if (Application.isPlaying && enemy.View != null)
+                {
+                    if (enemy.StatusVisual == null)
+                        enemy.StatusVisual = enemy.View.GetComponent<EnemyStatusVisual>() ?? enemy.View.AddComponent<EnemyStatusVisual>();
+                    var kinds = status != null ? status.GetActiveKinds(enemy.Id) : StatusKind.None;
+                    if (rules != null && rules.HasRuleDot(enemy.Id)) kinds |= StatusKind.Dot;
+                    var burn=rules!=null?Mathf.Max(rules.RuntimeState.GetDotSourceRemaining(enemy.Id,15),rules.RuntimeState.GetDotSourceRemaining(enemy.Id,30)):0f;
+                    if(statusCombat==null&&rules!=null&&rules.HasRule(20))statusCombat=GetComponent<TowerCombat>();
+                    enemy.StatusVisual.SetActualRuleStates(burn,
+                        rules!=null&&rules.HasRule(20)&&((kinds&StatusKind.Dot)!=0 || statusCombat?.HasActualDotAt(enemy)==true),
+                        rules!=null&&rules.RuntimeState.Get(RuleRuntimeScope.Enemy,70,enemy.Id).Flag);
+                    enemy.StatusVisual.Render(kinds, status != null && status.HasStopSource(enemy.Id, 34),
+                        status != null && status.HasStopSource(enemy.Id, 34, true));
+                    enemy.StatusVisual.RenderValues(status, enemy.Id);
+                    enemy.StatusVisual.RenderDotDuration(rules != null ? rules.RuntimeState.GetDotRemaining(enemy.Id) : 0f);
+                }
                 if (objectPool == null || !ShouldShowEnemyHealthBar(enemy))
                 {
                     objectPool?.HideEnemyHealthBar(enemy.View);
@@ -515,13 +598,13 @@ namespace ChaosDice
             for (var i = visibleCount - 1; i >= 0; i--)
             {
                 var enemy = healthBarCandidates[i];
-                var maxHp = Mathf.Max(1f, enemy.Definition.MaxHp);
+                var maxHp = BigDyadic.Max(1, enemy.Definition.ExactMaxHp);
                 objectPool.ApplyEnemyHealthBar(
                     enemy.View,
                     enemy.Position,
-                    GetEnemyVisualHeight(enemy.Definition.Archetype),
-                    GetEnemyHealthBarWidth(enemy.Definition.Archetype),
-                    enemy.Hp / maxHp);
+                    GetEnemyVisualHeight(enemy),
+                    GetEnemyHealthBarWidth(enemy),
+                    enemy.Hp.RatioToSingle(maxHp));
             }
         }
 
@@ -535,7 +618,7 @@ namespace ChaosDice
             var archetype = enemy.Definition.Archetype;
             return archetype == EnemyArchetype.Brute
                 || archetype == EnemyArchetype.Boss
-                || enemy.Hp < enemy.Definition.MaxHp - 0.001f;
+                || enemy.Hp < enemy.Definition.ExactMaxHp - 0.001f;
         }
 
         private static int CompareEnemyHealthBarPriority(EnemyRuntime left, EnemyRuntime right)
@@ -548,6 +631,48 @@ namespace ChaosDice
 
             var depthComparison = left.Position.y.CompareTo(right.Position.y);
             return depthComparison != 0 ? depthComparison : left.Id.CompareTo(right.Id);
+        }
+        internal static void AdvanceHitFeedback(EnemyRuntime enemy, float deltaTime)
+        {
+            var step = Mathf.Max(0f, deltaTime);
+            enemy.HitFlashRemaining = Mathf.Max(0f, enemy.HitFlashRemaining - step);
+            enemy.HitFlashCooldown = Mathf.Max(0f, enemy.HitFlashCooldown - step);
+        }
+
+        private int GetEnemyWalkFrameCount(EnemyRuntime enemy)
+        {
+            if (enemy != null && enemy.ViewProfile != null && enemy.ViewProfile.WalkFrameCount > 0)
+            {
+                return enemy.ViewProfile.WalkFrameCount;
+            }
+
+            return enemy != null && enemy.Definition != null
+                ? Mathf.Max(1, GetEnemyWalkFrameCount(enemy.Definition.Archetype))
+                : 1;
+        }
+
+        private float GetEnemyVisualHeight(EnemyRuntime enemy)
+        {
+            if (enemy != null && enemy.ViewProfile != null)
+            {
+                return enemy.ViewProfile.VisualHeight;
+            }
+
+            return enemy != null && enemy.Definition != null
+                ? GetEnemyVisualHeight(enemy.Definition.Archetype)
+                : 0.92f;
+        }
+
+        private float GetEnemyHealthBarWidth(EnemyRuntime enemy)
+        {
+            if (enemy != null && enemy.ViewProfile != null && enemy.ViewProfile.HealthBarWidth > 0f)
+            {
+                return enemy.ViewProfile.HealthBarWidth;
+            }
+
+            return enemy != null && enemy.Definition != null
+                ? GetEnemyHealthBarWidth(enemy.Definition.Archetype)
+                : EnemyHealthBarBaseWidth;
         }
 
         private static float GetEnemyHealthBarWidth(EnemyArchetype archetype)
@@ -604,6 +729,12 @@ namespace ChaosDice
 
         private static int GetEnemyWalkFrameCount(EnemyArchetype archetype)
         {
+            var authoredCount = EnemyPrefabCatalog.GetWalkFrameCount(archetype);
+            if (authoredCount > 0)
+            {
+                return authoredCount;
+            }
+
             switch (archetype)
             {
                 case EnemyArchetype.Runner:
@@ -619,6 +750,12 @@ namespace ChaosDice
 
         internal static float GetEnemyVisualHeight(EnemyArchetype archetype)
         {
+            var authoredHeight = EnemyPrefabCatalog.GetVisualHeight(archetype);
+            if (authoredHeight > 0f)
+            {
+                return authoredHeight;
+            }
+
             const float gruntHeight = 0.92f;
             switch (archetype)
             {
@@ -635,6 +772,12 @@ namespace ChaosDice
 
         private void ReleaseEnemyView(EnemyRuntime enemy)
         {
+            if (enemy != null)
+            {
+                enemy.HitFlashRemaining = 0f;
+                enemy.HitFlashDuration = 0f;
+                enemy.HitFlashCooldown = 0f;
+            }
             if (enemy == null || enemy.View == null)
             {
                 return;
@@ -648,8 +791,9 @@ namespace ChaosDice
             {
                 ChaosVisuals.DestroyView(enemy.View);
             }
-
             enemy.View = null;
+            enemy.ViewProfile = null;
+            enemy.StatusVisual = null;
         }
 
         private static void FitViewHeight(Transform target, SpriteRenderer renderer, float desiredHeight)

@@ -100,64 +100,9 @@ namespace ChaosDice
 
         internal void EnsureLeaderboardRowsVisible()
                 {
-                    if (leaderboardPanel == null)
-                    {
-                        return;
-                    }
-
-                    var list = FindChild(leaderboardPanel.transform, "LeaderboardList");
-                    var viewport = FindChild(list != null ? list.transform : null, "Viewport");
-                    var content = FindChild(viewport != null ? viewport.transform : null, "Content");
-                    if (list == null || viewport == null || content == null)
-                    {
-                        return;
-                    }
-
-                    var scrollRect = list.GetComponent<ScrollRect>();
-                    if (scrollRect != null)
-                    {
-                        scrollRect.viewport = viewport.GetComponent<RectTransform>();
-                        scrollRect.content = content.GetComponent<RectTransform>();
-                    }
-
-                    var oldMask = viewport.GetComponent<Mask>();
-                    if (oldMask != null)
-                    {
-                        oldMask.enabled = false;
-                    }
-
-                    if (viewport.GetComponent<RectMask2D>() == null)
-                    {
-                        viewport.AddComponent<RectMask2D>();
-                    }
-
-                    var prefab = Resources.Load<GameObject>(LeaderboardRankRowPrefabResourcePath);
-                    var prefabRect = prefab != null ? prefab.GetComponent<RectTransform>() : null;
-                    if (prefabRect == null)
-                    {
-                        Debug.LogError("[ChaosDiceRuntimeUI] Missing required UI row prefab at Resources/" + LeaderboardRankRowPrefabResourcePath + ".prefab", leaderboardPanel);
-                        return;
-                    }
-
-                    for (var i = content.transform.childCount - 1; i >= 0; i--)
-                    {
-                        var child = content.transform.GetChild(i).gameObject;
-                        if (child.name == "RankRowTemplate" || child.name.StartsWith("Rank", System.StringComparison.Ordinal))
-                        {
-                            child.name += "_Legacy";
-                            child.SetActive(false);
-                            DestroyUiObject(child);
-                        }
-                    }
-
-                    var firstRankY = prefabRect.anchoredPosition.y;
-                    var rowStep = prefabRect.sizeDelta.y + LeaderboardRankRowGap;
-                    AddLeaderboardRankRow(content.transform, 1, "nicknameA", 28, string.Empty, 0, firstRankY);
-                    AddLeaderboardRankRow(content.transform, 2, "nicknameB", 26, "친구요청", 1, firstRankY - rowStep);
-                    AddLeaderboardRankRow(content.transform, 3, "nicknameC", 24, "요청됨", 2, firstRankY - rowStep * 2f);
-                    AddLeaderboardRankRow(content.transform, 4, "nicknameD", 22, "친구", 3, firstRankY - rowStep * 3f);
-                    AddLeaderboardRankRow(content.transform, 5, "nicknameE", 21, string.Empty, 4, firstRankY - rowStep * 4f);
-                }
+            // Saved authored rows are hidden by the explicit live-UI setup tool.
+            // LiveLeaderboardView owns server rows; never create sample records here.
+        }
 
 
 
@@ -225,49 +170,7 @@ namespace ChaosDice
                 tabsImage.raycastTarget = false;
             }
 
-            EnsureLeaderboardRowsVisible();
-            var list = FindChild(leaderboardPanel.transform, "LeaderboardList");
-            var viewport = FindChild(list != null ? list.transform : null, "Viewport");
-            var content = FindChild(viewport != null ? viewport.transform : null, "Content");
-            if (content == null)
-            {
-                return;
-            }
 
-            var names = leaderboardShowingFriends
-                ? new[] { "nicknameD", "밤비냥", "루나캣", "모찌", "nicknameA" }
-                : new[] { "nicknameA", "nicknameB", "nicknameC", "nicknameD", "nicknameE" };
-            var waves = leaderboardShowingFriends
-                ? new[] { 22, 20, 18, 16, 14 }
-                : new[] { 28, 26, 24, 22, 21 };
-            var actions = leaderboardShowingFriends
-                ? new[] { "친구", "친구", "친구", "친구", "친구" }
-                : new[] { string.Empty, "친구요청", "요청됨", "친구", string.Empty };
-            var portraits = leaderboardShowingFriends
-                ? new[] { 3, 2, 1, 4, 0 }
-                : new[] { 0, 1, 2, 3, 4 };
-
-            for (var i = 0; i < names.Length; i++)
-            {
-                var row = FindChild(content.transform, $"Rank{i + 1}");
-                if (row != null)
-                {
-                    ApplyLeaderboardRankRowData(row, i + 1, names[i], waves[i], actions[i], portraits[i]);
-                }
-            }
-
-            var myRank = FindChild(leaderboardPanel.transform, "MyRankRow");
-            var myRankValue = FindFirstLabel(FindChild(myRank != null ? myRank.transform : null, "Rank"));
-            if (myRankValue != null)
-            {
-                myRankValue.text = leaderboardShowingFriends ? "2" : "27";
-            }
-
-            var scrollRect = list != null ? list.GetComponent<ScrollRect>() : null;
-            if (scrollRect != null)
-            {
-                scrollRect.normalizedPosition = new Vector2(0f, 1f);
-            }
         }
 
 
@@ -457,32 +360,5 @@ namespace ChaosDice
 
     
 
-        private void AddLeaderboardPortrait(Transform parent, string name, float x, float y, int commanderIndex, float size, bool isSelf = false)
-        {
-            var frame = AddPixelImage(parent, name + "Frame", skin != null ? skin.LeaderboardPortraitCircle : null, x, y, size, size, Color.white, true);
-            Sprite portrait = null;
-            if (skin != null)
-            {
-                if (isSelf)
-                {
-                    portrait = skin.GetAvatarSprite(SaveManager.LoadAvatarId());
-                    if (portrait == null)
-                    {
-                        portrait = skin.LeaderboardPlayerPortrait;
-                    }
-                }
-                else
-                {
-                    portrait = skin.GetCommanderPortraitSprite(commanderIndex);
-                }
-            }
-
-            if (portrait == null && skin != null)
-            {
-                portrait = skin.IconCommanderUpgrade;
-            }
-
-            AddPixelImage(frame.transform, name + "Image", portrait, 0, 0, size, size, Color.white, true);
-        }
     }
 }

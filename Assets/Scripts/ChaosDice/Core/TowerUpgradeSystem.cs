@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -17,7 +18,8 @@ namespace ChaosDice
     {
         Pure,
         Tradeoff,
-        Branch
+        Branch,
+        Summon
     }
 
     public enum UpgradePhase
@@ -27,11 +29,13 @@ namespace ChaosDice
         Presenting,
         BranchSelecting,
         Applying,
-        Selling
+        Selling,
+        DraftPresenting,
+        GiftSelecting
     }
 
     [Serializable]
-    public sealed class UpgradeState
+    public sealed partial class UpgradeState
     {
         public float DGain = 1f;
         public float SGain = 1f;
@@ -48,29 +52,64 @@ namespace ChaosDice
         public int Branch1 = -1;
         public int Branch2 = -1;
         [SerializeField] private int branchBits;
+        public float FeedbackAugmentDGain;
+        public int FeedbackSuppressedD, FeedbackSuppressedS, FeedbackSuppressedM, FeedbackSuppressedR;
+        public int FeedbackAugmentBranchBits;
 
-        public float DMult => NormalizeGain(DGain) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, DCut));
-        public float SMult => NormalizeGain(SGain) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, SCut));
-        public float MMult => NormalizeGain(MGain) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, MCut));
-        public float RMult => NormalizeGain(RGain) * Mathf.Pow(UpgradeTuning.TradeoffCut, Mathf.Max(0, RCut));
+        public UpgradeState CreateFeedbackBaseline()
+        {
+            var baseline = (UpgradeState)MemberwiseClone();
+            baseline.DGain = Mathf.Max(1f, DGain - FeedbackAugmentDGain);
+            baseline.SGain = Mathf.Max(1f, SGain - FeedbackAugmentSGain);
+            baseline.MGain = Mathf.Max(1f, MGain - FeedbackAugmentMGain);
+            baseline.RGain = Mathf.Max(1f, RGain - FeedbackAugmentRGain);
+            baseline.DCut -= GiftDCuts; baseline.SCut -= GiftSCuts; baseline.MCut -= GiftMCuts; baseline.RCut -= GiftRCuts;
+            baseline.MPicks -= GiftMPicks; baseline.AlleyCritAugmentExtra = 0f;
+            baseline.DCut += FeedbackSuppressedD; baseline.SCut += FeedbackSuppressedS;
+            baseline.MCut += FeedbackSuppressedM; baseline.RCut += FeedbackSuppressedR;
+            baseline.branchBits &= ~FeedbackAugmentBranchBits;
+            return baseline;
+        }
+
+        public void RecordSuppressedCut(AxisKind axis)
+        {
+            switch (axis)
+            {
+                case AxisKind.D: FeedbackSuppressedD++; break;
+                case AxisKind.S: FeedbackSuppressedS++; break;
+                case AxisKind.M: FeedbackSuppressedM++; break;
+                case AxisKind.R: FeedbackSuppressedR++; break;
+            }
+        }
+
+        public float DMult => AxisScale(DGain, DCut);
+        public float SMult => Mathf.Max(0.01f, AxisScale(SGain, SCut));
+        public float MMult => AxisScale(MGain, MCut);
+        public float RMult => AxisScale(RGain, RCut);
+
+        private static float AxisScale(float gain, int cuts)
+        {
+            return Mathf.Max(0f, NormalizeGain(gain) - (1f - UpgradeTuning.TradeoffCut) * Mathf.Max(0, cuts));
+        }
 
         public void AddGain(AxisKind axis, float value)
         {
-            value = Mathf.Max(0f, value);
+            // Offers encode a one-card ratio, but only its base-relative increment
+            // is accumulated. Values below one support legacy additive callers.
             if (value <= 0f) return;
+            var increment = value >= 1f ? value - 1f : value;
             switch (axis)
             {
-                case AxisKind.D: DGain = NormalizeGain(DGain) * value; DPicks++; break;
-                case AxisKind.S: SGain = NormalizeGain(SGain) * value; SPicks++; break;
-                case AxisKind.M: MGain = NormalizeGain(MGain) * value; MPicks++; break;
-                case AxisKind.R: RGain = NormalizeGain(RGain) * value; RPicks++; break;
+                case AxisKind.D: DGain = NormalizeGain(DGain) + increment; DPicks++; break;
+                case AxisKind.S: SGain = NormalizeGain(SGain) + increment; SPicks++; break;
+                case AxisKind.M: MGain = NormalizeGain(MGain) + increment; MPicks++; break;
+                case AxisKind.R: RGain = NormalizeGain(RGain) + increment; RPicks++; break;
             }
         }
 
         private static float NormalizeGain(float value)
         {
-            // Legacy run data used zero as the additive identity. In the multiplicative
-            // model it migrates to one when read or when the next upgrade is applied.
+            // Zero in legacy data represents an unmodified base value.
             return value > 0f ? value : 1f;
         }
 
@@ -119,8 +158,12 @@ namespace ChaosDice
         public AxisKind LossAxis;
         public int BranchId = -1;
         public float GainAmount;
+        public TowerFaction SummonFaction;
+        public int TargetSlot = -1;
+        public int TargetTowerId = -1;
 
         public bool HasLoss => LossAxis != AxisKind.None;
+        public bool IsSummon => Kind == UpgradeCardKind.Summon;
     }
 
     public static class UpgradeTuning
@@ -130,6 +173,19 @@ namespace ChaosDice
         public const float TierScale = 1.6915f;
         public const float TradeoffGain = 1.9163f;
         public const float TradeoffCut = 0.85f;
+        public const float PureDamageGain = 0.20f;
+        public const float TradeoffDamageGain = 0.25f;
+        public const float PureAttackRateGain = 0.15f;
+        public const float AlleyCritChanceGain = 0.10f;
+        public const float AlleyCritDamageMultiplier = 2f;
+
+        public static float CardGainRatio(AxisKind axis, bool tradeoff)
+        {
+            if (axis == AxisKind.D) return 1f + (tradeoff ? TradeoffDamageGain : PureDamageGain);
+            if (axis == AxisKind.S && !tradeoff) return 1f + PureAttackRateGain;
+            // Preserve the first-card delta for axes without a newly approved value.
+            return tradeoff ? TradeoffGain : TierScale;
+        }
         public const int BranchTier1 = 3;
         public const int BranchTier2 = 6;
         public const int CueIntensityTierSpan = 6; // Presentation normalization only; independent of branch thresholds.
@@ -169,9 +225,11 @@ namespace ChaosDice
         public const float SniperWideExplosionDamageScale = 0.5f;
         public const float DerivedFieldDamageScale = 0.5f;
 
-        public static int UpgradeCost(int tier)
+        public static BigInteger UpgradeCost(int tier)
         {
-            return Mathf.RoundToInt(BaseUpgradeCost * Mathf.Pow(TierScale, Mathf.Max(1, tier) - 1));
+            var raw = BaseUpgradeCost * Mathf.Pow(TierScale, Mathf.Max(1, tier) - 1);
+            return !float.IsInfinity(raw) && !float.IsNaN(raw) ? ((BigDyadic)raw).RoundToEven()
+                : ((ExactRational)BaseUpgradeCost * ExactRational.Pow(TierScale, (BigInteger)System.Math.Max(1, tier) - 1)).RoundToEven();
         }
 
 
@@ -191,8 +249,9 @@ namespace ChaosDice
             if (tower == null) return false;
             var range = TowerRange(baseRange, tower.Upgrade);
             if (range <= 0f) return false;
-            var effective = Mathf.Min(range * TierScale, Mathf.Max(0f, laneLength)) / range;
-            return effective < TierScale * RangeCardMinEfficiency;
+            var increment = Mathf.Max(0f, baseRange) * (CardGainRatio(AxisKind.R, false) - 1f);
+            var effectiveIncrement = Mathf.Max(0f, Mathf.Min(range + increment, Mathf.Max(0f, laneLength)) - range);
+            return effectiveIncrement < increment * RangeCardMinEfficiency;
         }
 
         public static AxisKind CardGainAxis(int cardId)
@@ -264,7 +323,10 @@ namespace ChaosDice
 
         public static float CritChance(float baseCritChance, UpgradeState state)
         {
-            return Mathf.Max(0f, baseCritChance) * ExpectedMultiOutput(state);
+            var baseChance = Mathf.Clamp01(baseCritChance);
+            return Mathf.Clamp01(baseChance + (state != null
+                ? AlleyCritChanceGain * state.MPicks + state.AlleyCritAugmentExtra - baseChance * (1f - TradeoffCut) * Mathf.Max(0, state.MCut)
+                : 0f));
         }
 
         public static int SniperPierceCount(int basePierceCount, UpgradeState state)
@@ -391,10 +453,11 @@ namespace ChaosDice
         }
     }
 
-    public sealed class TowerUpgradeSystem : MonoBehaviour
+    public sealed partial class TowerUpgradeSystem : MonoBehaviour
     {
+        // An isolated verification instance must never read or write player preferences.
+        internal bool PersistPending { get; set; } = true;
         private const int PresentedCardCount = 3;
-        private const string PendingKey = "ChaosDice.Run.PendingTowerUpgrade";
 
         [SerializeField] private BoardSystem board;
         [SerializeField] private EconomySystem economy;
@@ -403,12 +466,27 @@ namespace ChaosDice
         private readonly UpgradeOption[] options = new UpgradeOption[PresentedCardCount];
         private readonly RuleUpgradeFrame upgradeFrame = new RuleUpgradeFrame();
         private int selectedSlot = -1;
-        private int paidCost;
+        private BigInteger paidCost;
+        public bool PendingRestoreBlocked { get; private set; }
+        public bool IsGift => Phase == UpgradePhase.GiftSelecting;
+        public bool BlocksPreparation => PendingRestoreBlocked || Phase == UpgradePhase.DraftPresenting || IsGift || (rules != null && rules.Preparation.HasPending);
+        private BigInteger draftWave = 1;
+        private BigInteger draftCount;
+        private System.Func<bool> draftSummonChoice = () => UnityEngine.Random.value < 0.5f;
 
         public static event Action Changed;
         public UpgradePhase Phase { get; private set; }
+        public bool LastLossSuppressed {get;private set;}
+        public float LastBaseGain {get;private set;}
+        public float LastAppliedGain {get;private set;}
         public int SelectedSlot => selectedSlot;
-        public int PaidCost => paidCost;
+        public BigInteger PaidCost => paidCost;
+        public BigInteger DraftCount => draftCount;
+        public bool IsDraft => Phase == UpgradePhase.DraftPresenting;
+        public UpgradePaymentSource PaymentSource => IsGift ? UpgradePaymentSource.BranchGift
+            : IsDraft ? UpgradePaymentSource.PaidMixedDraft
+            : rules != null && rules.Preparation.Pending != null ? UpgradePaymentSource.DirectPaidUpgrade
+            : UpgradePaymentSource.None;
         public bool CanClose => Phase == UpgradePhase.Quoting;
         public UpgradeOption[] Options => options;
 
@@ -420,7 +498,15 @@ namespace ChaosDice
             public int Slot;
             public int Tier;
             public int PaidCost;
+            public string PaidCostDecimal;
+            public bool IsDraft;
+            public int DraftWave;
+            public string DraftWaveDecimal;
+            public int DraftCount;
+            public string DraftCountDecimal;
             public UpgradeOption[] Options;
+            public int ReworkVersion;
+            public AugmentPreparationLedger.SaveData Ledger;
         }
 
         public void Configure(BoardSystem boardSystem, EconomySystem economySystem, RuleDraftSystem ruleSystem)
@@ -433,22 +519,86 @@ namespace ChaosDice
 
         public void ResetRun()
         {
+            LastLossSuppressed=false;LastBaseGain=LastAppliedGain=0;
+            if (PendingRestoreBlocked) return; // Unsupported save remains preserved until explicit owner migration.
+
             if (selectedSlot >= 0)
             {
                 board?.EndUpgrade(selectedSlot, false, 0);
             }
 
+            PendingRestoreBlocked = false;
             Phase = UpgradePhase.Idle;
             selectedSlot = -1;
             paidCost = 0;
+            if (rules != null) rules.RuntimeState.Preparation = new AugmentPreparationLedger();
+            draftWave = 1;
+            draftCount = 0;
             ClearOptions();
             ClearPending();
             Changed?.Invoke();
         }
 
+        public void BeginWave(BigInteger waveNumber)
+        {
+            draftWave = BigInteger.Max(1, waveNumber);
+            if (Phase == UpgradePhase.Idle)
+            {
+                ClearPending();
+            }
+            Changed?.Invoke();
+        }
+
+        public BigInteger GetNextDraftCost(BigInteger waveNumber)
+        {
+            if (economy == null) return 0;
+            waveNumber = BigInteger.Max(1, waveNumber);
+            var cost = economy.GetDraftCost(waveNumber, draftCount + 1);
+            rules?.UpdateCurrentTowerRollCost(cost);
+            return cost;
+        }
+
+        public bool CanBeginDraft(BigInteger waveNumber)
+        {
+            if (PendingRestoreBlocked || board == null || economy == null || Phase != UpgradePhase.Idle)
+            {
+                return false;
+            }
+
+            if (board.Count == 0)
+            {
+                foreach (TowerFaction faction in System.Enum.GetValues(typeof(TowerFaction)))
+                {
+                    if (board.GetDefinition(faction) != null) return true;
+                }
+
+                return false;
+            }
+
+            for (var i = 0; i < board.Towers.Count; i++)
+            {
+                var tower = board.Towers[i];
+                if (tower == null) continue;
+                var tier = tower.Tier + 1;
+                if (UpgradeTuning.IsBranchTier(tier))
+                {
+                    if (UpgradeTuning.GetBranchOfferIds(tower.Faction, tier, tower.Upgrade.Branch1).Length > 0)
+                        return true;
+                    continue;
+                }
+
+                var definition = board.GetDefinition(tower);
+                var saturated = definition != null
+                                 && UpgradeTuning.IsRangeCardRetired(tower, definition.Range, board.GetLaneLength());
+                if (UpgradeTuning.EligibleCardIds(saturated).Count > 0) return true;
+            }
+
+            return false;
+        }
+
         public bool BeginUpgrade(int slot)
         {
-            if (board == null || board.GetTowerAtSlot(slot) == null)
+            if (PendingRestoreBlocked || board == null || board.GetTowerAtSlot(slot) == null)
             {
                 return false;
             }
@@ -482,6 +632,164 @@ namespace ChaosDice
             Phase = UpgradePhase.Quoting;
             Changed?.Invoke();
             return true;
+        }
+
+        public bool BeginDraft(BigInteger waveNumber)
+        {
+            if (PendingRestoreBlocked || board == null || economy == null || Phase != UpgradePhase.Idle)
+            {
+                return false;
+            }
+
+            waveNumber = BigInteger.Max(1, waveNumber);
+            if (waveNumber != draftWave)
+            {
+                draftWave = waveNumber;
+            }
+
+            BuildDraftOptions();
+            if (!HasOption())
+            {
+                ClearOptions();
+                return false;
+            }
+
+            var cost = GetNextDraftCost(waveNumber);
+            var goldBeforePayment = economy.Gold;
+            if (!economy.TrySpendGold(cost))
+            {
+                ClearOptions();
+                return false;
+            }
+
+            paidCost = cost;
+            rules?.Preparation.BeginMixedPayment();
+            ResultFeedback.Publish(new ResultContribution(ResultResource.Gold, 0, Vector2.zero, -cost, economy.Gold - goldBeforePayment));
+            draftCount++;
+            selectedSlot = -1;
+            Phase = UpgradePhase.DraftPresenting;
+            SavePending(null);
+            GameCueBus.Emit(CueKind.DraftOpen, Vector2.zero);
+            Changed?.Invoke();
+            return true;
+        }
+
+        private void BuildDraftOptions()
+        {
+            ClearOptions();
+            var summonCandidates = new List<UpgradeOption>(3);
+            foreach (TowerFaction faction in System.Enum.GetValues(typeof(TowerFaction)))
+            {
+                // A draft must never surface a faction that the configured board cannot instantiate.
+                if (!board.IsFull && board.GetDefinition(faction)?.Faction == faction)
+                {
+                    var summon = CreateSummon(faction);
+                    summon.TargetSlot = GetSummonTargetSlot(summonCandidates.Count);
+                    summonCandidates.Add(summon);
+                }
+            }
+
+            var upgradeCandidates = new List<UpgradeOption>();
+            for (var i = 0; i < board.Towers.Count; i++)
+            {
+                var tower = board.Towers[i];
+                if (tower == null) continue;
+                if (board.GetDefinition(tower)?.Faction != tower.Faction) continue;
+                var tier = tower.Tier + 1;
+                if (UpgradeTuning.IsBranchTier(tier))
+                {
+                    var branchIds = UpgradeTuning.GetBranchOfferIds(tower.Faction, tier, tower.Upgrade.Branch1);
+                    for (var b = 0; b < branchIds.Length; b++)
+                    {
+                        var branch = CreateBranch(branchIds[b]);
+                        branch.TargetSlot = tower.Slot;
+                        branch.TargetTowerId = tower.Id;
+                        upgradeCandidates.Add(branch);
+                    }
+                    continue;
+                }
+
+                var definition = board.GetDefinition(tower);
+                var saturated = definition != null
+                                 && UpgradeTuning.IsRangeCardRetired(tower, definition.Range, board.GetLaneLength());
+                var cardIds = UpgradeTuning.EligibleCardIds(saturated);
+                for (var c = 0; c < cardIds.Count; c++)
+                {
+                    var card = CreateCard(cardIds[c], tier);
+                    card.TargetSlot = tower.Slot;
+                    card.TargetTowerId = tower.Id;
+                    upgradeCandidates.Add(card);
+                }
+            }
+
+            var drawn = DrawDraftOptions(summonCandidates, upgradeCandidates, options.Length,
+                draftSummonChoice, upperExclusive => UnityEngine.Random.Range(0, upperExclusive));
+            System.Array.Copy(drawn, options, drawn.Length);
+        }
+
+        internal static UpgradeOption[] DrawDraftOptions(List<UpgradeOption> summons, List<UpgradeOption> upgrades,
+            int count, System.Func<bool> chooseSummon, System.Func<int, int> pickBelow)
+        {
+            var summonPool = summons.FindAll(option => option != null);
+            var upgradePool = upgrades.FindAll(option => option != null);
+            // Do not offer an incomplete draft or clone cards when no distinct fallback exists.
+            if (summonPool.Count + upgradePool.Count < count) return System.Array.Empty<UpgradeOption>();
+            var bothKinds = summonPool.Count > 0 && upgradePool.Count > 0;
+            var summonOnly = upgradePool.Count == 0;
+            var drawn = new UpgradeOption[count];
+            for (var i = 0; i < count; i++)
+            {
+                // Independent coin flips; earlier slots never force the next slot's requested kind.
+                var summon = bothKinds ? chooseSummon() : summonOnly;
+                var primary = summon ? summonPool : upgradePool;
+                var secondary = summon ? upgradePool : summonPool;
+                drawn[i] = TakeRandom(primary, pickBelow) ?? TakeRandom(secondary, pickBelow);
+            }
+            return drawn;
+        }
+
+        private static UpgradeOption TakeRandom(List<UpgradeOption> source, System.Func<int, int> pickBelow)
+        {
+            if (source == null || source.Count == 0) return null;
+            var index = pickBelow(source.Count);
+            var result = source[index];
+            source.RemoveAt(index);
+            return result;
+        }
+
+        private int GetSummonTargetSlot(int candidateIndex)
+        {
+            if (board == null || board.IsFull)
+            {
+                return -1;
+            }
+
+            var emptySlotIndex = 0;
+            for (var slot = 0; slot < board.Capacity; slot++)
+            {
+                if (board.GetTowerAtSlot(slot) != null) continue;
+                if (emptySlotIndex == candidateIndex) return slot;
+                emptySlotIndex++;
+            }
+
+            // More factions than empty slots is valid: each card still points at a
+            // real empty slot and choosing one card consumes the draft immediately.
+            for (var slot = 0; slot < board.Capacity; slot++)
+            {
+                if (board.GetTowerAtSlot(slot) == null) return slot;
+            }
+
+            return -1;
+        }
+
+        private bool HasOption()
+        {
+            for (var i = 0; i < options.Length; i++)
+            {
+                if (options[i] != null) return true;
+            }
+
+            return false;
         }
 
         public bool CancelQuote()
@@ -549,14 +857,15 @@ namespace ChaosDice
         }
 
 
-        public int GetQuotedCost()
+        public BigInteger GetQuotedCost()
         {
             var tower = board != null ? board.GetTowerAtSlot(selectedSlot) : null;
-            return tower != null ? UpgradeTuning.UpgradeCost(tower.Tier + 1) : 0;
+            return tower != null ? GetQuote(tower).Payable : 0;
         }
 
         public bool ConfirmPayment()
         {
+            if (PendingRestoreBlocked || (rules != null && (rules.Preparation.HasPending || rules.Preparation.MixedPaymentPending))) return false;
             if (Phase != UpgradePhase.Quoting || board == null || economy == null)
             {
                 return false;
@@ -569,13 +878,17 @@ namespace ChaosDice
                 return false;
             }
 
-            paidCost = UpgradeTuning.UpgradeCost(tower.Tier + 1);
+            var quote = GetQuote(tower);
+            paidCost = quote.Payable;
+            var goldBeforePayment = economy.Gold;
             if (!economy.TrySpendGold(paidCost))
             {
                 paidCost = 0;
                 return false;
             }
 
+            rules?.Preparation.BeginPaidUpgrade(quote, tower.Id, UpgradeTuning.IsBranchTier(tower.Tier + 1));
+            ResultFeedback.Publish(new ResultContribution(ResultResource.Gold, tower.Id, board.GetTowerWorldPosition(tower), -paidCost, economy.Gold - goldBeforePayment));
             var nextTier = tower.Tier + 1;
             if (UpgradeTuning.IsBranchTier(nextTier))
             {
@@ -601,28 +914,78 @@ namespace ChaosDice
 
         public bool SelectOption(int optionIndex)
         {
-            if ((Phase != UpgradePhase.Presenting && Phase != UpgradePhase.BranchSelecting) || optionIndex < 0 || optionIndex >= options.Length)
+            if ((Phase != UpgradePhase.Presenting
+                 && Phase != UpgradePhase.BranchSelecting
+                 && Phase != UpgradePhase.DraftPresenting
+                 && Phase != UpgradePhase.GiftSelecting)
+                || optionIndex < 0 || optionIndex >= options.Length)
             {
                 return false;
             }
 
             var option = options[optionIndex];
-            var tower = board != null ? board.GetTowerAtSlot(selectedSlot) : null;
-            if (option == null || tower == null)
+            if (option == null || board == null)
             {
                 return false;
             }
 
+            if (Phase == UpgradePhase.GiftSelecting) return SelectGift(option);
+            using var economyMutation = economy.DeferNotifications();
+            var draft = Phase == UpgradePhase.DraftPresenting;
+
+            if (draft && rules != null && !rules.Preparation.MixedPaymentPending) return false;
+            var targetSlot = draft ? option.TargetSlot : selectedSlot;
+            var tower = board.GetTowerAtSlot(targetSlot);
+            // Existing prepaid mixed draft remains PaidMixedDraft; rework consumption is unresolved.
+            if (option.IsSummon)
+            {
+                if (!draft
+                    || board.IsFull
+                    || option.TargetSlot < 0
+                    || board.GetTowerAtSlot(option.TargetSlot) != null
+                    || !board.TryAddTowerAtSlot(option.SummonFaction, option.TargetSlot, paidCost))
+                {
+                    return false;
+                }
+
+                rules?.Preparation.CompleteMixedChoice(false, false, 0, paidCost);
+                Phase = UpgradePhase.Applying;
+                paidCost = 0;
+                selectedSlot = -1;
+                draft = true;
+                ClearOptions();
+                ClearPending();
+                Phase = UpgradePhase.Idle;
+                Changed?.Invoke();
+                return true;
+            }
+
+            if (tower == null
+                || (draft && option.TargetTowerId > 0 && tower.Id != option.TargetTowerId)
+                || (draft && !board.TryBeginUpgrade(targetSlot)))
+            {
+                return false;
+            }
+
+            if (rules != null && (draft ? !rules.Preparation.MixedPaymentPending :
+                rules.Preparation.Pending == null || rules.Preparation.Pending.Committed || rules.Preparation.Pending.TowerId != tower.Id)) return false;
+            selectedSlot = targetSlot;
+
             Phase = UpgradePhase.Applying;
             var appliedTier = tower.Tier + 1;
+            var observedSuppression=false;
             if (option.Kind == UpgradeCardKind.Branch)
             {
+                tower.Upgrade.FeedbackAugmentBranchBits &= ~(1 << option.BranchId);
                 tower.Upgrade.AddBranch(option.BranchId, appliedTier);
             }
             else
             {
-                tower.Upgrade.AddGain(option.GainAxis, option.GainAmount);
-                if (option.HasLoss && (rules == null || !rules.TrySuppressUpgradeLoss(new UpgradeLossQuery(tower.Id, appliedTier, option.LossAxis))))
+                tower.Upgrade.ApplyCardGain(option, tower.Faction);
+                var suppressLoss = option.HasLoss && rules != null && rules.TrySuppressUpgradeLoss(new UpgradeLossQuery(tower.Id, appliedTier, option.LossAxis));
+                observedSuppression=suppressLoss;
+                if (suppressLoss) tower.Upgrade.RecordSuppressedCut(option.LossAxis);
+                if (option.HasLoss && !suppressLoss)
                 {
                     tower.Upgrade.AddCut(option.LossAxis);
                 }
@@ -644,23 +1007,42 @@ namespace ChaosDice
             if (upgradeFrame.ExtraGainMult > 0f)
             {
                 tower.Upgrade.AddGain(AxisKind.D, 1f + upgradeFrame.ExtraGainMult);
+                tower.Upgrade.FeedbackAugmentDGain += upgradeFrame.ExtraGainMult;
             }
 
-            if (option.Kind == UpgradeCardKind.Branch && upgradeFrame.GrantSiblingBranch)
+            if (draft && rules != null)
+                rules.Preparation.CompleteMixedChoice(true, option.Kind == UpgradeCardKind.Branch && rules.HasRule(28), tower.Id, paidCost);
+            var hasTransaction = rules != null && rules.Preparation.Pending != null && !rules.Preparation.Pending.Committed;
+            var gift = (hasTransaction && option.Kind == UpgradeCardKind.Branch && rules.HasRule(28))
+                || (rules != null && rules.Preparation.Pending != null && rules.Preparation.Pending.Gift);
+            BigInteger actualRefund = 0;
+            if (hasTransaction)
             {
-                var sibling = UpgradeTuning.GetSiblingBranch(option.BranchId);
-                if (!UpgradeTuning.IsBranchBlockedByG3(sibling))
-                {
-                    tower.Upgrade.AddBranch(sibling, appliedTier);
-                }
+                var beforeRefund = economy.Gold;
+                economy.AddGold(rules.Preparation.RequestedRefund);
+                actualRefund = (BigInteger)economy.Gold - beforeRefund;
+                rules.Preparation.CompletePaidUpgrade(actualRefund, gift);
             }
-
-            board.EndUpgrade(selectedSlot, true, paidCost);
+            if (draft && !hasTransaction) rules?.Preparation.RecordPurchase(paidCost);
+            board.EndUpgrade(selectedSlot, true, paidCost, actualRefund);
+            LastLossSuppressed=observedSuppression;
+            LastBaseGain=option.Kind==UpgradeCardKind.Branch?0:UpgradeTuning.CardGainRatio(option.GainAxis,option.Kind==UpgradeCardKind.Tradeoff);
+            LastAppliedGain=option.GainAmount;
             var world = board.GetTowerWorldPosition(tower);
             GameCueBus.Emit(CueKind.TowerUpgrade, world, Mathf.Clamp01(appliedTier / (float)UpgradeTuning.CueIntensityTierSpan), (int)tower.Faction);
             if (option.Kind == UpgradeCardKind.Branch)
             {
                 GameCueBus.Emit(CueKind.BranchPick, world, appliedTier == UpgradeTuning.BranchTier1 ? 1f : 2f, option.BranchId);
+            }
+
+            if (gift)
+            {
+                paidCost = 0;
+                Phase = UpgradePhase.GiftSelecting;
+                DrawCards(tower, tower.Tier);
+                SavePending(tower);
+                Changed?.Invoke();
+                return true;
             }
 
             Phase = UpgradePhase.Idle;
@@ -686,12 +1068,14 @@ namespace ChaosDice
             for (var i = 0; i < drawn.Length; i++)
             {
                 options[i] = CreateCard(drawn[i], tier);
+                if (Phase != UpgradePhase.GiftSelecting && paidCost > 0 && rules != null)
+                    options[i].GainAmount = rules.Preparation.AmplifyGain(options[i].GainAmount, true);
             }
         }
 
         private static UpgradeOption CreateCard(int id, int tier)
         {
-            // Every tier is one multiplicative step; tier is kept in the signature so
+            // Every card adds a fixed base-relative step; tier is kept in the signature so
             // the draw call remains explicit about which upgrade is being offered.
             var isPure = id < UpgradeTuning.PureCardCount;
             return new UpgradeOption
@@ -700,7 +1084,23 @@ namespace ChaosDice
                 Kind = isPure ? UpgradeCardKind.Pure : UpgradeCardKind.Tradeoff,
                 GainAxis = UpgradeTuning.CardGainAxis(id),
                 LossAxis = UpgradeTuning.CardLossAxis(id),
-                GainAmount = isPure ? UpgradeTuning.TierScale : UpgradeTuning.TradeoffGain
+                GainAmount = UpgradeTuning.CardGainRatio(UpgradeTuning.CardGainAxis(id), !isPure)
+            };
+        }
+
+        private static UpgradeOption CreateSummon(TowerFaction faction)
+        {
+            return new UpgradeOption
+            {
+                Id = 1000 + (int)faction,
+                Kind = UpgradeCardKind.Summon,
+                GainAxis = AxisKind.None,
+                LossAxis = AxisKind.None,
+                BranchId = -1,
+                GainAmount = 0f,
+                SummonFaction = faction,
+                TargetSlot = -1,
+                TargetTowerId = -1
             };
         }
 
@@ -729,64 +1129,84 @@ namespace ChaosDice
 
         private void SavePending(TowerInstance tower)
         {
+            if (!PersistPending) return;
             var data = new PendingUpgradeData
             {
+                ReworkVersion = Phase == UpgradePhase.DraftPresenting ? 2 : 1,
+                Ledger = rules?.Preparation.Capture(),
                 Phase = (int)Phase,
-                TowerId = tower.Id,
+                TowerId = tower != null ? tower.Id : 0,
                 Slot = selectedSlot,
-                Tier = tower.Tier,
-                PaidCost = paidCost,
+                Tier = tower != null ? tower.Tier : 0,
+                PaidCostDecimal = paidCost.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                IsDraft = Phase == UpgradePhase.DraftPresenting,
+                DraftWaveDecimal = draftWave.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                DraftCountDecimal = draftCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Options = CloneOptions(options)
             };
-            PlayerPrefs.SetString(PendingKey, JsonUtility.ToJson(data));
-            PlayerPrefs.Save();
+            SaveManager.WritePendingTowerUpgrade(JsonUtility.ToJson(data));
         }
 
         private void TryRestorePending()
         {
-            if (Phase != UpgradePhase.Idle || board == null || !PlayerPrefs.HasKey(PendingKey))
+            if (!PersistPending) return;
+            if (Phase != UpgradePhase.Idle || board == null || !SaveManager.HasPendingTowerUpgrade())
             {
                 return;
             }
 
-            var data = JsonUtility.FromJson<PendingUpgradeData>(PlayerPrefs.GetString(PendingKey, string.Empty));
-            var tower = data != null ? board.GetTowerAtSlot(data.Slot) : null;
+            if (economy == null) { RejectPending("Economy unavailable; no pending can be resumed."); return; }
+            PendingUpgradeData data;
+            try { data = JsonUtility.FromJson<PendingUpgradeData>(SaveManager.ReadPendingTowerUpgrade()); }
+            catch (ArgumentException error) { RejectPending(error.Message); return; }
+            if (data == null || data.ReworkVersion == 0)
+            { RejectPending("Legacy pending model requires explicit migration; source and balances preserved."); return; }
+            if (data.ReworkVersion == 1) { TryRestoreReworkPending(data); return; }
+            if (data.ReworkVersion != 2 || !data.IsDraft || (UpgradePhase)data.Phase != UpgradePhase.DraftPresenting)
+            { RejectPending("Unknown pending model/source; original preserved."); return; }
+            if (rules != null && (data.Ledger == null || data.Ledger.RunId != rules.Preparation.RunId || !rules.Preparation.MixedPaymentPending))
+            { RejectPending("PaidMixedDraft requires the same hydrated run and actual balance."); return; }
             var restoredPhase = data != null ? (UpgradePhase)data.Phase : UpgradePhase.Idle;
-            if (tower == null || tower.Id != data.TowerId || tower.Tier != data.Tier ||
-                (restoredPhase != UpgradePhase.Presenting && restoredPhase != UpgradePhase.BranchSelecting) ||
-                !board.TryBeginUpgrade(data.Slot))
+            BigInteger restoredPaidCost, restoredDraftWave, restoredDraftCount;
+            try
             {
-                ClearPending();
-                return;
+                restoredPaidCost = data == null ? 0 : data.PaidCostDecimal == null ? BigInteger.Max(0, data.PaidCost) : NonNegativeCount.Parse(data.PaidCostDecimal).Value;
+                restoredDraftWave = data == null ? 0 : data.DraftWaveDecimal == null ? BigInteger.Max(0, data.DraftWave) : NonNegativeCount.Parse(data.DraftWaveDecimal).Value;
+                restoredDraftCount = data == null ? 0 : data.DraftCountDecimal == null ? BigInteger.Max(0, data.DraftCount) : NonNegativeCount.Parse(data.DraftCountDecimal).Value;
             }
-
-            selectedSlot = data.Slot;
-            paidCost = Mathf.Max(0, data.PaidCost);
-            Phase = restoredPhase;
-            if (restoredPhase == UpgradePhase.BranchSelecting)
+            catch (System.FormatException) { RejectPending("Invalid pending upgrade numeric data; original save preserved."); return; }
+            if (data != null && data.IsDraft && restoredPhase == UpgradePhase.DraftPresenting)
             {
-                // Rebuild deterministic branch offers so legacy pending data cannot
-                // surface a branch that is currently blocked by G3.
-                DrawBranches(tower, tower.Tier + 1);
-                if (options[0] != null && options[1] == null)
+                if (restoredPaidCost <= 0 || restoredDraftWave < 1 || restoredDraftCount < 1)
                 {
-                    SelectOption(0);
+                    RejectPending("Invalid current pending data; original preserved.");
                     return;
                 }
-            }
-            else
-            {
+
+                selectedSlot = -1;
+                paidCost = restoredPaidCost;
+                draftWave = restoredDraftWave;
+                draftCount = restoredDraftCount;
                 CopyOptions(data.Options, options);
-                for (var i = 0; i < options.Length; i++)
+                foreach (var option in options)
                 {
-                    var option = options[i];
-                    if (option == null || option.Kind == UpgradeCardKind.Branch) continue;
-                    option.GainAmount = option.Kind == UpgradeCardKind.Pure
-                        ? UpgradeTuning.TierScale
-                        : UpgradeTuning.TradeoffGain;
+                    if (option != null && (option.Kind == UpgradeCardKind.Pure || option.Kind == UpgradeCardKind.Tradeoff))
+                        option.GainAmount = UpgradeTuning.CardGainRatio(option.GainAxis, option.Kind == UpgradeCardKind.Tradeoff);
                 }
+                if (!HasOption())
+                {
+                    RejectPending("Invalid current pending data; original preserved.");
+                    paidCost = 0;
+                    return;
+                }
+
+                PendingRestoreBlocked = false;
+                Phase = UpgradePhase.DraftPresenting;
+                Changed?.Invoke();
+                return;
             }
-            Changed?.Invoke();
+
+            RejectPending("Unsupported current pending source; original preserved.");
         }
 
         private static UpgradeOption[] CloneOptions(UpgradeOption[] source)
@@ -808,7 +1228,10 @@ namespace ChaosDice
                     GainAxis = item.GainAxis,
                     LossAxis = item.LossAxis,
                     BranchId = item.BranchId,
-                    GainAmount = item.GainAmount
+                    GainAmount = item.GainAmount,
+                    SummonFaction = item.SummonFaction,
+                    TargetSlot = item.TargetSlot,
+                    TargetTowerId = item.TargetTowerId
                 };
             }
         }
@@ -821,10 +1244,10 @@ namespace ChaosDice
             }
         }
 
-        private static void ClearPending()
+        private void ClearPending()
         {
-            PlayerPrefs.DeleteKey(PendingKey);
-            PlayerPrefs.Save();
+            if (!PersistPending) return;
+            SaveManager.ClearPendingTowerUpgrade();
         }
 
 

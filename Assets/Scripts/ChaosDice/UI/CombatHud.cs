@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -29,6 +30,7 @@ namespace ChaosDice
         private readonly CombatScreenVfx screenVfx;
         private readonly CombatRuleFeedback ruleFeedback;
         private TextMeshProUGUI burstAmount;
+        private BaseHpLossTrail baseHpLossTrail;
         private bool dangerVisible;
         private readonly Func<RectTransform> retrofitRunInfoVisuals;
         private readonly Action retrofitDiceOverlayVisuals;
@@ -110,7 +112,7 @@ namespace ChaosDice
             screenVfx.UpdateDangerVignette();
         }
 
-        internal void StartSettlementBurst(YahtzeeRank rank, int stake, int payout)
+        internal void StartSettlementBurst(YahtzeeRank rank, BigInteger stake, BigInteger payout)
         {
             screenVfx.StartSettlementBurst(rank, stake, payout);
         }
@@ -120,7 +122,7 @@ namespace ChaosDice
             screenVfx.CancelScreenVfx();
         }
 
-        internal static int GetSettlementDisplayAmount(int stake, int payout, float progress, bool countUp)
+        internal static BigInteger GetSettlementDisplayAmount(BigInteger stake, BigInteger payout, float progress, bool countUp)
         {
             return CombatScreenVfx.GetSettlementDisplayAmount(stake, payout, progress, countUp);
         }
@@ -130,13 +132,13 @@ namespace ChaosDice
             screenVfx.SetDangerColor(alpha);
         }
 
-        private void ConfigureSettlementLabels(YahtzeeRank rank, int stake, int payout)
+        private void ConfigureSettlementLabels(YahtzeeRank rank, BigInteger stake, BigInteger payout)
         {
             screenVfx.ConfigureSettlementLabels(rank, stake, payout);
             burstAmount = screenVfx.BurstAmount;
         }
 
-        private void HandleGambleSettlementVfx(YahtzeeRank rank, int stake, int payout, bool isLive)
+        private void HandleGambleSettlementVfx(YahtzeeRank rank, BigInteger stake, BigInteger payout, bool isLive)
         {
             screenVfx.ForwardGambleSettlementVfx(rank, stake, payout, isLive);
         }
@@ -153,14 +155,14 @@ namespace ChaosDice
             dangerVisible = screenVfx.DangerVisible;
         }
 
-        internal static int GetPayoutTickCount(int payout)
+        internal static int GetPayoutTickCount(BigInteger payout)
         {
             return payout > 0
-                ? Mathf.Clamp(Mathf.RoundToInt(payout / (float)GOLD_PER_TICK), TICK_MIN, TICK_MAX)
+                ? (int)BigInteger.Min(TICK_MAX, BigInteger.Max(TICK_MIN, GoldMath.RoundProduct(payout, 1f / GOLD_PER_TICK)))
                 : 0;
         }
 
-        internal static float GetPayoutTickInterval(int payout, float duration)
+        internal static float GetPayoutTickInterval(BigInteger payout, float duration)
         {
             var tickCount = GetPayoutTickCount(payout);
             return tickCount > 0 ? Mathf.Max(0f, duration) * 0.6f / tickCount : 0f;
@@ -171,14 +173,22 @@ namespace ChaosDice
 
         internal void RefreshBaseHpFill()
         {
-            if (baseHpFill == null)
+            var fill = baseHpFill;
+            if (fill == null)
             {
                 return;
             }
 
             var hpRatio = manager.BaseHp.MaxHp > 0 ? Mathf.Clamp01((float)manager.BaseHp.Hp / manager.BaseHp.MaxHp) : 0f;
-            baseHpFill.fillAmount = hpRatio;
-            baseHpFill.color = hpRatio <= BASE_HP_DANGER_THRESHOLD ? DangerRed : new Color(0.30f, 0.84f, 0.52f, 0.92f);
+            fill.fillAmount = hpRatio;
+            fill.color = hpRatio <= BASE_HP_DANGER_THRESHOLD ? DangerRed : new Color(0.30f, 0.84f, 0.52f, 0.92f);
+
+            if (baseHpLossTrail == null && fill.transform.parent != null)
+            {
+                baseHpLossTrail = fill.transform.parent.GetComponentInChildren<BaseHpLossTrail>(true);
+            }
+
+            baseHpLossTrail?.SetHealth(manager.BaseHp.Hp, manager.BaseHp.MaxHp);
         }
 
 

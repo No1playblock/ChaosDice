@@ -1,3 +1,4 @@
+using BigInteger = System.Numerics.BigInteger;
 using ChaosDice.UI;
 using System;
 using System.Collections;
@@ -12,9 +13,10 @@ using static ChaosDice.RuntimeUiDomainQueries;
 
 namespace ChaosDice
 {
-    internal sealed class DiceGambleScreen
+    internal sealed partial class DiceGambleScreen
     {
         private readonly Func<ChaosDiceUiSkin> skinAccessor;
+        private readonly Func<GambleSettlementView> settlementViewAccessor;
         private readonly Func<GameLoopManager> managerAccessor;
         private readonly Func<GameObject> runPanelAccessor;
         private readonly Func<Canvas> canvasAccessor;
@@ -39,9 +41,11 @@ namespace ChaosDice
             Action<UiCommand, bool> setButtonInteractable,
             Func<YahtzeeRank, string> getRankDisplayName,
             Action<string, Image[]> cacheImageArray,
-            Action<Button> configureDiceActionButtonPressFeedback)
+            Action<Button> configureDiceActionButtonPressFeedback,
+            Func<GambleSettlementView> settlementViewAccessor = null)
         {
             this.skinAccessor = skinAccessor ?? throw new ArgumentNullException(nameof(skinAccessor));
+            this.settlementViewAccessor = settlementViewAccessor ?? (() => null);
             this.managerAccessor = managerAccessor ?? throw new ArgumentNullException(nameof(managerAccessor));
             this.runPanelAccessor = runPanelAccessor ?? throw new ArgumentNullException(nameof(runPanelAccessor));
             this.canvasAccessor = canvasAccessor ?? throw new ArgumentNullException(nameof(canvasAccessor));
@@ -107,7 +111,7 @@ namespace ChaosDice
         private const float DICE_SPIN_HEIGHT = 183f;
 
         private GameObject mockupDiceOverlayPanel;
-        private int selectedDiceStake = 320;
+        private BigInteger selectedDiceStake = 320;
 
         private GameObject diceOverlayPanel;
         private TextMeshProUGUI gambleText;
@@ -115,6 +119,7 @@ namespace ChaosDice
         private TextMeshProUGUI diceOverlayStakeText;
         private TextMeshProUGUI diceOverlayRankText;
         private TextMeshProUGUI diceOverlayPayoutFormulaText;
+        private TextMeshProUGUI diceOverlayPayoutCaption;
         private TextMeshProUGUI diceOverlayPayoutText;
         private TextMeshProUGUI diceOverlayNetText;
         private TMP_InputField diceStakeInput;
@@ -125,7 +130,8 @@ namespace ChaosDice
         private readonly int[] overlayDiceHighlightGroups = new int[5];
         private Slider diceStakeSlider;
         private Image diceStakeSliderFill;
-        private int overlayStake = 10;
+        private BigInteger overlayStake = 10;
+        private BigInteger overlayBalanceBeforeStake;
         private Coroutine diceRollPresentationCoroutine;
 
         private static readonly YahtzeeRank[] OverlayPayoutRankOrder =
@@ -147,8 +153,9 @@ namespace ChaosDice
         private readonly Image[] overlayPayoutRows = new Image[8];
         private readonly TextMeshProUGUI[] overlayPayoutTexts = new TextMeshProUGUI[8];
         
-        private TextMeshProUGUI overlayPayoutHeader;
-private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[8];
+        private readonly TextMeshProUGUI[] overlayPayoutEqualsTexts = new TextMeshProUGUI[8];
+        private readonly TextMeshProUGUI[] overlayPayoutAmountTexts = new TextMeshProUGUI[8];
+        private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[8];
         private readonly bool[] overlayHeldDice = new bool[5];
         private readonly GameObject[] overlayHoldLabels = new GameObject[5];
         private readonly GameObject[] overlayPayoutOutlineMarkers = new GameObject[8];
@@ -167,6 +174,7 @@ private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[
             diceStakeInput = stakeAmountObject != null ? stakeAmountObject.GetComponent<TMP_InputField>() : null;
             diceOverlayRankText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceRankLabel"));
             diceOverlayPayoutFormulaText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DicePayoutFormula"));
+            diceOverlayPayoutCaption = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DicePayoutLabel"));
             diceOverlayPayoutText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DicePayoutResult"));
             diceOverlayNetText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DiceNetResult"));
             diceOverlayRollText = FindFirstLabel(FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, "DICE_ROLL"));
@@ -191,13 +199,7 @@ private readonly TextMeshProUGUI[] overlayPayoutNameTexts = new TextMeshProUGUI[
             }
 
             
-            var payoutHeader = FindChild(
-                diceOverlayPanel != null ? diceOverlayPanel.transform : null,
-                "DicePayoutHeader");
-            overlayPayoutHeader = payoutHeader != null
-                ? payoutHeader.GetComponent<TextMeshProUGUI>()
-                : null;
-CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
+            CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
             for (var i = 0; i < overlayPayoutTexts.Length; i++)
             {
                 var row = FindChild(diceOverlayPanel != null ? diceOverlayPanel.transform : null, $"DICE_PAYOUT_ROW_{i}");
@@ -205,6 +207,8 @@ CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
                 var value = row != null ? FindChild(row.transform, "Value") : null;
                 overlayPayoutNameTexts[i] = name != null ? name.GetComponentInChildren<TextMeshProUGUI>(true) : null;
                 overlayPayoutTexts[i] = value != null ? value.GetComponentInChildren<TextMeshProUGUI>(true) : null;
+                overlayPayoutEqualsTexts[i] = FindFirstLabel(row != null ? FindChild(row.transform, "Equals") : null);
+                overlayPayoutAmountTexts[i] = FindFirstLabel(row != null ? FindChild(row.transform, "Amount") : null);
             }
 
             var diceRow = FindChild(runPanel != null ? runPanel.transform : null, "DiceRow");
@@ -218,57 +222,12 @@ CacheImageArray("DICE_PAYOUT_ROW_", overlayPayoutRows);
             }
         }
 
-internal void EnsureRuntimePayoutHeader()
-        {
-            if (!Application.isPlaying || diceOverlayPanel == null || overlayPayoutHeader != null)
-            {
-                return;
-            }
-
-            var existing = FindChild(diceOverlayPanel.transform, "DicePayoutHeader");
-            if (existing != null)
-            {
-                overlayPayoutHeader = existing.GetComponent<TextMeshProUGUI>();
-                return;
-            }
-
-            var firstRow = FindChild(diceOverlayPanel.transform, "DICE_PAYOUT_ROW_0");
-            var firstRect = firstRow != null ? firstRow.GetComponent<RectTransform>() : null;
-            if (firstRect == null || firstRect.parent == null)
-            {
-                return;
-            }
-
-            var headerObject = new GameObject(
-                "DicePayoutHeader",
-                typeof(RectTransform),
-                typeof(TextMeshProUGUI));
-            headerObject.transform.SetParent(firstRect.parent, false);
-            var rect = headerObject.GetComponent<RectTransform>();
-            rect.anchorMin = firstRect.anchorMin;
-            rect.anchorMax = firstRect.anchorMax;
-            rect.pivot = firstRect.pivot;
-            rect.anchoredPosition = firstRect.anchoredPosition
-                + Vector2.up * (firstRect.sizeDelta.y * 0.72f);
-            rect.sizeDelta = new Vector2(firstRect.sizeDelta.x, 30f);
-            headerObject.transform.SetSiblingIndex(firstRect.GetSiblingIndex());
-
-            overlayPayoutHeader = headerObject.GetComponent<TextMeshProUGUI>();
-            overlayPayoutHeader.text = "족보 / 배율 / 정산";
-            overlayPayoutHeader.fontSize = 18f;
-            overlayPayoutHeader.alignment = TextAlignmentOptions.Center;
-            overlayPayoutHeader.color = ChaosDiceUiPalette.TextSecondary;
-            overlayPayoutHeader.raycastTarget = false;
-            overlayPayoutHeader.enableWordWrapping = false;
-        }
-
-
         internal void BindDiceOverlayInputs()
         {
             if (diceStakeSlider != null)
             {
                 diceStakeSlider.onValueChanged.RemoveAllListeners();
-                diceStakeSlider.onValueChanged.AddListener(value => SetDiceStake(Mathf.RoundToInt(value), -1));
+                diceStakeSlider.onValueChanged.AddListener(value => SetDiceStake(10 + GoldMath.RoundProduct(BigInteger.Max(0, (manager != null && manager.Economy != null ? (BigInteger)manager.Economy.Gold : 10) - 10), value), -1));
             }
 
             if (diceStakeInput != null)
@@ -289,10 +248,10 @@ internal void EnsureRuntimePayoutHeader()
             SetVisible(mockupDiceOverlayPanel, false);
         }
 
-        internal void SelectDiceStake(int stake)
+        internal void SelectDiceStake(BigInteger stake)
         {
             var gold = GetAvailableGold(manager);
-            selectedDiceStake = Mathf.Clamp(stake, 1, Mathf.Max(1, gold));
+            selectedDiceStake = BigInteger.Min(BigInteger.Max(1, stake), BigInteger.Max(1, gold));
             SetFirstLabelText(canvas, "BetAmount", $"\uBCA0\uD305  {selectedDiceStake}");
             SetFirstLabelText(canvas, "Gold", $"\uBCF4\uC720 \uACE8\uB4DC: {gold:N0}");
             SetFirstLabelText(canvas, "Expected", $"\uC608\uC0C1 \uC815\uC0B0: {selectedDiceStake:N0} x 1.0 = {selectedDiceStake:N0} (+/-0)");
@@ -337,7 +296,7 @@ internal void EnsureRuntimePayoutHeader()
 
         internal void ToggleOverlayDie(int index)
         {
-            if (IsDiceRollPresentationActive || !overlayRollStarted || index < 0 || index >= overlayHeldDice.Length)
+            if (settlementRequestInFlight || IsDiceRollPresentationActive || !overlayRollStarted || index < 0 || index >= overlayHeldDice.Length)
             {
                 return;
             }
@@ -408,7 +367,6 @@ internal void EnsureRuntimePayoutHeader()
             }
 
             CancelDiceRollPresentation();
-
             if (overlayRollStarted)
             {
                 if (diceOverlayHintText != null)
@@ -426,6 +384,7 @@ internal void EnsureRuntimePayoutHeader()
 
         internal void ConfirmDiceOverlay()
                 {
+                    if (settlementRequestInFlight) return;
                     if (!overlayRollStarted && !TryStartDiceRoll()) return;
 
                     if (manager != null && manager.Gamble != null)
@@ -443,12 +402,43 @@ internal void EnsureRuntimePayoutHeader()
                     }
 
                     CancelDiceRollPresentation();
-                    var result = GameLoopRequestBus.RequestOpenGambleResolve(overlayStake);
-                    ShowGamble(result);
-                    overlayRollStarted = false;
-                    if (diceOverlayPanel != null) diceOverlayPanel.SetActive(false);
-                    for (var i = 0; i < overlayDiceHighlightGroups.Length; i++) overlayDiceHighlightGroups[i] = 0;
+                    settlementRequestInFlight = true;
+                    var request = ++settlementRequestSequence;
+                    var requestManager = manager;
+                    var accepted = false;
+                    settlementGold.BeginResolve(manager != null ? manager.Economy : null,
+                        manager != null && manager.Economy != null ? manager.Economy.Gold : 0);
+                    try
+                    {
+                        var result = GameLoopRequestBus.RequestOpenGambleResolve(overlayStake, () =>
+                        {
+                            accepted = true;
+                            AcceptSettlementRequest(request);
+                        });
+                        if (requestManager != manager || request != settlementRequestSequence) return;
+                        if (result != null && result.SettlementId > 0)
+                            DisplayResolvedGambleResult(result, null);
+                        else if (accepted) ShowSettlementFailure();
+                        else if (diceOverlayHintText != null)
+                            diceOverlayHintText.text = "정산을 완료하지 못했습니다";
+                    }
+                    finally
+                    {
+                        settlementRequestInFlight = false;
+                        settlementGold.EndResolve();
+                        RefreshPresentedGold();
+                    }
                 }
+
+        internal void DisplayResolvedGambleResult(GambleResult result, int[] visibleDiceBeforeSettlement)
+        {
+            if (result == null || result.SettlementId <= 0)
+            {
+                if (diceOverlayHintText != null) diceOverlayHintText.text = "정산을 완료하지 못했습니다";
+                return;
+            }
+            PresentConfirmedOverlayResult(result, visibleDiceBeforeSettlement);
+        }
 
         private void RefreshOverlayDiceSprites(int[] diceValues, YahtzeeRank rank)
         {
@@ -485,8 +475,11 @@ internal void EnsureRuntimePayoutHeader()
                 return false;
             }
 
+            var balanceBeforeStake = manager.Economy.Gold;
+            ReserveSettlementGold(balanceBeforeStake, overlayStake);
             if (manager.Economy.Gold < overlayStake || !GameLoopRequestBus.RequestGambleStakeSpend(overlayStake))
             {
+                ReleaseSettlementGold();
                 if (diceOverlayHintText != null)
                 {
                     diceOverlayHintText.text = "골드가 부족합니다";
@@ -496,7 +489,8 @@ internal void EnsureRuntimePayoutHeader()
                 return false;
             }
 
-            GameCueBus.Emit(CueKind.BetConfirm, Vector2.zero);
+            overlayBalanceBeforeStake = balanceBeforeStake;
+            RefreshPresentedGold();
             overlayRollStarted = true;
             for (var i = 0; i < overlayHeldDice.Length; i++)
             {
@@ -514,7 +508,7 @@ internal void EnsureRuntimePayoutHeader()
 
         internal void RollDiceOverlay()
         {
-            if (manager == null || manager.Gamble == null)
+            if (settlementRequestInFlight || manager == null || manager.Gamble == null)
             {
                 return;
             }
@@ -542,7 +536,6 @@ internal void EnsureRuntimePayoutHeader()
             }
 
             overlayPrepRerolls--;
-            GameCueBus.Emit(CueKind.DiceReroll, Vector2.zero, variant: overlayPrepRerolls <= 0 ? 1 : 0);
             GameLoopRequestBus.RequestManualGambleReroll(overlayHeldDice);
             RefreshDiceOverlay();
             StartDiceRollPresentation();
@@ -566,6 +559,7 @@ internal void EnsureRuntimePayoutHeader()
                 return;
             }
 
+            CancelSuccessPresentation();
             CancelDiceRollPresentation();
             overlayRollStarted = false;
             overlayPrepRerolls = 2
@@ -578,11 +572,13 @@ internal void EnsureRuntimePayoutHeader()
                 overlayDiceHighlightGroups[i] = 0;
             }
 
-            SetDiceStake(Mathf.Min(Mathf.Max(10, overlayStake), Mathf.Max(10, manager.Economy.Gold)), 0);
+            SetDiceStake(BigInteger.Min(BigInteger.Max(10, overlayStake), BigInteger.Max(10, manager.Economy.Gold)), 0);
             if (diceOverlayHintText != null)
             {
                 diceOverlayHintText.text = "고정할 주사위를 클릭하세요";
             }
+            if (diceOverlayPayoutCaption != null)
+                diceOverlayPayoutCaption.text = "예상 정산";
 
             diceOverlayPanel.SetActive(true);
             RefreshDiceOverlay();
@@ -602,7 +598,7 @@ internal void EnsureRuntimePayoutHeader()
             {
                 var rank = ranks[i];
                 var preview = PreviewOverlaySettlement(rank, previewDice);
-                var rowMultiplier = preview.Multiplier;
+                var rowMultiplier = preview.QuotedMultiplier ?? preview.Multiplier;
                 var rowPayout = preview.ReturnAmount;
                 if (overlayPayoutNameTexts[i] != null)
                 {
@@ -612,8 +608,18 @@ internal void EnsureRuntimePayoutHeader()
 
                 if (overlayPayoutTexts[i] != null)
                 {
-                    overlayPayoutTexts[i].text = FormatPayoutRow(overlayStake, rowMultiplier, rowPayout);
+                    overlayPayoutTexts[i].text = FormatPayoutFormula(overlayStake, rowMultiplier);
                     overlayPayoutTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
+                }
+                if (overlayPayoutEqualsTexts[i] != null)
+                {
+                    overlayPayoutEqualsTexts[i].text = "=";
+                    overlayPayoutEqualsTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
+                }
+                if (overlayPayoutAmountTexts[i] != null)
+                {
+                    overlayPayoutAmountTexts[i].text = FormatOverlayAmount(rowPayout);
+                    overlayPayoutAmountTexts[i].color = rank == YahtzeeRank.None ? ChaosDiceUiPalette.Red : ChaosDiceUiPalette.TextBody;
                 }
 
                 var isCurrent = overlayRollStarted && rank == currentRank;
@@ -630,9 +636,19 @@ internal void EnsureRuntimePayoutHeader()
                 }
             }
         }
-        private static string FormatPayoutRow(int stake, float multiplier, int payout)
+        private static string FormatPayoutFormula(BigInteger stake, float multiplier)
         {
-            return $"{stake:N0} x {multiplier:0.##} = {payout:N0}";
+            return $"{FormatOverlayAmount(stake)} x {multiplier:0.##}";
+        }
+
+        // Display only: never convert wide money to float or change the authoritative preview.
+        private static string FormatOverlayAmount(BigInteger value)
+        {
+            if (BigInteger.Abs(value) < 100000) return value.ToString("N0");
+            var digits = BigInteger.Abs(value).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var fraction = digits.Substring(1, 2).TrimEnd('0');
+            return (value.Sign < 0 ? "-" : "") + digits[0]
+                + (fraction.Length > 0 ? "." + fraction : "") + "e" + (digits.Length - 1);
         }
 
 
@@ -725,7 +741,6 @@ internal void EnsureRuntimePayoutHeader()
             {
                 return;
             }
-
             if (diceOverlayGoldText != null)
             {
                 diceOverlayGoldText.text = $"보유 골드: {manager.Economy.Gold:N0}";
@@ -746,7 +761,7 @@ internal void EnsureRuntimePayoutHeader()
             if (diceStakeSliderFill != null && diceStakeSlider != null)
             {
                 var range = Mathf.Max(1f, diceStakeSlider.maxValue - diceStakeSlider.minValue);
-                diceStakeSliderFill.fillAmount = Mathf.Clamp01((overlayStake - diceStakeSlider.minValue) / range);
+                diceStakeSliderFill.fillAmount = Mathf.Clamp01(GoldMath.Ratio(overlayStake - 10, BigInteger.Max(1, (manager != null && manager.Economy != null ? (BigInteger)manager.Economy.Gold : 10) - 10)));
             }
 
             RefreshDiceStakePresets(overlaySelectedPreset);
@@ -756,36 +771,34 @@ internal void EnsureRuntimePayoutHeader()
             RefreshOverlayPayoutTable(rank);
 
             var settlementPreview = overlayRollStarted ? PreviewOverlaySettlement(rank, diceValues) : null;
-            var multiplier = settlementPreview != null ? settlementPreview.Multiplier : 0f;
-            var payout = settlementPreview != null ? settlementPreview.ReturnAmount : 0;
+            var multiplier = settlementPreview != null ? settlementPreview.QuotedMultiplier ?? settlementPreview.Multiplier : 0f;
+            var payout = settlementPreview != null ? settlementPreview.ReturnAmount + settlementPreview.RuleGoldReward : 0;
             var net = payout - overlayStake;
             if (diceOverlayRankText != null)
             {
                 diceOverlayRankText.text = overlayRollStarted
-                    ? settlementPreview != null && settlementPreview.Rank != rank
-                        ? $"{GetRankDisplayName(rank)} -> {GetRankDisplayName(settlementPreview.Rank)}"
-                        : GetRankDisplayName(rank)
+                    ? GetRankDisplayName(rank)
                     : "굴리기 전";
             }
 
             if (diceOverlayPayoutFormulaText != null)
             {
                 diceOverlayPayoutFormulaText.text = overlayRollStarted
-                    ? $"{overlayStake:N0} x {multiplier:0.##} ="
-                    : $"베팅 {overlayStake:N0} =";
+                    ? FormatPayoutFormula(overlayStake, multiplier)
+                    : FormatOverlayAmount(overlayStake);
             }
 
             if (diceOverlayPayoutText != null)
             {
-                diceOverlayPayoutText.text = overlayRollStarted ? $"{payout:N0}" : $"{overlayStake:N0}";
-                diceOverlayPayoutText.color = overlayRollStarted
-                    ? net >= 0 ? new Color(0.42f, 1f, 0.58f) : new Color(1f, 0.50f, 0.42f)
-                    : new Color(0.22f, 0.55f, 0.16f);
+                diceOverlayPayoutText.text = overlayRollStarted && settlementPreview != null
+                    ? FormatOverlayAmount(payout)
+                    : FormatOverlayAmount(overlayStake);
             }
 
             if (diceOverlayNetText != null)
             {
-                diceOverlayNetText.text = overlayRollStarted ? FormatSigned(net) : "0";
+                diceOverlayNetText.text = overlayRollStarted
+                    ? (net.Sign > 0 ? "+" : "") + FormatOverlayAmount(net) : "0";
                 diceOverlayNetText.color = overlayRollStarted
                     ? net >= 0 ? new Color(0.22f, 0.62f, 0.18f) : new Color(0.78f, 0.10f, 0.07f)
                     : ChaosDiceUiPalette.TextBody;
@@ -984,7 +997,11 @@ internal void EnsureRuntimePayoutHeader()
                     -118f, 0f, 170f, 38f, 22f, textColor, TextAlignmentOptions.Left);
                 overlayPayoutTexts[i] = EnsureText(
                     row.transform, "Value", string.Empty,
-                    88f, 0f, 220f, 38f, 22f, textColor, TextAlignmentOptions.Right);
+                    2f, 0f, 136f, 38f, 22f, textColor, TextAlignmentOptions.Right);
+                overlayPayoutEqualsTexts[i] = EnsureText(
+                    row.transform, "Equals", "=", 83f, 0f, 20f, 38f, 22f, textColor, TextAlignmentOptions.Center);
+                overlayPayoutAmountTexts[i] = EnsureText(
+                    row.transform, "Amount", string.Empty, 143f, 0f, 86f, 38f, 22f, textColor, TextAlignmentOptions.Right);
 
                 var separator = FindChild(row.transform, "RowSeparatorOutline");
                 if (separator != null)
@@ -1059,7 +1076,8 @@ internal void EnsureRuntimePayoutHeader()
                 return;
             }
 
-            var dice = string.Join(" ", result.Dice.Select(value => value.ToString()));
+            var visibleDice = result.DiceInSlotOrder ?? result.Dice;
+            var dice = string.Join(" ", visibleDice.Select(value => value.ToString()));
             if (gambleText != null)
             {
                 gambleText.text = $"{dice}  {result.Pattern}  x{result.Multiplier:0.00}  Return {result.ReturnAmount}  Profit {result.Profit}";
@@ -1072,7 +1090,7 @@ internal void EnsureRuntimePayoutHeader()
                     continue;
                 }
 
-                var sprite = skin != null ? skin.GetDiceSprite(result.Dice[i]) : null;
+                var sprite = skin != null ? skin.GetDiceSprite(visibleDice[i]) : null;
                 gambleDiceImages[i].sprite = sprite;
                 gambleDiceImages[i].enabled = sprite != null;
             }
@@ -1080,16 +1098,16 @@ internal void EnsureRuntimePayoutHeader()
 
         internal void SelectDiceStakePreset(int preset)
         {
-            if (manager == null || manager.Economy == null || overlayRollStarted)
+            if (settlementRequestInFlight || manager == null || manager.Economy == null || overlayRollStarted)
             {
                 return;
             }
 
-            var gold = Mathf.Max(0, manager.Economy.Gold);
-            var stake = 10;
+            var gold = BigInteger.Max(0, manager.Economy.Gold);
+            BigInteger stake = 10;
             if (preset == 1)
             {
-                stake = Mathf.Max(10, gold / 2);
+                stake = BigInteger.Max(10, gold / 2);
             }
             else if (preset == 2)
             {
@@ -1104,17 +1122,18 @@ internal void EnsureRuntimePayoutHeader()
             SetDiceStake(overlayStake + delta, -1);
         }
 
-        private void SetDiceStake(int stake, int preset)
+        private void SetDiceStake(BigInteger stake, int preset)
         {
+            if (settlementRequestInFlight) return;
             if (manager == null || manager.Economy == null || overlayRollStarted)
             {
                 return;
             }
 
-            var availableGold = Mathf.Max(10, manager.Economy.Gold);
+            var availableGold = BigInteger.Max(10, manager.Economy.Gold);
             var max = availableGold;
             var previousStake = overlayStake;
-            overlayStake = Mathf.Clamp(stake, 10, max);
+            overlayStake = BigInteger.Min(BigInteger.Max(10, stake), max);
             if (overlayStake != previousStake)
             {
                 GameCueBus.Emit(CueKind.BetTick, Vector2.zero);
@@ -1123,9 +1142,10 @@ internal void EnsureRuntimePayoutHeader()
 
             if (diceStakeSlider != null)
             {
-                diceStakeSlider.minValue = 10;
-                diceStakeSlider.maxValue = max;
-                diceStakeSlider.SetValueWithoutNotify(overlayStake);
+                diceStakeSlider.wholeNumbers = false;
+                diceStakeSlider.minValue = 0;
+                diceStakeSlider.maxValue = 1;
+                diceStakeSlider.SetValueWithoutNotify(GoldMath.Ratio(overlayStake - 10, BigInteger.Max(1, max - 10)));
             }
 
             RefreshDiceOverlay();
@@ -1135,12 +1155,13 @@ internal void EnsureRuntimePayoutHeader()
 
         private void CommitDiceStakeInput(string value)
                 {
+            if (settlementRequestInFlight) return;
                     if (diceStakeInput == null)
                     {
                         return;
                     }
 
-                    if (overlayRollStarted || !int.TryParse(value, out var stake))
+                    if (overlayRollStarted || !BigInteger.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var stake))
                     {
                         diceStakeInput.SetTextWithoutNotify(overlayStake.ToString("N0"));
                         return;
@@ -1180,7 +1201,6 @@ internal void EnsureRuntimePayoutHeader()
 
                 var slot = rollingSlots[i];
                 SetDiceSpinObjectActive(slot, false);
-                GameCueBus.Emit(CueKind.DiceLand, Vector2.zero, variant: slot);
             }
 
             diceRollPresentationCoroutine = null;
@@ -1221,7 +1241,8 @@ internal void EnsureRuntimePayoutHeader()
         {
             if (manager != null && manager.CommanderAbility != null)
             {
-                return manager.CommanderAbility.PreviewSettlement(overlayStake, rank, manager.Rules, diceValues);
+                var balance = overlayRollStarted ? overlayBalanceBeforeStake : manager.Economy != null ? (BigInteger)manager.Economy.Gold : overlayStake;
+                return manager.CommanderAbility.PreviewSettlement(overlayStake, rank, manager.Rules, diceValues, balance);
             }
 
             var multiplier = YahtzeeGambleSystem.CalculateMultiplier(
@@ -1235,7 +1256,7 @@ internal void EnsureRuntimePayoutHeader()
                 Stake = overlayStake,
                 Pattern = YahtzeeGambleSystem.GetPatternName(rank),
                 Multiplier = multiplier,
-                Payout = Mathf.RoundToInt(overlayStake * multiplier)
+                Payout = GoldMath.RoundProduct(overlayStake, multiplier)
             };
         }
 

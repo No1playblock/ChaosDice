@@ -65,6 +65,7 @@ namespace ChaosDice
             for (var i = 0; i < labels.Length; i++)
             {
                 var label = labels[i];
+                if (label.GetComponentInParent<ProfileUltimateWidget>(true) != null) continue;
                 label.fontStyle |= FontStyles.Bold;
                 if (fontMaterial != null && label.fontSharedMaterial != fontMaterial)
                 {
@@ -178,7 +179,7 @@ namespace ChaosDice
                 }
 
                 var ultimate = FindChild(commander.transform, "UltimateBlock");
-                if (ultimate != null)
+                if (ultimate != null && ultimate.GetComponent<ProfileUltimateWidget>() == null)
                 {
                     Place(ultimate.GetComponent<RectTransform>(), 0f, -335f, 850f, 302f);
                     PlaceNamed(ultimate.transform, "IconBorder", -340f, 42f, 150f, 150f);
@@ -628,7 +629,7 @@ namespace ChaosDice
                 var filled = i < count;
                 var rule = filled ? rules[i] : null;
                 var wave = WaveSystem.RuleDraftWaves[i];
-                var wavesLeft = Mathf.Max(0, wave - manager.CurrentWave);
+                var wavesLeft = System.Numerics.BigInteger.Max(0, wave - manager.CurrentWave);
                 var isNext = !filled && i == count && wavesLeft > 0;
 
                 SetVisible(FindChild(slot.transform, "Plus"), !filled);
@@ -642,7 +643,10 @@ namespace ChaosDice
                 {
                     SetChildImageSprite(slot.transform, "Icon", AugmentFamilySprite(rule.IconId));
                     SetChildLabelText(slot.transform, "Name", rule.RuleName);
+                    var numeric = RuleNumericFeedback.Read(rule, manager.Rules, manager.Board, manager.Wave,
+                        manager.Economy.Gold, manager.BaseHp.Hp, manager.BaseHp.MaxHp);
                     SetChildLabelText(slot.transform, "Description", rule.Description);
+                    SetChildLabelText(slot.transform, "CurrentState", numeric);
                     SetChildLabelText(slot.transform, "RarityChip", GetRuleTierName(rule.Tier));
                     SetChildLabelText(slot.transform, "BranchChip", GetRuleSynergyTagDisplayName(rule.SynergyTag));
                 }
@@ -650,6 +654,7 @@ namespace ChaosDice
                 {
                     SetChildLabelText(slot.transform, "Name", "W" + wave + "에 획득");
                     SetChildLabelText(slot.transform, "Description", string.Empty);
+                    SetChildLabelText(slot.transform, "CurrentState", string.Empty);
                     if (isNext) SetChildLabelText(slot.transform, "NextWaveChip", wavesLeft + "웨이브 후");
                 }
             }
@@ -681,8 +686,19 @@ namespace ChaosDice
                 SetChildLabelText(ultimate.transform, "Title", "궁극기 - " + GetCommanderAbilityNameV2(commander, true));
                 SetChildLabelText(ultimate.transform, "Description", GetCommanderAbilityDescriptionV2(commander, true));
 
-                var charge = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateCharge : 0;
-                var max = manager.CommanderAbility != null ? manager.CommanderAbility.UltimateChargeNeeded : CommanderAbilitySystem.UltimateChargeMax;
+                if (manager.CommanderAbility == null)
+                {
+                    Debug.LogError("Profile ultimate requires CommanderAbilitySystem.");
+                    return;
+                }
+                var charge = manager.CommanderAbility.UltimateCharge;
+                var max = manager.CommanderAbility.UltimateChargeNeeded;
+                var widget = ultimate.GetComponent<ProfileUltimateWidget>();
+                if (widget != null)
+                {
+                    widget.Render(commander, charge, max);
+                    return;
+                }
                 for (var i = 0; i < max; i++)
                 {
                     SetVisible(FindChild(ultimate.transform, "UltSegment_" + i), i < charge);
@@ -694,20 +710,6 @@ namespace ChaosDice
                 SetVisible(progressText, !isReady);
                 SetVisible(ready, isReady);
                 if (!isReady) SetChildLabelText(ultimate.transform, "ProgressText", charge + "/" + max);
-                if (ready != null)
-                {
-                    if (isReady)
-                    {
-                        var image = ready.GetComponent<Image>();
-                        if (image != null)
-                        {
-                            image.sprite = skin != null ? skin.InGameProfileReadyButton : null;
-                            image.color = ChaosDiceUiPalette.UltReady;
-                        }
-                        SetTextColor(ready.transform, "Text", ChaosDiceUiPalette.TextBody);
-                    }
-                    SetChildLabelText(ready.transform, "Text", "READY");
-                }
             }
         }
 
@@ -761,8 +763,9 @@ namespace ChaosDice
 
             var record = manager.PlayRecord.GetPlayRecord();
             var summary = FindChild(root.transform, "LifetimeSummary");
-            SetVisible(FindChild(root.transform, "SummaryTitle"), hasRecords);
-            SetVisible(summary, hasRecords);
+            // Lifetime totals remain visible even before this run's first gamble.
+            SetVisible(FindChild(root.transform, "SummaryTitle"), true);
+            SetVisible(summary, true);
             SetVisible(FindChild(root.transform, "RunTotalChip"), hasRecords);
             SetVisible(FindChild(root.transform, "EmptyState"), !hasRecords);
             if (summary != null)
@@ -925,7 +928,7 @@ namespace ChaosDice
             }
 
             var ultimate = FindChild(root.transform, "UltimateBlock");
-            if (ultimate != null)
+            if (ultimate != null && ultimate.GetComponent<ProfileUltimateWidget>() == null)
             {
                 SetImageFallback(ultimate, ChaosDiceUiPalette.PanelSunken);
                 SetTextColor(ultimate.transform, "Description", ChaosDiceUiPalette.TextSecondary);

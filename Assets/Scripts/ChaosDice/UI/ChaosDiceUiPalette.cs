@@ -24,6 +24,8 @@ namespace ChaosDice.UI
         // color-palette.md §1-9 Text
         public static readonly Color TextBody = Hex("#181818");
         public static readonly Color TextSecondary = Hex("#554A39");
+        public static readonly Color UpgradeGainText = Hex("#246B3A");
+        public static readonly Color UpgradeLossText = Hex("#A83226");
         public static readonly Color TextOnDark = Hex("#FCF0E4");
         public static readonly Color TextDisabled = Hex("#8E8579");
 

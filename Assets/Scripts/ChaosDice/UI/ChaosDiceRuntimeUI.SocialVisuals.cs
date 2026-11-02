@@ -336,6 +336,15 @@ namespace ChaosDice
 
             DisableTransparentStructuralImages(root, root.gameObject);
             MakeSocialImagesOpaque(root, root.gameObject);
+
+            var avatarEdit = FindChild(root, "AvatarEditOverlay");
+            var avatarEditImage = avatarEdit != null ? avatarEdit.GetComponent<Image>() : null;
+            if (avatarEditImage != null)
+            {
+                var color = avatarEditImage.color;
+                color.a = 0.72f;
+                avatarEditImage.color = color;
+            }
         }
 
         private void ShowSocialFeatureNotice()
