@@ -1,0 +1,163 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &5409848831376806211
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1987229874355472755, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_Name
+      value: EnemyView_Coyote
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 100
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4673105070662914178, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7097818537853762755, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: EnemyProfile
+      value: 
+      objectReference: {fileID: 308595749851740708}
+    - target: {fileID: 7097818537853762755, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      propertyPath: EnemyArchetype
+      value: 3
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1987229874355472755, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 308595749851740708}
+    - targetCorrespondingSourceObject: {fileID: 1987229874355472755, guid: 58039df85c24663498a878af87fb7114, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 670378309316923379}
+  m_SourcePrefab: {fileID: 100100000, guid: 58039df85c24663498a878af87fb7114, type: 3}
+--- !u!1 &5802795570951510064 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1987229874355472755, guid: 58039df85c24663498a878af87fb7114, type: 3}
+  m_PrefabInstance: {fileID: 5409848831376806211}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &308595749851740708
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5802795570951510064}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 898afc4fdfed0d948bef4879469c3bcc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.EnemyViewProfile
+  archetype: 3
+  walkSprites:
+  - {fileID: 21300000, guid: df35368d6a229fa6c9518e6ad3dd502f, type: 3}
+  - {fileID: 21300000, guid: 00847069f09f24dfbcfbc5b08ceaa921, type: 3}
+  - {fileID: 21300000, guid: 3fdcfc741f4656616da5bbcaa6a06f9f, type: 3}
+  - {fileID: 21300000, guid: a5b0c16e503b8e77401d1890215be3b7, type: 3}
+  - {fileID: 21300000, guid: dfb277725806fad75e55df0b801d0bf6, type: 3}
+  - {fileID: 21300000, guid: 86dd19460f58a8fde0685d04daf12371, type: 3}
+  - {fileID: 21300000, guid: 15c80c1624b9e3c24485336241e08a0d, type: 3}
+  - {fileID: 21300000, guid: 083acebdd2e37d3aa9955217d00b2ed1, type: 3}
+  visualHeight: 2.392
+  shadowFootInset: 0.14
+  healthBarWidth: 187.2
+--- !u!114 &670378309316923379
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5802795570951510064}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5fe7cec67806dc644989f292a148a339, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.EnemyPrefabProfile
+  archetype: 3
+  displayName: Chaos Coyote Boss
+  color: {r: 0.95, g: 0.3, b: 0.35, a: 1}
+  maxHp: 500
+  moveSpeed: 0.4
+  goldReward: 60
+  leakDamage: 5
+  spawnCost: 0

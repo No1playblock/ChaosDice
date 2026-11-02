@@ -1,0 +1,1482 @@
+fileFormatVersion: 2
+guid: 37f3f7e84753b8b47a607d2ded2c459d
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -1787509530460208807
+    second: vfx_impact_animated_4x2_0
+  - first:
+      213: 3141189657609749612
+    second: vfx_impact_animated_4x2_1
+  - first:
+      213: -9125342775693690184
+    second: vfx_impact_animated_4x2_2
+  - first:
+      213: -7518506527619595992
+    second: vfx_impact_animated_4x2_3
+  - first:
+      213: 5646221048915313810
+    second: vfx_impact_animated_4x2_4
+  - first:
+      213: 6400670487667578127
+    second: vfx_impact_animated_4x2_5
+  - first:
+      213: 4822117291407438910
+    second: vfx_impact_animated_4x2_6
+  - first:
+      213: -9152146002240563636
+    second: vfx_impact_animated_4x2_7
+  - first:
+      213: -3201277170473826475
+    second: vfx_impact_animated_4x2_8
+  - first:
+      213: 2753971339314081025
+    second: vfx_impact_animated_4x2_9
+  - first:
+      213: 5586205587092097899
+    second: vfx_impact_animated_4x2_10
+  - first:
+      213: -4333603949352860347
+    second: vfx_impact_animated_4x2_11
+  - first:
+      213: 9189278429350276720
+    second: vfx_impact_animated_4x2_12
+  - first:
+      213: -2550981357707082837
+    second: vfx_impact_animated_4x2_13
+  - first:
+      213: -8256927670124433742
+    second: vfx_impact_animated_4x2_14
+  - first:
+      213: -5027606496017516049
+    second: vfx_impact_animated_4x2_15
+  - first:
+      213: 8482644529969450586
+    second: vfx_impact_animated_4x2_16
+  - first:
+      213: -1388136439468033185
+    second: vfx_impact_animated_4x2_17
+  - first:
+      213: -8525817249343726925
+    second: vfx_impact_animated_4x2_18
+  - first:
+      213: -2844281149422624716
+    second: vfx_impact_animated_4x2_19
+  - first:
+      213: -2491126860279381310
+    second: vfx_impact_animated_4x2_20
+  - first:
+      213: -8945862439494805278
+    second: vfx_impact_animated_4x2_21
+  - first:
+      213: -482656064240355437
+    second: vfx_impact_animated_4x2_22
+  - first:
+      213: 6417871183730180094
+    second: vfx_impact_animated_4x2_23
+  - first:
+      213: 7171561204611308835
+    second: vfx_impact_animated_4x2_24
+  - first:
+      213: -7318828334580625677
+    second: vfx_impact_animated_4x2_25
+  - first:
+      213: 7966235167270062576
+    second: vfx_impact_animated_4x2_26
+  - first:
+      213: 356511810084029733
+    second: vfx_impact_animated_4x2_27
+  - first:
+      213: 5505717979541117103
+    second: vfx_impact_animated_4x2_28
+  - first:
+      213: -273448999400418281
+    second: vfx_impact_animated_4x2_29
+  - first:
+      213: -959362466707536514
+    second: vfx_impact_animated_4x2_30
+  - first:
+      213: -8221115408706909678
+    second: vfx_impact_animated_4x2_31
+  - first:
+      213: -6683834523255922802
+    second: vfx_impact_animated_4x2_32
+  - first:
+      213: 2541473088240754219
+    second: vfx_impact_animated_4x2_33
+  - first:
+      213: 6372165313643865292
+    second: vfx_impact_animated_4x2_34
+  - first:
+      213: -892213813957434972
+    second: vfx_impact_animated_4x2_35
+  - first:
+      213: -7784359845000528104
+    second: vfx_impact_animated_4x2_36
+  - first:
+      213: -8027605887796551711
+    second: vfx_impact_animated_4x2_37
+  - first:
+      213: -5236733357627175231
+    second: vfx_impact_animated_4x2_38
+  - first:
+      213: 5903915798058755716
+    second: vfx_impact_animated_4x2_39
+  - first:
+      213: -1416440110443698140
+    second: vfx_impact_animated_4x2_40
+  - first:
+      213: 8724065074372996900
+    second: vfx_impact_animated_4x2_41
+  - first:
+      213: -2229212285382963584
+    second: vfx_impact_animated_4x2_42
+  - first:
+      213: -1412547229726941803
+    second: vfx_impact_animated_4x2_43
+  - first:
+      213: -1005609423056143138
+    second: vfx_impact_animated_4x2_44
+  - first:
+      213: -439435615251351331
+    second: vfx_impact_animated_4x2_45
+  - first:
+      213: -9021253429736146987
+    second: vfx_impact_animated_4x2_46
+  - first:
+      213: -8389294601245719607
+    second: vfx_impact_animated_4x2_47
+  - first:
+      213: -2042118178925146664
+    second: vfx_impact_animated_4x2_48
+  - first:
+      213: -6828603941428048349
+    second: vfx_impact_animated_4x2_49
+  - first:
+      213: 1219556524973242251
+    second: vfx_impact_animated_4x2_50
+  - first:
+      213: -158329227577153158
+    second: vfx_impact_animated_4x2_51
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_0
+      rect:
+        serializedVersion: 2
+        x: 1176
+        y: 662
+        width: 208
+        height: 212
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9514b4c7d8d7137e0800000000000000
+      internalID: -1787509530460208807
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_1
+      rect:
+        serializedVersion: 2
+        x: 1683
+        y: 843
+        width: 52
+        height: 44
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c64c5f1d95fb79b20800000000000000
+      internalID: 3141189657609749612
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_2
+      rect:
+        serializedVersion: 2
+        x: 1692
+        y: 650
+        width: 204
+        height: 222
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8bab919f7154c5180800000000000000
+      internalID: -9125342775693690184
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_3
+      rect:
+        serializedVersion: 2
+        x: 205
+        y: 718
+        width: 102
+        height: 100
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 82147cbd526e8a790800000000000000
+      internalID: -7518506527619595992
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_4
+      rect:
+        serializedVersion: 2
+        x: 692
+        y: 695
+        width: 152
+        height: 146
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2944ee701286b5e40800000000000000
+      internalID: 5646221048915313810
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_5
+      rect:
+        serializedVersion: 2
+        x: 1681
+        y: 694
+        width: 76
+        height: 77
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f0590c575efb3d850800000000000000
+      internalID: 6400670487667578127
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_6
+      rect:
+        serializedVersion: 2
+        x: 1870
+        y: 683
+        width: 32
+        height: 29
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e34fb9bb02a9be240800000000000000
+      internalID: 4822117291407438910
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_7
+      rect:
+        serializedVersion: 2
+        x: 174
+        y: 320
+        width: 35
+        height: 42
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c4690fb73bb0df080800000000000000
+      internalID: -9152146002240563636
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_8
+      rect:
+        serializedVersion: 2
+        x: 308
+        y: 317
+        width: 33
+        height: 40
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5570752ef57c293d0800000000000000
+      internalID: -3201277170473826475
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_9
+      rect:
+        serializedVersion: 2
+        x: 689
+        y: 305
+        width: 47
+        height: 83
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 10d2c698752183620800000000000000
+      internalID: 2753971339314081025
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_10
+      rect:
+        serializedVersion: 2
+        x: 1157
+        y: 297
+        width: 70
+        height: 98
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b6b4dec6260368d40800000000000000
+      internalID: 5586205587092097899
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_11
+      rect:
+        serializedVersion: 2
+        x: 1633
+        y: 322
+        width: 74
+        height: 62
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 545c7912b22fbd3c0800000000000000
+      internalID: -4333603949352860347
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_12
+      rect:
+        serializedVersion: 2
+        x: 1875
+        y: 357
+        width: 31
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 07e259b6b00e68f70800000000000000
+      internalID: 9189278429350276720
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_13
+      rect:
+        serializedVersion: 2
+        x: 182
+        y: 184
+        width: 96
+        height: 149
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ba3c93988f7199cd0800000000000000
+      internalID: -2550981357707082837
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_14
+      rect:
+        serializedVersion: 2
+        x: 281
+        y: 257
+        width: 51
+        height: 58
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2bea326f700896d80800000000000000
+      internalID: -8256927670124433742
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_15
+      rect:
+        serializedVersion: 2
+        x: 648
+        y: 302
+        width: 32
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fe9fd6e778a5a3ab0800000000000000
+      internalID: -5027606496017516049
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_16
+      rect:
+        serializedVersion: 2
+        x: 780
+        y: 303
+        width: 17
+        height: 26
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a5e4dbcc14868b570800000000000000
+      internalID: 8482644529969450586
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_17
+      rect:
+        serializedVersion: 2
+        x: 824
+        y: 301
+        width: 29
+        height: 32
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f5b7bb153495cbce0800000000000000
+      internalID: -1388136439468033185
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_18
+      rect:
+        serializedVersion: 2
+        x: 1346
+        y: 315
+        width: 30
+        height: 34
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3ba18f822663ea980800000000000000
+      internalID: -8525817249343726925
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_19
+      rect:
+        serializedVersion: 2
+        x: 747
+        y: 295
+        width: 13
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 430235f3d551788d0800000000000000
+      internalID: -2844281149422624716
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_20
+      rect:
+        serializedVersion: 2
+        x: 764
+        y: 259
+        width: 47
+        height: 45
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2c20d92b15dbd6dd0800000000000000
+      internalID: -2491126860279381310
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_21
+      rect:
+        serializedVersion: 2
+        x: 1309
+        y: 289
+        width: 21
+        height: 23
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2e8176c2289e9d380800000000000000
+      internalID: -8945862439494805278
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_22
+      rect:
+        serializedVersion: 2
+        x: 127
+        y: 248
+        width: 48
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 397f346edd24d49f0800000000000000
+      internalID: -482656064240355437
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_23
+      rect:
+        serializedVersion: 2
+        x: 231
+        y: 230
+        width: 49
+        height: 50
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: efff37896dbd01950800000000000000
+      internalID: 6417871183730180094
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_24
+      rect:
+        serializedVersion: 2
+        x: 629
+        y: 248
+        width: 61
+        height: 27
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 32d54d54be0868360800000000000000
+      internalID: 7171561204611308835
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_25
+      rect:
+        serializedVersion: 2
+        x: 687
+        y: 266
+        width: 18
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3fe0241186c4e6a90800000000000000
+      internalID: -7318828334580625677
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_26
+      rect:
+        serializedVersion: 2
+        x: 821
+        y: 253
+        width: 15
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0f94b5e7da0cd8e60800000000000000
+      internalID: 7966235167270062576
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_27
+      rect:
+        serializedVersion: 2
+        x: 1219
+        y: 254
+        width: 25
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5254a463a9592f400800000000000000
+      internalID: 356511810084029733
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_28
+      rect:
+        serializedVersion: 2
+        x: 260
+        y: 195
+        width: 70
+        height: 60
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fa89704f45d386c40800000000000000
+      internalID: 5505717979541117103
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_29
+      rect:
+        serializedVersion: 2
+        x: 340
+        y: 239
+        width: 44
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7145d867593843cf0800000000000000
+      internalID: -273448999400418281
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_30
+      rect:
+        serializedVersion: 2
+        x: 692
+        y: 192
+        width: 58
+        height: 48
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e750e016be8afa2f0800000000000000
+      internalID: -959362466707536514
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_31
+      rect:
+        serializedVersion: 2
+        x: 709
+        y: 234
+        width: 24
+        height: 23
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 21ac886d71bb8ed80800000000000000
+      internalID: -8221115408706909678
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_32
+      rect:
+        serializedVersion: 2
+        x: 744
+        y: 226
+        width: 26
+        height: 28
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e8f96dfd9ef3e33a0800000000000000
+      internalID: -6683834523255922802
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_33
+      rect:
+        serializedVersion: 2
+        x: 835
+        y: 227
+        width: 71
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b2e1ec6fe40254320800000000000000
+      internalID: 2541473088240754219
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_34
+      rect:
+        serializedVersion: 2
+        x: 1131
+        y: 237
+        width: 41
+        height: 20
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cc4eec1779a7e6850800000000000000
+      internalID: 6372165313643865292
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_35
+      rect:
+        serializedVersion: 2
+        x: 1363
+        y: 214
+        width: 65
+        height: 32
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4a1ee5b63483e93f0800000000000000
+      internalID: -892213813957434972
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_36
+      rect:
+        serializedVersion: 2
+        x: 788
+        y: 210
+        width: 27
+        height: 26
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 81fbdead6f568f390800000000000000
+      internalID: -7784359845000528104
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_37
+      rect:
+        serializedVersion: 2
+        x: 1316
+        y: 207
+        width: 16
+        height: 16
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1ef5d052af6389090800000000000000
+      internalID: -8027605887796551711
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_38
+      rect:
+        serializedVersion: 2
+        x: 1900
+        y: 176
+        width: 50
+        height: 37
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1ce8133b1c26357b0800000000000000
+      internalID: -5236733357627175231
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_39
+      rect:
+        serializedVersion: 2
+        x: 174
+        y: 153
+        width: 35
+        height: 45
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 486eb17532ceee150800000000000000
+      internalID: 5903915798058755716
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_40
+      rect:
+        serializedVersion: 2
+        x: 302
+        y: 150
+        width: 34
+        height: 41
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4286363693bc75ce0800000000000000
+      internalID: -1416440110443698140
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_41
+      rect:
+        serializedVersion: 2
+        x: 664
+        y: 187
+        width: 16
+        height: 17
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 42fe46b86fa121970800000000000000
+      internalID: 8724065074372996900
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_42
+      rect:
+        serializedVersion: 2
+        x: 774
+        y: 178
+        width: 16
+        height: 23
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 08ecfc0cc3f3011e0800000000000000
+      internalID: -2229212285382963584
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_43
+      rect:
+        serializedVersion: 2
+        x: 795
+        y: 146
+        width: 42
+        height: 53
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 59dd9af47cf956ce0800000000000000
+      internalID: -1412547229726941803
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_44
+      rect:
+        serializedVersion: 2
+        x: 1220
+        y: 176
+        width: 23
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: edcf3f3ce8b5b02f0800000000000000
+      internalID: -1005609423056143138
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_45
+      rect:
+        serializedVersion: 2
+        x: 706
+        y: 139
+        width: 30
+        height: 43
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dd8b94bd2afc6e9f0800000000000000
+      internalID: -439435615251351331
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_46
+      rect:
+        serializedVersion: 2
+        x: 761
+        y: 165
+        width: 9
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5d77dc36dc11ec280800000000000000
+      internalID: -9021253429736146987
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_47
+      rect:
+        serializedVersion: 2
+        x: 1309
+        y: 117
+        width: 63
+        height: 54
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9c385a0320d339b80800000000000000
+      internalID: -8389294601245719607
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_48
+      rect:
+        serializedVersion: 2
+        x: 671
+        y: 124
+        width: 24
+        height: 33
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8dd8ccbf550f8a3e0800000000000000
+      internalID: -2042118178925146664
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_49
+      rect:
+        serializedVersion: 2
+        x: 847
+        y: 135
+        width: 20
+        height: 22
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 32e495f05eceb31a0800000000000000
+      internalID: -6828603941428048349
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_50
+      rect:
+        serializedVersion: 2
+        x: 1203
+        y: 118
+        width: 27
+        height: 29
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b873a8ea23cbce010800000000000000
+      internalID: 1219556524973242251
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: vfx_impact_animated_4x2_51
+      rect:
+        serializedVersion: 2
+        x: 1674
+        y: 124
+        width: 24
+        height: 24
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a79a3b808608dcdf0800000000000000
+      internalID: -158329227577153158
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      vfx_impact_animated_4x2_0: -1787509530460208807
+      vfx_impact_animated_4x2_1: 3141189657609749612
+      vfx_impact_animated_4x2_10: 5586205587092097899
+      vfx_impact_animated_4x2_11: -4333603949352860347
+      vfx_impact_animated_4x2_12: 9189278429350276720
+      vfx_impact_animated_4x2_13: -2550981357707082837
+      vfx_impact_animated_4x2_14: -8256927670124433742
+      vfx_impact_animated_4x2_15: -5027606496017516049
+      vfx_impact_animated_4x2_16: 8482644529969450586
+      vfx_impact_animated_4x2_17: -1388136439468033185
+      vfx_impact_animated_4x2_18: -8525817249343726925
+      vfx_impact_animated_4x2_19: -2844281149422624716
+      vfx_impact_animated_4x2_2: -9125342775693690184
+      vfx_impact_animated_4x2_20: -2491126860279381310
+      vfx_impact_animated_4x2_21: -8945862439494805278
+      vfx_impact_animated_4x2_22: -482656064240355437
+      vfx_impact_animated_4x2_23: 6417871183730180094
+      vfx_impact_animated_4x2_24: 7171561204611308835
+      vfx_impact_animated_4x2_25: -7318828334580625677
+      vfx_impact_animated_4x2_26: 7966235167270062576
+      vfx_impact_animated_4x2_27: 356511810084029733
+      vfx_impact_animated_4x2_28: 5505717979541117103
+      vfx_impact_animated_4x2_29: -273448999400418281
+      vfx_impact_animated_4x2_3: -7518506527619595992
+      vfx_impact_animated_4x2_30: -959362466707536514
+      vfx_impact_animated_4x2_31: -8221115408706909678
+      vfx_impact_animated_4x2_32: -6683834523255922802
+      vfx_impact_animated_4x2_33: 2541473088240754219
+      vfx_impact_animated_4x2_34: 6372165313643865292
+      vfx_impact_animated_4x2_35: -892213813957434972
+      vfx_impact_animated_4x2_36: -7784359845000528104
+      vfx_impact_animated_4x2_37: -8027605887796551711
+      vfx_impact_animated_4x2_38: -5236733357627175231
+      vfx_impact_animated_4x2_39: 5903915798058755716
+      vfx_impact_animated_4x2_4: 5646221048915313810
+      vfx_impact_animated_4x2_40: -1416440110443698140
+      vfx_impact_animated_4x2_41: 8724065074372996900
+      vfx_impact_animated_4x2_42: -2229212285382963584
+      vfx_impact_animated_4x2_43: -1412547229726941803
+      vfx_impact_animated_4x2_44: -1005609423056143138
+      vfx_impact_animated_4x2_45: -439435615251351331
+      vfx_impact_animated_4x2_46: -9021253429736146987
+      vfx_impact_animated_4x2_47: -8389294601245719607
+      vfx_impact_animated_4x2_48: -2042118178925146664
+      vfx_impact_animated_4x2_49: -6828603941428048349
+      vfx_impact_animated_4x2_5: 6400670487667578127
+      vfx_impact_animated_4x2_50: 1219556524973242251
+      vfx_impact_animated_4x2_51: -158329227577153158
+      vfx_impact_animated_4x2_6: 4822117291407438910
+      vfx_impact_animated_4x2_7: -9152146002240563636
+      vfx_impact_animated_4x2_8: -3201277170473826475
+      vfx_impact_animated_4x2_9: 2753971339314081025
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

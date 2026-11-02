@@ -29,7 +29,7 @@ RectTransform:
   m_GameObject: {fileID: 613738192944905027}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.8, y: 0.8, z: 0.8}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8984291834416565895}
@@ -37,7 +37,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 7.7326, y: 68.7}
+  m_AnchoredPosition: {x: 6.7326, y: 60.7}
   m_SizeDelta: {x: 148.8117, y: 255.1057}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3622868434005622413
@@ -253,7 +253,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: dc5332724a201b148bedc71ccca04cbc, type: 3}
+  m_Sprite: {fileID: 21300000, guid: d181eaf06799f8d4f85c28587e861d46, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -528,6 +528,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 49d8c12746d6ba14a89921128cdf0a50, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.FactionTowerPrefabView
+  SniperDiagonalThresholdDegrees: 22.5
+  SniperUpperLeftBarrelAngle: 42
+  SniperUpperRightBarrelAngle: -33
+  SniperUpperLeftMuzzleUv: {x: 0.05, y: 0.78}
+  SniperUpperRightMuzzleUv: {x: 0.7885714, y: 0.78}
   Faction: 2
   BaseImage: {fileID: 2022356146195098926}
   CatImage: {fileID: 8376191072407931629}
@@ -539,3 +544,4 @@ MonoBehaviour:
   AnimatorController: {fileID: 9100000, guid: 6687d30de78dcd340b26a2a572e04e5c, type: 2}
   FireFlashRotation: 0
   VfxColor: {r: 0.23529412, g: 0.09411765, b: 0.32941177, a: 1}
+  preparationPosition: {x: 6.7326, y: 60.7}

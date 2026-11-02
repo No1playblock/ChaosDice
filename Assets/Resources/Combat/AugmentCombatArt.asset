@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b42a954ab0ef58f4988a1381427cd99c, type: 3}
+  m_Name: AugmentCombatArt
+  m_EditorClassIdentifier: ChaosDice.Core::ChaosDice.AugmentCombatArt
+  execution: {fileID: 21300000, guid: 15657465cbf6e904da05a68d0723246b, type: 3}
+  carry: {fileID: 21300000, guid: dffbd882bfb4e814298a10d576d96505, type: 3}
+  thorns: {fileID: 21300000, guid: 5dea29b731443f045913adcb8d0b55fd, type: 3}
+  thornHit: {fileID: 21300000, guid: f2bb7e3143a6f2c4196c86e259040829, type: 3}
+  core: {fileID: 21300000, guid: 0aeda53dab0b2f1439db4bc82c4ea998, type: 3}
+  shield: {fileID: 21300000, guid: fd57e5b18905cd54a89902476bae0971, type: 3}
+  impact: {fileID: 21300000, guid: 9720d7d958fd1c54082c19474b35aa1f, type: 3}
+  numericMarkerFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
