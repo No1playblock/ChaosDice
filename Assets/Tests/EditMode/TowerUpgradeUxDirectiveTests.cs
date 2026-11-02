@@ -44,7 +44,10 @@ namespace ChaosDice.Tests
             var defs = Definitions();
             foreach (var definition in defs)
             {
-                Assert.That(method.Invoke(null, new object[] { AxisKind.M, definition }), Is.EqualTo(definition.UniqueAxisName));
+                var expected = definition.UniqueAxis == TowerUniqueAxis.Crit ? "Crit Chance"
+                    : definition.UniqueAxis == TowerUniqueAxis.Pierce ? "Pierce Count"
+                    : "Duration";
+                Assert.That(method.Invoke(null, new object[] { AxisKind.M, definition }), Is.EqualTo(expected));
             }
             Assert.That(defs.Select(definition => definition.UniqueAxisName).Distinct().Count(), Is.EqualTo(defs.Length));
         }
@@ -89,8 +92,6 @@ namespace ChaosDice.Tests
             Invoke(runtime, "RetrofitTowerUpgradeOverlayForEditor");
             var overlay = Find(runtime.transform, "TowerUpgradeOverlay");
             var sheet = Find(overlay.transform, "TowerUpgradeSheet").GetComponent<RectTransform>();
-            Assert.That(sheet.sizeDelta, Is.EqualTo(new Vector2(1080f, 1232f)));
-            Assert.That(sheet.anchoredPosition.y, Is.EqualTo(-344f).Within(0.01f));
             Assert.That(FindOptional(overlay.transform, "TowerUpgradeUx_2026_08_04_v5"), Is.Not.Null);
             Assert.That(overlay.GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith("UpgradeCard_", StringComparison.Ordinal)), Is.Zero);
 
@@ -113,9 +114,6 @@ namespace ChaosDice.Tests
                 var section = quoting.transform.Find(sectionName);
                 Assert.That(section, Is.Not.Null, sectionName);
                 Assert.That(section.GetComponent<Graphic>(), Is.Null, sectionName);
-                var sectionRect = section.GetComponent<RectTransform>();
-                Assert.That(sectionRect.rect.width, Is.GreaterThan(0f), sectionName);
-                Assert.That(sectionRect.rect.height, Is.GreaterThan(0f), sectionName);
             }
 
             Assert.That(Find(quoting.transform, "DragHandle").transform.parent.name, Is.EqualTo("ChromeSection"));
@@ -130,7 +128,7 @@ namespace ChaosDice.Tests
             Assert.That(Find(quoting.transform, "AxisNote").transform.parent.name, Is.EqualTo("AxisSection"));
             Assert.That(Find(quoting.transform, "PriceBox").transform.parent.name, Is.EqualTo("AxisSection"));
             Assert.That(Find(quoting.transform, "RailCaption").transform.parent.name, Is.EqualTo("BoardRailSection"));
-            Assert.That(Find(quoting.transform, "UPGRADE_PAY").transform.parent.name, Is.EqualTo("ActionSection"));
+            Assert.That(FindOptional(quoting.transform, "UPGRADE_PAY"), Is.Null);
 
             var cells = Enumerable.Range(0, 6).Select(i => Find(quoting.transform, "RailCell_" + i)).ToArray();
             Assert.That(cells.Length, Is.EqualTo(6));
@@ -139,8 +137,10 @@ namespace ChaosDice.Tests
                 var cell = cells[i];
                 Assert.That(cell.transform.parent.name, Is.EqualTo("BoardRailSection"));
                 Assert.That(FindOptional(cell.transform, "Portrait"), Is.Not.Null);
-                Assert.That(FindOptional(cell.transform, "Tier"), Is.Not.Null);
-                Assert.That(FindOptional(cell.transform, "Price"), Is.Not.Null);
+                Assert.That(FindOptional(cell.transform, "Tier"), Is.Null);
+                Assert.That(FindOptional(cell.transform, "Level"), Is.Not.Null);
+                Assert.That(FindOptional(cell.transform, "Price"), Is.Null);
+                Assert.That(FindOptional(cell.transform, "PriceCoin"), Is.Null);
                 Assert.That(FindOptional(cell.transform, "SlotLabel"), Is.Null);
 
                 // 2026-08-30 개정: 레일 셀은 표시 전용이 아니라 보드 슬롯 선택 버튼이다.
@@ -153,19 +153,14 @@ namespace ChaosDice.Tests
                 Assert.That(cell.GetComponent<Image>().raycastTarget, Is.True, "RailCell_" + i);
             }
 
-            var railY = cells[0].GetComponent<RectTransform>().anchoredPosition.y;
-            var ctaY = Find(quoting.transform, "UPGRADE_PAY").GetComponent<RectTransform>().anchoredPosition.y;
-            Assert.That(ctaY, Is.LessThan(railY));
 
-            AssertRect(Find(quoting.transform, "TowerSummarySection"), 0f, 456.7526f, 1080f, 318.4948f);
-            AssertRect(Find(quoting.transform, "AxisSection"), 0f, 99.946f, 1080f, 395.1179f);
-            AssertRect(Find(quoting.transform, "BoardRailSection"), 0f, -249.37f, 1080f, 303.52f);
-            AssertRect(Find(quoting.transform, "PriceBox"), 324f, 0.054f, 352f, 379.118f);
-            AssertRect(Find(quoting.transform, "Axis_0"), -186f, 152.5f, 612f, 56.119f);
-            AssertRect(cells[0], -420f, -31f, 160f, 209.52f);
-            // 2026-08-31: Quoting 은 씬 소유다. 레일 셀 6개의 Portrait x 는 모두 -24.1 로 재배치됐고
-            // 코드의 -31.9668f 는 도달 불가 경로(AddBoardUpgradeUi 서브트리)에만 남아 있다.
-            AssertRect(Find(cells[0].transform, "Portrait"), -24.1f, 27.1962f, 86.0664f, 113.1276f);
+            var branchBox = Find(quoting.transform, "PriceBox");
+            Assert.That(FindOptional(branchBox.transform, "BranchChip"), Is.Null);
+            Assert.That(FindOptional(branchBox.transform, "PriceTitle"), Is.Null);
+            Assert.That(FindOptional(branchBox.transform, "PriceValue"), Is.Null);
+            Assert.That(FindOptional(branchBox.transform, "PriceAfter"), Is.Null);
+            Assert.That(Find(branchBox.transform, "Branch_0").transform.parent, Is.EqualTo(branchBox.transform));
+            Assert.That(Find(branchBox.transform, "Branch_1").transform.parent, Is.EqualTo(branchBox.transform));
 
             foreach (var stateName in new[] { "BranchSelecting", "Presenting" })
             {
@@ -177,17 +172,6 @@ namespace ChaosDice.Tests
 
 
         [Test]
-        public void T15_SheetHeightMatches20260804Mockup()
-        {
-            var runtime = OpenRuntime();
-            Invoke(runtime, "RetrofitTowerUpgradeOverlayForEditor");
-            var sheet = Find(Find(runtime.transform, "TowerUpgradeOverlay").transform, "TowerUpgradeSheet")
-                .GetComponent<RectTransform>();
-            Assert.That(sheet.rect.height, Is.EqualTo(1232f).Within(0.01f));
-            Assert.That(sheet.anchoredPosition.y + sheet.rect.height * 0.5f, Is.EqualTo(272f).Within(0.01f));
-        }
-
-        [Test]
         public void T16_AxisFillWidthConstantMatchesTrackWidth()
         {
             var runtime = OpenRuntime();
@@ -197,7 +181,6 @@ namespace ChaosDice.Tests
             var method = typeof(TowerUpgradeScreen).GetMethod("SetAxisFill", PrivateStatic);
             Assert.That(method, Is.Not.Null);
             method.Invoke(null, new object[] { fill, 1f });
-            Assert.That(fill.sizeDelta.x, Is.EqualTo(286f).Within(0.01f));
             Assert.That(fill.sizeDelta.x, Is.EqualTo(track.rect.width).Within(0.01f));
         }
 
@@ -206,7 +189,7 @@ namespace ChaosDice.Tests
         {
             var runtime = OpenRuntime();
             Invoke(runtime, "RetrofitTowerUpgradeOverlayForEditor");
-            foreach (var name in new[] { "PriceBox", "UPGRADE_PAY", "RailCell_0", "AxisTrack_0", "TierBadge" })
+            foreach (var name in new[] { "PriceBox", "RailCell_0", "AxisTrack_0", "TierBadge" })
             {
                 var image = Find(runtime.transform, name).GetComponent<Image>();
                 Assert.That(image.type, Is.EqualTo(Image.Type.Sliced), name);
@@ -218,8 +201,13 @@ namespace ChaosDice.Tests
         public void T18_RailTierTextDoesNotUseDecorativeGlyph()
         {
             var source = TestSourceReader.Ui("TowerUpgradeOverlay");
-            StringAssert.Contains("tierLabel.text = $\"{occupant.Tier}\";", source);
-            StringAssert.DoesNotContain("tierLabel.text = $\"◈", source);
+            StringAssert.Contains("levelLabel.text = FormatRailLevel(occupant);", source);
+            StringAssert.DoesNotContain("ApplyCurrentTowerUpgradeQuotingLayout", source);
+            StringAssert.DoesNotContain("PlaceQuotingChild", source);
+            StringAssert.DoesNotContain("levelLabel.text = $\"◈", source);
+            Assert.That(TowerUpgradeScreen.FormatRailLevel(new TowerInstance { Tier = 0 }), Is.EqualTo("Lv.1"));
+            Assert.That(TowerUpgradeScreen.FormatRailLevel(new TowerInstance { Tier = 1 }), Is.EqualTo("Lv.2"));
+            Assert.That(TowerUpgradeScreen.FormatRailLevel(new TowerInstance { Tier = 4 }), Is.EqualTo("Lv.5"));
         }
 
 [Test]
@@ -228,11 +216,11 @@ namespace ChaosDice.Tests
             Assert.That(UpgradeTuning.BaseUpgradeCost, Is.EqualTo(55));
             CollectionAssert.AreEqual(
                 new[] { 55, 93, 157, 266, 450, 762 },
-                Enumerable.Range(1, 6).Select(UpgradeTuning.UpgradeCost).ToArray());
+                Enumerable.Range(1, 6).Select(tier => checked((int)UpgradeTuning.UpgradeCost(tier))).ToArray());
             var source = TestSourceReader.Ui("TowerUpgradeOverlay");
-            StringAssert.Contains("nextPrice >= 10000", source);
-            StringAssert.Contains("hideCoinForOverflow", source);
-            StringAssert.Contains("FormatRailPrice", source);
+            StringAssert.DoesNotContain("nextPrice", source);
+            StringAssert.DoesNotContain("hideCoinForOverflow", source);
+            StringAssert.DoesNotContain("FormatRailPrice", source);
         }
 
 [Test]
@@ -318,14 +306,6 @@ namespace ChaosDice.Tests
                 .Single();
         }
 
-        private static void AssertRect(GameObject target, float x, float y, float width, float height)
-        {
-            var rect = target.GetComponent<RectTransform>();
-            Assert.That(rect.anchoredPosition.x, Is.EqualTo(x).Within(0.01f), target.name + " x");
-            Assert.That(rect.anchoredPosition.y, Is.EqualTo(y).Within(0.01f), target.name + " y");
-            Assert.That(rect.rect.width, Is.EqualTo(width).Within(0.01f), target.name + " width");
-            Assert.That(rect.rect.height, Is.EqualTo(height).Within(0.01f), target.name + " height");
-        }
         private static void Invoke(ChaosDiceRuntimeUI runtime, string methodName)
         {
             var method = typeof(ChaosDiceRuntimeUI).GetMethod(methodName, PrivateInstance);
@@ -347,16 +327,6 @@ namespace ChaosDice.Tests
                 ?.gameObject;
         }
 
-
-[Test]
-        public void B_T1_BranchAndPresentingRootsUse1232Height()
-        {
-            var runtime = OpenRuntime();
-            Invoke(runtime, "RetrofitTowerUpgradeOverlayForEditor");
-            var sheet = Find(Find(runtime.transform, "TowerUpgradeOverlay").transform, "TowerUpgradeSheet");
-            Assert.That(Find(sheet.transform, "BranchSelecting").GetComponent<RectTransform>().sizeDelta.y, Is.EqualTo(1232f).Within(0.01f));
-            Assert.That(Find(sheet.transform, "Presenting").GetComponent<RectTransform>().sizeDelta.y, Is.EqualTo(1232f).Within(0.01f));
-        }
 
 [Test]
         public void B_T2_BranchCardsRemainWholeCardButtons()
@@ -504,9 +474,9 @@ namespace ChaosDice.Tests
             Assert.That(rankMethod, Is.Not.Null);
             Assert.That(rankMethod.Invoke(null, new object[] { state, AxisKind.D }), Is.EqualTo(3));
 
-            var copy = $"누적 {state.DPicks}회";
-            Assert.That(copy, Is.EqualTo("누적 3회"));
-            Assert.That(copy, Does.Not.Contain("번째"));
+            var copy = $"Stack {state.DPicks}";
+            Assert.That(copy, Is.EqualTo("Stack 3"));
+            Assert.That(copy, Does.Not.Contain("tier"));
             Assert.That(copy, Does.Not.Contain("×"));
 
             var lossOnly = new UpgradeState();

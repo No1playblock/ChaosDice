@@ -1,0 +1,12 @@
+{
+  "includePlatforms": [],
+  "name": "ChaosDice.DeathLifecycle.Support",
+  "references": [
+    "ChaosDice.Core",
+    "Unity.TextMeshPro"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

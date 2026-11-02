@@ -1,0 +1,12 @@
+{
+  "includePlatforms": [],
+  "name": "ChaosDice.DeathLifecycle.PlayModeTests",
+  "references": [
+    "ChaosDice.Core",
+    "ChaosDice.DeathLifecycle.Support"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

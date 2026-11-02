@@ -1,0 +1,10 @@
+{
+  "name": "ChaosDice.AugmentRework.PlayModeTests",
+  "rootNamespace": "ChaosDice.Tests",
+  "references": ["ChaosDice.Core", "ChaosDice.UI", "Unity.TextMeshPro"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "autoReferenced": true,
+  "optionalUnityReferences": ["TestAssemblies"],
+  "noEngineReferences": false
+}

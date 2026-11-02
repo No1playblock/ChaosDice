@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import json
 import re
 import sys
 from collections import Counter
@@ -466,6 +467,8 @@ def validate(
     synergy_tags: Mapping[int, str],
     rows: Sequence[Mapping[str, str]],
     csharp_source: str,
+    overrides: Mapping[int, Mapping[str, str]] | None = None,
+    approved_names: Mapping[int, str] | None = None,
 ) -> None:
     errors: List[str] = []
     if len(rows) != 72:
@@ -488,6 +491,11 @@ def validate(
             str(board_markers.get(rule_id, False)).lower(),
             tel_kinds.get(rule_id, "None"),
         )
+        if overrides and rule_id in overrides:
+            authority = overrides[rule_id]
+            expected = (authority["RuleName"], authority["SynergyTag"], authority["EffectValue"], authority["EffectParam"],
+                        authority["BehaviorKey"], authority["VisualMarker"], authority["HasBoardMarker"], authority["TelKind"])
+        if approved_names: expected = (approved_names[rule_id],) + expected[1:]
         actual_csv = (
             row["RuleName"],
             row["SynergyTag"],
@@ -525,10 +533,75 @@ def validate(
         raise ValueError("Rule data validation failed:\n- " + "\n- ".join(errors))
 
 
+REWORK_IDS = {23,26,28,31,36,37,41,55,57,58,59,60,61,66}
+def merge_rework(rows, path):
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != CSV_COLUMNS: raise ValueError("Rework schema differs from the 19-column contract")
+        source = list(reader)
+    overrides = {int(row["RuleId"]): row for row in source}
+    if len(source) != len(overrides) or set(overrides) != REWORK_IDS:
+        raise ValueError("Expected exactly the approved 14 unique rework rows")
+    merged = []
+    for original in rows:
+        row = overrides.get(int(original["RuleId"]))
+        if row:
+            for field in ("RuleId", "Tier", "Domain", "SynergyTag", "IconId", "BehaviorKey"):
+                if row[field] != original[field]: raise ValueError(f"Rework may not change {field}: {row['RuleId']}")
+            if len(row["RuleName"].replace(" ", "")) > 6 and row["RuleName"] not in {"갈림길의 선물", "스트레이트 투자"}:
+                raise ValueError("Unapproved long rule name")
+            for field in ("ConditionParam", "EffectValue", "EffectParam"):
+                if not Decimal(row[field]).is_finite(): raise ValueError("Nonfinite numeric rework data")
+        merged.append(dict(row or original))
+    return merged, overrides
+
+def generate_extra_tuning(path, rework_path=None):
+    from fractions import Fraction
+    import hashlib
+    with path.open(encoding="utf-8-sig",newline="") as stream: extra=list(csv.DictReader(stream))
+    if len(extra)!=1 or extra[0]["RuleId"]!="37" or extra[0]["Parameter"]!="MatchFiveGainBonus": raise ValueError("Unexpected extra tuning")
+    rework_path=rework_path or path.parent/"augment-rework-2026-10-29.csv"
+    with rework_path.open(encoding="utf-8-sig",newline="") as stream: source={int(row["RuleId"]):row for row in csv.DictReader(stream)}
+    fields={"SaleRate":(23,"EffectValue"),"GrowthDiscount":(26,"EffectValue"),"OnesRate":(31,"EffectValue"),
+        "MatchThree":(37,"EffectValue"),"MatchFour":(37,"EffectParam"),"UpgradeRefund":(41,"EffectValue"),
+        "CouponDiscount":(55,"EffectValue"),"AssetRate":(57,"EffectValue"),"ShieldFraction":(58,"EffectValue"),
+        "SpenderMax":(59,"EffectValue"),"RichMax":(60,"EffectValue"),"AlchemyMax":(61,"EffectValue"),
+        "BrinkKill":(66,"EffectValue"),"BrinkLossFraction":(66,"EffectParam")}
+    def expression(value):
+        f=Fraction(value)
+        if f<0: raise ValueError("Negative rework ratio")
+        return f"new ExactRational({f.numerator}, {f.denominator})"
+    fingerprint=hashlib.sha256((json.dumps(source,sort_keys=True,ensure_ascii=True)+json.dumps(extra,sort_keys=True,ensure_ascii=True)).encode("utf-8")).hexdigest()
+    lines=["// Generated from approved primary and extra tuning CSVs. Do not edit.","namespace ChaosDice","{",
+        "    public static class AugmentReworkTuning","    {",f'        public const string Fingerprint = "{fingerprint}";',
+        "        public static readonly ExactRational MatchFiveGainBonus = "+expression(extra[0]["Value"])+";",
+        "        public static AugmentReworkParameters Create() => new AugmentReworkParameters","        {"]
+    for name,(rule_id,field) in fields.items(): lines.append("            "+name+" = "+expression(source[rule_id][field])+",")
+    lines += ["        };","    }","}"]
+    return "\n".join(lines)+"\n"
+
+
+def generate_presentation_policy(contract):
+    ids=sorted(int(row["id"]) for row in contract)
+    no_extra=sorted(int(row["id"]) for row in contract if row["presentation_mode"]=="추가 표시 없음")
+    # Known contracts route combat visuals through actual typed results/statuses/coins,
+    # or use owned/quote/settlement text. Generic activation VFX is never an extra layer.
+    cases=lambda values:" ".join("case "+str(value)+":" for value in values)
+    return ("// Generated from contract-72.json. Do not edit.\nnamespace ChaosDice\n{\n"
+        "    public static class AugmentPresentationPolicy\n    {\n"
+        "        public static bool ShouldSuppressGenericCombatTel(int id)\n        {\n            switch(id)\n            {\n                "
+        +cases(ids)+" return true;\n                default: return false;\n            }\n        }\n"
+        "        public static bool HasNoExtraPresentation(int id)\n        {\n            switch(id)\n            {\n                "
+        +cases(no_extra)+" return true;\n                default: return false;\n            }\n        }\n    }\n}\n")
+
+
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--gdd", required=True, type=Path, help="Path to 규칙-데이터베이스.md")
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--contract", type=Path, default=Path(__file__).parent / "inputs/contract-72.json")
+    parser.add_argument("--rework", type=Path, default=Path(__file__).parent / "inputs/augment-rework-2026-10-29.csv")
+    parser.add_argument("--extra-tuning", type=Path, default=Path(__file__).parent / "inputs/augment-rework-extra-tuning-2026-10-29.csv")
     parser.add_argument("--check", action="store_true", help="Validate without writing outputs")
     return parser.parse_args(argv)
 
@@ -538,7 +611,7 @@ def main(argv: Sequence[str]) -> int:
     repo = args.repo.resolve()
     gdd_path = args.gdd.resolve()
     csv_path = repo / "Assets/StreamingAssets/Balance/rule_database.csv"
-    csharp_path = repo / "Assets/Scripts/ChaosDice/Core/CommanderAndRuleSystems.cs"
+    csharp_path = repo / "Assets/Scripts/ChaosDice/Core/RuleDraftSystem.cs"
 
     gdd_text = gdd_path.read_text(encoding="utf-8-sig")
     rules = parse_gdd_rules(gdd_text)
@@ -559,21 +632,37 @@ def main(argv: Sequence[str]) -> int:
         existing,
     )
 
+    rows, overrides = merge_rework(rows, args.rework)
+    approved_contract = json.loads(args.contract.read_text(encoding="utf-8-sig"))
+    approved_names = {int(row["id"]): row["name"] for row in approved_contract}
+    if len(approved_contract) != 72 or set(approved_names) != set(range(1,73)):
+        raise ValueError("Expected the unique approved 72-ID presentation contract")
+    for row in rows: row["RuleName"] = approved_names[int(row["RuleId"])]
+    tuning_text = generate_extra_tuning(args.extra_tuning,args.rework)
+    tuning_path = repo / "Assets/Scripts/ChaosDice/Core/AugmentReworkTuning.Generated.cs"
+    policy_path = repo / "Assets/Scripts/ChaosDice/Core/AugmentPresentationPolicy.Generated.cs"
+    policy_text = generate_presentation_policy(approved_contract)
     original_csharp = csharp_path.read_text(encoding="utf-8-sig")
     expected_csv = csv_text(rows)
     expected_csharp = replace_csharp_block(original_csharp, rows)
 
+    validate(rules, slugs, tel_kinds, visual_markers, board_markers, synergy_tags, rows, expected_csharp, overrides, approved_names)
     if args.check:
+        if not policy_path.exists() or policy_path.read_text(encoding="utf-8-sig") != policy_text:
+            raise ValueError("AugmentPresentationPolicy.Generated.cs is not synchronized")
+        if not tuning_path.exists() or tuning_path.read_text(encoding="utf-8-sig") != tuning_text:
+            raise ValueError("AugmentReworkTuning.Generated.cs is not synchronized")
         current_csv = csv_path.read_text(encoding="utf-8-sig")
         if current_csv != expected_csv:
             raise ValueError("rule_database.csv is not synchronized; run without --check")
         if original_csharp != expected_csharp:
-            raise ValueError("CommanderAndRuleSystems.cs fallback block is not synchronized; run without --check")
+            raise ValueError("RuleDraftSystem.cs fallback block is not synchronized; run without --check")
     else:
         csv_path.write_text(expected_csv, encoding="utf-8", newline="")
         csharp_path.write_text(expected_csharp, encoding="utf-8", newline="")
+        tuning_path.write_text(tuning_text, encoding="utf-8", newline="")
+        policy_path.write_text(policy_text, encoding="utf-8", newline="")
 
-    validate(rules, slugs, tel_kinds, visual_markers, board_markers, synergy_tags, rows, expected_csharp)
     print("Rule data sync OK: 72 CSV rows, 72 C# rows, tiers 19/28/25, empty BehaviorKey IDs 4/5/6/40/43/63.")
     return 0
 

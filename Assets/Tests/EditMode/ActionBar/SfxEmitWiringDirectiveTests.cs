@@ -191,7 +191,7 @@ namespace ChaosDice.Tests
             {
                 Assert.That(catalog.TryGet(kind, variants[i], out var entry), Is.True, $"{kind}:{variants[i]}");
                 Assert.That(entry.Variant, Is.EqualTo(variants[i]));
-                Assert.That(entry.Clip, Is.Null);
+                Assert.That(entry.Clip, Is.Not.Null);
             }
         }
 
@@ -199,7 +199,7 @@ namespace ChaosDice.Tests
         {
             Assert.That(catalog.TryGet(kind, 99, out var entry), Is.True, kind.ToString());
             Assert.That(entry.Variant, Is.EqualTo(-1));
-            Assert.That(entry.Clip, Is.Null);
+            Assert.That(entry.Clip, Is.Not.Null);
             Assert.That(entry.ThrottleGroup, Is.EqualTo(group));
         }
 

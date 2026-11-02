@@ -13,7 +13,7 @@ namespace ChaosDice.Tests
         {
             var displayed = CombatScreenVfx.GetSettlementDisplayAmount(12, 26, 1f, true);
 
-            Assert.That(displayed, Is.EqualTo(14));
+            Assert.That(displayed, Is.EqualTo(new System.Numerics.BigInteger(14)));
             Assert.That(ChaosDiceUGUIHelpers.FormatSigned(displayed), Is.EqualTo("+14"));
             Assert.That(CombatScreenVfx.GetSettlementDetailText(12, 26),
                 Is.EqualTo("정산 26 - 베팅 12"));
@@ -24,7 +24,7 @@ namespace ChaosDice.Tests
         {
             var displayed = CombatScreenVfx.GetSettlementDisplayAmount(50, 0, 1f, true);
 
-            Assert.That(displayed, Is.EqualTo(-50));
+            Assert.That(displayed, Is.EqualTo(new System.Numerics.BigInteger(-50)));
             Assert.That(ChaosDiceUGUIHelpers.FormatSigned(displayed), Is.EqualTo("-50"));
             Assert.That(CombatScreenVfx.GetSettlementDetailText(50, 0),
                 Is.EqualTo("정산 0 - 베팅 50"));
@@ -33,23 +33,23 @@ namespace ChaosDice.Tests
         [Test]
         public void SettlementCountUp_NegativeNetMovesFromZeroDownward()
         {
-            Assert.That(CombatScreenVfx.GetSettlementDisplayAmount(50, 0, 0f, true), Is.EqualTo(0));
+            Assert.That(CombatScreenVfx.GetSettlementDisplayAmount(50, 0, 0f, true), Is.EqualTo((System.Numerics.BigInteger)(0)));
             Assert.That(CombatScreenVfx.GetSettlementDisplayAmount(50, 0, 0.5f, true),
-                Is.LessThan(0).And.GreaterThan(-50));
-            Assert.That(CombatScreenVfx.GetSettlementDisplayAmount(50, 0, 1f, true), Is.EqualTo(-50));
+                Is.LessThan((System.Numerics.BigInteger)(0)).And.GreaterThan(new System.Numerics.BigInteger(-50)));
+            Assert.That(CombatScreenVfx.GetSettlementDisplayAmount(50, 0, 1f, true), Is.EqualTo((System.Numerics.BigInteger)(-50)));
         }
 
         [Test]
         public void SettlementWithoutCountUp_ShowsFinalNetImmediately()
         {
-            Assert.That(CombatScreenVfx.GetSettlementDisplayAmount(12, 26, 0f, false), Is.EqualTo(14));
-            Assert.That(CombatScreenVfx.GetSettlementDisplayAmount(50, 0, 0f, false), Is.EqualTo(-50));
+            Assert.That(CombatScreenVfx.GetSettlementDisplayAmount(12, 26, 0f, false), Is.EqualTo((System.Numerics.BigInteger)(14)));
+            Assert.That(CombatScreenVfx.GetSettlementDisplayAmount(50, 0, 0f, false), Is.EqualTo((System.Numerics.BigInteger)(-50)));
         }
 
 [Test]
         public void GoldBefore_UsesEventTimeBalancePlusStake()
         {
-            Assert.That(CombatScreenVfx.GetSettlementGoldBefore(12, 88), Is.EqualTo(100));
+            Assert.That(CombatScreenVfx.GetSettlementGoldBefore(12, 88), Is.EqualTo(new System.Numerics.BigInteger(100)));
         }
 
         [TestCase(12, 38, 88, 0.26f)]

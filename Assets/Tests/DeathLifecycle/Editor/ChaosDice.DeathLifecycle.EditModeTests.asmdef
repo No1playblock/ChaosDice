@@ -1,0 +1,14 @@
+{
+  "includePlatforms": [
+    "Editor"
+  ],
+  "name": "ChaosDice.DeathLifecycle.EditModeTests",
+  "references": [
+    "ChaosDice.Core",
+    "ChaosDice.DeathLifecycle.Support"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

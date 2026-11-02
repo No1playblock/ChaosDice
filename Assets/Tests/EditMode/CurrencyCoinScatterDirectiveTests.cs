@@ -62,7 +62,7 @@ namespace ChaosDice.Tests
         {
             var method = typeof(ObjectPoolManager).GetMethod("GoldCoinCount", PrivateStatic);
             Assert.That(method, Is.Not.Null);
-            Assert.That((int)method.Invoke(null, new object[] { amount }), Is.EqualTo(expected));
+            Assert.That((int)method.Invoke(null, new object[] { new System.Numerics.BigInteger(amount) }), Is.EqualTo(expected));
         }
 
         [Test]

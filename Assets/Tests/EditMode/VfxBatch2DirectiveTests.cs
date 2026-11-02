@@ -241,7 +241,7 @@ namespace ChaosDice.Tests.EditMode
             Assert.That(amountMethod, Is.Not.Null);
             for (var i = 0; i <= 10; i++)
             {
-                var amount = (int)amountMethod.Invoke(null, new object[] { 400, 80, i / 10f, false });
+                var amount = checked((int)(System.Numerics.BigInteger)amountMethod.Invoke(null, new object[] { new System.Numerics.BigInteger(400), new System.Numerics.BigInteger(80), i / 10f, false }));
                 Assert.That(amount, Is.EqualTo(-320));
             }
 
@@ -259,7 +259,7 @@ namespace ChaosDice.Tests.EditMode
                 SetField(ui, "runPanel", run);
                 var combatHud = GetCombatHud(ui);
                 Invoke(combatHud, "EnsureScreenVfxLayers");
-                Invoke(combatHud, "ConfigureSettlementLabels", YahtzeeRank.TwoPair, 400, 80);
+                Invoke(combatHud, "ConfigureSettlementLabels", YahtzeeRank.TwoPair, new System.Numerics.BigInteger(400), new System.Numerics.BigInteger(80));
 
                 var amountText = (TextMeshProUGUI)typeof(CombatHud)
                     .GetField("burstAmount", InstancePrivate).GetValue(combatHud);

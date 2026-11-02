@@ -21,7 +21,7 @@ namespace ChaosDice.Tests
             Assert.That(getBadge, Is.Not.Null);
             Assert.That(getSymbol, Is.Not.Null);
 
-            var badge = getBadge.Invoke(null, new object[] { waveNumber });
+            var badge = getBadge.Invoke(null, new object[] { new System.Numerics.BigInteger(waveNumber) });
             Assert.That(badge.ToString(), Is.EqualTo(expectedKind));
             Assert.That(getSymbol.Invoke(null, new[] { badge }), Is.EqualTo(expectedSymbol));
         }

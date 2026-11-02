@@ -179,7 +179,7 @@ private static void AddRuleMarkerTower(BoardSystem board, TowerFaction faction, 
         {
             typeof(BoardSystem)
                 .GetMethod("AddTower", BindingFlags.Instance | BindingFlags.NonPublic)
-                ?.Invoke(board, new object[] { faction, slot, 0 });
+                ?.Invoke(board, new object[] { faction, slot, System.Numerics.BigInteger.Zero });
         }
 
 
@@ -214,7 +214,7 @@ private static RectTransform CreateRuleMarkerUiRoot(Transform owner)
 
 
 [Test]
-        public void RuleBoardMarker_AreaRingsUseOnlyActualCombatRadii()
+        public void RuleBoardMarker_AreaRingsStayRetiredForWideRadiusAndSpread()
         {
             var owner = new GameObject("RuleBoardMarkerAreaGatingTests");
             try
@@ -237,20 +237,26 @@ private static RectTransform CreateRuleMarkerUiRoot(Transform owner)
                 SetActiveMarkerRules(rules, CreateMarkerRule(16, RuleVisualMarker.AreaRing));
                 SetRuleMarkerAutoProperty(rules, "TowerAreaMultiplier", 0.5f);
 
+                // Seed an old pooled ring too: a refresh must hide it, not merely stop new creation.
+                var oldRing=(GameObject)typeof(ObjectPoolManager).GetMethod("GetRuleMarkerView",BindingFlags.Instance|BindingFlags.NonPublic)
+                    .Invoke(pool,new object[]{0,"RuleAreaRing"});
+                oldRing.SetActive(true);
                 pool.RefreshRuleBoardMarkers(rules, board, null);
 
                 var markers = GetPrivateList<GameObject>(pool, "ruleMarkerViews");
-                Assert.That(CountActiveMarkers(markers), Is.EqualTo(1));
-                Assert.That(markers[0].GetComponent<RectTransform>().sizeDelta.x,
-                    Is.EqualTo(0.8f * 0.5f * 2f * ObjectPoolManager.PixelsPerWorldUnit).Within(0.01f));
+                Assert.That(CountActiveMarkers(markers), Is.Zero);
+                Assert.That(rules.TowerAreaMultiplier, Is.EqualTo(0.5f));
 
                 SetActiveMarkerRules(rules, CreateMarkerRule(18, RuleVisualMarker.AreaRing));
                 SetRuleMarkerAutoProperty(rules, "SpreadDamageRatio", 0.05f);
+                // Seed an old pooled ring too: a refresh must hide it, not merely stop new creation.
+                oldRing=(GameObject)typeof(ObjectPoolManager).GetMethod("GetRuleMarkerView",BindingFlags.Instance|BindingFlags.NonPublic)
+                    .Invoke(pool,new object[]{0,"RuleAreaRing"});
+                oldRing.SetActive(true);
                 pool.RefreshRuleBoardMarkers(rules, board, null);
 
-                Assert.That(CountActiveMarkers(markers), Is.EqualTo(1));
-                Assert.That(markers[0].GetComponent<RectTransform>().sizeDelta.x,
-                    Is.EqualTo(0.8f * 0.5f * 2f * ObjectPoolManager.PixelsPerWorldUnit).Within(0.01f));
+                Assert.That(CountActiveMarkers(markers), Is.Zero);
+                Assert.That(rules.TowerAreaMultiplier, Is.EqualTo(0.5f));
             }
             finally
             {

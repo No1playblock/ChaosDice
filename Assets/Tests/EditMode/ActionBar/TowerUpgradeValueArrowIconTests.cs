@@ -36,18 +36,12 @@ namespace ChaosDice.Tests
 
 
         [Test]
-        public void PresentingSlashes_UseImagesAndFollowMixedGainLossState()
+        public void Presenting_RemovesObsoleteSlashAndPairIllustrationReferences()
         {
-            const string slashPath = "Assets/Art/UIAssets/towerUpgrade/icon_slash_black_thin_126x220.png";
-            var slash = AssetDatabase.LoadAssetAtPath<Sprite>(slashPath);
-            Assert.That(slash, Is.Not.Null, slashPath);
-
             var runtimeSource = TestSourceReader.Ui("TowerUpgradeAssets");
-
-            StringAssert.Contains("Image[] towerUpgradeChoiceSlashes", runtimeSource);
-            StringAssert.Contains("towerUpgradeChoiceSlashes[i].gameObject.SetActive(hasLoss)", runtimeSource);
-            StringAssert.Contains("towerUpgradeChoiceSlashes[index].gameObject.SetActive(false)", runtimeSource);
-            StringAssert.DoesNotContain("towerUpgradeChoiceSlashTexts", runtimeSource);
+            StringAssert.DoesNotContain("towerUpgradeChoiceSlashes", runtimeSource);
+            StringAssert.DoesNotContain("towerUpgradeChoicePairIllustrations", runtimeSource);
+            StringAssert.DoesNotContain("towerUpgradeChoiceLossIllustrations", runtimeSource);
         }
         [Test]
         public void PresentingRankBadge_ActivatesAuthoredBadgeAndNestedTextRoot()
@@ -58,7 +52,7 @@ namespace ChaosDice.Tests
             StringAssert.Contains("var textRoot = FindChild(badgeRoot != null ? badgeRoot.transform : null, \"Text\")", runtimeSource);
             StringAssert.Contains("if (badgeRoot != null) badgeRoot.SetActive(visible)", runtimeSource);
             StringAssert.Contains("if (textRoot != null) textRoot.SetActive(visible)", runtimeSource);
-            StringAssert.Contains("if (visible) rankText.text = $\"누적 {picks}회\"", runtimeSource);
+            StringAssert.Contains("if (visible) rankText.text = $\"\\uC911\\uCCA9 {picks}\"", runtimeSource);
         }
 
         [Test]
@@ -122,7 +116,7 @@ namespace ChaosDice.Tests
             StringAssert.DoesNotContain("집착 ·", overlaySource);
             StringAssert.DoesNotContain("이미 지불됐어요 ·", overlaySource);
             StringAssert.DoesNotContain(" → ", overlaySource);
-            StringAssert.DoesNotContain("->", overlaySource);
+            StringAssert.Contains("->", overlaySource);
         }
 }
 }

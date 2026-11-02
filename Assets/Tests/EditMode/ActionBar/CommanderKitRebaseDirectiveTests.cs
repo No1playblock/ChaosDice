@@ -49,7 +49,7 @@ namespace ChaosDice.Tests
                 Assert.That(ability.ActivateUltimate(null, gamble), Is.True);
                 var loss = Result(YahtzeeRank.None, 100, 1000);
                 ability.ApplySettlementModifiers(loss);
-                Assert.That(loss.Payout, Is.Zero);
+                Assert.That(loss.Payout, Is.EqualTo(System.Numerics.BigInteger.Zero));
             });
         }
 
@@ -62,13 +62,13 @@ namespace ChaosDice.Tests
             {
                 var result = Result(YahtzeeRank.FullHouse, 100, 100);
                 ability.ApplySettlementModifiers(result);
-                fullRatio = result.Payout;
+                fullRatio = checked((int)result.Payout);
             });
             WithAbility(CommanderArchetype.BetSize, (ability, gamble) =>
             {
                 var result = Result(YahtzeeRank.FullHouse, 100, 1000);
                 ability.ApplySettlementModifiers(result);
-                tenthRatio = result.Payout;
+                tenthRatio = checked((int)result.Payout);
             });
             Assert.That(fullRatio, Is.GreaterThan(tenthRatio));
         }
@@ -188,6 +188,9 @@ private static float FirstNumber(string value)
         {
             var method = target.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null);
+            var parameters = method.GetParameters();
+            for (int i = 0; i < args.Length; i++)
+                if (parameters[i].ParameterType == typeof(System.Numerics.BigInteger) && args[i] is int n) args[i] = new System.Numerics.BigInteger(n);
             method.Invoke(target, args);
         }
     
@@ -237,7 +240,7 @@ private static float FirstNumber(string value)
 
                 var loss = Result(YahtzeeRank.Triple, 100, 1000);
                 ability.ApplySettlementModifiers(loss, gamble);
-                Assert.That(loss.ReturnAmount, Is.GreaterThanOrEqualTo(loss.Stake));
+                Assert.That(loss.ReturnAmount, Is.GreaterThanOrEqualTo((System.Numerics.BigInteger)(loss.Stake)));
 
                 InvokePrivate(ability, "HandleGambleResolved", loss.Rank, loss.Stake, loss.ReturnAmount, false);
                 Assert.That(ability.ComboStreak, Is.Zero);

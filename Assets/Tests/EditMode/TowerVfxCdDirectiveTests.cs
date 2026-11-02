@@ -12,7 +12,7 @@ namespace ChaosDice.Tests
         private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
         [Test]
-        public void CombatParticleInfrastructure_OwnsExactlyNineFixedSortedSystems()
+        public void CombatParticleInfrastructure_OwnsExactlyTenFixedSortedSystems()
         {
             var owner = new GameObject("TowerVfxCdInfrastructureTest");
             try
@@ -28,7 +28,7 @@ namespace ChaosDice.Tests
 
                 var combatRoot = owner.transform.Find("TowerCombatVfxRoot");
                 Assert.That(combatRoot, Is.Not.Null);
-                Assert.That(combatRoot.childCount, Is.EqualTo(9));
+                Assert.That(combatRoot.childCount, Is.EqualTo(10));
                 for (var i = 0; i < combatRoot.childCount; i++)
                 {
                     var child = combatRoot.GetChild(i);
@@ -96,7 +96,7 @@ namespace ChaosDice.Tests
                 Assert.That(pending.Count, Is.EqualTo(1));
                 update.Invoke(manager, new object[] { stagger + 0.001f });
                 Assert.That(pending.Count, Is.Zero);
-                Assert.That(owner.transform.Find("TowerCombatVfxRoot").childCount, Is.EqualTo(9));
+                Assert.That(owner.transform.Find("TowerCombatVfxRoot").childCount, Is.EqualTo(10));
             }
             finally
             {
@@ -139,6 +139,18 @@ namespace ChaosDice.Tests
         public void ProjectileRotation_UsesClockwiseDegrees(float x, float y, float expected)
         {
             var method = typeof(ObjectPoolManager).GetMethod("GetProjectileRotationDegrees",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            var actual = (float)method.Invoke(null, new object[] { new Vector2(x, y) });
+            Assert.That(actual, Is.EqualTo(expected).Within(0.001f));
+        }
+
+        [TestCase(0f, 1f, 0f)]
+        [TestCase(1f, 0f, 90f)]
+        [TestCase(-1f, 0f, -90f)]
+        public void CardProjectileRotation_UsesUprightSprite(float x, float y, float expected)
+        {
+            var method = typeof(ObjectPoolManager).GetMethod("GetCardProjectileRotationDegrees",
                 BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null);
             var actual = (float)method.Invoke(null, new object[] { new Vector2(x, y) });
@@ -189,7 +201,7 @@ namespace ChaosDice.Tests
                 var hits = (IList)System.Activator.CreateInstance(hitsType);
                 var hit = System.Activator.CreateInstance(hitType);
                 hitType.GetField("Enemy")?.SetValue(hit, enemy);
-                hitType.GetField("Damage")?.SetValue(hit, 25f);
+                hitType.GetField("Damage")?.SetValue(hit, (BigDyadic)25f);
                 hitType.GetField("HitPosition")?.SetValue(hit, enemy.Position);
                 hitType.GetField("VisualDelay")?.SetValue(hit, 0.15f);
                 hits.Add(hit);
@@ -203,7 +215,7 @@ namespace ChaosDice.Tests
 
                 apply.Invoke(combat, new object[] { hits });
                 var pending = (IList)pendingField.GetValue(combat);
-                Assert.That(enemy.Hp, Is.EqualTo(100f));
+                Assert.That(enemy.Hp.ToSingle(), Is.EqualTo(100f));
                 Assert.That(pending.Count, Is.EqualTo(1));
                 var scheduled = pending[0];
                 var scheduledHit = scheduled.GetType().GetField("Hit")?.GetValue(scheduled);
@@ -211,10 +223,10 @@ namespace ChaosDice.Tests
                 Assert.That((float)hitType.GetField("VisualDelay")?.GetValue(scheduledHit), Is.Zero);
 
                 update.Invoke(combat, new object[] { 0.14f });
-                Assert.That(enemy.Hp, Is.EqualTo(100f));
+                Assert.That(enemy.Hp.ToSingle(), Is.EqualTo(100f));
                 Assert.That(pending.Count, Is.EqualTo(1));
                 update.Invoke(combat, new object[] { 0.02f });
-                Assert.That(enemy.Hp, Is.EqualTo(75f));
+                Assert.That(enemy.Hp.ToSingle(), Is.EqualTo(75f));
                 Assert.That(pending.Count, Is.Zero);
 
                 hits.Clear();
@@ -224,7 +236,7 @@ namespace ChaosDice.Tests
                 typeof(WaveSystem).GetField("running", PrivateInstance)?.SetValue(wave, false);
                 update.Invoke(combat, new object[] { 1f });
                 Assert.That(pending.Count, Is.Zero);
-                Assert.That(enemy.Hp, Is.EqualTo(75f));
+                Assert.That(enemy.Hp.ToSingle(), Is.EqualTo(75f));
             }
             finally
             {

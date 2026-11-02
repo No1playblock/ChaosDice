@@ -1,0 +1,15 @@
+RuleId,RuleName,IconId,Tier,Domain,SynergyTag,Trigger,Condition,ConditionParam,Effect,EffectValue,EffectParam,ValueKind,MaxStacks,BehaviorKey,Description,HasBoardMarker,VisualMarker,TelKind
+23,알뜰상인,coin,Silver,Gold,Board,Always,None,0,Scripted,0.70,0,Multiplier,0,ThriftyMerchant,타워 판매 시 투자한 골드의 70%를 돌려받는다.,false,None,None
+26,동반성장,coin,Gold,Gold,Board,Always,None,0,Scripted,0.20,0,Multiplier,0,MassProduce,최다 강화 타워보다 강화 횟수가 적은 타워는 강화 비용이 20% 감소한다.,false,None,None
+28,갈림길의 선물,growth,Platinum,Tower,Board,OnTowerUpgraded,None,0,Scripted,1,0,Flat,0,TwinBranch,갈래를 선택하면 그 타워에 일반 강화 카드 한 장을 추가로 선택해 적용한다.,false,None,None
+31,연금주사위,die,Silver,Yacht,Dice,OnDiceRoll,None,0,Scripted,0.02,1,Multiplier,0,GoldPip,최종 주사위의 1 하나마다 베팅액의 2%를 추가 골드로 받는다.,false,None,Gold
+36,노다지,die,Platinum,Yacht,Dice,OnDiceRoll,None,0,Scripted,0.01,0,Flat,0,Bonanza,굴린 주사위 눈의 합에 베팅액의 1%를 곱한 골드를 받는다.,false,None,Gold
+37,잭팟주사위,die,Platinum,Yacht,Dice,OnDiceRoll,HandTierAtLeast,3,Scripted,0.30,0.50,Multiplier,0,JackpotDie,같은 눈 3개 이상이면 다음 유료 일반 강화 카드의 이득이 커진다.,false,None,Empower
+41,스트레이트 투자,hand,Gold,Yacht,Hand,OnDiceRoll,HandTierIs,6,Scripted,0.30,0,Multiplier,0,StraightReward,스트레이트를 맞히면 다음 유료 강화 지불액의 30%를 돌려받는다.,false,None,Empower
+55,폭탄세일,coin,Silver,Gold,Economy,Always,None,0,Scripted,0.30,0,Multiplier,0,FireSale,강화 없이 웨이브를 넘기면 다음 유료 강화 한 번이 30% 할인된다.,false,None,None
+57,자산가,coin,Gold,Gold,Economy,OnWaveClear,None,0,Scripted,0.02,0,Multiplier,0,AssetHolder,웨이브를 클리어하면 현재 보드에 투자한 골드의 2%를 받는다.,false,None,None
+58,황금방패,bastion,Gold,Gold,Economy,Passive,None,0,Scripted,0.25,1,Multiplier,0,GoldShield,보드 투자액의 25% 이상을 남기고 전투를 시작하면 첫 기지 피해를 막는다.,false,ConditionalToast,None
+59,소비왕,growth,Platinum,Gold,Economy,OnGoldSpent,None,0,Scripted,0.50,0,Multiplier,0,Spender,준비 중 타워에 투자한 자금 비중에 따라 다음 웨이브 피해가 증가한다.,false,None,None
+60,부자몸조심,coin,Platinum,Gold,Economy,Passive,None,0,Scripted,0.40,0,Multiplier,0,RichGuard,보드 투자액에 비해 보유 골드가 많을수록 모든 타워의 피해가 증가한다.,false,ConditionalToast,None
+61,연금술,coin,Platinum,Gold,Economy,OnPayout,None,0,Scripted,0.60,0,Multiplier,0,Alchemy,도박으로 잃은 원금 비율에 따라 다음 웨이브의 모든 타워가 강해진다.,false,None,None
+66,파산직전,risk,Platinum,Gold,Risk,OnEnemyKilled,None,0,Scripted,3.00,0.50,Multiplier,0,Brink,도박으로 원금 절반 이상을 잃어 강화할 수 없으면 처치 골드로 재기한다.,false,ConditionalToast,Gold

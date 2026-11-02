@@ -90,12 +90,12 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void test_leaderboard_self_portrait_does_not_use_commander_index_magic_number()
+        public void test_leaderboard_portrait_uses_explicit_portrait_index()
         {
             var source = TestSourceReader.Ui("Leaderboard");
 
             Assert.That(TestSourceReader.AllUi(), Does.Not.Contain("commanderIndex == 5"));
-            Assert.That(source, Does.Contain("bool isSelf = false"));
+            Assert.That(source, Does.Contain("skin.GetCommanderPortraitSprite(portraitIndex)"));
         }
     
 

@@ -43,7 +43,7 @@ namespace ChaosDice.Tests
             var clone = new PlayRecord { TotalRuns = 12, TotalKills = 3456 }.Clone();
 
             Assert.That(clone.TotalRuns, Is.EqualTo(12));
-            Assert.That(clone.TotalKills, Is.EqualTo(3456));
+            Assert.That(clone.TotalKills, Is.EqualTo((System.Numerics.BigInteger)(3456)));
         }
 
         [Test]
@@ -54,7 +54,7 @@ namespace ChaosDice.Tests
             var loaded = SaveManager.LoadPlayRecord();
 
             Assert.That(loaded.TotalRuns, Is.EqualTo(23));
-            Assert.That(loaded.TotalKills, Is.EqualTo(4567));
+            Assert.That(loaded.TotalKills, Is.EqualTo((System.Numerics.BigInteger)(4567)));
         }
 
         [Test]
@@ -66,7 +66,7 @@ namespace ChaosDice.Tests
             system.EndRun(7);
             system.EndRun(7);
 
-            Assert.That(system.GetPlayRecord().TotalKills, Is.EqualTo(107));
+            Assert.That(system.GetPlayRecord().TotalKills, Is.EqualTo((System.Numerics.BigInteger)(107)));
         }
 
         [Test]
@@ -77,7 +77,7 @@ namespace ChaosDice.Tests
             system.BeginRun();
             system.EndRun(-5);
 
-            Assert.That(system.GetPlayRecord().TotalKills, Is.EqualTo(100));
+            Assert.That(system.GetPlayRecord().TotalKills, Is.EqualTo((System.Numerics.BigInteger)(100)));
         }
 
         [Test]

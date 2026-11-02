@@ -1,0 +1,6 @@
+{
+  "name": "ChaosDice.BalanceLab.Editor",
+  "references": ["ChaosDice.Core"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}

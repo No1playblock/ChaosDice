@@ -12,6 +12,81 @@ namespace ChaosDice.Tests
         private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
         [UnityTest]
+        public IEnumerator OrdinaryImpact_UsesEightFramesAndReusesContactLightAndGlow()
+        {
+            var owner = new GameObject("AnimatedImpactPlayModeTest");
+            try
+            {
+                var manager = owner.AddComponent<ObjectPoolManager>();
+                var uiRoot = new GameObject("ActiveUiRoot", typeof(RectTransform)).GetComponent<RectTransform>();
+                uiRoot.SetParent(owner.transform, false);
+                InvokePrivate(manager, "SetUiRootForTest", uiRoot);
+                yield return null;
+
+                var root = owner.transform.Find("TowerCombatVfxRoot");
+                var initialChildCount = root.childCount;
+                foreach (var name in new[] { "ImpactShardParticles", "ImpactPierceParticles" })
+                {
+                    var particles = root.Find(name).GetComponent<ParticleSystem>();
+                    var sheet = particles.textureSheetAnimation;
+                    Assert.That(sheet.enabled, Is.True, name);
+                    Assert.That(sheet.numTilesX, Is.EqualTo(4), name);
+                    Assert.That(sheet.numTilesY, Is.EqualTo(2), name);
+                    Assert.That(sheet.animation, Is.EqualTo(ParticleSystemAnimationType.WholeSheet), name);
+                    Assert.That(particles.GetComponent<ParticleSystemRenderer>().sharedMaterial.mainTexture.name,
+                        Is.EqualTo("vfx_impact_animated_4x2"), name);
+                    Assert.That(particles.GetComponent<ParticleSystemRenderer>().sortingOrder,
+                        Is.EqualTo(19), name);
+                    Assert.That(particles.GetComponent<ParticleSystemRenderer>().enabled,
+                        Is.False, "The uGUI frames are the sole visible ordinary impact.");
+                }
+
+                var impactType = typeof(ObjectPoolManager).Assembly.GetType("ChaosDice.TowerImpactVfxKind");
+                var emit = typeof(ObjectPoolManager).GetMethod("ShowTowerHitImpact", PrivateInstance);
+                Assert.That(impactType, Is.Not.Null);
+                Assert.That(emit, Is.Not.Null);
+                emit.Invoke(manager, new object[] { Vector2.zero, System.Enum.Parse(impactType, "Shard"), 0f, 0, null });
+
+                var shard = root.Find("ImpactShardParticles").GetComponent<ParticleSystem>();
+                var buffer = new ParticleSystem.Particle[1];
+                Assert.That(shard.GetParticles(buffer), Is.EqualTo(1));
+                Assert.That(buffer[0].startColor, Is.EqualTo((Color32)Color.white));
+                var frames = uiRoot.Find("OrdinaryImpactFrames");
+                Assert.That(frames, Is.Not.Null);
+                Assert.That(frames.childCount, Is.EqualTo(32));
+                var frame0 = frames.Find("OrdinaryImpactFrame0").GetComponent<UnityEngine.UI.RawImage>();
+                var glow0 = frames.Find("OrdinaryImpactGlow0").GetComponent<UnityEngine.UI.RawImage>();
+                Assert.That(frame0.gameObject.activeSelf, Is.True);
+                Assert.That(glow0.gameObject.activeSelf, Is.True);
+                Assert.That(frame0.uvRect, Is.EqualTo(new Rect(0f, 0.5f, 0.25f, 0.5f)));
+                manager.enabled = false;
+                for (var frame = 1; frame < 8; frame++)
+                {
+                    InvokePrivate(manager, "UpdateImpactUiFrames", 0.0188f);
+                    var expectedUv = new Rect((frame % 4) * 0.25f,
+                        0.5f - (frame / 4) * 0.5f, 0.25f, 0.5f);
+                    Assert.That(frame0.uvRect, Is.EqualTo(expectedUv), "Frame " + frame);
+                }
+                var light = root.Find("ImpactContactLight0");
+                Assert.That(light, Is.Not.Null);
+                Assert.That(System.Array.Exists(light.GetComponents<Component>(), c => c.GetType().Name == "Light2D"),
+                    Is.True);
+
+                for (var i = 0; i < 8; i++)
+                    emit.Invoke(manager, new object[] { Vector2.zero, System.Enum.Parse(impactType, "Pierce"), 0f, 0, null });
+                Assert.That(root.childCount, Is.EqualTo(initialChildCount + 4),
+                    "The contact effects must reuse four lights.");
+                manager.ClearBattleVisuals();
+                Assert.That(frame0.gameObject.activeSelf, Is.False);
+                Assert.That(glow0.gameObject.activeSelf, Is.False);
+            }
+            finally
+            {
+                Object.Destroy(owner);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ProjectilesMuzzleAndRipple_EmitFromNineFixedSystemsAtRuntime()
         {
             var owner = new GameObject("TowerCombatVfxPlayModeTest");

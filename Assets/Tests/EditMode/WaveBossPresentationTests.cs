@@ -12,8 +12,8 @@ namespace ChaosDice.Tests
         {
             var wave = ChaosDiceDefaults.CreateWave(10, CreateBaseEnemies());
 
-            Assert.That(wave.SpawnQueue[0].Archetype, Is.EqualTo(EnemyArchetype.Boss));
-            Assert.That(wave.SpawnQueue.Count(enemy =>
+            Assert.That(wave.SpawnPlan.First().Archetype, Is.EqualTo(EnemyArchetype.Boss));
+            Assert.That(wave.SpawnPlan.Count(enemy =>
                 enemy.Archetype == EnemyArchetype.Boss), Is.EqualTo(1));
         }
 
@@ -22,7 +22,7 @@ namespace ChaosDice.Tests
         {
             var baseEnemies = CreateBaseEnemies();
             var wave = ChaosDiceDefaults.CreateWave(10, baseEnemies);
-            var actualMobs = wave.SpawnQueue.Skip(1).ToArray();
+            var actualMobs = wave.SpawnPlan.Skip(1).ToArray();
             var expectedMobs = CreateLegacyMobQueue(10, baseEnemies);
 
             CollectionAssert.AreEqual(
@@ -40,7 +40,7 @@ namespace ChaosDice.Tests
 
             CollectionAssert.AreEqual(
                 expected.Select(enemy => enemy.Archetype),
-                wave.SpawnQueue.Select(enemy => enemy.Archetype));
+                wave.SpawnPlan.Select(enemy => enemy.Archetype));
         }
 
         [Test]

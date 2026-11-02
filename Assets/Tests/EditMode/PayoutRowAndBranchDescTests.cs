@@ -14,7 +14,7 @@ namespace ChaosDice.Tests
             var method = typeof(DiceGambleScreen).GetMethod("FormatPayoutRow", PrivateStatic);
 
             Assert.That(method, Is.Not.Null);
-            Assert.That(method.Invoke(null, new object[] { 50, 4f, 200 }),
+            Assert.That(method.Invoke(null, new object[] { new System.Numerics.BigInteger(50), 4f, new System.Numerics.BigInteger(200) }),
                 Is.EqualTo("50 x 4 = 200"));
         }
 
@@ -22,7 +22,7 @@ namespace ChaosDice.Tests
         public void PayoutRow_UsesOnlyAsciiAndHangul()
         {
             var method = typeof(DiceGambleScreen).GetMethod("FormatPayoutRow", PrivateStatic);
-            var formatted = (string)method.Invoke(null, new object[] { 50, 4f, 200 });
+            var formatted = (string)method.Invoke(null, new object[] { new System.Numerics.BigInteger(50), 4f, new System.Numerics.BigInteger(200) });
 
             Assert.That(formatted.All(IsAllowedUiCharacter), Is.True);
         }

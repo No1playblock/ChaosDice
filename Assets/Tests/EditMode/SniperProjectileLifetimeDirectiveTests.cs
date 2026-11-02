@@ -9,26 +9,27 @@ namespace ChaosDice.Tests.EditMode
         private const BindingFlags StaticAny = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
         [Test]
-        public void PierceBudget_DecidesWhetherBulletContinuesPastLastHit()
+        public void PierceRay_UsesRenderedDiagonalInsteadOfPrimaryTargetColumn()
         {
-            var method = typeof(TowerCombat).GetMethod("ShouldSniperProjectileContinue", StaticAny);
+            var method = typeof(TowerCombat).GetMethod("TryGetPierceProjection", StaticAny);
             Assert.That(method, Is.Not.Null);
-            Assert.That((bool)method.Invoke(null, new object[] { 1, 2 }), Is.True);
-            Assert.That((bool)method.Invoke(null, new object[] { 2, 2 }), Is.False);
-            Assert.That((bool)method.Invoke(null, new object[] { 0, 2 }), Is.False);
+            var origin = new Vector2(0f, -1f);
+            var direction = new Vector2(1f, 1f).normalized;
+            var onRay = new object[] { origin, direction, new Vector2(1f, 0f), 0.62f, 0f };
+            var sameColumnButOffRay = new object[] { origin, direction, new Vector2(1f, 1f), 0.62f, 0f };
+            Assert.That((bool)method.Invoke(null, onRay), Is.True);
+            Assert.That((bool)method.Invoke(null, sameColumnButOffRay), Is.False);
+            Assert.That((float)onRay[4], Is.EqualTo(new Vector2(1f, 1f).magnitude).Within(0.001f));
         }
 
         [Test]
-        public void ContinuedBulletEndpoint_IsOutsideScreenBoundsAlongShotDirection()
+        public void PierceRay_DoesNotHitBehindTheCard()
         {
-            var method = typeof(ObjectPoolManager).GetMethod("ExtendProjectileToUiEdge", StaticAny);
+            var method = typeof(TowerCombat).GetMethod("TryGetPierceProjection", StaticAny);
             Assert.That(method, Is.Not.Null);
-            var bounds = new Rect(-960f, -540f, 1920f, 1080f);
-            var start = new Vector2(0f, -300f);
-            var impact = new Vector2(0f, 100f);
-            var endpoint = (Vector2)method.Invoke(null, new object[] { bounds, start, impact });
-            Assert.That(endpoint.y, Is.GreaterThan(bounds.yMax));
-            Assert.That(endpoint.x, Is.EqualTo(0f).Within(0.001f));
+            Assert.That((bool)method.Invoke(null, new object[] {
+                Vector2.zero, Vector2.up, Vector2.down, 0.62f, 0f
+            }), Is.False);
         }
     }
 }

@@ -58,7 +58,7 @@ namespace ChaosDice.Tests
                 Assert.That(board.RollRandomTower(342), Is.True);
                 var tower = board.GetTowerAtSlot(0);
                 var goldBefore = economy.Gold;
-                Assert.That(board.GetSellRefund(tower), Is.EqualTo(171));
+                Assert.That(board.GetSellRefund(tower), Is.EqualTo((System.Numerics.BigInteger)(171)));
                 Assert.That(upgrades.BeginUpgrade(0), Is.True);
                 Assert.That(upgrades.BeginSell(), Is.True);
 
@@ -106,7 +106,7 @@ namespace ChaosDice.Tests
                 Assert.That(upgrades.BeginSell(), Is.True);
                 Assert.That(upgrades.ConfirmSell(), Is.True);
 
-                Assert.That(economy.Gold, Is.EqualTo(goldBeforeSecondSale + secondRefund));
+                Assert.That(economy.Gold, Is.EqualTo(checked((long)(goldBeforeSecondSale + secondRefund))));
                 Assert.That(board.Count, Is.Zero);
                 Assert.That(board.UpgradingSlot, Is.EqualTo(-1));
                 Assert.That(upgrades.Phase, Is.EqualTo(UpgradePhase.Idle));

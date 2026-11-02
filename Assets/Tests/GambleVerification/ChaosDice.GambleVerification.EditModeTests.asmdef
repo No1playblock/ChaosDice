@@ -1,0 +1,14 @@
+{
+  "name": "ChaosDice.GambleVerification.EditModeTests",
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "references": [
+    "ChaosDice.Core",
+    "ChaosDice.UI",
+    "Unity.TextMeshPro"
+  ]
+}

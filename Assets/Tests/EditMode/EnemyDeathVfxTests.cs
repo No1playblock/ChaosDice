@@ -58,7 +58,8 @@ namespace ChaosDice.Tests
                 Assert.That(item.AnimationDuration, Is.Zero);
                 Assert.That(item.FadeDuration, Is.EqualTo(ObjectPoolManager.MIN_READABLE_TEXT).Within(0.001f));
                 Assert.That(item.Image.sprite, Is.SameAs(last));
-                Assert.That(item.HitFlashStrength, Is.EqualTo(WaveSystem.HIT_FLASH_STRENGTH * 0.5f).Within(0.001f));
+                Assert.That(item.HitFlashDuration, Is.Zero);
+                Assert.That(item.HitSilhouette.IsApplied, Is.False);
 
                 Invoke(pool, "UpdateEnemyDeathVfx", item.FadeDuration * 0.5f);
                 Assert.That(item.Image.sprite, Is.SameAs(last));
@@ -201,7 +202,7 @@ namespace ChaosDice.Tests
                 var bells = 0;
                 System.Action<EnemyRuntime> settle = enemy =>
                 {
-                    gold += enemy.Definition.GoldReward;
+                    gold += checked((int)enemy.Definition.GoldReward);
                     kills++;
                     bells++;
                 };
@@ -249,9 +250,11 @@ namespace ChaosDice.Tests
             {
                 PlayDeath(pool, EnemyArchetype.Grunt);
                 var item = GetDeathItem(pool, 0);
-                Assert.That(item.Image.color, Is.Not.EqualTo(Color.white));
+                Assert.That(item.HitSilhouette.IsApplied, Is.True);
+                Assert.That(item.Image.material.shader.name, Is.EqualTo("ChaosDice/UI/EnemyHitSilhouette"));
 
                 Invoke(pool, "UpdateEnemyDeathVfx", item.HitFlashDuration);
+                Assert.That(item.HitSilhouette.IsApplied, Is.False);
                 Assert.That(item.Image.color.r, Is.EqualTo(1f).Within(0.001f));
                 Assert.That(item.Image.color.g, Is.EqualTo(1f).Within(0.001f));
                 Assert.That(item.Image.color.b, Is.EqualTo(1f).Within(0.001f));

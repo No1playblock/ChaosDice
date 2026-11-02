@@ -45,7 +45,7 @@ namespace ChaosDice.Tests
         public void PersistentFieldConstants_MatchTheRenderContract()
         {
             var type = typeof(ObjectPoolManager);
-            Assert.That((float)type.GetField("FIELD_BASE_ALPHA", PrivateStatic).GetRawConstantValue(), Is.EqualTo(0.55f));
+            Assert.That((float)type.GetField("FIELD_BASE_ALPHA", PrivateStatic).GetRawConstantValue(), Is.EqualTo(0.65f));
             Assert.That(type.GetField("FIELD_SORTING_ORDER", PrivateStatic), Is.Null);
             Assert.That(type.GetMethod("SetFieldImage", PrivateStatic), Is.Not.Null);
             Assert.That(type.GetMethod("PlayAreaPulse", PrivateInstance), Is.Null);

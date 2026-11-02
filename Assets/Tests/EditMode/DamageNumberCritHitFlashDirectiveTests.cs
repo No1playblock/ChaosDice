@@ -81,8 +81,10 @@ namespace ChaosDice.Tests
         public void DamageEnemy_FlashesOnlySurvivingEnemiesThatTakePositiveDamage()
         {
             var owner = new GameObject("HitFlashTest");
+            var originalMotion = SaveManager.LoadReducedMotion();
             try
             {
+                SaveManager.SaveReducedMotion(false);
                 var wave = owner.AddComponent<WaveSystem>();
                 var pool = owner.AddComponent<ObjectPoolManager>();
                 var uiRoot = new GameObject("UiRoot", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -108,23 +110,13 @@ namespace ChaosDice.Tests
                 enemies.Add(enemy);
 
                 Assert.That(wave.DamageEnemy(enemy, 10f), Is.True);
-                Assert.That(enemy.Hp, Is.EqualTo(90f));
-                Assert.That(enemy.HitFlashRemaining, Is.EqualTo(0.15f).Within(0.0001f));
-                Assert.That(enemy.HitFlashDuration, Is.EqualTo(0.15f).Within(0.0001f));
+                Assert.That(enemy.Hp.ToSingle(), Is.EqualTo(90f));
+                Assert.That(enemy.HitFlashRemaining, Is.EqualTo(0.08f).Within(0.0001f));
+                Assert.That(enemy.HitFlashDuration, Is.EqualTo(0.08f).Within(0.0001f));
 
                 var flashed = view.GetComponent<Image>().color;
-                var target = new Color32(0xD8, 0x20, 0x00, 0xFF);
-                var full = Color.Lerp(baseColor, target, 0.85f);
-                var reduced = Color.Lerp(baseColor, target, 0.425f);
-
-                
-                
-                
-                
-                var matchesFull = ColorDistance(flashed, full) < 0.001f;
-                var matchesReduced = ColorDistance(flashed, reduced) < 0.001f;
-                Assert.That(matchesFull || matchesReduced, Is.True,
-                    "Hit flash must use the configured strength, halved only by reduced-motion mode.");
+                Assert.That(flashed, Is.EqualTo(baseColor), "The silhouette must not tint the original image.");
+                Assert.That(view.GetComponentInChildren<EnemyHitSilhouette>(true).IsApplied, Is.True);
 
                 enemy.HitFlashRemaining = 0f;
                 Assert.That(wave.DamageEnemy(enemy, 0f), Is.True);
@@ -143,6 +135,7 @@ namespace ChaosDice.Tests
             }
             finally
             {
+                SaveManager.SaveReducedMotion(originalMotion);
                 Object.DestroyImmediate(owner);
             }
         }
@@ -161,7 +154,7 @@ namespace ChaosDice.Tests
             StringAssert.Contains("ShowDamageNumber(hit.HitPosition, hit.Damage, hit.VisualDelay, hit.CritStacks)", combat);
             Assert.That(System.Text.RegularExpressions.Regex.Matches(combat, @"CritStacks\s*=\s*0").Count,
                 Is.GreaterThanOrEqualTo(3));
-            StringAssert.Contains("enemy.HitFlashRemaining = Mathf.Max(0f, enemy.HitFlashRemaining - Time.deltaTime)", combat);
+            StringAssert.Contains("AdvanceHitFeedback(enemy, Time.deltaTime)", combat);
             StringAssert.Contains("CombatDamageTextPrefabResourcePath = \"Combat/CombatDamageText\"", pool);
             StringAssert.DoesNotContain("text.overflowMode =", pool);
             StringAssert.Contains("CritImpactParticlesPrefabResourcePath = \"Combat/CritImpactParticles\"", pool);

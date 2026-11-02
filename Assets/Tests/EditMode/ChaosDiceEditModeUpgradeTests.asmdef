@@ -4,6 +4,7 @@
   "references": [
     "ChaosDice.Tests.Support",
     "ChaosDice.Core",
+    "ChaosDice.BalanceLab.Editor",
     "ChaosDice.UI",
     "Unity.TextMeshPro"
   ],

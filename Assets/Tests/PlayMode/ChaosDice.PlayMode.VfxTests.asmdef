@@ -1,7 +1,7 @@
 {
   "name": "ChaosDice.PlayMode.VfxTests",
   "rootNamespace": "ChaosDice.Tests",
-  "references": ["ChaosDice.Core"],
+  "references": ["ChaosDice.Core", "Unity.TextMeshPro"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

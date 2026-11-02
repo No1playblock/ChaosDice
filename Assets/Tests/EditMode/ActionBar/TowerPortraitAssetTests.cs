@@ -8,7 +8,7 @@ namespace ChaosDice.Tests
     public sealed class TowerPortraitAssetTests
     {
         [TestCase(TowerFaction.Alley, "Assets/Art/UIAssets/towerUpgrade/cat_alley_portrait_lv01.png")]
-        [TestCase(TowerFaction.Sniper, "Assets/Art/UIAssets/towerUpgrade/cat_sniper_portrait_lv01.png")]
+        [TestCase(TowerFaction.Sniper, "Assets/Art/Towers/FactionPrefabs/sniper/magician-portrait.png")]
         [TestCase(TowerFaction.Witch, "Assets/Art/UIAssets/towerUpgrade/cat_witch_portrait_lv01.png")]
         public void FactionPortrait_IsImportedAndMapped(TowerFaction faction, string assetPath)
         {

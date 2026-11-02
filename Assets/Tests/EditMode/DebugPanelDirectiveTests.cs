@@ -23,7 +23,7 @@ namespace ChaosDice.Tests
                 }, null);
                 Assert.That(board.DebugPlaceTower(TowerFaction.Witch), Is.True);
                 Assert.That(board.Towers.Single().Faction, Is.EqualTo(TowerFaction.Witch));
-                Assert.That(board.Towers.Single().TotalInvested, Is.Zero);
+                Assert.That(board.Towers.Single().TotalInvested, Is.EqualTo(System.Numerics.BigInteger.Zero));
 
                 while (!board.IsFull)
                 {

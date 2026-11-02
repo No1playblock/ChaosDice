@@ -32,7 +32,7 @@ namespace ChaosDice.Tests
         }
 
         [TestCase(YahtzeeRank.None, "꽝")]
-        [TestCase(YahtzeeRank.Yahtzee, "YAHTZEE!")]
+        [TestCase(YahtzeeRank.Yahtzee, "야추!")]
         public void SettlementLabel_PreservesSpecialLabelsWithoutMultiplier(
             YahtzeeRank rank, string expected)
         {
@@ -61,7 +61,7 @@ namespace ChaosDice.Tests
             var net = CombatScreenVfx.GetSettlementDisplayAmount(stake, payout, 1f, true);
 
             Assert.That(payout / (float)stake, Is.EqualTo(multiplier).Within(Tolerance));
-            Assert.That(payout - stake, Is.EqualTo(net));
+            Assert.That((System.Numerics.BigInteger)(payout - stake), Is.EqualTo(net));
             Assert.That(CombatScreenVfx.GetSettlementDetailText(stake, payout),
                 Is.EqualTo("정산 193 - 베팅 50"));
         }

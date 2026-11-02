@@ -1,0 +1,5 @@
+{
+  "name": "ChaosDice.RuleReveal.PlayModeTests",
+  "references": ["ChaosDice.Core", "ChaosDice.UI"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

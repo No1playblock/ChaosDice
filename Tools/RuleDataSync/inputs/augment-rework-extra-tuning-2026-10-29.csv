@@ -1,0 +1,2 @@
+RuleId,Parameter,Value,Meaning
+37,MatchFiveGainBonus,0.80,Final five matching dice positive upgrade increment bonus

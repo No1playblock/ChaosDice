@@ -29,7 +29,7 @@ namespace ChaosDice.Tests
         }
 
         [Test]
-        public void UpgradeCopy_DoesNotEmbedTextArrow_BecauseStructuredCardUsesImages()
+        public void UpgradeCopy_UsesAsciiArrowAlongsideStructuredValueImages()
         {
             var text = FormatOption(new UpgradeOption
             {
@@ -42,7 +42,7 @@ namespace ChaosDice.Tests
             var source = TestSourceReader.Ui("TowerUpgradeAssets");
             StringAssert.Contains("towerUpgradeChoiceGainValueArrows", source);
             StringAssert.Contains("towerUpgradeChoiceLossValueArrows", source);
-            StringAssert.DoesNotContain("->", text);
+            StringAssert.Contains("->", text);
         }
 
         [Test]
@@ -64,8 +64,8 @@ namespace ChaosDice.Tests
             var redHex = ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.Red);
 
             StringAssert.Contains("<color=#" + positiveHex + ">", pure);
-            StringAssert.Contains("<color=#" + redHex + ">손실", tradeoff);
-            var lossRow = tradeoff.Substring(tradeoff.IndexOf("손실", System.StringComparison.Ordinal));
+            StringAssert.Contains("<color=#" + redHex + ">Loss", tradeoff);
+            var lossRow = tradeoff.Substring(tradeoff.IndexOf("Loss", System.StringComparison.Ordinal));
             StringAssert.DoesNotContain(ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.TextDisabled), lossRow);
             StringAssert.DoesNotContain(ColorUtility.ToHtmlStringRGB(ChaosDiceUiPalette.TextSecondary), lossRow);
 

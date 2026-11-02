@@ -163,7 +163,7 @@ namespace ChaosDice.Tests
             behavior.AfterAttackHit(new RuleContext(rule, runtime),
                 new RuleTriggerArgs(sourceId: 3, attackFrame: new RuleAttackFrame { OverkillDamage = 0f }));
 
-            Assert.That(runtime.Get(RuleRuntimeScope.Tower, 11, 3).CarryDamage, Is.Zero);
+            Assert.That(runtime.Get(RuleRuntimeScope.Tower, 11, 3).CarryDamage.ToSingle(), Is.Zero);
         }
 
         [Test]
@@ -181,15 +181,15 @@ namespace ChaosDice.Tests
             behavior.BeforeAttackHit(context,
                 new RuleTriggerArgs(sourceId: 3, hitIndex: 2, hitCount: 2, attackFrame: next));
 
-            Assert.That(next.BonusDamage, Is.EqualTo(10f));
-            Assert.That(runtime.Get(RuleRuntimeScope.Tower, 11, 3).CarryDamage, Is.Zero);
+            Assert.That(next.BonusDamage.ToSingle(), Is.EqualTo(10f));
+            Assert.That(runtime.Get(RuleRuntimeScope.Tower, 11, 3).CarryDamage.ToSingle(), Is.Zero);
 
             behavior.AfterAttackHit(context,
                 new RuleTriggerArgs(sourceId: 3, hitIndex: 1, hitCount: 1,
                     attackFrame: new RuleAttackFrame { OverkillDamage = 8f }));
             var nextShot = new RuleAttackFrame();
             behavior.BeforeAttackHit(context, new RuleTriggerArgs(sourceId: 3, attackFrame: nextShot));
-            Assert.That(nextShot.BonusDamage, Is.EqualTo(4f));
+            Assert.That(nextShot.BonusDamage.ToSingle(), Is.EqualTo(4f));
         }
 
         [Test]
@@ -199,11 +199,11 @@ namespace ChaosDice.Tests
             var rule = Rule(11, "Overpenetrate", 0.5f);
             new OverpenetrateBehavior().AfterAttackHit(new RuleContext(rule, runtime),
                 new RuleTriggerArgs(sourceId: 9, attackFrame: new RuleAttackFrame { OverkillDamage = 12f }));
-            Assert.That(runtime.Get(RuleRuntimeScope.Tower, 11, 9).CarryDamage, Is.EqualTo(6f));
+            Assert.That(runtime.Get(RuleRuntimeScope.Tower, 11, 9).CarryDamage.ToSingle(), Is.EqualTo(6f));
 
             runtime.EndWave();
 
-            Assert.That(runtime.Get(RuleRuntimeScope.Tower, 11, 9).CarryDamage, Is.Zero);
+            Assert.That(runtime.Get(RuleRuntimeScope.Tower, 11, 9).CarryDamage.ToSingle(), Is.Zero);
         }
 
         [Test]

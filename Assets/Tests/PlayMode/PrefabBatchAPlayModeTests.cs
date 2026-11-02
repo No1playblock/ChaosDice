@@ -39,6 +39,10 @@ namespace ChaosDice.Tests
                 var bossImage = boss.GetComponent<Image>();
                 Assert.That(bossImage.sprite, Is.SameAs(bossSprite));
                 Assert.That(bossImage.color, Is.EqualTo(Color.red));
+                var bossVisual = boss.transform.Find("HitReactionVisual").GetComponent<Image>();
+                Assert.That(bossImage.enabled, Is.False, "The enemy root must not render a duplicate sprite.");
+                Assert.That(bossVisual.sprite, Is.SameAs(bossSprite));
+                Assert.That(bossVisual.color, Is.EqualTo(Color.red));
                 var bossWidth = boss.GetComponent<RectTransform>().sizeDelta.x;
                 var uiLabelField = typeof(PooledView).GetField("UiLabel", BindingFlags.Instance | BindingFlags.Public);
                 Assert.That(uiLabelField.GetValue(boss.GetComponent<PooledView>()), Is.Null);
@@ -50,6 +54,7 @@ namespace ChaosDice.Tests
                 var gruntImage = grunt.GetComponent<Image>();
                 Assert.That(gruntImage.sprite, Is.SameAs(gruntSprite));
                 Assert.That(gruntImage.color, Is.EqualTo(Color.green));
+                Assert.That(grunt.transform.Find("HitReactionVisual").GetComponent<Image>().sprite, Is.SameAs(gruntSprite));
                 Assert.That(grunt.GetComponent<RectTransform>().sizeDelta.x, Is.LessThan(bossWidth));
 
                 var tower = manager.GetTowerView(owner.transform, "AlleyTower", TowerFaction.Alley);

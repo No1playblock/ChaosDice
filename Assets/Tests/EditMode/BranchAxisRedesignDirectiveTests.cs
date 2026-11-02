@@ -32,7 +32,7 @@ namespace ChaosDice.Tests
             Assert.That(UpgradeTuning.BranchPowerRatio, Is.EqualTo(UpgradeTuning.TierScale));
             CollectionAssert.AreEqual(
                 new[] { 55, 93, 157, 266, 450, 762 },
-                Enumerable.Range(1, 6).Select(UpgradeTuning.UpgradeCost).ToArray());
+                Enumerable.Range(1, 6).Select(tier => checked((int)UpgradeTuning.UpgradeCost(tier))).ToArray());
         }
 
         [Test]
@@ -60,10 +60,10 @@ namespace ChaosDice.Tests
         [Test]
         public void GoldEfficiency_IsEqual_ForFocusedAndSpread()
         {
-            var focusedCost = Enumerable.Range(1, 6).Sum(UpgradeTuning.UpgradeCost);
+            var focusedCost = Enumerable.Range(1, 6).Sum(tier => checked((int)UpgradeTuning.UpgradeCost(tier)));
             var focusedEfficiency = (Mathf.Pow(UpgradeTuning.TierScale, 6) - 1f) / focusedCost;
 
-            var spreadTowerCost = Enumerable.Range(1, 3).Sum(UpgradeTuning.UpgradeCost);
+            var spreadTowerCost = Enumerable.Range(1, 3).Sum(tier => checked((int)UpgradeTuning.UpgradeCost(tier)));
             var spreadEfficiency = 6f * (Mathf.Pow(UpgradeTuning.TierScale, 3) - 1f) / (6f * spreadTowerCost);
 
             Assert.That(focusedEfficiency / spreadEfficiency, Is.InRange(0.98f, 1.02f));
@@ -77,13 +77,58 @@ namespace ChaosDice.Tests
             var tower = new TowerInstance { Upgrade = new UpgradeState() };
 
             tower.Upgrade.AddGain(AxisKind.R, UpgradeTuning.TierScale);
-            Assert.That(UpgradeTuning.IsRangeCardRetired(tower, baseRange, laneLength), Is.True);
+            Assert.That(UpgradeTuning.IsRangeCardRetired(tower, baseRange, laneLength), Is.False);
 
             tower.Upgrade.AddCut(AxisKind.R);
             Assert.That(UpgradeTuning.IsRangeCardRetired(tower, baseRange, laneLength), Is.False);
 
             tower.Upgrade.AddGain(AxisKind.R, UpgradeTuning.TierScale);
-            Assert.That(UpgradeTuning.TowerRange(baseRange, tower.Upgrade), Is.GreaterThanOrEqualTo(laneLength));
+            Assert.That(UpgradeTuning.TowerRange(baseRange, tower.Upgrade), Is.EqualTo(baseRange * (1f + 2f * (UpgradeTuning.TierScale - 1f) - 0.15f)).Within(0.0001f));
+            Assert.That(UpgradeTuning.IsRangeCardRetired(tower, baseRange, laneLength), Is.True);
+        }
+
+        [Test]
+        public void ApprovedCardGainsAccumulateAgainstBase_AndCutsHaveFloors()
+        {
+            var state = new UpgradeState();
+            for (var i = 0; i < 9; i++) state.AddGain(AxisKind.D, UpgradeTuning.CardGainRatio(AxisKind.D, false));
+            Assert.That(6f * state.DMult, Is.EqualTo(16.8f).Within(0.0001f));
+            state.AddGain(AxisKind.D, UpgradeTuning.CardGainRatio(AxisKind.D, true));
+            state.AddCut(AxisKind.D);
+            Assert.That(6f * state.DMult, Is.EqualTo(17.4f).Within(0.0001f));
+
+            var speed = new UpgradeState();
+            for (var i = 0; i < 9; i++) speed.AddGain(AxisKind.S, UpgradeTuning.CardGainRatio(AxisKind.S, false));
+            Assert.That(UpgradeTuning.AttackInterval(1f, speed), Is.EqualTo(1f / 2.35f).Within(0.0001f));
+            for (var i = 0; i < 100; i++) { speed.AddCut(AxisKind.S); state.AddCut(AxisKind.D); }
+            Assert.That(state.DMult, Is.Zero);
+            Assert.That(speed.SMult, Is.EqualTo(0.01f));
+
+            var multi = new UpgradeState();
+            for (var i = 0; i < 9; i++) multi.AddGain(AxisKind.M, UpgradeTuning.CardGainRatio(AxisKind.M, false));
+            Assert.That(UpgradeTuning.CritChance(0.1f, multi), Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(UpgradeTuning.WitchDuration(3f, multi), Is.EqualTo(3f * (1f + 9f * (UpgradeTuning.TierScale - 1f))).Within(0.0001f));
+            Assert.That(UpgradeTuning.SniperPierceCount(2, multi), Is.EqualTo(14));
+            multi.AddGain(AxisKind.M, UpgradeTuning.CardGainRatio(AxisKind.M, false));
+            Assert.That(UpgradeTuning.CritChance(0.1f, multi), Is.EqualTo(1f));
+            Assert.That(UpgradeTuning.AlleyCritDamageMultiplier, Is.EqualTo(2f));
+        }
+
+        [Test]
+        public void AlleyCombatCritStaysAtTwoTimes_EvenWithLegacyTenTimesDefinition()
+        {
+            var owner = new GameObject("FixedAlleyCritTest");
+            try
+            {
+                var combat = owner.AddComponent<TowerCombat>();
+                var tower = new TowerInstance { Faction = TowerFaction.Alley, Upgrade = new UpgradeState { MPicks = 9 } };
+                var definition = new TowerDefinition { Faction = TowerFaction.Alley, Damage = 6f, CritChance = 0.1f, CritMult = 10f };
+                var args = new object[] { tower, definition, null, 0, 1, false, false, 0f, 0f, 0, -1f };
+                var damage = ((BigDyadic)typeof(TowerCombat).GetMethod("CalculateDamage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(combat, args)).ToSingle();
+                Assert.That(damage, Is.EqualTo(12f).Within(0.0001f));
+                Assert.That((int)args[9], Is.EqualTo(1));
+            }
+            finally { Object.DestroyImmediate(owner); }
         }
 
         [Test]
@@ -211,7 +256,7 @@ namespace ChaosDice.Tests
                     "AddTower",
                     BindingFlags.NonPublic | BindingFlags.Instance);
                 Assert.That(addTower, Is.Not.Null);
-                addTower.Invoke(board, new object[] { TowerFaction.Witch, 0, 20 });
+                addTower.Invoke(board, new object[] { TowerFaction.Witch, 0, new System.Numerics.BigInteger(20) });
                 var tower = board.GetTowerAtSlot(0);
                 tower.Tier = UpgradeTuning.BranchTier1 - 1;
                 upgrades.Configure(board, economy, null);

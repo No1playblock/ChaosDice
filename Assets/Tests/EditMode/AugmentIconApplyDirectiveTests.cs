@@ -110,7 +110,9 @@ namespace ChaosDice.Tests
             var profileOverlay = TestSourceReader.Ui("InGameProfileOverlay");
 
             Assert.That(sizedScreens, Does.Contain(
-                "AddPixelImage(card.transform, \"TierIcon\", null"));
+                "var tierIcon = FindChild(card.transform, \"TierIcon\")"));
+            Assert.That(sizedScreens, Does.Contain(
+                "AugmentFamilySprite(rule != null ? rule.IconId : null)"));
             Assert.That(TestSourceReader.AllUi(), Does.Not.Contain(
                 "AddPixelImage(card.transform, \"TierIcon\", RuleTierIconSprite"));
             Assert.That(profileOverlay, Does.Contain(

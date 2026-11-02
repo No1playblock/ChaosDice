@@ -85,7 +85,7 @@ namespace ChaosDice.Tests
                         WaveNumber = 1,
                         Kind = WaveKind.Normal,
                         SpawnInterval = 1f,
-                        SpawnQueue = Array.Empty<EnemyDefinition>()
+                        SpawnPlan = WavePlan.Empty
                     });
                 typeof(WaveSystem).GetField("running", PrivateInstance).SetValue(wave, true);
                 var expected = enemy.Definition.LeakDamage / (float)baseHp.MaxHp;

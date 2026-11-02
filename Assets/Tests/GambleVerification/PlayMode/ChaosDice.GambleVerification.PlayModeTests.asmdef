@@ -1,0 +1,10 @@
+{
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "references": [
+    "ChaosDice.Core"
+  ],
+  "name": "ChaosDice.GambleVerification.PlayModeTests",
+  "includePlatforms": []
+}
