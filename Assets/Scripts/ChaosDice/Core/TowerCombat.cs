@@ -912,6 +912,7 @@ namespace ChaosDice
                     DoubleAttackApplied = lastCalculatedDoubleAttack,
                     EmberDamageRatio = emberRatio,
                     EmberDuration = emberDuration,
+                    EmberRuleId = attackFrame.EmberRuleId,
                     IsDot = true,
                     DotChainDepth = field.ChainDepth,
                     DotRemainingDuration = Mathf.Max(0f, field.Duration - field.Elapsed),
