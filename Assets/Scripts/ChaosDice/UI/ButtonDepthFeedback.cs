@@ -91,12 +91,13 @@ namespace ChaosDice
 
         private void Update()
         {
-            if (visual == null || body == null || shadow == null || duration <= 0f) return;
+            if (visual == null || body == null || shadow == null) return;
             if (button != null && !button.IsInteractable())
             {
-                ResetVisual();
+                if (armed || releasedInside || returningFromClick || duration > 0f) ResetVisual();
                 return;
             }
+            if (duration <= 0f) return;
 
             if (SaveManager.LoadReducedMotion())
             {
