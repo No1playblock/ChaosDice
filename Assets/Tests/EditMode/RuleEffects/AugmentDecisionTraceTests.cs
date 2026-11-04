@@ -139,6 +139,8 @@ namespace ChaosDice.Tests
             ledger.BeginMixedPayment();ledger.CompleteMixedChoice(true,true,7,100);
             Assert.That(ledger.Pending.Source,Is.EqualTo(UpgradePaymentSource.PaidMixedDraft));
             Assert.That(ledger.Pending.Committed&&ledger.Pending.Gift,Is.True);Assert.That(ledger.MatchingReservation,Is.EqualTo(5));Assert.That(ledger.RefundReserved,Is.True);
+            Assert.That(ledger.FinishGift(7),Is.True);
+            Assert.That(ledger.MatchingReservation,Is.EqualTo(5));Assert.That(ledger.RefundReserved,Is.True);
         }
         [TestCase(false)] [TestCase(true)] public void ClearCanWaitForAMixedChoiceWithoutInventingCouponActivity(bool upgrade)
         {

@@ -22,7 +22,7 @@ namespace ChaosDice
             if (upgrades.IsGift)
             {
                 if (towerUpgradeChoicePaidCaption != null) towerUpgradeChoicePaidCaption.text = "갈림길의 선물 · 무료 일반 강화 1장 · 다시 뽑기 불가";
-                if (towerUpgradeChoiceHeaderStatus != null) towerUpgradeChoiceHeaderStatus.text = "단계·비용 증가 없음 · 결제 예약 소비 없음";
+                if (towerUpgradeChoiceHeaderStatus != null) towerUpgradeChoiceHeaderStatus.text = "단계·비용·예약 유지";
                 return;
             }
             if (tower == null || upgrades.Phase != UpgradePhase.Quoting) return;
