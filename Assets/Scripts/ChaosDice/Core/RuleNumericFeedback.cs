@@ -108,7 +108,9 @@ namespace ChaosDice
                 case 30: case 32: case 33: case 35:
                     return "예약 " + P(e.Value) + "  활성 " + P(e.ActiveValue);
                 case 34: return "예약 " + N(e.Value) + "  남은 시간 " + N(wave != null ? wave.ColdSnapRemaining : 0f) + "s";
-                case 37: return "다음 유료 일반 강화 증가분 예약 " + P(ledger.MatchingBonus(ledger.MatchingReservation).ToSingle());
+                case 37: return ledger.MatchingReservation >= 3
+                    ? "다음 유료 일반 강화 증가분 예약 " + P(ledger.MatchingBonus(ledger.MatchingReservation).ToSingle())
+                    : "예약 없음";
                 case 31: return "최종 1 눈 하나당 베팅액 " + AugmentRateText.Percent(ledger.Tuning.OnesRate) + " · 합산 후 내림";
                 case 36: return "합계당 " + N(rule.EffectValue * 100f) + "%";
                 case 38: case 42: return "등급당 " + P(rule.EffectValue);

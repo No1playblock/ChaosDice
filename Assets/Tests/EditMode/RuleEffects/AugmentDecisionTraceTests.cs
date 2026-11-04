@@ -6,6 +6,46 @@ namespace ChaosDice.Tests
 {
     public sealed class AugmentDecisionTraceTests
     {
+        [TestCase(0,"예약 없음")]
+        [TestCase(3,"다음 유료 일반 강화 증가분 예약 +30%")]
+        [TestCase(4,"다음 유료 일반 강화 증가분 예약 +50%")]
+        [TestCase(5,"다음 유료 일반 강화 증가분 예약 +80%")]
+        public void JackpotReservationCopyFollowsConfirmedDiceWithoutMutatingTheReservation(int matching,string expected)
+        {
+            var owner=new GameObject("JackpotReservationCopy");owner.SetActive(false);
+            try
+            {
+                var rules=owner.AddComponent<RuleDraftSystem>();
+                typeof(RuleDraftSystem).GetField("allRules",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(rules,RuleDraftSystem.CreateDefaultRules());
+                rules.BeginPreparation(1,1000,0);rules.DebugGrantRuleById(37);
+                var dice=matching==5?new[]{1,1,1,1,1}:matching==4?new[]{1,1,1,1,2}:matching==3?new[]{1,1,1,2,3}:new[]{1,2,3,4,5};
+                rules.ApplyConfirmedDiceRoll(new GambleResult{Dice=dice,Rank=YahtzeeGambleSystem.EvaluateRank(dice),Stake=100},1,20,0);
+                var original=JsonUtility.ToJson(rules.Preparation.Capture());var random=Random.state;
+                Assert.That(RuleNumericFeedback.Read(rules.GetRuleById(37),rules,null,null,1000,100,100),Is.EqualTo(expected));
+                Assert.That(JsonUtility.ToJson(rules.Preparation.Capture()),Is.EqualTo(original));Assert.That(Random.state,Is.EqualTo(random));
+                var lower=new[]{1,1,2,3,4};
+                rules.ApplyConfirmedDiceRoll(new GambleResult{Dice=lower,Rank=YahtzeeGambleSystem.EvaluateRank(lower),Stake=100},1,20,0);
+                Assert.That(rules.Preparation.MatchingReservation,Is.EqualTo(matching));
+            }
+            finally {Object.DestroyImmediate(owner);}
+        }
+        [Test] public void JackpotReservationCopyShowsNoneAfterPaidNormalCompletionAndPreservesBranchGiftReservation()
+        {
+            var owner=new GameObject("JackpotConsumedCopy");owner.SetActive(false);
+            try
+            {
+                var rules=owner.AddComponent<RuleDraftSystem>();
+                typeof(RuleDraftSystem).GetField("allRules",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(rules,RuleDraftSystem.CreateDefaultRules());
+                rules.BeginPreparation(1,1000,0);rules.DebugGrantRuleById(37);
+                rules.ApplyConfirmedDiceRoll(new GambleResult{Dice=new[]{1,1,1,1,1},Rank=YahtzeeRank.Yahtzee,Stake=100},1,20,0);
+                var ledger=rules.Preparation;ledger.BeginPaidUpgrade(ledger.Quote(100,false,false,false),7,true);ledger.CompletePaidUpgrade(0,true);ledger.FinishGift(7);
+                Assert.That(RuleNumericFeedback.Read(rules.GetRuleById(37),rules,null,null,1000,100,100),Does.EndWith("+80%"));
+                ledger.BeginPaidUpgrade(ledger.Quote(100,false,false,false),7,false);ledger.CompletePaidUpgrade(0,false);
+                Assert.That(RuleNumericFeedback.Read(rules.GetRuleById(37),rules,null,null,1000,100,100),Is.EqualTo("예약 없음"));
+                Assert.That(ledger.MatchingReservation,Is.Zero);Assert.That(ledger.Gold,Is.EqualTo((BigInteger)1000));
+            }
+            finally {Object.DestroyImmediate(owner);}
+        }
         [TestCase(46,"Jackpot",true)] [TestCase(46,"Jackpot",false)]
         [TestCase(52,"MegaJackpot",true)] [TestCase(52,"MegaJackpot",false)]
         public void ActualProcSnapshotUsesOnlyTheExistingSingleRoll(int id,string key,bool trigger)
