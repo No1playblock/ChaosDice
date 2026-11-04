@@ -37,6 +37,7 @@ namespace ChaosDice
         public Sprite IconChuru;
 
         public Sprite[] CommanderFullBodies = new Sprite[6];
+        public SpriteLoopData DaebakLobbyIdle;
         public Sprite[] CommanderNapBodies = new Sprite[6];
 
         // 2026-08-20 아바타 선택 세트. 인덱스 = AvatarCatalog.Entries 순서.

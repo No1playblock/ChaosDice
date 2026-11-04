@@ -15,10 +15,31 @@ namespace ChaosDice
         public TextMeshProUGUI TierLabel;
         public Sprite IdleSprite;
         public RuntimeAnimatorController AnimatorController;
+        public bool HasCosmeticLoops;
         public float FireFlashRotation;
         public Color VfxColor = Color.white;
 
         [SerializeField] private Vector2 preparationPosition;
+        private static readonly int CosmeticSpeed = Animator.StringToHash("CosmeticSpeed");
+        private bool cosmeticMotionKnown, cosmeticReduced;
+
+        private void Update()
+        {
+            if (HasCosmeticLoops) ApplyCosmeticMotion(SaveManager.LoadReducedMotion());
+        }
+
+        internal void ApplyCosmeticMotion(bool reduced)
+        {
+            if (!HasCosmeticLoops || CatAnimator == null) return;
+            if (cosmeticMotionKnown && cosmeticReduced == reduced) return;
+            cosmeticMotionKnown = true; cosmeticReduced = reduced;
+            CatAnimator.SetFloat(CosmeticSpeed, reduced ? 0f : 1f);
+            if (!reduced || !CatAnimator.enabled) return;
+            var state = CatAnimator.GetCurrentAnimatorStateInfo(0);
+            if (!state.IsName("Idle") && !state.IsName("Ready")) return;
+            CatAnimator.Play(state.shortNameHash, 0, 0f);
+            CatAnimator.Update(0f);
+        }
 
         /// <summary>Restores the authored front-facing preparation layout after combat.</summary>
         public void RestorePreparationPose()
@@ -53,6 +74,7 @@ namespace ChaosDice
 
         private void OnDisable()
         {
+            cosmeticMotionKnown = false;
             ResetSniperAim();
         }
 

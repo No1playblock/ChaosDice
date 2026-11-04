@@ -1714,6 +1714,20 @@ namespace ChaosDice
             pooled.AttackNotifyRelay?.ClearPendingHits();
             pooled.Animator.ResetTrigger(AttackTriggerHash);
 
+            var prefabView = pooled.GetComponent<FactionTowerPrefabView>();
+            if (prefabView != null && prefabView.HasCosmeticLoops)
+            {
+                if (towerGameState == GameState.PrepPhase) prefabView.RestorePreparationPose();
+                pooled.Animator.enabled = pooled.Animator.runtimeAnimatorController != null;
+                if (pooled.Animator.enabled)
+                {
+                    prefabView.ApplyCosmeticMotion(SaveManager.LoadReducedMotion());
+                    pooled.Animator.Play(towerGameState == GameState.WaveCombat ? "Ready" : "Idle", 0, 0f);
+                    pooled.Animator.Update(0f);
+                }
+                return;
+            }
+
             if (towerGameState == GameState.PrepPhase)
             {
                 pooled.Animator.enabled = false;

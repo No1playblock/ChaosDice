@@ -402,6 +402,7 @@ namespace ChaosDice
         private bool gameOverCountupActive;
         private TextMeshProUGUI debugStateText;
         private int selectedCommanderIndex;
+        private CommanderLobbyIdlePlayer commanderLobbyIdlePlayer;
         private int overlayPrepRerolls;
 
         private bool restoredSavedCommanderSelection;
@@ -748,6 +749,7 @@ private void OnDisable()
             lobbySilverBellText = FindFirstLabel(FindChild(commanderRoot, "LobbySilverBellAmount"));
             var fullBody = FindChild(commanderRoot, "CharacterFullBody");
             commanderFullBodyImage = fullBody != null ? fullBody.GetComponent<Image>() : null;
+            commanderLobbyIdlePlayer = fullBody != null ? fullBody.GetComponent<CommanderLobbyIdlePlayer>() : null;
             commanderFullBodyFallbackText = FindFirstLabel(FindChild(commanderRoot, "CharacterImageFallback"));
             var runRoot = runPanel != null ? runPanel.transform : null;
             var actionBar = FindChild(runRoot, "Buttons");
@@ -1330,9 +1332,12 @@ private void RequestDrawReadyGlow()
                     var displayedFullBody = nap != null ? nap : heroic;
                     if (commanderFullBodyImage != null)
                     {
-                        commanderFullBodyImage.sprite = displayedFullBody != null
-                            ? displayedFullBody
-                            : skin != null ? skin.IconCommanderUpgrade : null;
+                        var animated = Application.isPlaying && commanderLobbyIdlePlayer != null && commanderLobbyIdlePlayer.Bind(
+                            commander.CommanderId == 0 && nap == null && skin != null ? skin.DaebakLobbyIdle : null);
+                        if (!animated)
+                            commanderFullBodyImage.sprite = displayedFullBody != null
+                                ? displayedFullBody
+                                : skin != null ? skin.IconCommanderUpgrade : null;
                         commanderFullBodyImage.color = displayedFullBody != null
                             ? Color.white
                             : GetCommanderTint(selectedCommanderIndex);

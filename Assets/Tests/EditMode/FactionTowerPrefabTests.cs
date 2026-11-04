@@ -119,12 +119,16 @@ namespace ChaosDice.Tests
                 Assert.That(handleStateChanged, Is.Not.Null);
 
                 handleStateChanged.Invoke(pool, new object[] { GameState.PrepPhase });
-                Assert.That(pooled.Animator.enabled, Is.False);
-                Assert.That(pooled.UiVisualImage.sprite, Is.SameAs(pooled.TowerIdleSprite));
+                Assert.That(pooled.Animator.enabled, Is.EqualTo(faction == TowerFaction.Alley));
+                if (faction == TowerFaction.Alley)
+                    Assert.That(pooled.Animator.GetCurrentAnimatorStateInfo(0).IsName("Idle"), Is.True);
+                else Assert.That(pooled.UiVisualImage.sprite, Is.SameAs(pooled.TowerIdleSprite));
 
                 handleStateChanged.Invoke(pool, new object[] { GameState.WaveCombat });
                 Assert.That(pooled.Animator.enabled, Is.True);
                 Assert.That(pooled.UiVisualImage.sprite, Is.Not.SameAs(pooled.TowerIdleSprite));
+                if (faction == TowerFaction.Alley)
+                    Assert.That(pooled.Animator.GetCurrentAnimatorStateInfo(0).IsName("Ready"), Is.True);
 
                 handleStateChanged.Invoke(pool, new object[] { GameState.RuleDraft });
                 Assert.That(pooled.Animator.enabled, Is.True);
@@ -134,6 +138,62 @@ namespace ChaosDice.Tests
             {
                 Object.DestroyImmediate(owner);
             }
+        }
+
+        [Test]
+        public void RepresentativeLobbyLoop_PreservesVariableBlinkTimingAndWrap()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<SpriteLoopData>(
+                "Assets/Art/CharacterMotion/2026-11-04/representative/DaebakIdle.asset");
+            Assert.That(data.IsValid, Is.True);
+            Assert.That(data.FrameCount, Is.EqualTo(6));
+            Assert.That(data.Duration, Is.EqualTo(1.8f).Within(.000001f));
+            Assert.That(data.FrameAt(.519f), Is.EqualTo(0));
+            Assert.That(data.FrameAt(.521f), Is.EqualTo(1));
+            Assert.That(data.FrameAt(.965f), Is.EqualTo(2));
+            Assert.That(data.FrameAt(1f), Is.EqualTo(3));
+            Assert.That(data.FrameAt(1.12f), Is.EqualTo(4));
+            Assert.That(data.FrameAt(1.4f), Is.EqualTo(5));
+            Assert.That(data.FrameAt(1.801f), Is.EqualTo(0));
+            foreach (var path in new[] { "AlleyPreparationIdle", "AlleyReady" })
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(Root + path + ".anim");
+                Assert.That(clip.length, Is.EqualTo(1.8f).Within(.000001f));
+                Assert.That(AnimationUtility.GetAnimationEvents(clip), Is.Empty);
+            }
+        }
+
+        [Test]
+        public void LobbyLoop_RebindDoesNotRestart_AndUnbindReleasesSpriteOwnership()
+        {
+            var owner = new GameObject("RepresentativeLobbyPlayer", typeof(RectTransform), typeof(Image));
+            try
+            {
+                var image = owner.GetComponent<Image>();
+                var rect = image.rectTransform; var size = rect.sizeDelta; var pivot = rect.pivot;
+                var data = AssetDatabase.LoadAssetAtPath<SpriteLoopData>(
+                    "Assets/Art/CharacterMotion/2026-11-04/representative/DaebakIdle.asset");
+                var player = owner.AddComponent<CommanderLobbyIdlePlayer>();
+                var advance = (System.Action<float, bool>)System.Delegate.CreateDelegate(typeof(System.Action<float, bool>),
+                    player, typeof(CommanderLobbyIdlePlayer).GetMethod("Advance", BindingFlags.Instance | BindingFlags.NonPublic));
+                Assert.That(player.Bind(data), Is.True); advance(.53f, false);
+                Assert.That(image.sprite, Is.SameAs(data.Frame(1)));
+                player.Bind(data); advance(.02f, false);
+                Assert.That(image.sprite, Is.SameAs(data.Frame(1)));
+                advance(0f, true); Assert.That(image.sprite, Is.SameAs(data.Frame(0)));
+                advance(.97f, false); Assert.That(image.sprite, Is.SameAs(data.Frame(2)));
+                typeof(CommanderLobbyIdlePlayer).GetMethod("OnDisable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(player, null);
+                Assert.That(image.sprite, Is.SameAs(data.Frame(0)));
+                for (var i = 0; i < 100; i++) advance(.1f, false);
+                var before = System.GC.GetAllocatedBytesForCurrentThread();
+                for (var i = 0; i < 100; i++) advance(.1f, false);
+                var allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.That(allocated, Is.EqualTo(0), "Warm player Advance only, not whole-game GC");
+                player.Bind(null); image.sprite = data.Frame(3); advance(1f, false);
+                Assert.That(image.sprite, Is.SameAs(data.Frame(3)));
+                Assert.That(rect.sizeDelta, Is.EqualTo(size)); Assert.That(rect.pivot, Is.EqualTo(pivot));
+            }
+            finally { Object.DestroyImmediate(owner); }
         }
 
 

@@ -105,6 +105,7 @@ MonoBehaviour:
   TierLabel: {fileID: 4993904706794818813}
   IdleSprite: {fileID: 21300000, guid: 343687080a6b8654fa0331e9cc42f476, type: 3}
   AnimatorController: {fileID: 9100000, guid: 9abdc7f08ee08d34cbf17adf15082551, type: 2}
+  HasCosmeticLoops: 1
   FireFlashRotation: 0
   VfxColor: {r: 0.9411765, g: 0.6117647, b: 0, a: 1}
   preparationPosition: {x: 10, y: 50}

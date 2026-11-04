@@ -10809,6 +10809,7 @@ GameObject:
   - component: {fileID: 116951347}
   - component: {fileID: 116951349}
   - component: {fileID: 116951348}
+  - component: {fileID: 116951350}
   m_Layer: 0
   m_Name: CharacterFullBody
   m_TagString: Untagged
@@ -10873,6 +10874,18 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 116951346}
   m_CullTransparentMesh: 1
+--- !u!114 &116951350
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 116951346}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f488701ae1d211443ae157cce85f7e76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ChaosDice.UI::ChaosDice.CommanderLobbyIdlePlayer
 --- !u!1 &117404187
 GameObject:
   m_ObjectHideFlags: 0
@@ -68585,6 +68598,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: bea2692f82d626d4894dac42735ad894, type: 3}
   - {fileID: 21300000, guid: 15c87fbceeb61ea479743ab81f3870a3, type: 3}
   - {fileID: 21300000, guid: 7368ff5c9d7f24d48bde951a54218876, type: 3}
+  DaebakLobbyIdle: {fileID: 11400000, guid: 19f185673cab1044f91f712401372046, type: 2}
   CommanderNapBodies:
   - {fileID: 0}
   - {fileID: 0}
