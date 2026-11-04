@@ -23,6 +23,36 @@ namespace ChaosDice
         private LiveLeaderboardFlow flow;
         private float lastRefresh = -100;
 
+#if UNITY_EDITOR
+        [UnityEditor.MenuItem("Tools/ChaosDice/UI/Add Missing Leaderboard Status")]
+        private static void AddMissingStatus()
+        {
+            if(UnityEditor.EditorApplication.isPlaying)throw new System.InvalidOperationException("Edit Mode required.");
+            var view=Resources.FindObjectsOfTypeAll<LiveLeaderboardView>().Single(v=>v.gameObject.scene.IsValid());
+            if(view.status!=null)return;
+            var existing=view.transform.Find("Status");
+            var label=existing==null?null:existing.GetComponent<TMP_Text>();
+            if(existing!=null&&label==null)throw new System.InvalidOperationException("Status must be a TMP label.");
+            if(label==null)
+            {
+                label=Instantiate(view.refreshLabel,view.transform,false);
+                UnityEditor.Undo.RegisterCreatedObjectUndo(label.gameObject,"Add leaderboard status");
+                label.name="Status";label.gameObject.SetActive(true);label.text=string.Empty;
+                label.raycastTarget=false;label.enableAutoSizing=false;
+                label.alignment=TextAlignmentOptions.Left;
+                label.textWrappingMode=TextWrappingModes.Normal;
+                var rect=label.rectTransform;
+                rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(.5f,.5f);
+                rect.anchoredPosition=new Vector2(-55,602);rect.sizeDelta=new Vector2(750,88);
+                rect.localScale=Vector3.one;
+            }
+            UnityEditor.Undo.RecordObject(view,"Bind leaderboard status");view.status=label;
+            UnityEditor.EditorUtility.SetDirty(view);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(view.gameObject.scene);
+            // Explicit create-only Undo tool; never called by lookup/lifecycle or auto-saved.
+        }
+#endif
+
         public void Bind(ILiveLeaderboardReader reader)
         {
             if (flow != null) return;
