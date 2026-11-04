@@ -6,11 +6,11 @@ namespace ChaosDice
     public sealed partial class ObjectPoolManager
     {
         // Reuse only the detached right-hand triangle in the painted splash texture.
-        // UVs are bottom-left based; no new texture, sprite, material or central badge is created.
+        // UVs are bottom-left based; source art and its original purple palette stay intact.
         private static readonly Rect DotFragmentUv = new Rect(370f/512f,217f/512f,96f/512f,80f/512f);
         private static readonly Vector2[] DotFragmentStarts = {new Vector2(-4f,2f),new Vector2(4f,2f),new Vector2(0f,-3f)};
-        private static readonly Vector2[] DotFragmentEnds = {new Vector2(-21f,12f),new Vector2(21f,9f),new Vector2(3f,-20f)};
-        private static readonly float[] DotFragmentSizes = {18f,15f,12f};
+        private static readonly Vector2[] DotFragmentEnds = {new Vector2(-52f,28f),new Vector2(52f,24f),new Vector2(5f,-48f)};
+        private static readonly float[] DotFragmentSizes = {33.6f,28f,22.4f};
         private static readonly float[] DotFragmentAngles = {145f,-15f,-95f};
         private Texture2D dotFragmentTexture;
 
@@ -41,13 +41,16 @@ namespace ChaosDice
             var reducedMotion=SaveManager.LoadReducedMotion();
             var travel=reducedMotion?0f:1f-(1f-t)*(1f-t);
             var tint=item.Tint;
-            tint.a*=1f-t*t;
+            // Hold a fully opaque reading window before shrinking and fading.
+            var hold=Mathf.Min(.05f,item.Duration*.4f);
+            var fade=Mathf.Clamp01((t*item.Duration-hold)/Mathf.Max(.01f,item.Duration-hold));
+            tint.a*=1f-fade*fade;
             for(var i=0;i<item.Fragments.Length;i++)
             {
                 var fragment=item.Fragments[i];
                 var rect=fragment.rectTransform;
                 rect.anchoredPosition=Vector2.Lerp(DotFragmentStarts[i],DotFragmentEnds[i],travel);
-                rect.localScale=Vector3.one*(reducedMotion?1f:Mathf.Lerp(1f,.55f,t));
+                rect.localScale=Vector3.one*(reducedMotion?1f:Mathf.Lerp(1f,.55f,fade));
                 rect.localRotation=Quaternion.Euler(0f,0f,DotFragmentAngles[i]+(reducedMotion?0f:(i==1?35f:-30f)*t));
                 fragment.color=tint;
             }

@@ -107,7 +107,9 @@ namespace ChaosDice.Tests
             foreach(var effect in Effects) fragments+=effect.GetComponentsInChildren<UnityEngine.UI.RawImage>().Length;
             Assert.That(fragments,Is.EqualTo(96));
             Call("ClearReadableEffects");
-            foreach(var effect in Effects) Assert.That(effect.GetComponentsInChildren<UnityEngine.UI.RawImage>().Length,Is.Zero);
+            foreach(var effect in Effects)
+                foreach(var fragment in effect.GetComponentsInChildren<UnityEngine.UI.RawImage>(true))
+                    Assert.That(fragment.gameObject.activeInHierarchy,Is.False);
         }
 
         [Test] public void ReducedMotion_KeepsFragmentPositionsAndRotationStillWhileFading()
