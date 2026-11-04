@@ -89,6 +89,33 @@ namespace ChaosDice.Tests
         }
 
         private GameObject root;
+
+        [TestCase("1234")]
+        [TestCase("11000000000000060")]
+        [TestCase("9223372036854775807")]
+        [TestCase("-9223372036854775807")]
+        [TestCase("0")]
+        [TestCase("999999999999999999999999999999")]
+        public void ReceiptNet_PreservesEveryDigitAtReadableRoleSize(string number)
+        {
+            BuildView();
+            var view=root.GetComponentInChildren<GambleSettlementView>();
+            view.Net.rectTransform.sizeDelta=new UnityEngine.Vector2(304,300);
+            view.Net.fontSizeMax=44;view.Net.enableAutoSizing=false;
+            view.Net.textWrappingMode=TextWrappingModes.NoWrap;
+            typeof(GambleSettlementView).GetField("moneySignColumn",InstancePrivate).SetValue(view,138.05f);
+            typeof(GambleSettlementView).GetField("moneyDigitsColumn",InstancePrivate).SetValue(view,164.05f);
+            var value=BigInteger.Parse(number);
+            view.Net.text=view.FormatNet(value);view.Net.ForceMeshUpdate();
+            var plain=string.Concat(view.Net.GetParsedText().Where(c=>!char.IsWhiteSpace(c)));
+            Assert.That(plain,Is.EqualTo("이번손익"+(value.Sign<0?"-":value.Sign>0?"+":"")
+                +BigInteger.Abs(value).ToString("N0",System.Globalization.CultureInfo.InvariantCulture)));
+            var chars=view.Net.textInfo.characterInfo.Take(view.Net.textInfo.characterCount).Where(c=>c.isVisible).ToArray();
+            Assert.That(chars.Where(c=>char.IsDigit(c.character)).Min(c=>c.pointSize),Is.GreaterThanOrEqualTo(34));
+            Assert.That(chars.Min(c=>c.bottomLeft.x),Is.GreaterThanOrEqualTo(view.Net.rectTransform.rect.xMin-.5f));
+            Assert.That(chars.Max(c=>c.topRight.x),Is.LessThanOrEqualTo(view.Net.rectTransform.rect.xMax+.5f));
+            Assert.That(view.Net.isTextTruncated,Is.False);
+        }
         private GameObject modal;
         private DiceGambleScreen screen;
 
@@ -246,8 +273,10 @@ namespace ChaosDice.Tests
             Object.DestroyImmediate(modal);
             screen.UpdateSettlementPresentation(.2f);
             Assert.That(card.gameObject.activeInHierarchy, Is.True);
-            Assert.That(Field<TMP_Text>("settlementAmount").text, Is.EqualTo("정산액    130"));
-            Assert.That(Field<TMP_Text>("settlementNet").text, Is.EqualTo("순손익    +30"));
+            StringAssert.Contains("받은 골드",Field<TMP_Text>("settlementAmount").text);
+            StringAssert.Contains(">130<",Field<TMP_Text>("settlementAmount").text);
+            StringAssert.Contains("이번 손익",Field<TMP_Text>("settlementNet").text);
+            StringAssert.Contains(">30<",Field<TMP_Text>("settlementNet").text);
         }
 
         [Test]
@@ -275,7 +304,8 @@ namespace ChaosDice.Tests
             screen.UpdateSettlementPresentation(.4f);
             for (var i = 0; i < 10; i++) screen.DisplayResolvedGambleResult(Result(12, 999), null);
             screen.DisplayResolvedGambleResult(Result(11, 888), null);
-            Assert.That(Field<TMP_Text>("settlementNet").text, Is.EqualTo("순손익    +30"));
+            StringAssert.Contains("이번 손익",Field<TMP_Text>("settlementNet").text);
+            StringAssert.Contains(">30<",Field<TMP_Text>("settlementNet").text);
             Assert.That(Field<float>("settlementElapsed"), Is.EqualTo(.4f));
             screen.CancelSuccessPresentation();
             screen.DisplayResolvedGambleResult(Result(12), null);
@@ -291,6 +321,7 @@ namespace ChaosDice.Tests
             screen.UpdateSettlementPresentation(0);
             Assert.That(Field<bool>("settlementMotion"), Is.False);
             screen.UpdateSettlementPresentation(Field<float>("settlementDuration") + .1f);
+            screen.UpdateSettlementPresentation(.5f); // Card outro remains independent of the retired coin pile.
             Assert.That(Field<bool>("settlementShowing"), Is.False);
         }
 
@@ -318,6 +349,7 @@ namespace ChaosDice.Tests
             screen.UpdateSettlementPresentation(1.01f);
             Assert.That(close.interactable, Is.True);
             close.onClick.Invoke();
+            screen.UpdateSettlementPresentation(.5f);
             Assert.That(card.gameObject.activeSelf, Is.False);
         }
 

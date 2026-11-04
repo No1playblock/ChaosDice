@@ -198,10 +198,8 @@ namespace ChaosDice
             if(settlementView.ReceiptFactors!=null)settlementView.ReceiptFactors.Show(result);
             settlementGold.Confirm(manager != null ? manager.Economy : null, result,
                 manager != null && manager.Economy != null ? manager.Economy.Gold : 0);
-            settlementAmount.text = $"정산액    {result.ConfirmedReturnAmount:N0}";
-            settlementNet.text = $"순손익    {FormatSigned(result.ConfirmedNetProfit)}";
-            settlementNet.color = SettlementNetColor(result.ConfirmedNetProfit, netRestColor,
-                settlementView.ProfitColor, settlementView.LossColor);
+            settlementAmount.text = settlementView.FormatReceived(result.ConfirmedReturnAmount);
+            settlementNet.text = settlementView.FormatNet(result.ConfirmedNetProfit);
             settlementError = false;
             settlementLoss = result.ConfirmedNetProfit < 0;
             settlementPlannedCoins = CalculateSettlementCoinCount(result.ConfirmedNetProfit, settlementView.GoldPerVisualCoin,
@@ -211,9 +209,9 @@ namespace ChaosDice
             settlementDuration=Mathf.Max(SettlementCardDuration, settlementPlannedCoins==0 ? 0 :
                 CurrentLaunchTime(settlementPlannedCoins-1)+CurrentCoinDuration
                 + settlementView.HudFeedbackDuration + SettlementCardExitDuration + .08f);
-            settlementMotion = settlementPlannedCoins > 0 && (celebrate || settlementLoss) && !SaveManager.LoadReducedMotion();
+            settlementCardMotion = settlementPlannedCoins > 0 && (celebrate || settlementLoss) && !SaveManager.LoadReducedMotion();
+            settlementMotion = settlementCardMotion && settlementView.ShowReceiptCoins;
             if (!settlementMotion) ReleaseSettlementGold();
-            settlementCardMotion = settlementMotion;
             settlementShowing = true;
             showingToken = ++successPresentationToken;
             settlementReady = false;
@@ -291,8 +289,8 @@ namespace ChaosDice
                 settlementSafeArea = Screen.safeArea;
                 settlementReady = true;
                 settlementGroup.alpha = groupRestAlpha;
-                if (fixedResultCoin != null) fixedResultCoin.enabled = !settlementError && fixedResultCoin.sprite != null;
-                if (!IsHudVisible() || !settlementLoss && !settlementView.HasProfitCoinReferences(settlementPlannedCoins))
+                if (fixedResultCoin != null) fixedResultCoin.enabled = settlementView.ShowReceiptCoins && !settlementError && fixedResultCoin.sprite != null;
+                if (settlementMotion && (!IsHudVisible() || !settlementLoss && !settlementView.HasProfitCoinReferences(settlementPlannedCoins)))
                     StopSettlementMotion();
                 for (var i = 0; i < settlementPoolCapacity; i++)
                     if (settlementPileCoins[i] != null) settlementPileCoins[i].enabled = false;

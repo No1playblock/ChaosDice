@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -19,7 +18,7 @@ namespace ChaosDice
         [SerializeField] private RectTransform rowContent;
         [SerializeField] private GambleIncomeRow rowTemplate;
         private readonly List<GambleIncomeRow> incomeRows = new List<GambleIncomeRow>();
-        private float baseHeight, readingUntil;
+        private float baseHeight, baseNetHeight, readingUntil;
         private readonly List<RectTransform> footer=new List<RectTransform>();
         private readonly List<Vector2> footerPositions=new List<Vector2>();
         private bool captured, pointerDown;
@@ -32,34 +31,29 @@ namespace ChaosDice
         {
             if(result==null || view==null || factors==null || list==null || rowContent==null || rowTemplate==null)
             {Debug.LogError("[GambleReceiptFactors] Confirmed model and authored references are required.",this);return;}
+            if(!IsReconciled(result))
+            {Debug.LogError("[GambleReceiptFactors] Confirmed income baseline and rows must reconcile before display.",this);return;}
             if(lastId==result.SettlementId && lastId>0)return;
             RestoreLayout();
             CaptureBaseline();lastId=result.SettlementId;
-            var text=new StringBuilder();FactorCount=0; var incomeCount=0; var contentHeight=0f;
+            FactorCount=1; var incomeCount=0; var contentHeight=0f;
+            contentHeight+=AddLine(incomeCount++,contentHeight,"도박 기본 보상",result.IncomeBaseline,true,false);
             if(result.AugmentFactors!=null)foreach(var row in result.AugmentFactors)
             {
-                FactorCount++;
                 if(row.Kind!=AugmentSettlementKind.Explanation)
                 {
-                    if(incomeCount==incomeRows.Count)
-                    {
-                        var instance=Instantiate(rowTemplate,rowContent,false);
-                        instance.name="IncomeRow_"+incomeCount;incomeRows.Add(instance);
-                    }
-                    var item=incomeRows[incomeCount++];item.gameObject.SetActive(true);
-                    var rect=(RectTransform)item.transform;
-                    rect.anchoredPosition=new Vector2(rect.anchoredPosition.x,-contentHeight);
-                    contentHeight+=item.Bind(row,view.ProfitColor,view.LossColor);
+                    FactorCount++;
+                    contentHeight+=AddLine(incomeCount++,contentHeight,row.Label,row.Amount,true,true);
                 }
-                else {if(text.Length>0)text.Append('\n');text.Append(row.Text);}
             }
             for(var i=incomeCount;i<incomeRows.Count;i++)incomeRows[i].gameObject.SetActive(false);
-            factors.text=text.ToString();
+            factors.text=string.Empty;
             factors.rectTransform.anchoredPosition=new Vector2(factors.rectTransform.anchoredPosition.x,-contentHeight);
-            var explanationHeight=text.Length==0?0:Mathf.Ceil(factors.GetPreferredValues(factors.text,
-                list.viewport.rect.width,float.PositiveInfinity).y)+12;
-            factors.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,explanationHeight);
-            contentHeight+=explanationHeight;
+            factors.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,0);
+            var netHeight=Mathf.Max(baseNetHeight,Mathf.Ceil(view.Net.GetPreferredValues(
+                view.FormatNet(result.ConfirmedNetProfit),view.Net.rectTransform.rect.width,float.PositiveInfinity).y));
+            var netExtra=netHeight-baseNetHeight;
+            view.Net.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,netHeight);
             var canvas=view.GetComponentInParent<Canvas>().rootCanvas;
             var camera=canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera;
             var top=RectTransformUtility.WorldToScreenPoint(camera,view.Card.TransformPoint(new Vector3(0,view.Card.rect.yMax,0))).y;
@@ -71,21 +65,48 @@ namespace ChaosDice
                 var corners=new Vector3[4];inputArea.GetWorldCorners(corners);
                 bottom=Mathf.Max(bottom,RectTransformUtility.WorldToScreenPoint(camera,corners[1]).y);
             }
-            var available=Mathf.Max(0,(top-bottom)/scale-16-baseHeight);
+            var available=Mathf.Max(0,(top-bottom)/scale-16-baseHeight-netExtra);
             var shown=Mathf.Min(contentHeight,available);
-            var extra=shown;
+            var extra=shown+netExtra;
             view.Card.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,baseHeight+extra);
             for(var i=0;i<footer.Count;i++)if(footer[i]!=null)
-                footer[i].anchoredPosition=footerPositions[i]-new Vector2(0,extra*(footer[i].anchorMin.y+footer[i].anchorMax.y)*.5f);
+            {
+                var anchor=(footer[i].anchorMin.y+footer[i].anchorMax.y)*.5f;
+                var netOffset=netExtra*(1-anchor-(footer[i]==view.Net.rectTransform ? .5f : 0));
+                footer[i].anchoredPosition=footerPositions[i]+new Vector2(0,-shown*anchor+netOffset);
+            }
             ((RectTransform)list.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,shown);
             rowContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,contentHeight);
             list.vertical=contentHeight>shown+.5f;list.horizontal=false;list.StopMovement();list.verticalNormalizedPosition=1;
             readingUntil=Time.unscaledTime+Mathf.Clamp(2f+FactorCount*.5f,2f,8f);
         }
+        internal static bool IsReconciled(GambleResult result)
+        {
+            if(result==null||!result.IncomeTraceReconciled)return false;
+            var sum=result.IncomeBaseline;
+            if(result.AugmentFactors!=null)foreach(var row in result.AugmentFactors)
+                if(row.Kind!=AugmentSettlementKind.Explanation)sum+=row.Amount;
+            return sum==result.ConfirmedReturnAmount
+                &&result.ConfirmedReturnAmount-result.Stake==result.ConfirmedNetProfit;
+        }
+        private float AddLine(int index,float top,string caption,System.Numerics.BigInteger value,bool signed,bool contribution)
+        {
+            if(index==incomeRows.Count)
+            {
+                var instance=Instantiate(rowTemplate,rowContent,false);
+                instance.name="IncomeRow_"+index;incomeRows.Add(instance);
+            }
+            var item=incomeRows[index];item.gameObject.SetActive(true);
+            var rect=(RectTransform)item.transform;
+            rect.anchoredPosition=new Vector2(rect.anchoredPosition.x,-top);
+            return item.BindLine(caption,value,signed,contribution,view.NeutralColor,
+                view.ProfitColor,view.LossColor,view.DetailFontMax);
+        }
         private void CaptureBaseline()
         {
             if(captured)return;
             baseHeight=view.Card.rect.height;
+            baseNetHeight=view.Net.rectTransform.rect.height;
             foreach(Transform child in view.Art)
                 if(child!=list.transform && child.name!="ConfirmedHand")
                 {var rect=child as RectTransform;if(rect!=null){footer.Add(rect);footerPositions.Add(rect.anchoredPosition);}}
@@ -96,6 +117,7 @@ namespace ChaosDice
             if(captured&&view!=null&&view.Card!=null)
             {
                 view.Card.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,baseHeight);
+                view.Net.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,baseNetHeight);
                 for(var i=0;i<footer.Count;i++)if(footer[i]!=null)footer[i].anchoredPosition=footerPositions[i];
             }
             captured=false;footer.Clear();footerPositions.Clear();lastId=0;pointerDown=false;readingUntil=0;

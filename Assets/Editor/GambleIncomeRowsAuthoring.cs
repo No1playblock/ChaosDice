@@ -9,6 +9,63 @@ using UnityEngine.UI;
 
 public static class GambleIncomeRowsAuthoring
 {
+    [MenuItem("Tools/ChaosDice/Gamble/Fit Receipt Numbers On One Line")]
+    public static void FitNumbers()
+    {
+        if (EditorApplication.isPlaying) throw new InvalidOperationException("Apply in Edit Mode.");
+        var view = Resources.FindObjectsOfTypeAll<GambleSettlementView>().Single(v => v.gameObject.scene.IsValid());
+        var row = view.Art.Find("FactorScroll/Viewport/IncomeContent/IncomeRowTemplate").GetComponent<GambleIncomeRow>();
+        foreach (var owner in new UnityEngine.Object[] { view, row })
+        {
+            Undo.RecordObject(owner, "Author receipt numeric font bounds");
+            var so = new SerializedObject(owner);
+            so.FindProperty("numberFontMin").floatValue = 10;
+            so.FindProperty("numberFontMax").floatValue = 40;
+            so.ApplyModifiedProperties();
+        }
+        foreach (var text in new[] { view.Amount, view.Net, row.transform.Find("Amount").GetComponent<TMP_Text>() })
+        {
+            Undo.RecordObject(text, "Keep receipt money on one line");
+            text.enableAutoSizing = false;
+            text.fontSizeMin = 10; text.fontSizeMax = 40;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(view.gameObject.scene);
+    }
+    [MenuItem("Tools/ChaosDice/Gamble/Fit Income Names And Money Columns")]
+    public static void FitNamesAndMoneyColumns()
+    {
+        if (EditorApplication.isPlaying) throw new InvalidOperationException("Apply in Edit Mode.");
+        var view = Resources.FindObjectsOfTypeAll<GambleSettlementView>().Single(v => v.gameObject.scene.IsValid());
+        var template = view.Art.Find("FactorScroll/Viewport/IncomeContent/IncomeRowTemplate");
+        var label = template.Find("Label").GetComponent<TMP_Text>();
+        var amount = template.Find("Amount").GetComponent<TMP_Text>();
+        // Reserve the wider actual sign glyph, with a small separation from the first digit.
+        var gutter = Mathf.Ceil(Mathf.Max(amount.GetPreferredValues("+").x, amount.GetPreferredValues("-").x)) + 4;
+        Undo.RecordObject(label, "Fit receipt income names on one line");
+        label.enableAutoSizing = true;
+        label.fontSizeMax = label.fontSize;
+        label.fontSizeMin = 22;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.overflowMode = TextOverflowModes.Overflow;
+        Undo.RecordObject(amount, "Enable receipt money position tags");
+        amount.richText = true;
+        var row = new SerializedObject(template.GetComponent<GambleIncomeRow>());
+        Undo.RecordObject(row.targetObject, "Author receipt sign gutter");
+        row.FindProperty("signGutterWidth").floatValue = gutter;
+        row.ApplyModifiedProperties();
+        Undo.RecordObject(view, "Author receipt shared money columns");
+        var refs = new SerializedObject(view);
+        refs.FindProperty("moneySignColumn").floatValue = amount.rectTransform.anchoredPosition.x;
+        refs.FindProperty("moneyDigitsColumn").floatValue = amount.rectTransform.anchoredPosition.x + gutter;
+        refs.ApplyModifiedProperties();
+        foreach (var total in new[] { view.Amount, view.Net })
+        {
+            Undo.RecordObject(total, "Enable receipt money position tags");
+            total.richText = true;
+        }
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(view.gameObject.scene);
+    }
     [MenuItem("Tools/ChaosDice/Gamble/Author Income Row Template")]
     public static void Apply()
     {

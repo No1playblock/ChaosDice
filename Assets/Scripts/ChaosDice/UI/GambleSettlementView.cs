@@ -26,6 +26,54 @@ namespace ChaosDice
         [UnityEngine.Serialization.FormerlySerializedAs("Net")]
         [SerializeField] private TMP_Text net;
         public TMP_Text Net => net;
+        [Header("Receipt money columns (authored UI units)")]
+        [SerializeField] private float moneySignColumn;
+        [SerializeField] private float moneyDigitsColumn;
+        [SerializeField, Min(1)] private float numberFontMin = 10;
+        [SerializeField, Min(1)] private float numberFontMax = 40;
+        [Header("Receipt clarity (authored text roles)")]
+        [SerializeField, Min(1)] private float detailFontMax = 30;
+        [SerializeField, Min(1)] private float receivedFontMax = 36;
+        [SerializeField, Min(1)] private float netFontMax = 44;
+        public float DetailFontMax => detailFontMax;
+        public Color NeutralColor => amount.color;
+        // The receipt records the result in words; the old pile is no longer an item label.
+        public bool ShowReceiptCoins => false;
+
+        public string FormatReceived(System.Numerics.BigInteger value)
+            => FormatTotal("받은 골드",value,false,amount,receivedFontMax,30,NeutralColor);
+        public string FormatNet(System.Numerics.BigInteger value)
+            => FormatTotal("이번 손익",value,true,net,netFontMax,34,
+                value.IsZero ? NeutralColor : value.Sign < 0 ? lossColor : profitColor);
+        private string FormatTotal(string title, System.Numerics.BigInteger value, bool signed,
+            TMP_Text target, float maximum, float titleSize, Color valueColor)
+        {
+            ResolveMoneyColumns(out var sign,out var digits);
+            var text=GambleIncomeRow.FormatMoney(target,"",value,signed,sign,digits,numberFontMin,maximum);
+            var stacked=target==net&&GambleIncomeRow.NeedsFullWidth(target,value,target.rectTransform.rect.width-digits,
+                Mathf.Min(titleSize,maximum,target.fontSizeMax));
+            if(stacked)
+                text="\n"+GambleIncomeRow.FormatFullWidthMoney(target,value,signed,
+                    digits-sign,target.rectTransform.rect.width,
+                    Mathf.Min(maximum,target.fontSizeMax));
+            return "<color=#"+ColorUtility.ToHtmlStringRGB(NeutralColor)+"><size="
+                +titleSize.ToString(System.Globalization.CultureInfo.InvariantCulture)+">"+title+"</size></color>"
+                +"<color=#"+ColorUtility.ToHtmlStringRGB(valueColor)+">"+text+"</color>";
+        }
+        private void ResolveMoneyColumns(out float sign, out float digits)
+        {
+            sign = moneyDigitsColumn > 0 ? moneySignColumn
+                : amount.GetPreferredValues("정산액    0").x - amount.GetPreferredValues("0").x;
+            digits = moneyDigitsColumn > 0 ? moneyDigitsColumn : sign + GambleIncomeRow.MeasureSignGutter(amount);
+        }
+        public string FormatMoney(string title, System.Numerics.BigInteger value, bool signed)
+        {
+            // Legacy scenes retain their authored label/number split. This is read-only text
+            // measurement, not a layout retrofit or an Inspector value write.
+            ResolveMoneyColumns(out var sign,out var digits);
+            var target = title == "순손익" ? net : amount;
+            return GambleIncomeRow.FormatMoney(target, title, value, signed, sign, digits, numberFontMin, numberFontMax);
+        }
         [UnityEngine.Serialization.FormerlySerializedAs("Close")]
         [SerializeField] private UnityEngine.UI.Button close;
         public UnityEngine.UI.Button Close => close;

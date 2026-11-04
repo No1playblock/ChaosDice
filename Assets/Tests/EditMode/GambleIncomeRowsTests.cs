@@ -19,6 +19,8 @@ namespace ChaosDice.Tests
             var total = result.AugmentFactors.Where(r => r.Kind != AugmentSettlementKind.Explanation)
                 .Aggregate(BigInteger.Zero, (sum, r) => sum + r.Amount);
             Assert.That(result.IncomeBaseline + total, Is.EqualTo(result.ConfirmedReturnAmount));
+            Assert.That(GambleReceiptFactors.IsReconciled(result), Is.True,
+                "Receipt stake/baseline/contribution rows and final profit must reconcile without inference");
         }
         [TestCase(31,4)] [TestCase(36,4)] [TestCase(38,4)] [TestCase(39,4)]
         [TestCase(40,4)] [TestCase(42,4)] [TestCase(43,5)] [TestCase(44,7)]
