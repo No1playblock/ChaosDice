@@ -20,10 +20,11 @@ namespace ChaosDice.Tests
             var corners=new Vector3[4];rect.GetWorldCorners(corners);
             var b=new Bounds(corners[0],Vector3.zero);for(var i=1;i<4;i++)b.Encapsulate(corners[i]);return b;
         }
-        [TearDown] public void Cleanup(){if(owner!=null)UnityEngine.Object.DestroyImmediate(owner);}
+        private static void Lifecycle(EnemyStatusVisual v,string method) { typeof(EnemyStatusVisual).GetMethod(method,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(v,null); }
+        [TearDown] public void Cleanup(){if(owner!=null){foreach(var v in owner.GetComponentsInChildren<EnemyStatusVisual>(true))Lifecycle(v,"OnDisable");UnityEngine.Object.DestroyImmediate(owner);}}
 
         [TestCase(164f)] [TestCase(114f)]
-        public void ActualBarBounds_KeepIconsAndValuesBelowBar_AndInFront(float height)
+        public void ActualBarBounds_KeepIconsAndValuesAboveBar_AndInFront(float height)
         {
             owner=new GameObject("StatusLayoutFixture",typeof(RectTransform),typeof(Canvas));
             var canvas=owner.GetComponent<Canvas>();canvas.overrideSorting=true;canvas.sortingOrder=20;
@@ -38,9 +39,9 @@ namespace ChaosDice.Tests
             var barBounds=BoundsOf(bar);
             foreach(var badge in badges)
             {
-                Assert.That(BoundsOf((RectTransform)badge).max.y,Is.LessThan(barBounds.min.y));
+                Assert.That(BoundsOf((RectTransform)badge).min.y,Is.GreaterThan(barBounds.max.y));
                 var label=badge.GetComponentInChildren<TMP_Text>(true);
-                Assert.That(BoundsOf(label.rectTransform).max.y,Is.LessThan(barBounds.min.y));
+                Assert.That(BoundsOf(label.rectTransform).min.y,Is.GreaterThan(barBounds.max.y));
                 Assert.That(label.textWrappingMode,Is.EqualTo(TextWrappingModes.NoWrap));
             }
             for(var i=0;i<badges.Length;i++)for(var j=i+1;j<badges.Length;j++)
@@ -95,6 +96,50 @@ namespace ChaosDice.Tests
             Assert.That(root.Find("PushBar").gameObject.activeSelf,Is.False);
             visual.Render(StatusKind.Displace,false);
             Assert.That(root.gameObject.activeSelf,Is.False,"A hidden-only state leaves no empty lane");
+        }
+
+        [TestCase(114f)] [TestCase(164f)]
+        public void HigherNeighborWithoutStatuses_IsAvoidedStably_AndPoolReleaseRestoresBaseline(float neighborSize)
+        {
+            owner=new GameObject("NeighborLayoutFixture",typeof(RectTransform),typeof(Canvas));
+            owner.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;
+            Canvas.ForceUpdateCanvases();
+            var enemy=Rect("Enemy",owner.transform,new Vector2(164,164));
+            var bar=Rect("Health",owner.transform,new Vector2(72,10));bar.anchoredPosition=new Vector2(0,99);
+            var visual=enemy.gameObject.AddComponent<EnemyStatusVisual>();Lifecycle(visual,"OnEnable");
+            visual.SetActualRuleStates(2.7f,true,true);visual.Render(StatusKind.Dot,false);visual.BindHealthBar(bar);
+            var burn=(RectTransform)enemy.Find("EnemyStatusLayer/Burn");var baseline=burn.anchoredPosition;
+            var bodyBefore=enemy.anchoredPosition;var hpBefore=bar.anchoredPosition;
+            var neighbor=Rect("Neighbor",owner.transform,new Vector2(neighborSize,neighborSize));
+            neighbor.anchoredPosition=new Vector2(98,135);
+            var otherBar=Rect("OtherHealth",neighbor,new Vector2(72,10));otherBar.anchoredPosition=new Vector2(0,neighborSize*.5f+17);
+            var other=neighbor.gameObject.AddComponent<EnemyStatusVisual>();Lifecycle(other,"OnEnable");
+            other.Render(StatusKind.None,false);other.BindHealthBar(otherBar);
+            visual.BindHealthBar(bar);
+            Assert.That(burn.anchoredPosition,Is.Not.EqualTo(baseline));
+            var shifted=burn.anchoredPosition;
+            foreach(Transform badge in enemy.Find("EnemyStatusLayer"))
+            {
+                if(!badge.gameObject.activeSelf)continue;
+                Assert.That(BoundsOf((RectTransform)badge).Intersects(BoundsOf(neighbor)),Is.False);
+                Assert.That(BoundsOf(badge.Find("Value") as RectTransform).Intersects(BoundsOf(neighbor)),Is.False);
+                Assert.That(BoundsOf((RectTransform)badge).Intersects(BoundsOf(otherBar)),Is.False);
+                Assert.That(((RectTransform)badge).sizeDelta,Is.EqualTo(new Vector2(60,60)));
+            }
+            for(var i=0;i<10;i++)visual.BindHealthBar(bar);
+            var before=GC.GetAllocatedBytesForCurrentThread();
+            for(var i=0;i<100;i++)visual.BindHealthBar(bar);
+            var allocated=GC.GetAllocatedBytesForCurrentThread()-before;
+            Assert.That(allocated,Is.EqualTo(0));
+            Assert.That(burn.anchoredPosition,Is.EqualTo(shifted),"No accumulating drift");
+            neighbor.anchoredPosition+=new Vector2(0,.1f);visual.BindHealthBar(bar);
+            Assert.That(burn.anchoredPosition,Is.EqualTo(shifted),"Small height changes keep the valid side");
+            Assert.That(enemy.anchoredPosition,Is.EqualTo(bodyBefore));Assert.That(bar.anchoredPosition,Is.EqualTo(hpBefore));
+            Lifecycle(other,"OnDisable");neighbor.gameObject.SetActive(false);visual.BindHealthBar(bar);
+            Assert.That(burn.anchoredPosition,Is.EqualTo(baseline));
+            neighbor.anchoredPosition=new Vector2(-300,-300);neighbor.gameObject.SetActive(true);Lifecycle(other,"OnEnable");
+            other.Render(StatusKind.None,false);other.BindHealthBar(otherBar);visual.BindHealthBar(bar);
+            Assert.That(burn.anchoredPosition,Is.EqualTo(baseline),"Reborrow has no stale obstacle/offset");
         }
     }
 }

@@ -10,10 +10,22 @@ namespace ChaosDice
         private GameObject[] badges;
         private TextMeshProUGUI[] values;
         private int semanticMask;
-        private RectTransform rowRoot, healthBar;
+        private RectTransform rowRoot, healthBar, body;
         private Canvas rowCanvas;
         private readonly Vector3[] barCorners = new Vector3[4];
         private const float IconSize = 60f, BarGap = 8f, CellPitch = 96f, ValueWidth = 84f;
+        private static readonly System.Collections.Generic.List<EnemyStatusVisual> ActiveRows
+            = new System.Collections.Generic.List<EnemyStatusVisual>(64);
+        private Rect groupScreenBounds;
+        private Vector2 neighborOffset;
+
+        private void OnEnable()
+        {
+            var pooled = GetComponent<PooledView>();
+            body = pooled != null && pooled.UiVisualRectTransform != null
+                ? pooled.UiVisualRectTransform : transform as RectTransform;
+            if (!ActiveRows.Contains(this)) ActiveRows.Add(this);
+        }
 
         // The pool supplies the bar that actually belongs to this enemy, after positioning it.
         // Geometry is runtime-owned and follows both pooled enemy sizes without a guessed head Y.
@@ -36,44 +48,165 @@ namespace ChaosDice
             }
             // Explicit sorting survives both HP overlay SetAsLastSibling and pool reparenting.
             if (!rowCanvas.overrideSorting) rowCanvas.overrideSorting = true;
-            var top = rowRoot.rect.yMax - BarGap;
+            var bottom = rowRoot.rect.yMax + BarGap;
             if (healthBar != null && healthBar.gameObject.activeInHierarchy)
             {
                 healthBar.GetWorldCorners(barCorners);
-                top = Mathf.Min(rowRoot.InverseTransformPoint(barCorners[0]).y,
-                    rowRoot.InverseTransformPoint(barCorners[3]).y) - BarGap;
+                bottom = Mathf.Max(rowRoot.InverseTransformPoint(barCorners[1]).y,
+                    rowRoot.InverseTransformPoint(barCorners[2]).y) + BarGap;
             }
-            var y = top - IconSize * .5f - rowRoot.rect.yMax;
-            // Keep the enlarged icon/value footprint beside the body, leaving the face
-            // and central damage-number channel clear. Near a screen edge use the inner side.
-            var side = rowRoot.rect.width * .5f + Mathf.Max(IconSize, ValueWidth) * .5f + BarGap;
+            // One compact owner-centred row above HP: 60px icons cannot fit in the
+            // small gap below HP without covering the face. Values remain under their icons.
+            var y = bottom + 26f + IconSize * .5f - rowRoot.rect.yMax;
             var rootCanvas = source != null ? source.rootCanvas : null;
             var camera = rootCanvas != null && rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay ? rootCanvas.worldCamera : null;
-            var leftFits = FitsStatusColumn(-side, camera);
-            var rightFits = FitsStatusColumn(side, camera);
             var count = 0;
             for (var i = 0; i < badges.Length; i++) if (badges[i].activeSelf) count++;
+            if (count == 0) { groupScreenBounds = default; neighborOffset = Vector2.zero; return; }
+            var half = ((count - 1) * CellPitch + ValueWidth) * .5f;
+            var origin = RectTransformUtility.WorldToScreenPoint(camera, rowRoot.TransformPoint(Vector3.zero));
+            var unit = RectTransformUtility.WorldToScreenPoint(camera, rowRoot.TransformPoint(Vector3.one)) - origin;
+            var x = 0f;
+            var bounds = GroupBounds(x, y, half, camera);
+            var shift = Mathf.Max(0, Screen.safeArea.xMin + BarGap - bounds.xMin)
+                - Mathf.Max(0, bounds.xMax - Screen.safeArea.xMax + BarGap);
+            if (Mathf.Abs(unit.x) > .001f) x += shift / unit.x;
+            bounds = GroupBounds(x, y, half, camera);
+            // Stable instance ordering gives adjacent enemies separate rows without scene
+            // searches or allocations. HP/body geometry and status priority are untouched.
+            if (Mathf.Abs(unit.y) > .001f)
+                for (var pass = 0; pass < ActiveRows.Count; pass++)
+                {
+                    var moved = false;
+                    for (var i = 0; i < ActiveRows.Count; i++)
+                    {
+                        var other = ActiveRows[i];
+                        if (other == null || other == this || other.GetInstanceID() >= GetInstanceID()
+                            || other.groupScreenBounds.width <= 0 || !bounds.Overlaps(other.groupScreenBounds)) continue;
+                        y += (other.groupScreenBounds.yMax + BarGap - bounds.yMin) / unit.y;
+                        bounds = GroupBounds(x, y, half, camera); moved = true;
+                    }
+                    if (!moved) break;
+                }
+            // Start from the owner-relative baseline every refresh. Neighbor avoidance
+            // cannot accumulate displacement, and never moves the enemy or its HP bar.
+            if (Mathf.Abs(unit.x) > .001f && Mathf.Abs(unit.y) > .001f)
+            {
+                var offset = FindNeighborOffset(bounds, unit, camera);
+                x += offset.x / unit.x; y += offset.y / unit.y;
+                bounds = GroupBounds(x, y, half, camera);
+            }
+            groupScreenBounds = bounds;
             var shown = 0;
             for (var rank = 0; rank < DisplayPriority.Length; rank++)
             {
                 var badge = badges[DisplayPriority[rank]];
                 if (!badge.activeSelf) continue;
-                float x;
-                if (count > 1 && leftFits && rightFits)
-                    x = shown == 0 ? -side : shown == 1 ? side
-                        : FitsStatusColumn(side + CellPitch, camera) ? side + CellPitch : -side - CellPitch;
-                else x = (rightFits ? 1f : -1f) * (side + shown * CellPitch);
-                ((RectTransform)badge.transform).anchoredPosition = new Vector2(x, y);
+                ((RectTransform)badge.transform).anchoredPosition = new Vector2(x + (shown - (count - 1) * .5f) * CellPitch, y);
                 shown++;
             }
         }
 
-        private bool FitsStatusColumn(float x, Camera camera)
+        private Vector2 FindNeighborOffset(Rect baseline, Vector2 unit, Camera camera)
         {
-            var half = Mathf.Max(IconSize, ValueWidth) * .5f;
-            var left = RectTransformUtility.WorldToScreenPoint(camera, rowRoot.TransformPoint(new Vector3(x - half, 0, 0))).x;
-            var right = RectTransformUtility.WorldToScreenPoint(camera, rowRoot.TransformPoint(new Vector3(x + half, 0, 0))).x;
-            return left >= Screen.safeArea.xMin + BarGap && right <= Screen.safeArea.xMax - BarGap;
+            var gap = BarGap * Mathf.Abs(unit.y);
+            // Keep the last valid side until the baseline has a little more clearance.
+            // This prevents edge jitter while an adjacent enemy walks past the row.
+            var previous = neighborOffset;
+            if (previous != Vector2.zero && !NeighborsClear(baseline, camera, gap * 2f, false)
+                && CandidateClear(baseline, previous, unit, camera, gap)) return previous;
+            neighborOffset = Vector2.zero;
+            if (CandidateClear(baseline, Vector2.zero, unit, camera, gap)) return neighborOffset;
+
+            var bestDistance = float.PositiveInfinity;
+            var best = Vector2.zero;
+            // Three candidates per blocker, in stable registry order. All candidates
+            // are checked against every neighbor, with a two-cell travel limit.
+            for (var i = 0; i < ActiveRows.Count; i++)
+            {
+                var other = ActiveRows[i];
+                if (other == null || other == this) continue;
+                for (var part = 0; part < 3; part++)
+                {
+                    Rect obstacle;
+                    if (!ObstacleBounds(other, part, camera, out obstacle)
+                        || !OverlapsWithGap(baseline, obstacle, gap)) continue;
+                    for (var side = 0; side < 3; side++)
+                    {
+                        var offset = side == 0 ? new Vector2(obstacle.xMin - gap - baseline.xMax, 0)
+                            : side == 1 ? new Vector2(obstacle.xMax + gap - baseline.xMin, 0)
+                            : new Vector2(0, obstacle.yMax + gap - baseline.yMin);
+                        var distance = offset.sqrMagnitude;
+                        if (distance >= bestDistance || !CandidateClear(baseline, offset, unit, camera, gap)) continue;
+                        bestDistance = distance; best = offset;
+                    }
+                }
+            }
+            // Extreme crowding can exhaust the bounded candidates; retain the existing
+            // owner-relative layout rather than drift indefinitely away from its owner.
+            neighborOffset = best;
+            return best;
+        }
+
+        private bool CandidateClear(Rect baseline, Vector2 offset, Vector2 unit, Camera camera, float gap)
+        {
+            if (Mathf.Abs(offset.x / unit.x) > CellPitch * 2f || offset.y < 0
+                || offset.y / Mathf.Abs(unit.y) > CellPitch * 2f) return false;
+            baseline.position += offset;
+            return baseline.xMin >= Screen.safeArea.xMin + BarGap - .01f
+                && baseline.xMax <= Screen.safeArea.xMax - BarGap + .01f
+                && NeighborsClear(baseline, camera, gap, true);
+        }
+
+        private bool NeighborsClear(Rect bounds, Camera camera, float gap, bool includeRows)
+        {
+            for (var i = 0; i < ActiveRows.Count; i++)
+            {
+                var other = ActiveRows[i];
+                if (other == null || other == this) continue;
+                for (var part = 0; part < (includeRows ? 3 : 2); part++)
+                {
+                    Rect obstacle;
+                    if (ObstacleBounds(other, part, camera, out obstacle)
+                        && OverlapsWithGap(bounds, obstacle, gap)) return false;
+                }
+            }
+            return true;
+        }
+
+        private bool ObstacleBounds(EnemyStatusVisual other, int part, Camera camera, out Rect bounds)
+        {
+            bounds = default;
+            if (part == 2)
+            {
+                bounds = other.groupScreenBounds;
+                return other.GetInstanceID() < GetInstanceID() && bounds.width > 0;
+            }
+            var rect = part == 0 ? other.body : other.healthBar;
+            if (rect == null || !rect.gameObject.activeInHierarchy) return false;
+            rect.GetWorldCorners(barCorners);
+            var min = RectTransformUtility.WorldToScreenPoint(camera, barCorners[0]);
+            var max = min;
+            for (var i = 1; i < 4; i++)
+            {
+                var p = RectTransformUtility.WorldToScreenPoint(camera, barCorners[i]);
+                min = Vector2.Min(min, p); max = Vector2.Max(max, p);
+            }
+            bounds = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+            return bounds.width > 0 && bounds.height > 0;
+        }
+
+        private static bool OverlapsWithGap(Rect a, Rect b, float gap)
+        {
+            return a.xMin < b.xMax + gap - .01f && a.xMax > b.xMin - gap + .01f
+                && a.yMin < b.yMax + gap - .01f && a.yMax > b.yMin - gap + .01f;
+        }
+
+        private Rect GroupBounds(float x, float y, float half, Camera camera)
+        {
+            var a = RectTransformUtility.WorldToScreenPoint(camera, rowRoot.TransformPoint(new Vector3(x - half, rowRoot.rect.yMax + y - 56f, 0)));
+            var b = RectTransformUtility.WorldToScreenPoint(camera, rowRoot.TransformPoint(new Vector3(x + half, rowRoot.rect.yMax + y + 30f, 0)));
+            return Rect.MinMaxRect(Mathf.Min(a.x,b.x),Mathf.Min(a.y,b.y),Mathf.Max(a.x,b.x),Mathf.Max(a.y,b.y));
         }
         public void SetActualRuleStates(float burnRemaining, bool vulnerable, bool marked)
         {
@@ -182,6 +315,7 @@ namespace ChaosDice
 
         private void OnDisable()
         {
+            ActiveRows.Remove(this); groupScreenBounds = default; neighborOffset = Vector2.zero; body = null;
             if (badges == null) return;
             semanticMask=0;
             healthBar=null;
