@@ -28,6 +28,10 @@ namespace ChaosDice
             }
             arc.enabled=true;
         }
-        private void OnDisable(){if(arc!=null)arc.enabled=false;}
+        private void OnDisable()
+        {
+            source=null;sourceTower=0;
+            if(arc!=null)arc.enabled=false;
+        }
     }
 }
