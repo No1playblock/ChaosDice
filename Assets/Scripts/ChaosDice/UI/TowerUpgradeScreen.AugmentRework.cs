@@ -9,7 +9,8 @@ namespace ChaosDice
             if(UnityEngine.Mathf.Approximately(baseline,option.GainAmount))return current;
             var original=new UpgradeOption{GainAxis=option.GainAxis,GainAmount=baseline,Kind=option.Kind};
             var prior=alleyCrit?FormatAlleyCardGain(original):"+"+UnityEngine.Mathf.RoundToInt((baseline-1)*100)+"%";
-            return "기본 "+prior+" → 적용 "+current;
+            // Separate lines within one paragraph; preserve the scene's paragraph spacing.
+            return "기본 "+prior+"\u2028적용 "+current;
         }
         private static string FormatAlleyCardGain(UpgradeOption option)
         {

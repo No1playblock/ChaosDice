@@ -645,7 +645,8 @@ namespace ChaosDice
                 {
                     var gainPercent = Mathf.RoundToInt((option.GainAmount - 1f) * 100f);
                     var gainAmount = FormatComparedCardGain(option,definition.Faction==TowerFaction.Alley&&option.GainAxis==AxisKind.M);
-                    var gainLine = $"<color=#{gainHex}>{AxisName(option.GainAxis, definition)} \uAC15\uD654 <b>{gainAmount}</b></color>";
+                    var gainSeparator = gainAmount.Contains("\u2028") ? "\u2028" : " ";
+                    var gainLine = $"<color=#{gainHex}>{AxisName(option.GainAxis, definition)} \uAC15\uD654{gainSeparator}<b>{gainAmount}</b></color>";
                     var lossLine = option.HasLoss
                         ? $"\n<color=#{lossHex}>{AxisName(option.LossAxis, definition)} \uAC10\uC18C <b>-{cutPercent}%</b></color>"
                         : string.Empty;

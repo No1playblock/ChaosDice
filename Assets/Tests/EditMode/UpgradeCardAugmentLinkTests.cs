@@ -9,6 +9,39 @@ namespace ChaosDice.Tests
     {
         private const BindingFlags PrivateStatic = BindingFlags.NonPublic | BindingFlags.Static;
 
+        [TestCase(3, AxisKind.D, false, false, "+20%", "+26%")]
+        [TestCase(4, AxisKind.D, false, false, "+20%", "+30%")]
+        [TestCase(5, AxisKind.D, false, false, "+20%", "+36%")]
+        [TestCase(3, AxisKind.D, true, false, "+25%", "+33%")]
+        [TestCase(4, AxisKind.D, true, false, "+25%", "+38%")]
+        [TestCase(5, AxisKind.D, true, false, "+25%", "+45%")]
+        [TestCase(3, AxisKind.R, true, false, "+92%", "+119%")]
+        [TestCase(4, AxisKind.R, true, false, "+92%", "+137%")]
+        [TestCase(5, AxisKind.R, true, false, "+92%", "+165%")]
+        [TestCase(3, AxisKind.M, false, true, "+10%p", "+13%p")]
+        [TestCase(4, AxisKind.M, false, true, "+10%p", "+15%p")]
+        [TestCase(5, AxisKind.M, false, true, "+10%p", "+18%p")]
+        [TestCase(3, AxisKind.M, true, true, "+10%p", "+13%p")]
+        [TestCase(4, AxisKind.M, true, true, "+10%p", "+15%p")]
+        [TestCase(5, AxisKind.M, true, true, "+10%p", "+18%p")]
+        public void AmplifiedGain_KeepsEachLabelWithItsValueAndUnit(
+            int matching, AxisKind axis, bool tradeoff, bool alleyCrit, string prior, string applied)
+        {
+            var ledger = new AugmentPreparationLedger();
+            ledger.ReserveMatching(matching);
+            var option = new UpgradeOption
+            {
+                Kind = tradeoff ? UpgradeCardKind.Tradeoff : UpgradeCardKind.Pure,
+                GainAxis = axis,
+                GainAmount = ledger.AmplifyGain(UpgradeTuning.CardGainRatio(axis, tradeoff), true)
+            };
+            var method = typeof(TowerUpgradeScreen).GetMethod("FormatComparedCardGain", PrivateStatic);
+            Assert.That(method, Is.Not.Null);
+            Assert.That((string)method.Invoke(null, new object[] { option, alleyCrit }),
+                Is.EqualTo("기본 " + prior + "\u2028적용 " + applied));
+            Assert.That(ledger.MatchingReservation, Is.EqualTo(matching));
+        }
+
         [Test]
         public void UpgradeCopy_PutsActualValuesBeforeRatio_AndDropsLegacyLabel()
         {
