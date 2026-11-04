@@ -136,6 +136,80 @@ namespace ChaosDice.Tests
             Assert.That(restored.MatchingReservation,Is.EqualTo(5));Assert.That(restored.RefundReserved && restored.Coupon,Is.True);
             Assert.That(restored.Gold,Is.EqualTo((BigInteger)6000));
         }
+        private static AugmentPreparationLedger RoundTrip(AugmentPreparationLedger ledger)
+            => AugmentPreparationLedger.Restore(JsonUtility.FromJson<AugmentPreparationLedger.SaveData>(JsonUtility.ToJson(ledger.Capture())));
+
+        [Test] public void EmptyTransactionRoundTripRetainsExplicitAbsence()
+        {
+            var ledger=Prep();var data=JsonUtility.FromJson<AugmentPreparationLedger.SaveData>(JsonUtility.ToJson(ledger.Capture()));
+            Assert.That(data.Version,Is.EqualTo(2));
+            Assert.That(data.HasPendingTransaction || data.HasLastCompletedTransaction,Is.False);
+            var restored=AugmentPreparationLedger.Restore(data);
+            Assert.That(restored.Pending,Is.Null);Assert.That(restored.LastCompleted,Is.Null);
+            Assert.That(restored.RunId,Is.EqualTo(ledger.RunId));Assert.That(restored.B0,Is.EqualTo((BigInteger)1000));
+            Assert.That(restored.Gold,Is.EqualTo((BigInteger)1000));
+        }
+        [Test] public void PaidTransactionRoundTripCanCancelOnlyWithFullRefundAndRestoresReservations()
+        {
+            var ledger=Prep(couponOwned:true);GiveCoupon(ledger);ledger.ReserveStraight();ledger.ReserveMatching(4);
+            var original=ledger.BeginPaidUpgrade(ledger.Quote(100,false,false,true),9,false);
+            var restored=RoundTrip(ledger);
+            Assert.That(restored.Pending.Id,Is.EqualTo(original.Id));Assert.That(restored.Pending.Source,Is.EqualTo(UpgradePaymentSource.DirectPaidUpgrade));
+            Assert.That(restored.Coupon,Is.False);Assert.That(restored.RefundReserved,Is.False);
+            Assert.That(restored.AbortPaidUpgrade(69),Is.False);Assert.That(restored.Pending,Is.Not.Null);
+            Assert.That(restored.AbortPaidUpgrade(70),Is.True);Assert.That(restored.AbortPaidUpgrade(70),Is.False);
+            Assert.That(restored.Coupon && restored.RefundReserved,Is.True);Assert.That(restored.MatchingReservation,Is.EqualTo(4));
+            Assert.That(RoundTrip(restored).Pending,Is.Null);
+        }
+        [TestCase(false)] [TestCase(true)]
+        public void CompletedTransactionRoundTripRetainsHistoryAndCannotCommitTwice(bool gift)
+        {
+            var ledger=Prep();ledger.ReserveStraight();ledger.ReserveMatching(5);
+            var paid=ledger.BeginPaidUpgrade(ledger.Quote(100,false,false,false),9,gift);
+            ledger.CompletePaidUpgrade(30,gift);var restored=RoundTrip(ledger);
+            Assert.That(restored.LastCompleted.Id,Is.EqualTo(paid.Id));Assert.That(restored.LastCompleted.Committed,Is.True);
+            Assert.That(restored.LastCreditedRefund,Is.EqualTo((BigInteger)30));Assert.That(restored.Spending,Is.EqualTo((BigInteger)70));
+            Assert.That(restored.MatchingReservation,Is.EqualTo(gift?5:0));
+            Assert.Throws<InvalidOperationException>(()=>restored.CompletePaidUpgrade(30,gift));
+            if(gift) {Assert.That(restored.FinishGift(8),Is.False);Assert.That(restored.FinishGift(9),Is.True);Assert.That(restored.FinishGift(9),Is.False);}
+            var final=RoundTrip(restored);Assert.That(final.Pending,Is.Null);Assert.That(final.LastCompleted.Id,Is.EqualTo(paid.Id));
+        }
+        [Test] public void MixedBranchGiftRoundTripPreservesPaymentSourceAndDoesNotRepeatPaidCompletion()
+        {
+            var ledger=Prep();ledger.ReserveMatching(5);ledger.ReserveStraight();ledger.BeginMixedPayment();
+            ledger.CompleteMixedChoice(true,true,9,55);var restored=RoundTrip(ledger);
+            Assert.That(restored.Pending.Source,Is.EqualTo(UpgradePaymentSource.PaidMixedDraft));
+            Assert.That(restored.Pending.Gift && restored.Pending.Committed,Is.True);
+            Assert.That(restored.MatchingReservation,Is.EqualTo(5));Assert.That(restored.RefundReserved,Is.True);
+            Assert.Throws<InvalidOperationException>(()=>restored.CompleteMixedChoice(true,true,9,55));
+            Assert.That(restored.FinishGift(9),Is.True);Assert.That(RoundTrip(restored).Pending,Is.Null);
+        }
+        [TestCase(false)] [TestCase(true)]
+        public void AbsentTransactionRejectsNonDefaultPayloadRatherThanSilentlyDroppingIt(bool completed)
+        {
+            var data=Prep().Capture();var corrupt=new UpgradeTransaction{Id=7};
+            if(completed)data.LastCompleted=corrupt;else data.Pending=corrupt;
+            Assert.Throws<FormatException>(()=>AugmentPreparationLedger.Restore(JsonUtility.FromJson<AugmentPreparationLedger.SaveData>(JsonUtility.ToJson(data))));
+            // A payload with only a flag or amount set is not a serializer-created empty object either.
+            corrupt.Id=0;corrupt.Paid="0";
+            Assert.Throws<FormatException>(()=>AugmentPreparationLedger.Restore(data));
+            corrupt.Paid=null;corrupt.Coupon=true;
+            Assert.Throws<FormatException>(()=>AugmentPreparationLedger.Restore(data));
+        }
+        [TestCase(false)] [TestCase(true)]
+        public void PresentTransactionRejectsMissingOrDefaultPayload(bool completed)
+        {
+            var data=Prep().Capture();data.HasPendingTransaction=!completed;data.HasLastCompletedTransaction=completed;
+            Assert.Throws<FormatException>(()=>AugmentPreparationLedger.Restore(data));
+            if(completed)data.LastCompleted=new UpgradeTransaction();else data.Pending=new UpgradeTransaction();
+            Assert.Throws<FormatException>(()=>AugmentPreparationLedger.Restore(data));
+        }
+        [TestCase(1)] [TestCase(3)]
+        public void UnsupportedTransactionPresenceVersionIsNotGuessedOrMigrated(int version)
+        {
+            var data=Prep().Capture();data.Version=version;
+            Assert.Throws<FormatException>(()=>AugmentPreparationLedger.Restore(data));
+        }
         [Test] public void ClearIsIdempotentAndPreparationResetsOnlyOnANewWave()
         {var ledger=Prep();ledger.BeginCombat(1000,2000,300,false);Assert.That(ledger.TryBeginClear(1),Is.True);Assert.That(ledger.TryBeginClear(1),Is.False);ledger.EndCombat();ledger.BeginPreparation(2,1040,2000,false);Assert.That(ledger.B0,Is.EqualTo((BigInteger)1040));}
         [Test] public void ThreeDamageBonusesMultiplyIndependentlyTo195Percent()
@@ -150,7 +224,7 @@ namespace ChaosDice.Tests
         [Test] public void ZeroRefundStillConsumesAndPartialCreditReducesInvestmentByActualOnly()
         {
             var ledger=Prep();ledger.ReserveStraight();ledger.BeginPaidUpgrade(ledger.Quote(1,false,false,false),1,false);
-            Assert.That(ledger.RequestedRefund,Is.Zero);ledger.CompletePaidUpgrade(0,false);Assert.That(ledger.RefundReserved,Is.False);
+            Assert.That(ledger.RequestedRefund,Is.EqualTo(BigInteger.Zero));ledger.CompletePaidUpgrade(0,false);Assert.That(ledger.RefundReserved,Is.False);
             ledger.ReserveStraight();ledger.BeginPaidUpgrade(ledger.Quote(100,false,false,false),1,true);ledger.CompletePaidUpgrade(7,true);
             Assert.That(ledger.Spending,Is.EqualTo((BigInteger)94));Assert.That(ledger.LastCreditedRefund,Is.EqualTo((BigInteger)7));
             Assert.That(ledger.RefundInPayment,Is.False);

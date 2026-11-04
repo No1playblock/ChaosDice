@@ -216,13 +216,16 @@ namespace ChaosDice
 
         [Serializable] public sealed class SaveData
         {
-            public int Version = 1;
+            public int Version = 2;
             public string TuningFingerprint;
             public string Wave, B0, Gold, Investment, Spending, GambleDelta, MaximumBeforeBet, LossN, LossD, CombatSpending, CombatGold;
             public bool InPreparation, InCombat, Coupon, RefundReserved, ObservesCoupon, HasUpgrade, Cleared, BrinkActive;
             public int MatchingReservation;
             public string BrinkThreshold;
             public long NextTransaction, LastSettlement;
+            // JsonUtility serializes null inline classes as default-valued objects.
+            // Version 2 makes absence explicit without treating a damaged transaction as absent.
+            public bool HasPendingTransaction, HasLastCompletedTransaction;
             public UpgradeTransaction Pending;
             public UpgradeTransaction LastCompleted;
             public string LastCreditedRefund;
@@ -237,12 +240,14 @@ namespace ChaosDice
             InPreparation = InPreparation, InCombat = InCombat, Coupon = Coupon, RefundReserved = RefundReserved,
             ObservesCoupon = observesCouponInterval, HasUpgrade = intervalHasCompletedUpgrade, Cleared = cleared,
             MatchingReservation = MatchingReservation, BrinkActive = BrinkActive, BrinkThreshold = BrinkThreshold.ToString(),
-            NextTransaction = nextTransaction, LastSettlement = lastSettlement, Pending = Pending?.Clone(),
+            NextTransaction = nextTransaction, LastSettlement = lastSettlement,
+            HasPendingTransaction = Pending != null, HasLastCompletedTransaction = LastCompleted != null, Pending = Pending?.Clone(),
             LastCompleted = LastCompleted?.Clone(), LastCreditedRefund = LastCreditedRefund.ToString(CultureInfo.InvariantCulture),
             DraftOpen = DraftOpen, ClearSettlementStarted = clearSettlementStarted, CombatSpending = combatSpending.ToString(), CombatGold = combatGold.ToString() };
         public static AugmentPreparationLedger Restore(SaveData data)
         {
-            if (data == null || data.Version != 1 || data.TuningFingerprint != AugmentReworkTuning.Fingerprint) throw new FormatException("Unsupported augment ledger version.");
+            // V1 has no unambiguous presence contract. The caller preserves unsupported saves.
+            if (data == null || data.Version != 2 || data.TuningFingerprint != AugmentReworkTuning.Fingerprint) throw new FormatException("Unsupported augment ledger version.");
             BigInteger Parse(string s) => BigInteger.Parse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
             var state = new AugmentPreparationLedger { RunId = data.RunId, MixedPaymentPending = data.MixedPaymentPending, deferredCoupon = data.DeferredCoupon,
                 Wave = Parse(data.Wave), B0 = Parse(data.B0), Gold = Parse(data.Gold),
@@ -251,8 +256,9 @@ namespace ChaosDice
                 InPreparation = data.InPreparation, InCombat = data.InCombat, Coupon = data.Coupon, RefundReserved = data.RefundReserved,
                 observesCouponInterval = data.ObservesCoupon, intervalHasCompletedUpgrade = data.HasUpgrade, cleared = data.Cleared,
                 MatchingReservation = data.MatchingReservation, BrinkActive = data.BrinkActive, BrinkThreshold = Parse(data.BrinkThreshold),
-                nextTransaction = data.NextTransaction, lastSettlement = data.LastSettlement, Pending = data.Pending?.Clone(),
-                LastCompleted = data.LastCompleted?.Clone(), LastCreditedRefund = Parse(data.LastCreditedRefund),
+                nextTransaction = data.NextTransaction, lastSettlement = data.LastSettlement,
+                Pending = RestoreTransaction(data.Pending, data.HasPendingTransaction),
+                LastCompleted = RestoreTransaction(data.LastCompleted, data.HasLastCompletedTransaction), LastCreditedRefund = Parse(data.LastCreditedRefund),
                 DraftOpen = data.DraftOpen, clearSettlementStarted = data.ClearSettlementStarted,
                 combatSpending = Parse(data.CombatSpending), combatGold = Parse(data.CombatGold) };
             if (!Guid.TryParse(state.RunId, out _) || state.Wave < 0 || state.B0 < 0 || state.Gold < 0 || state.Gold > long.MaxValue || state.Investment < 0 || state.lossNumerator < 0 || state.lossDenominator <= 0 ||
@@ -271,6 +277,21 @@ namespace ChaosDice
                 state.ActiveAlchemy = state.MaximumLossRatio * state.Tuning.AlchemyMax;
             }
             return state;
+        }
+
+        private static UpgradeTransaction RestoreTransaction(UpgradeTransaction transaction, bool present)
+        {
+            if (present)
+            {
+                if (transaction == null) throw new FormatException("Missing augment transaction; preserve original save.");
+                return transaction.Clone(); // Existing validation still rejects invalid present transactions.
+            }
+            if (transaction != null && (transaction.Id != 0 || transaction.Source != UpgradePaymentSource.None ||
+                transaction.TowerId != 0 || transaction.Matching != 0 || !string.IsNullOrEmpty(transaction.Paid) ||
+                !string.IsNullOrEmpty(transaction.BaseCost) || transaction.Growth || transaction.Coupon || transaction.Refund ||
+                transaction.Branch || transaction.WasPreparation || transaction.Committed || transaction.Gift))
+                throw new FormatException("Unexpected augment transaction; preserve original save.");
+            return null;
         }
     }
 

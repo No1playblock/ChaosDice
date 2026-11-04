@@ -91,6 +91,35 @@ namespace ChaosDice.Tests
             }
             finally {Random.state=random;if(existed)PlayerPrefs.SetString(key,backup);else PlayerPrefs.DeleteKey(key);PlayerPrefs.Save();}
         }
+        [TestCase("version")] [TestCase("identity")] [TestCase("presence")]
+        public void InvalidPendingCheckpointPreservesOriginalAndDoesNotOverwriteLiveMoney(string corruption)
+        {
+            const string key="ChaosDice.Run.PendingTowerUpgrade";var existed=PlayerPrefs.HasKey(key);var backup=PlayerPrefs.GetString(key);
+            var random=Random.state;
+            try
+            {
+                typeof(TowerUpgradeSystem).GetProperty("PersistPending",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(upgrades,true);
+                var tower=Tower();rules.Preparation.ReserveMatching(4);rules.Preparation.ReserveStraight();
+                Assert.That(upgrades.BeginUpgrade(tower.Slot)&&upgrades.ConfirmPayment(),Is.True);
+                var type=typeof(TowerUpgradeSystem).GetNestedType("PendingUpgradeData",BindingFlags.NonPublic);
+                var data=JsonUtility.FromJson(SaveManager.ReadPendingTowerUpgrade(),type);
+                var ledger=(AugmentPreparationLedger.SaveData)type.GetField("Ledger").GetValue(data);
+                if(corruption=="version")ledger.Version=1;
+                else if(corruption=="identity")ledger.RunId=System.Guid.NewGuid().ToString("N");
+                else ledger.HasPendingTransaction=false; // Do not turn a real payment into absence.
+                var original=JsonUtility.ToJson(data);SaveManager.WritePendingTowerUpgrade(original);
+                economy.AddGold(99);var balance=economy.Gold;var investment=tower.TotalInvested;
+                var live=rules.Preparation;var transaction=live.Pending.Id;var rng=Random.state;
+                UnityEngine.TestTools.LogAssert.Expect(LogType.Error,new System.Text.RegularExpressions.Regex("Pending upgrade restore blocked"));
+                var resumed=owner.AddComponent<TowerUpgradeSystem>();resumed.Configure(board,economy,rules);
+                Assert.That(resumed.PendingRestoreBlocked,Is.True);Assert.That(SaveManager.ReadPendingTowerUpgrade(),Is.EqualTo(original));
+                Assert.That(economy.Gold,Is.EqualTo(balance));Assert.That(tower.TotalInvested,Is.EqualTo(investment));
+                Assert.That(rules.Preparation,Is.SameAs(live));Assert.That(live.Pending.Id,Is.EqualTo(transaction));
+                Assert.That(live.Pending.Refund,Is.True);Assert.That(live.MatchingReservation,Is.EqualTo(4));
+                Assert.That(Random.state,Is.EqualTo(rng));
+            }
+            finally {Random.state=random;if(existed)PlayerPrefs.SetString(key,backup);else PlayerPrefs.DeleteKey(key);PlayerPrefs.Save();}
+        }
         [Test] public void LegacyPendingIsPreservedThenExplicitNewRunArchivesItWithoutChangingAccount()
         {
             const string key="ChaosDice.Run.PendingTowerUpgrade",lastKey="ChaosDice.Run.PendingTowerUpgrade.Archive.Last";
